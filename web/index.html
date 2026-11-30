@@ -2857,6 +2857,7 @@ function renderBill(){
       b.type === 'invoice' || dc ? h('button',{class:'btn', id:'ewb-btn', onclick:() => { S.ewbOpen = S.ewbOpen === b.id ? null : b.id; drawEwb(); if (S.ewbOpen) ewbBox.scrollIntoView({block:'nearest'}); }}, (b.transport || {}).eway ? 'E-way bill ' + b.transport.eway : 'Generate e-way bill') : null,
       b.type === 'invoice' || dc ? h('button',{class:'btn', onclick:e => downloadBill(b, e.currentTarget, true)}, 'Get receiving copy') : null,
       h('button',{class:'btn', onclick:e => downloadBill(b, e.currentTarget)}, 'Download PDF'),
+      h('button',{class:'btn', onclick:e => printBill(b, e.currentTarget)}, 'Print'),
       !dc ? h('button',{class:'btn', onclick:() => newPaymentFor(b)}, '+ Record payment') : null,
       own ? rowDelete(BILL_TYPE[b.type].toLowerCase(), async () => { await deleteBill(b); S.billTab = b.type; go('bills'); }) : null)));
   root.append(h('div',{id:'bill-alert'}));
@@ -3310,6 +3311,50 @@ async function downloadBill(b, btn, receiving){
     try { const res = await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; if (res && res.path) say('Saved to ' + res.path); setTimeout(() => btn.textContent = label, 2000); return; }
     catch(e){ if (e && e.code === 'declined') return; say('The download didn’t work here. Try again.'); }
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
+}
+
+// ----- Print (Raj): the same PDF, turned into page pictures (pdf.js) and sent to the printer from a hidden frame -----
+let pdfJsP = null;
+function loadPdfJs(){
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if (pdfJsP) return pdfJsP;
+  const V = '3.11.174';
+  const tryUrl = (url, worker) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = url;
+    s.onload = () => { const L = window.pdfjsLib; if (!L) return rej(new Error('no lib')); L.GlobalWorkerOptions.workerSrc = worker; res(L); };
+    s.onerror = () => { s.remove(); rej(new Error('load failed')); }; document.head.append(s); });
+  pdfJsP = tryUrl('vendor/pdfjs-' + V + '.js', 'vendor/pdfjs-' + V + '.worker.js')
+    .catch(() => tryUrl('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/' + V + '/pdf.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/' + V + '/pdf.worker.min.js'))
+    .catch(e => { pdfJsP = null; throw e; });
+  return pdfJsP;
+}
+async function printPdfBytes(bytes, title){
+  const lib = await loadPdfJs();
+  const pdf = await lib.getDocument({data: bytes}).promise, pics = [];
+  for (let i = 1; i <= pdf.numPages; i++){
+    const pg = await pdf.getPage(i), vp = pg.getViewport({scale: 2.5}), c = document.createElement('canvas');
+    c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    await pg.render({canvasContext: ctx, viewport: vp}).promise; pics.push(c.toDataURL('image/png'));
+  }
+  const fr = document.createElement('iframe'); fr.setAttribute('aria-hidden', 'true'); fr.title = 'Print';
+  fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  document.body.append(fr);
+  const d = fr.contentDocument; d.open();
+  d.write('<!doctype html><html><head><meta charset="utf-8"><title></title><style>@page{size:A4;margin:0}html,body{margin:0;padding:0}img{display:block;width:210mm;height:297mm;break-after:page}img:last-child{break-after:auto}</style></head><body></body></html>');
+  d.close(); d.title = title || 'Print';
+  pics.forEach(src => { const im = d.createElement('img'); im.src = src; d.body.append(im); });
+  await Promise.all([...d.images].map(im => im.complete ? null : new Promise(r => { im.onload = im.onerror = r; })));
+  fr.contentWindow.focus(); fr.contentWindow.print();
+  setTimeout(() => fr.remove(), 60000);
+}
+async function printBill(b, btn){
+  const label = btn.textContent; btn.disabled = true; btn.textContent = 'Getting it ready…';
+  const say = t => { const a = $('#bill-alert'); if (a) a.replaceChildren(h('div',{class:'banner'}, t)); };
+  try {
+    const bytes = await buildBillPdf(b);
+    await printPdfBytes(bytes, (BILL_TYPE[b.type] || 'Bill') + ' ' + (b.no || ''));
+  } catch(e){ console.error(e); say('Couldn’t open printing here. Use Download PDF and print the file instead.'); }
+  finally { btn.disabled = false; btn.textContent = label; }
 }
 
 // ----- PDF, laid out like the Refrens invoices -----
