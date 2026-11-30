@@ -1100,11 +1100,14 @@ function effUps(src){
 }
 const totalUps = src => hasVars(src) ? src.vars.reduce((a, v) => a + n0(v.ups), 0) : hasPastels(src) ? src.pastels.reduce((a, p) => a + n0(p.ups), 0) : n0(src.ups);
 const pastelText = l => l.pastels.map(p => p.name + ' × ' + fmtN(n0(p.ups))).join(', ');
+// Raj: extra sheets of the same size (e.g. 250 more for inner or foam pasting) are added on top of the worked-out count.
 function sheetsOf(src, qty){
-  if (hasVars(src)){ const b = varBase(src); return b ? Math.ceil(b * (1 + n0(src.wastage) / 100)) : 0; }
-  const ups = effUps(src); if (ups <= 0 || qty <= 0) return 0;
-  return Math.ceil(qty / ups * (1 + n0(src.wastage)/100));
+  const extra = Math.max(0, Math.round(n0(src.extraSheets)));
+  if (hasVars(src)){ const b = varBase(src); return (b ? Math.ceil(b * (1 + n0(src.wastage) / 100)) : 0) + extra; }
+  const ups = effUps(src); if (ups <= 0 || qty <= 0) return extra;
+  return Math.ceil(qty / ups * (1 + n0(src.wastage)/100)) + extra;
 }
+const extraTxt = l => n0(l.extraSheets) > 0 ? ' + ' + fmtN(Math.round(n0(l.extraSheets))) + ' extra' + (l.extraFor ? ' (' + l.extraFor + ')' : '') : '';
 function calcLine(l, j, byId){
   const qty = n0(j.qty);
   if (l.uvSlab && l.fxKind === 'spotuv'){
@@ -1127,10 +1130,10 @@ function calcLine(l, j, byId){
     const perSheet = l.unit === 'sheet' ? n0(l.rate) : kg * n0(l.rate);
     const eu = effUps(l), base = hasVars(l) ? varBase(l) : eu > 0 ? Math.ceil(qty / eu) : 0;
     const upsTxt = hasVars(l) ? l.vars.length + ' variants on one sheet, the largest decides' : hasPastels(l) ? pastelText(l) + ' per sheet → qty ÷ ' + fmtN(eu) : 'qty ÷ ' + fmtN(eu) + ' ups';
-    let d = sh ? fmtN(base) + ' sheets (' + upsTxt + ') + ' + fmtN(n0(l.wastage),1) + '% wastage = ' + fmtN(sh) + ' sheets × ₹' + perSheet.toFixed(2) + ' per sheet' : 'Enter quantity and ups to get sheet count';
+    let d = sh ? fmtN(base) + ' sheets (' + upsTxt + ') + ' + fmtN(n0(l.wastage),1) + '% wastage' + extraTxt(l) + ' = ' + fmtN(sh) + ' sheets × ₹' + perSheet.toFixed(2) + ' per sheet' : 'Enter quantity and ups to get sheet count';
     if (gsmFor(l)) d += '  ·  GSM = ' + l.thick + ' mm × ' + fmtN(millFactor(l)) + ' = ' + fmtN(gsmFor(l));
     if (sh && l.unit !== 'sheet') d += '  ·  price per sheet = ' + fmtN(n0(l.L),2) + ' × ' + fmtN(n0(l.W),2) + ' × ' + fmtN(n0(l.gsm)) + ' GSM × ₹' + fmtN(n0(l.rate),2) + ' ÷ 15,50,000';
-    const qd = sh ? (hasVars(l) ? l.vars.length + ' variants  ·  ' : hasPastels(l) ? pastelText(l) + ' per sheet  ·  ' : '') + fmtN(sh) + ' sheets' + (l.unit !== 'sheet' ? '  ·  ' + fmtN(sh * kg, 1) + ' kg' : '') + (gsmFor(l) ? '  ·  ' + l.thick + ' mm = ' + fmtN(gsmFor(l)) + ' GSM' : '') : d;
+    const qd = sh ? (hasVars(l) ? l.vars.length + ' variants  ·  ' : hasPastels(l) ? pastelText(l) + ' per sheet  ·  ' : '') + fmtN(sh) + ' sheets' + (n0(l.extraSheets) > 0 ? ' (incl. ' + fmtN(Math.round(n0(l.extraSheets))) + ' extra' + (l.extraFor ? ' for ' + l.extraFor : '') + ')' : '') + (l.unit !== 'sheet' ? '  ·  ' + fmtN(sh * kg, 1) + ' kg' : '') + (gsmFor(l) ? '  ·  ' + l.thick + ' mm = ' + fmtN(gsmFor(l)) + ' GSM' : '') : d;
     return {amount:amt, sheets:sh, detail:d, qd};
   }
   if (l.calc === 'area' || l.calc === 'impression'){
@@ -6112,7 +6115,10 @@ function renderLinesInner(){
       if (millLine) f.push(fld('Thickness', sel([['','Other'], ...THICK.map(t => [t, t + ' mm'])], l.thick || '', {onchange:e => {
         l.thick = e.target.value || null; if (gsmFor(l)) l.gsm = gsmFor(l); touch(); renderLines(); }})));
       f.push(fld('Sheet size L (in)', numIn(l.L, v => upd('L', v))), fld('Sheet size W (in)', numIn(l.W, v => upd('W', v))), (millLine || l.thick || l.corr) ? fld(l.corr ? 'Board GSM' : 'GSM', numIn(l.gsm, v => upd('gsm', v))) : gsmField(l, upd),
-        ...(hasPastels(l) || hasVars(l) ? [fld('Wastage %', numIn(l.wastage, v => upd('wastage', v)))] : ownCount()), (lr && lr.askRate) || (l.corr && !lr)
+        ...(hasPastels(l) || hasVars(l) ? [fld('Wastage %', numIn(l.wastage, v => upd('wastage', v)))] : ownCount()),
+        ...(partOf(l) === 'print' ? [fld('Extra sheets', numIn(l.extraSheets, v => upd('extraSheets', v), {inputmode:'numeric', placeholder:'e.g. 250', title:'Extra sheets of the same size, added to the count (e.g. for inner or foam pasting)'})),
+          fld('Extra sheets for', h('input',{value:l.extraFor || '', placeholder:'e.g. foam pasting', style:'width:150px', oninput:e => upd('extraFor', e.target.value)}))] : []),
+        (lr && lr.askRate) || (l.corr && !lr)
           ? fld('Rate ₹/kg (this job)', numIn(l.rate, v => upd('rate', v), {placeholder:'enter', onchange:e => recordPrice(l.rateId, num(e.target.value), S.draft.date || today())}))
           : fld('Rate', numIn(l.rate, v => upd('rate', v))),
         fld('Per', sel([['kg','kg'],['sheet','sheet']], l.unit||'kg', {onchange:e => { upd('unit', e.target.value); }})));
@@ -6339,6 +6345,7 @@ function specFromCosting(j){
     const pr = j.lines.find(x => x.calc === 'printing' && x.link === l.id);
     return {id: uid(), upsN: hasVars(l) || hasPastels(l) ? null : (l.ups ?? null), pastels: hasPastels(l) ? l.pastels.map(p => ({name: p.name, ups: p.ups ?? null})) : null,
       vars: hasVars(l) ? l.vars.map(v => ({id: v.id || uid(), name: v.name || '', qty: v.qty ?? null, ups: v.ups ?? null})) : null, pmsOn: !!(pr && pr.pms === 'yes'), pmsCount: pr ? pmsN(pr) : 0,
+      extra: n0(l.extraSheets) > 0 ? Math.round(n0(l.extraSheets)) : null, extraFor: l.extraFor || '',
       name: l.name || 'Printed sheet ' + (i + 1), paper: rname(l), gsm: l.gsm ?? null, L: l.L ?? null, W: l.W ?? null,
       ups: hasVars(l) ? l.vars.map((v, k) => (v.name || 'Variant ' + (k + 1)) + ' × ' + fmtN(n0(v.ups)) + ' (' + fmtN(n0(v.qty)) + ' pcs)').join(', ') : hasPastels(l) ? pastelText(l) : (l.ups != null ? String(l.ups) + ' ups' : ''), colours: pr ? (pr.colours ?? null) : null, pms: pr ? pmsN(pr) : 0, pantone: pr && pr.pms === 'yes' ? (pr.pantone || 'Code not given') : '', count: sheetsOf(l, qty) || null};
   });
@@ -6749,7 +6756,7 @@ function teamBlocks(c, k){
     if (!c.sheets.length) B.push({warn:'No printed sheets on this job card.'});
     else {
       B.push({table:{heads:['Sheet','Paper & GSM','Sheet size','Parts & ups','Colours','Pantone','Sheets to print', ...(isRepeat(c) ? ['Plates'] : [])],
-        rows:c.sheets.map(sh => [sh.name, [sh.paper, sh.gsm ? sh.gsm + ' GSM' : ''].filter(Boolean).join(' · '), shSize(sh), sh.ups, sheetColours(sh), sh.pantone, sh.count ? fmtN(sh.count) : '', ...(isRepeat(c) ? [toolText(c, 'plate:' + sh.name, 'plates')] : [])])}});
+        rows:c.sheets.map(sh => [sh.name, [sh.paper, sh.gsm ? sh.gsm + ' GSM' : ''].filter(Boolean).join(' · '), shSize(sh), sh.ups, sheetColours(sh), sh.pantone, sheetCountTxt(sh), ...(isRepeat(c) ? [toolText(c, 'plate:' + sh.name, 'plates')] : [])])}});
       B.push({kv:[['Total sheets to print', totalSheets(c) ? fmtN(totalSheets(c)) : 'Not set'], ['Job quantity', qty ? fmtN(qty) + ' pcs' : 'Not set']]});
     }
     B.push({step:[3, 'Count the printed sheets and pass them to fabrication']});
@@ -6915,7 +6922,7 @@ function teamSummary(c, k){
   if (k === 'print'){
     const L = ['1. ' + (c.repeat === 'yes' ? 'Repeat job: match colours with ' + (c.repeatOf || 'the earlier job') : c.repeat === 'no' ? 'New job: colours approved before full production' : 'Colour approval before full production (repeat job not marked)')];
     if (!c.sheets.length) L.push('2. No printed sheets');
-    c.sheets.forEach((sh, i) => L.push((i ? '   ' : '2. ') + (sh.name || 'Sheet') + ': ' + join([sh.count ? fmtN(sh.count) + ' sheets' : 'sheets not set', sheetColours(sh), sh.pantone, [sh.paper, sh.gsm ? sh.gsm + ' GSM' : ''].filter(Boolean).join(' '), shSize(sh)])));
+    c.sheets.forEach((sh, i) => L.push((i ? '   ' : '2. ') + (sh.name || 'Sheet') + ': ' + join([sh.count ? fmtN(sh.count) + ' sheets' + (n0(sh.extra) > 0 ? ' (incl. ' + fmtN(n0(sh.extra)) + ' extra' + (sh.extraFor ? ' for ' + sh.extraFor : '') + ')' : '') : 'sheets not set', sheetColours(sh), sh.pantone, [sh.paper, sh.gsm ? sh.gsm + ' GSM' : ''].filter(Boolean).join(' '), shSize(sh)])));
     L.push('3. Total ' + (totalSheets(c) ? fmtN(totalSheets(c)) + ' sheets' : 'sheets not set') + (qty ? ' for ' + fmtN(qty) + ' pcs' : '') + ', counted and passed to fabrication');
     return L.join('\n') + (c.notesPrint ? '\nNote: ' + c.notesPrint : '');
   }
@@ -7212,6 +7219,7 @@ const CARD_PART_NOTE = {
 const CARD_ACC_ADDS = [['card','Thank you card'], ['mono','Mono carton'], ['envelope','Envelope'], ['handle','Handle', ['mdf']], ['magnets','Magnets', ['magnetic','mdf']], ['ribbon','Ribbon', ['magnetic','slider']], ['other','Other accessory']];
 const CARD_BOARDS = ['Grey board', 'White back board', 'Black board'];
 // Old text of a printed sheet's ups, worked out from its boxes.
+const sheetCountTxt = sh => sh.count ? fmtN(sh.count) + (n0(sh.extra) > 0 ? ' (incl. ' + fmtN(n0(sh.extra)) + ' extra' + (sh.extraFor ? ' for ' + sh.extraFor : '') + ')' : '') : '';
 const lamDim = (s, k) => n0(s['lam' + k]) || n0(s[k]);   // lamination size of a job card sheet, else the sheet size
 const lamSizeText = c => /lamination/i.test(c.coat || '') ? c.sheets.filter(s => n0(s.lamL) || n0(s.lamW)).map(s => (c.sheets.length > 1 ? (s.name || 'Sheet') + ': ' : '') + fmtN(lamDim(s, 'L'), 2) + ' × ' + fmtN(lamDim(s, 'W'), 2) + ' in').join(', ') : '';
 function cardUpsText(s){
@@ -7277,7 +7285,9 @@ function cardCalcSections(c, secNo, redraw){
         fld('GSM', sel([['','Choose'], ...gsmOpts.map(g => [String(g), g + ' GSM'])], n0(s.gsm) ? String(n0(s.gsm)) : '', {onchange:e => upd(s, 'gsm', num(e.target.value))})),
         usesBox ? null : numF('Ups / sheet', s, 'upsN', {inputmode:'numeric'}),
         s.upsText && !usesBox && !n0(s.upsN) ? txtF('Parts & ups (written earlier)', s, 'upsText', '', 220) : null,
-        numF('Sheets to print', s, 'count', {inputmode:'numeric', placeholder: need ? String(need) + ' + wastage' : ''})];
+        numF('Sheets to print', s, 'count', {inputmode:'numeric', placeholder: need ? String(need) + ' + wastage' : ''}),
+        numF('of which extra sheets', s, 'extra', {inputmode:'numeric', placeholder:'e.g. 250', title:'Extra sheets of the same size included in “Sheets to print”'}),
+        txtF('Extra sheets for', s, 'extraFor', 'e.g. foam pasting', 150)];
       // Rigid boxes: pastels with their ups; other products: variants printed together.
       let extra;
       if (RIGID.has(c.boxType)){
