@@ -3490,6 +3490,7 @@ async function buildBillPdf(b, opt){
     if (cfg.phone) parts.push([cfg.email ? ', call on ' : 'call on ', F], [cfg.phone, FB]);
     const tot = parts.reduce((a, [t, f]) => a + tw(t, f, 9), 0); let cx = W / 2 - tot / 2;
     parts.forEach(([t, f]) => { cx = text(t, cx, y - 6, f, 9); });
+    y -= 16;
   }
   if (rc && !dc){
     // Receiver signs and stamps here; a photo of this page marks the delivery done (Delivery box on the invoice).
@@ -3498,6 +3499,7 @@ async function buildBillPdf(b, opt){
     text('Received the above goods in good condition.', M, y - 14, F, 9.5);
     page.drawLine({start: {x: sx, y: sy}, end: {x: W - M, y: sy}, thickness: 0.8, color: INK});
     textC('Receiver’s signature & company stamp', sx + 105, sy - 13, F, 9, GREY);
+    y = sy - 22;
   }
   {
     const eLine = b.type === 'invoice' && !rc ? 'This is an electronically generated document, no signature is required.' : '';
