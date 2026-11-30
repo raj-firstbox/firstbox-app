@@ -3404,8 +3404,10 @@ async function buildBillPdf(b, opt){
     cols.forEach(([lab, w, al], i) => { if (lab === '#') return; const ls = wrap(lab, FB, FS, w - 6); ls.forEach((l, j) => { const yy = y - 16 - j * 11; if (al === 'l') text(l, xs[i] + 4, yy, FB, FS, WHITE); else textC(l, xs[i] + w / 2, yy, FB, FS, WHITE); }); });
     y -= hh;
   };
-  const newPage = () => {};   // one tall page; it is fitted to A4 at the end
-  headerRow();
+  // One tall page, fitted to A4 at the end. newPage() only notes a place where the page may be cut if a second A4 sheet is needed.
+  const breaks = [];
+  const newPage = () => { breaks.push(y); };
+  newPage(); headerRow();
   const half = v => r2(v / 2);
   calc.rows.forEach((r, i) => {
     const it = r.it, itemW = cols[1][1] - 8;
@@ -3414,7 +3416,7 @@ async function buildBillPdf(b, opt){
     if (it.size) extra.push({k: 'Dimensions: ', t: it.size});
     for (const ln of wrap(it.desc || '', F, 8.5, itemW)) if (ln) extra.push({t: ln});
     const rowH = 10 + nameLines.length * 12 + (extra.length ? 8 + extra.length * 12 : 0) + 8;
-    if (y - rowH < 70){ newPage(); headerRow(); }
+    newPage();
     page.drawRectangle({x: M, y: y - rowH, width: BW, height: rowH, color: i % 2 ? SOFT : ROWA});
     const top = y - 16;
     text((i + 1) + '.', M + 6, top, F, 9);
@@ -3436,7 +3438,7 @@ async function buildBillPdf(b, opt){
   // Words on the left, sums on the right.
   // Payments received so far (Raj): shown under the total, taken off, and the balance payable.
   const paid = billPaid(b), pays = paid.ps.length > 3 ? [{sum: true}] : paid.ps;
-  if (y < 230 + (paid.got > 0 ? pays.length * 28 + 44 : 0)){ newPage(); }
+  newPage();
   const sumX = W - M - 200, sumR = W - M - 12;
   const words = wrap('Total (in words) : ' + amountWords(calc.total), FB, 9, sumX - M - 20);
   words.forEach((l, j) => text(l, M, y - j * 13, FB, 9));
@@ -3484,15 +3486,15 @@ async function buildBillPdf(b, opt){
   // Terms and payment terms
   const list = (title, body) => {
     const items = String(body || '').split('\n').map(s => s.trim()).filter(Boolean); if (!items.length) return;
-    if (y < 70){ newPage(); }
+    newPage();
     text(title, M, y, F, 11, BLUE); y -= 14;
-    items.forEach((t, j) => { const ls = wrap(t, F, 9, BW - 20); if (y - ls.length * 11.5 < 40){ newPage(); } text((j + 1) + '.', M + 8, y, F, 9); ls.forEach((l, k) => text(l, M + 22, y - k * 11.5, F, 9)); y -= ls.length * 11.5 + 1; });
+    items.forEach((t, j) => { const ls = wrap(t, F, 9, BW - 20); newPage(); text((j + 1) + '.', M + 8, y, F, 9); ls.forEach((l, k) => text(l, M + 22, y - k * 11.5, F, 9)); y -= ls.length * 11.5 + 1; });
     y -= 10;
   };
   list('Terms and Conditions', b.terms);
   list(pf ? 'Payment terms' : 'Additional Info', b.payTerms);
   if (dc){
-    if (y < 120) newPage();
+    newPage();
     const bw2 = (BW - 40) / 2, rx = W - M - bw2, y0 = y - 14;
     text('For ' + (cfg.name || 'Firstbox'), rx, y0, FB, 10);
     page.drawLine({start: {x: M, y: y0 - 46}, end: {x: M + bw2, y: y0 - 46}, thickness: 0.8, color: INK});
@@ -3503,7 +3505,7 @@ async function buildBillPdf(b, opt){
   }
   // Footer
   if (cfg.email || cfg.phone){
-    if (y < 40) newPage();
+    newPage();
     const parts = [['For any enquiry, reach out via ', F]];
     if (cfg.email) parts.push(['email at ', F], [cfg.email, FB]);
     if (cfg.phone) parts.push([cfg.email ? ', call on ' : 'call on ', F], [cfg.phone, FB]);
@@ -3513,7 +3515,7 @@ async function buildBillPdf(b, opt){
   }
   if (rc && !dc){
     // Receiver signs and stamps here; a photo of this page marks the delivery done (Delivery box on the invoice).
-    if (y < 75) newPage();
+    newPage();
     const sx = W - M - 210, sy = y - 46;
     text('Received the above goods in good condition.', M, y - 14, F, 9.5);
     page.drawLine({start: {x: sx, y: sy}, end: {x: W - M, y: sy}, thickness: 0.8, color: INK});
@@ -3527,11 +3529,30 @@ async function buildBillPdf(b, opt){
       if (eLine) page.drawText(eLine, {x: ex, y: H - A4H + 22, size: 6, font: F, color: INK});
       page.setMediaBox(0, H - A4H, W, A4H); page.setCropBox(0, H - A4H, W, A4H);
     } else {
+      // Raj (like Refrens): shrink everything onto one A4 sheet — but never below half size; then use a second sheet (or more),
+      // cutting only between items / sections.
       if (eLine) page.drawText(eLine, {x: ex, y: y - 18, size: 6, font: F, color: INK});
-      const emb = await doc.embedPage(page, {left: 0, bottom: H - used, right: W, top: H});
+      const bottom = H - used, avail = A4H - 12;
+      const cuts = [...new Set(breaks.filter(v => v < H - 140 && v > bottom + 20))].sort((a, c) => c - a);
+      const pack = cap => { const out = []; let top = H;
+        while (top - bottom > cap + 0.5){ const ok = cuts.filter(v => v < top - 40 && top - v <= cap); const cut = ok.length ? Math.min(...ok) : top - cap; out.push([top, cut]); top = cut; }
+        out.push([top, bottom]); return out; };
+      let k = avail / used, slices = [[H, bottom]];
+      if (k < 0.5){
+        for (let n = 2; n < 30; n++){
+          let kk = Math.min(1, n * avail / used), sl = pack(avail / kk);
+          while (sl.length > n && kk > 0.5){ kk = Math.max(0.5, kk * 0.97); sl = pack(avail / kk); }
+          if (sl.length <= n){ k = kk; slices = sl; break; }
+        }
+      }
+      const embs = [];
+      for (const [top, bot] of slices) embs.push([await doc.embedPage(page, {left: 0, bottom: bot, right: W, top}), top - bot]);
       doc.removePage(0);
-      const np = doc.addPage([W, A4H]), k = (A4H - 12) / used;
-      np.drawPage(emb, {x: (W - W * k) / 2, y: A4H - 6 - used * k, xScale: k, yScale: k});
+      embs.forEach(([emb, hh], n) => {
+        const np = doc.addPage([W, A4H]);
+        np.drawPage(emb, {x: (W - W * k) / 2, y: A4H - 6 - hh * k, xScale: k, yScale: k});
+        if (embs.length > 1){ const t = 'Page ' + (n + 1) + ' of ' + embs.length; np.drawText(t, {x: W - M - F.widthOfTextAtSize(t, 7), y: 8, size: 7, font: F, color: GREY}); }
+      });
     }
   }
   // Raj: every tax invoice PDF carries its receiving copy as the following page(s).
