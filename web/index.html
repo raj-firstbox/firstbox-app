@@ -1218,20 +1218,20 @@ function calcLine(l, j, byId){
     const printed = (j.lines || []).filter(x => x.calc === 'sheet' && partOf(x) === 'print');
     const counts = printed.map(x => sheetsOf(x, qty));
     const tot = counts.reduce((t, n) => t + n, 0), k = Math.ceil(tot / 1000);
-    const cut = tot ? n0(l.first) + (k - 1) * n0(l.next) : 0;
+    const cut = tot ? dieCutAmt(k, l) : 0;
     const dieTxt = dies + (dies === 1 ? ' die' : ' dies') + ' × ₹' + fmtN(n0(l.setup)) + ' = ₹' + fmtN(dieCost);
     const totTxt = (counts.filter(n => n > 0).length > 1 ? counts.filter(n => n > 0).map(n => fmtN(n)).join(' + ') + ' = ' : '') + fmtN(tot) + ' printed sheets';
     return {amount: dieCost + cut,
-      detail: dieTxt + '  ·  cutting: ' + (tot ? totTxt + ' = ' + k + ' × 1000 → ₹' + fmtN(n0(l.first)) + ' first 1000' + (k > 1 ? ' + ' + (k - 1) + ' × ₹' + fmtN(n0(l.next)) : '') + ' = ₹' + fmtN(cut) : 'no printed sheets yet'),
+      detail: dieTxt + '  ·  cutting: ' + (tot ? totTxt + ' = ' + k + ' × 1000 → ' + dieCutTxt(k, l) + ' = ₹' + fmtN(cut) : 'no printed sheets yet'),
       qd: dies + (dies === 1 ? ' die' : ' dies') + '  ·  cutting ' + (tot ? totTxt : '—')};
   }
   if (l.calc === 'diecut'){
     const linked = l.link && byId.get(l.link);
     const src = linked && linked.calc === 'sheet' ? linked : l;
     const sh = sheetsOf(src, qty), k = Math.ceil(sh / 1000), dies = n0(l.dies);
-    const dieCost = dies * n0(l.setup), run = sh ? n0(l.first) + (k - 1) * n0(l.next) : 0;
+    const dieCost = dies * n0(l.setup), run = sh ? dieCutAmt(k, l) : 0;
     let d = dies + (dies === 1 ? ' die' : ' dies') + ' × ₹' + fmtN(n0(l.setup)) + ' = ₹' + fmtN(dieCost);
-    d += sh ? '  ·  ' + fmtN(sh) + ' sheets = ' + k + ' × 1000  ·  ₹' + fmtN(n0(l.first)) + ' first 1000' + (k > 1 ? ' + ' + (k - 1) + ' × ₹' + fmtN(n0(l.next)) : '') : '  ·  no sheets yet';
+    d += sh ? '  ·  ' + fmtN(sh) + ' sheets = ' + k + ' × 1000  ·  ' + dieCutTxt(k, l) : '  ·  no sheets yet';
     return {amount: dieCost + run, detail:d, qd: dies + (dies === 1 ? ' die' : ' dies') + '  ·  ' + (sh ? fmtN(sh) + ' sheets' : 'no sheets yet')};
   }
   if (l.calc === 'printing'){
@@ -7898,12 +7898,16 @@ function uvRatesCard(){
     h('div',{class:'note'},'Spot UV = fixed charge + the first 1000 sheets (charged as 1000 even if fewer) + every sheet after that. New costings use these; open an older costing and press "Use latest rates" to bring it up to date.'),
     row(false, 'Normal spot UV'), row(true, 'Crystal spot UV'));
 }
+// Die cutting (Raj): up to 2000 sheets = first 1000 at the first rate + the next 1000 at the further rate;
+// more than 2000 sheets = every 1000 at the further rate (₹800). A part 1000 counts as full.
+const dieCutAmt = (k, l) => k > 2 ? k * n0(l.next) : n0(l.first) + (k - 1) * n0(l.next);
+const dieCutTxt = (k, l) => k > 2 ? k + ' × ₹' + fmtN(n0(l.next)) + ' (over 2000 sheets: all at the lower rate)' : '₹' + fmtN(n0(l.first)) + ' first 1000' + (k > 1 ? ' + ₹' + fmtN(n0(l.next)) : '');
 function dieRatesCard(){
   const D = dieTable();
   const save = (k, v) => { S.settings.diecut = {...dieTable(), [k]: v, v:2}; saveSettings(); };
   return h('div',{class:'card', style:'margin-bottom:16px;display:grid;gap:10px'},
     h('h3',{},'Die cutting rates'),
-    h('div',{class:'note'},'Die cutting = number of dies × rate per die + cutting (first 1000 sheets, then each further 1000; a part 1000 counts as full). You enter the number of dies on each costing.'),
+    h('div',{class:'note'},'Die cutting = number of dies × rate per die + cutting. Up to 2000 sheets: the first 1000 at the first rate and the next 1000 at the further rate. More than 2000 sheets: every 1000 at the further rate. A part 1000 counts as full. You enter the number of dies on each costing.'),
     h('div',{class:'defaults'},
       fld('₹ per die', numIn(D.die, v => save('die', v), {id:'dc-die'})),
       fld('First 1000 sheets ₹', numIn(D.first, v => save('first', v), {id:'dc-first'})),
