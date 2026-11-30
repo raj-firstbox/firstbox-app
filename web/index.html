@@ -1100,12 +1100,34 @@ function makeRestore(view, id){
     rates:[all('rates'), all('hist'), obj('settings')], billing:[obj('billing')]}[view] || [];
   return () => parts.forEach(f => f());
 }
+// Raj (Nov 2026): a bill (proforma / tax invoice / challan) is saved only with a client and at least one item, a payment receipt only with a client
+// and an amount. A new one opened with "+ Create…" / "+ Record payment" is not in the database until then (NEWDOC); left incomplete, it simply goes away.
+const NEWDOC = new Set();
+const billReady = b => !!b && !!String((b.client || {}).name || '').trim() && (b.items || []).some(it => String(it.name || '').trim());
+const payReady = p => !!p && !!String((p.client || {}).name || '').trim() && n0(p.amount) > 0;
+function docMissing(){
+  if (S.view === 'bill' && S.bdraft){ const b = S.bdraft, m = [];
+    if (!String((b.client || {}).name || '').trim()) m.push(b.type === 'challan' ? 'choose the consignee (client)' : 'choose a client');
+    if (!(b.items || []).some(it => String(it.name || '').trim())) m.push('add at least one item');
+    return m.length ? 'To save this ' + (BILL_TYPE[b.type] || 'bill').toLowerCase() + ', ' + m.join(' and ') + '.' : ''; }
+  if (S.view === 'pay' && S.paydraft){ const p = S.paydraft, m = [];
+    if (!String((p.client || {}).name || '').trim()) m.push('choose the client');
+    if (!(n0(p.amount) > 0)) m.push('enter the amount received');
+    return m.length ? 'To save this payment receipt, ' + m.join(' and ') + '.' : ''; }
+  return '';
+}
+function saveBlocked(msg){
+  const a = $('#bill-alert'); if (a){ a.replaceChildren(h('div',{class:'banner bad', role:'alert'}, msg)); a.scrollIntoView({block:'center', behavior:'smooth'}); }
+  setSave('');
+}
 async function saveAll(){
   if (!isDirty() || ED.saving) return !isDirty();
+  { const miss = docMissing(); if (miss){ saveBlocked(miss); return false; } }
   const items = [...ED.q]; ED.q.clear(); ED.saving = true; updateSaveUi(); setSave('saving');
   const ok = (await Promise.all(items.map(([p, g]) => flush(p, g)))).every(Boolean);
   ED.saving = false;
   if (ok){
+    NEWDOC.delete(curId()); { const a = $('#bill-alert'); if (a && a.querySelector('.banner.bad')) a.replaceChildren(); }
     ED.restore = MANUAL.has(S.view) ? makeRestore(S.view, curId()) : null;
     if (S.view === 'card' && S.cdraft) syncCardStock(S.cdraft, 'Job card changed');
   } else items.forEach(([p, g]) => { if (!ED.q.has(p)) ED.q.set(p, g); });
@@ -1130,7 +1152,7 @@ function askLeave(proceed, stay){
   const name = S.view === 'bill' && S.bdraft ? 'this ' + (BILL_TYPE[S.bdraft.type] || 'invoice').toLowerCase() : PAGE_NAME[S.view] || 'this page';
   const close = () => { dlg.close(); dlg.remove(); };
   const err = h('p',{class:'bad', hidden:true}, 'Couldn’t save. Check your internet and try again.');
-  const saveGo = h('button',{class:'btn primary', onclick:async () => { saveGo.disabled = true; saveGo.textContent = 'Saving…'; if (await saveAll()){ close(); proceed(); } else { err.hidden = false; saveGo.disabled = false; saveGo.textContent = 'Save and continue'; } }}, 'Save and continue');
+  const saveGo = h('button',{class:'btn primary', onclick:async () => { saveGo.disabled = true; saveGo.textContent = 'Saving…'; if (await saveAll()){ close(); proceed(); } else { err.textContent = docMissing() || 'Couldn’t save. Check your internet and try again.'; err.hidden = false; saveGo.disabled = false; saveGo.textContent = 'Save and continue'; } }}, 'Save and continue');
   const dlg = h('dialog',{id:'leave-dlg', class:'leave', 'aria-labelledby':'leave-t'},
     h('h2',{id:'leave-t'}, 'Save your changes?'),
     h('p',{}, 'You changed ' + name + ' but haven’t saved it.'), err,
@@ -1551,9 +1573,12 @@ function nextJobNo(prefix){
 const hashFor = (view, id) => view === 'job' ? '#job-' + id : view === 'card' ? '#card-' + id : view === 'order' ? '#order-' + id : view === 'bill' ? '#bill-' + id : view === 'pay' ? '#pay-' + id : '#' + view;
 function go(view, id, force){
   if (S.role && S.role !== 'owner' && ROLES[S.role] && !canView(view)){ view = homeView(); id = null; }
-  const same = view === S.view && (id ?? null) === curId();
+  const same = view === S.view && (id ?? null) === curId(), leavingId = curId(), leavingView = S.view;
+  // A new bill / receipt that still has no client or item: leave without asking, it is dropped below.
+  if (!same && NEWDOC.has(leavingId) && !(leavingView === 'bill' ? billReady(S.bdraft) : leavingView === 'pay' ? payReady(S.paydraft) : true)){ ED.q.clear(); ED.restore = null; }
   if (!force && !same && isDirty()){ const back = hashFor(S.view, curId()); askLeave(() => go(view, id, true), () => { if (location.hash !== back) history.replaceState(null, '', back); }); return; }
   if (!same) ED.q.clear();
+  if (!same && NEWDOC.has(leavingId)){ NEWDOC.delete(leavingId); if (leavingView === 'bill') S.bills.delete(leavingId); else if (leavingView === 'pay') S.payments.delete(leavingId); }
   if (view !== 'card' || id !== S.cardId){ S.addOrder = null; S.addOrderQ = null; }
   if (view !== 'order' || id !== S.orderId){ S.ordEdit = false; S.dispEdit = null; S.dispOpen = false; S.dispReq = ''; S.reqEdit = null; }
   S.view = view; S.jobId = view === 'job' ? (id || null) : null; S.cardId = view === 'card' ? (id || null) : null; S.orderId = view === 'order' ? (id || null) : null;
@@ -2475,6 +2500,7 @@ async function deleteBill(b){
   S.bills.delete(b.id); if (S.bdraft && S.bdraft.id === b.id) S.bdraft = null; await removeDoc('invoices/' + b.id);
 }
 function convertToInvoice(p){
+  { const miss = docMissing(); if (miss){ saveBlocked(miss); return; } }
   saveAll();
   if (p.toId && S.bills.has(p.toId)){ go('bill', p.toId); return; }
   const b = newBill('invoice', {client: clone(p.client || {}), items: clone(p.items || []).map(it => ({...it, id: uid()})), roundOff: !!p.roundOff, fromId: p.id, orderIds: p.orderIds || []});
@@ -2753,9 +2779,16 @@ function saveFolderBar(sub){
   return box;
 }
 function renderBills(){
+  // Raj: bills / receipts left empty (made before this rule) are cleared away — no client, no item or amount, nothing paid on them.
+  if (isOwnerRole() && S.loaded.bills && S.loaded.payments){
+    const old = Date.now() - 10 * 60000, blankName = x => !String(((x || {}).client || {}).name || '').trim();
+    for (const b of [...S.bills.values()]) if (!NEWDOC.has(b.id) && blankName(b) && !(b.items || []).some(it => String(it.name || '').trim()) && n0(b.createdAt) < old
+      && ![...S.payments.values()].some(p => p.billId === b.id) && !busy('invoices/' + b.id)){ S.bills.delete(b.id); removeDoc('invoices/' + b.id); }
+    for (const p of [...S.payments.values()]) if (!NEWDOC.has(p.id) && blankName(p) && !(n0(p.amount) > 0) && !p.cancelled && !(p.log || []).length && n0(p.createdAt) < old && !busy('payments/' + p.id)){ S.payments.delete(p.id); removeDoc('payments/' + p.id); }
+  }
   const root = $('#view-bills'); root.replaceChildren();
   const own = isOwnerRole(), cfg = billCfg(), tab = ['proforma','invoice','challan','payments'].includes(S.billTab) ? S.billTab : 'proforma';
-  const mk = type => { const b = newBill(type); saveBill(b); go('bill', b.id); };
+  const mk = type => { const b = newBill(type); S.bills.set(b.id, b); NEWDOC.add(b.id); go('bill', b.id); pageSave('invoices/' + b.id, () => clone(S.bdraft || b)); };
   const NEW = {proforma:'+ Create proforma', invoice:'+ Create invoice', challan:'+ Create delivery challan', payments:'+ Record payment'};
   root.append(h('div',{class:'head'},
     h('div',{}, h('h1',{},'Billing'), h('div',{class:'note'},'Proforma invoices, tax invoices, delivery challans and payment receipts.')),
@@ -3855,6 +3888,7 @@ function challanList(box){
 
 // ----- Delivery challans: from a tax invoice, or from a dispatch (Client POs & dispatches) -----
 function challanFromInvoice(inv){
+  { const miss = docMissing(); if (miss){ saveBlocked(miss); return; } }
   saveAll();
   if (inv.challanId && S.bills.has(inv.challanId)){ go('bill', inv.challanId); return; }
   const b = newBill('challan', {client: clone(inv.client || {}), items: clone(inv.items || []).map(it => ({...it, id: uid(), rate: null})),
@@ -3931,11 +3965,12 @@ function payFor(p){
 }
 function savePayment(p){ p.updatedAt = Date.now(); S.payments.set(p.id, p); const snap = clone(p); scheduleSave('payments/' + p.id, () => snap, 500); }
 function newPaymentFor(b){
+  { const miss = docMissing(); if (miss){ saveBlocked(miss); return; } }
   saveAll();
   const nb = nextPayNo(), st = b ? billPaid(b) : null;
   const p = {id: uid(), no: nb.no, num: nb.num, date: today(), client: b ? clone(b.client || {}) : {name:''}, amount: st && st.bal > 0 ? st.bal : null, tds: null,
     mode: PAY_MODES[0], ref: '', bank: '', kind: !b || b.type === 'proforma' ? 'advance' : 'full', billId: b ? b.id : '', note: '', by: S.myName || '', createdAt: Date.now()};
-  savePayment(p); go('pay', p.id);
+  S.payments.set(p.id, p); NEWDOC.add(p.id); go('pay', p.id); pageSave('payments/' + p.id, () => clone(S.paydraft || p));
 }
 function paymentsPanel(b){
   const st = billPaid(b), box = h('section',{class:'inv-tot', style:'gap:12px'});
@@ -8616,7 +8651,7 @@ async function boot(){
       db.collection('invoices').onSnapshot(snap => {
         const m = new Map();
         for (const d of snap.docs){ const path = 'invoices/' + d.id; m.set(d.id, busy(path) && S.bills.has(d.id) ? S.bills.get(d.id) : {...d.data(), id:d.id}); }
-        for (const [id, x] of S.bills) if (!m.has(id) && busy('invoices/' + id)) m.set(id, x);
+        for (const [id, x] of S.bills) if (!m.has(id) && (busy('invoices/' + id) || NEWDOC.has(id))) m.set(id, x);
         S.bills = m; if (!snap.metadata.fromCache) S.loaded.bills = true;
         if (S.view === 'bills' && !$('#view-bills').contains(document.activeElement)) renderBills();
         else if (S.view === 'bill'){
@@ -8630,7 +8665,7 @@ async function boot(){
       db.collection('payments').onSnapshot(snap => {
         const m = new Map();
         for (const d of snap.docs){ const path = 'payments/' + d.id; m.set(d.id, busy(path) && S.payments.has(d.id) ? S.payments.get(d.id) : {...d.data(), id:d.id}); }
-        for (const [id, x] of S.payments) if (!m.has(id) && busy('payments/' + id)) m.set(id, x);
+        for (const [id, x] of S.payments) if (!m.has(id) && (busy('payments/' + id) || NEWDOC.has(id))) m.set(id, x);
         S.payments = m; if (!snap.metadata.fromCache) S.loaded.payments = true;
         notifySoon();
         if (S.view === 'bills' && !$('#view-bills').contains(document.activeElement)) renderBills();
