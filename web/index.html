@@ -5608,14 +5608,15 @@ async function setMember(id, role, label){
 // Owner keeps a small list the team may read: paper names and lamination roll divisors (no prices).
 function publishSharedLists(){
   if (!isOwnerRole() || !S.loaded.rates || !S.loaded.shared) return;
-  const lam = {}, papers = [], coats = [];
+  const lam = {}, papers = [], coats = [], paperGsm = {};
   for (const r of ratesSorted()){
+    if (r.category === 'Paper' && r.name && Array.isArray(r.gsmList) && r.gsmList.length) paperGsm[r.name] = r.gsmList.map(Number).filter(n => n > 0);   // GSM options per paper, for job cards
     if (r.category === 'Lamination' && n0(r.sqmPerKg)) lam[normS(r.name)] = n0(r.sqmPerKg);
     if (r.category === 'Lamination' && r.name && !coats.includes(r.name)) coats.push(r.name);   // coating names for the job card's Coating menu
     if (r.category === 'Paper' && !papers.includes(r.name)) papers.push(r.name);
   }
-  const next = {lam, papers, coats};
-  if (stable(next) === stable({lam: S.shared.lam || {}, papers: S.shared.papers || [], coats: S.shared.coats || []})) return;
+  const next = {lam, papers, coats, paperGsm};
+  if (stable(next) === stable({lam: S.shared.lam || {}, papers: S.shared.papers || [], coats: S.shared.coats || [], paperGsm: S.shared.paperGsm || {}})) return;
   S.shared = next; flush('shared/lists', () => clone(next));
 }
 // Raj: the job card's coating is picked from a menu — the coatings in the rate list (lamination types, varnish, hybrid), else a standard list.
@@ -5625,6 +5626,12 @@ function coatNames(cur){
   const list = [...new Set(fromRates.length ? fromRates : COAT_STD)];
   if (cur && !/^none$/i.test(cur) && !list.some(x => normS(x) === normS(cur))) list.push(cur);
   return list;
+}
+// GSM options of a paper by name, as saved in the Rate list (owner from the rates, staff from shared/lists); none saved → the standard list.
+function paperGsmOpts(name){
+  const own = isOwnerRole() && S.loaded.rates ? ratesSorted().find(r => r.category === 'Paper' && normS(r.name) === normS(name) && Array.isArray(r.gsmList) && r.gsmList.length) : null;
+  const list = own ? own.gsmList : ((S.shared.paperGsm || {})[name] || []);
+  return (list.length ? list : DEFAULT_GSM).map(Number).filter(n => n > 0).sort((a, b) => a - b);
 }
 const paperNames = () => S.role === 'owner' ? [...new Set(ratesSorted().filter(r => r.category === 'Paper').map(r => r.name))] : (S.shared.papers || []);
 
@@ -7200,9 +7207,9 @@ function cardCalcSections(c, secNo, redraw){
       const nm = h('label',{class:'fld name'}, h('span',{class:'ctype'}, 'Printed item'),
         h('input',{value: /^printed (sheet|item) \d+$/i.test(s.name || '') ? '' : (s.name || ''), placeholder:'e.g. Lid + Base, or Sunscreen carton', 'aria-label':'Printed item name',
           oninput:e => { const old = s.name; s.name = e.target.value.trim() || 'Printed item ' + (i + 1); c.fx.forEach(f => { if (f.sheet === old) f.sheet = s.name; }); T(); }}));
-      const paper = fld('Paper', pOpts.length ? sel([['','Choose paper…'], ...pOpts.map(p => [p, p])], s.paper || '', {onchange:e => upd(s, 'paper', e.target.value)})
+      const paper = fld('Paper', pOpts.length ? sel([['','Choose paper…'], ...pOpts.map(p => [p, p])], s.paper || '', {onchange:e => { upd(s, 'paper', e.target.value); if (n0(s.gsm) && !paperGsmOpts(s.paper).includes(n0(s.gsm))) s.gsm = null; redraw(); }})
         : h('input',{value:s.paper || '', placeholder:'e.g. SBS', oninput:e => upd(s, 'paper', e.target.value)}), 'rsel');
-      const gsmOpts = [...new Set([...DEFAULT_GSM, ...(n0(s.gsm) ? [n0(s.gsm)] : [])])].sort((a, b) => a - b);
+      const gsmOpts = [...new Set([...paperGsmOpts(s.paper), ...(n0(s.gsm) ? [n0(s.gsm)] : [])])].sort((a, b) => a - b);   // the paper's own GSMs (Rate list)
       const usesBox = (Array.isArray(s.pastels) && s.pastels.length) || (Array.isArray(s.vars) && s.vars.length);
       const need = n0(c.qty) && !usesBox && n0(s.upsN) ? Math.ceil(n0(c.qty) / n0(s.upsN)) : 0;
       const fields = [numF('Sheet size L (in)', s, 'L'), numF('Sheet size W (in)', s, 'W'),
