@@ -3314,7 +3314,8 @@ async function buildBillPdf(b, opt){
   const doc = await PDFDocument.create();
   doc.setTitle(BILL_TITLE[b.type] + ' ' + (b.no || '')); doc.setAuthor(cfg.name || 'Firstbox');
   const F = await doc.embedFont(StandardFonts.Helvetica), FB = await doc.embedFont(StandardFonts.HelveticaBold);
-  const W = 595.28, H = 841.89, M = 28, BW = W - 2 * M;
+  // Raj: every copy fits one A4 page — drawn on a tall page first, then cut to A4, or shrunk to fit if it is longer.
+  const W = 595.28, A4H = 841.89, H = 4000, M = 28, BW = W - 2 * M;
   const BLUE = rgb(0.92, 0.38, 0.137), HEAD = rgb(0.92, 0.38, 0.137), SOFT = rgb(0.992, 0.922, 0.875), ROWA = rgb(1, 0.973, 0.953), INK = rgb(0.1, 0.1, 0.12), GREY = rgb(0.42, 0.42, 0.45), WHITE = rgb(1, 1, 1);
   let page = doc.addPage([W, H]);
   // Standard fonts have no ₹, so the sign is drawn as lines.
@@ -3403,7 +3404,7 @@ async function buildBillPdf(b, opt){
     cols.forEach(([lab, w, al], i) => { if (lab === '#') return; const ls = wrap(lab, FB, FS, w - 6); ls.forEach((l, j) => { const yy = y - 16 - j * 11; if (al === 'l') text(l, xs[i] + 4, yy, FB, FS, WHITE); else textC(l, xs[i] + w / 2, yy, FB, FS, WHITE); }); });
     y -= hh;
   };
-  const newPage = () => { page = doc.addPage([W, H]); y = H - M; };
+  const newPage = () => {};   // one tall page; it is fitted to A4 at the end
   headerRow();
   const half = v => r2(v / 2);
   calc.rows.forEach((r, i) => {
@@ -3516,7 +3517,21 @@ async function buildBillPdf(b, opt){
     text('Received the above goods in good condition.', M, y - 14, F, 9.5);
     page.drawLine({start: {x: sx, y: sy}, end: {x: W - M, y: sy}, thickness: 0.8, color: INK});
     textC('Receiver’s signature & company stamp', sx + 105, sy - 13, F, 9, GREY);
-  } else if (b.type === 'invoice'){ const pages = doc.getPages(); const lp = pages[pages.length - 1]; const s = 'This is an electronically generated document, no signature is required.'; lp.drawText(s, {x: W / 2 - F.widthOfTextAtSize(s, 6) / 2, y: 22, size: 6, font: F, color: INK}); }
+  }
+  {
+    const eLine = b.type === 'invoice' && !rc ? 'This is an electronically generated document, no signature is required.' : '';
+    const used = H - y + 24 + (eLine ? 12 : 0), ex = eLine ? W / 2 - F.widthOfTextAtSize(eLine, 6) / 2 : 0;
+    if (used <= A4H){
+      if (eLine) page.drawText(eLine, {x: ex, y: H - A4H + 22, size: 6, font: F, color: INK});
+      page.setMediaBox(0, H - A4H, W, A4H); page.setCropBox(0, H - A4H, W, A4H);
+    } else {
+      if (eLine) page.drawText(eLine, {x: ex, y: y - 18, size: 6, font: F, color: INK});
+      const emb = await doc.embedPage(page, {left: 0, bottom: H - used, right: W, top: H});
+      doc.removePage(0);
+      const np = doc.addPage([W, A4H]), k = (A4H - 12) / used;
+      np.drawPage(emb, {x: (W - W * k) / 2, y: A4H - 6 - used * k, xScale: k, yScale: k});
+    }
+  }
   // Raj: every tax invoice PDF carries its receiving copy as the following page(s).
   if (b.type === 'invoice' && !rc){
     const rd = await PDFDocument.load(await buildBillPdf(b, {receiving: true}));
