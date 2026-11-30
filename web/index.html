@@ -768,6 +768,8 @@ const BOX = {rigid:'Rigid box – Top & bottom',shoulder:'Rigid box – Shoulder
 const RIGID = new Set(['rigid','shoulder','magnetic','collapsible','slider']);
 // Raj: magnetic and collapsible boxes are always made by grooving — no grooving / half cut question for them.
 const GROOVE_ONLY = new Set(['magnetic','collapsible']);
+// Raj: the size of a rigid box is always the tray size.
+const trayLbl = (bt, plain) => RIGID.has(bt) ? plain.replace(/^(Box size|Size|Dimensions?)/, 'Tray size').replace(/^(Length|Width|Height)/, m => 'Tray ' + m.toLowerCase()) : plain;
 // Overheads % per product (Raj): set in Settings › Rate list; all rigid box styles share one. Falls back to the old single overheads %.
 const OH_GROUPS = [['rigid','Rigid boxes'], ['mono','Mono cartons'], ['corrugated','Corrugated boxes'], ['mdf','MDF boxes'], ['custom','Custom boxes'], ['printing','Printing service']];
 const ohGroup = bt => RIGID.has(bt) ? 'rigid' : (bt || 'rigid');
@@ -1631,7 +1633,7 @@ function renderPast(){
     h('h2',{},'Find a size'),
     h('div',{class:'row', style:'align-items:flex-end'},
       fld('Size in', sel([['mm','mm'],['in','inches']], q.unit, {onchange:e => { q.unit = e.target.value; renderPast(); }})),
-      dim('Length L', 'l'), dim('Width W', 'w'), dim('Height H', 'h'),
+      ...['Length L', 'Width W', 'Height H'].map((t, i) => dim(q.cat === 'rigid' ? trayLbl('rigid', t) : t, 'lwh'[i])),
       fld('Close to within', sel([[0,'Exact size'],[2,'± 2 mm'],[5,'± 5 mm'],[10,'± 10 mm'],[20,'± 20 mm'],[50,'± 50 mm']], q.tol, {onchange:e => { q.tol = +e.target.value; draw(); }})),
       q.cat === 'rigid' ? fld('Box type', sel([['','Any'], ...Object.entries(BOX).filter(([k]) => RIGID.has(k)), ...[...new Set([...S.past.values()].filter(p => catOf(p) === 'rigid').map(p => p.boxType).filter(t => t && !BOX[t]))].sort().map(t => [t, t])], q.box, {onchange:e => { q.box = e.target.value; draw(); }})) : null,
       fld('Client or item', h('input',{type:'search', value:q.text, placeholder:'Search', oninput:e => { q.text = e.target.value; draw(); }})),
@@ -1660,7 +1662,7 @@ function renderPast(){
     if (!rows.length){ box.append(h('div',{class:'card empty'}, searching ? 'No box of this size made before. Try a wider “Close to within”.' : 'Nothing matches.')); return; }
     const gapTxt = g => { if (!g) return ''; if (g.max <= 0.5) return 'Same size'; return 'Differs up to ' + fmtN(g.max, 1) + ' mm'; };
     box.append(h('div',{class:'tablebox'}, h('table',{class:'jobs'},
-      h('thead',{}, h('tr',{}, searching ? h('th',{},'Match') : null, h('th',{},'Client'), h('th',{},'Item'), h('th',{},'Size (L × W × H)'), h('th',{},'Specs'), h('th',{class:'n'},'Qty'), h('th',{class:'n'},'Selling price / pc'), h('th',{},'Date'), h('th',{class:'act'}, h('span',{class:'sr'},'Actions')))),
+      h('thead',{}, h('tr',{}, searching ? h('th',{},'Match') : null, h('th',{},'Client'), h('th',{},'Item'), h('th',{}, q.cat === 'rigid' ? 'Tray size (L × W × H)' : 'Size (L × W × H)'), h('th',{},'Specs'), h('th',{class:'n'},'Qty'), h('th',{class:'n'},'Selling price / pc'), h('th',{},'Date'), h('th',{class:'act'}, h('span',{class:'sr'},'Actions')))),
       h('tbody',{}, rows.slice(0, 300).map(({e, g}) => h('tr',{class: e.jobId ? 'click' : '', onclick: e.jobId ? () => go('job', e.jobId) : null},
         searching ? h('td',{}, h('span',{class: g && g.max <= 0.5 ? 'pill Completed' : 'pill Confirmed'}, gapTxt(g))) : null,
         h('td',{}, h('div',{class:'jobno'}, e.client || '—')),
@@ -1691,7 +1693,7 @@ function pastForm(ex, cat){
         fld('Item', h('input',{value:st.item || '', placeholder:'e.g. Perfume box', oninput:e => st.item = e.target.value})),
         fld('Box type', sel([...boxOptions(st.boxType), ...(st.boxType && !BOX[st.boxType] ? [[st.boxType, st.boxType]] : [])], st.boxType || 'rigid', {onchange:e => st.boxType = e.target.value})),
         fld('Size in', sel([['mm','mm'],['in','inches']], st.unit, {onchange:e => { st.unit = e.target.value; draw(); }})),
-        dim('Length L', 'l'), dim('Width W', 'w'), dim('Height H', 'h'),
+        ...['Length L', 'Width W', 'Height H'].map((t, i) => dim(trayLbl(st.boxType || 'rigid', t), 'lwh'[i])),
         fld('Quantity (pcs)', numIn(st.qty, v => st.qty = v)),
         fld('Selling price / pc (₹)', numIn(st.pricePc, v => st.pricePc = v)),
         fld('Date', h('input',{type:'date', value:String(st.date || '').slice(0, 10), onchange:e => st.date = e.target.value})),
@@ -4313,7 +4315,7 @@ function sampleForm(ex){
         items.length ? picThumbs(items, it => { if (it.data) newPics.splice(newPics.indexOf(it), 1); else keepPics.splice(keepPics.indexOf(it.id), 1); draw(); }) : null,
         items.length < SMP_MAX_PICS ? add : h('div',{class:'sub'}, 'Up to ' + SMP_MAX_PICS + ' photos.')));
     }
-    return q(n, 'Dimension', h('div',{}, ...parts), true);
+    return q(n, st.prod === 'rigid' ? 'Tray size' : 'Dimension', h('div',{}, ...parts), true);
   }
   const artQ = () => h('div',{class:'smpsub'},
     h('div',{class:'smpql'}, 'Artwork received?'), yesNo(st.artGot, v => st.artGot = v),
@@ -4380,7 +4382,7 @@ function smpFactList(s){
   const yn = v => v === 'yes' ? 'Yes' : v === 'no' ? 'No' : '';
   if (s.make || s.prod){
     add('Sample', SMP_MAKE[s.make]); add('Product', smpProd(s) === 'mono' ? 'Mono carton' : BOX[s.boxType]);
-    add('Dimension', smpSize(s));
+    add(smpProd(s) === 'rigid' ? 'Tray size' : 'Dimension', smpSize(s));
     if ((s.picIds || []).length) rows.push(['photo', '']);
     else if (s.picsDeleted) add('Photo of the product', (s.picsDeleted === 1 ? 'Photo' : s.picsDeleted + ' photos') + ' deleted when the sample was marked ready');
     if (smpProd(s) === 'rigid') add('Board thickness', s.board ? s.board + ' mm' : '');
@@ -4762,7 +4764,7 @@ function itemSpec(it){
   add('Type of box', qProdName(it.product));
   const mono = it.product === 'mono';
   if (mono) add('Carton style', [optName(MONO_STYLES, it.style), it.styleNote].filter(Boolean).join(' – ') + (it.style === 'custom' && ((it.picIds || []).length || (it.newPics || []).length) ? ' (picture shared)' : ''));
-  add('Size', itemSize(it));
+  add(trayLbl(it.product, 'Size'), itemSize(it));
   if (qRigidLike(it.product)) add('Board thickness', it.board ? it.board + ' mm' : '');
   else if (mono && (it.paperType || it.gsm)) add('Paper', [optName(MONO_PAPERS, it.paperType), it.gsm ? fmtN(it.gsm) + ' GSM' : ''].filter(Boolean).join(' '));
   else add('Paper', it.paper);
@@ -4908,7 +4910,7 @@ function quoteForm(){
             h('input',{value:it.styleNote || '', placeholder:'Describe the shape (optional)', style:'width:100%', oninput:e => { it.styleNote = e.target.value; refresh(); }}),
             shapePics(it)) : null), true) : null,
         Q('Quantity', qtys),
-        Q('Dimensions of the box', h('div',{class:'grid'},
+        Q(RIGID.has(it.product) ? 'Tray size' : 'Dimensions of the box', h('div',{class:'grid'},
           fld('Size in', sel([['mm','mm'], ['in','inches']], it.unit, {onchange:e => { it.unit = e.target.value; try { localStorage.setItem('fb-smpUnit', it.unit); } catch(err){} refresh(); draw(); }})),
           fld('Length (' + u + ')', numIn(it.l, x => { it.l = x; refresh(); }, {placeholder:'L'})),
           fld('Width (' + u + ')', numIn(it.w, x => { it.w = x; refresh(); }, {placeholder:'W'})),
@@ -5126,7 +5128,7 @@ function proformaFromQuote(l, q){
       it.lam ? coatName(fixCoat({lam: it.lam, fx: []}).lam) : '', (it.fx || []).map(k => (SMP_FX.find(x => x[0] === k) || [k, k])[1]).join(', ')].filter(Boolean);
     for (const r of it.rows.filter(r => r.qty)) for (const p of it.prints)
       items.push({id: uid(), name: qProdName(it.product), hsn: c.hsn, size: '',
-        desc: [[it.l, it.w, it.h].some(v => v != null && v !== '') ? 'Dimensions: ' + qSizeIn(it, it.unit === 'in' ? 'in' : 'mm') : '', [printName(p), ...base].filter(Boolean).join(' · ')].filter(Boolean).join('\n'), qty: n0(r.qty), unit: c.unit, rate: qClient(it, p, r), gst: n0(c.gst)});
+        desc: [[it.l, it.w, it.h].some(v => v != null && v !== '') ? (RIGID.has(it.product) ? 'Dimensions (tray size): ' : 'Dimensions: ') + qSizeIn(it, it.unit === 'in' ? 'in' : 'mm') : '', [printName(p), ...base].filter(Boolean).join(' · ')].filter(Boolean).join('\n'), qty: n0(r.qty), unit: c.unit, rate: qClient(it, p, r), gst: n0(c.gst)});
   }
   const b = newBill('proforma', {client: cl, items, leadId: l.id, quoteId: q.id});
   if (pi.notes) b.payTerms = (b.payTerms ? b.payTerms + '\n' : '') + pi.notes;
@@ -5975,7 +5977,7 @@ function renderJob(){
       fld('Quantity (pcs)', numIn(j.qty, v => setJ('qty', v), {id:'j-qty', inputmode:'numeric'})),
       fld('Item / description', h('input',{id:'j-desc', value:j.description||'', placeholder:'e.g. Magnetic box for perfume', oninput:e => setJ('description', e.target.value)}), 'wide'),
       fld('Size in', sel([['mm','mm'],['in','inches']], j.dimUnit || 'mm', {id:'j-unit', onchange:e => { setJ('dimUnit', e.target.value); renderJob(); }})),
-      dimField('Length L', 'l', 'j-l'), dimField('Width W', 'w', 'j-w'), dimField('Height H', 'h', 'j-h'),
+      dimField(trayLbl(j.boxType, 'Length L'), 'l', 'j-l'), dimField(trayLbl(j.boxType, 'Width W'), 'w', 'j-w'), dimField(trayLbl(j.boxType, 'Height H'), 'h', 'j-h'),
       h('div',{class:'note wide', id:'dim-other', style:'align-self:end'}),
       h('div',{class:'wide', id:'made-before', style:'align-self:end'}),
       RIGID.has(j.boxType) && !GROOVE_ONLY.has(j.boxType) ? fld('Box making', sel([['','—'],['grooving','Grooving'],['halfcut','Half cut']], j.making || '', {id:'j-making', onchange:e => setJ('making', e.target.value || null)})) : null,
@@ -6520,7 +6522,7 @@ function costingDesc(j){
     : coat.coat === 'lam' ? (rn(coat).replace(/^lamination\s*[–-]\s*/i, '') || 'Yes') + (coat.coat === 'lam' && !/lamination/i.test(rn(coat).replace(/^lamination\s*[–-]\s*/i, '')) ? ' lamination' : '')
     : rn(coat) || COATS[coat.coat] || '';
   const ins = lines.filter(l => l.insert && l.insType).map(l => [INSERTS[l.insType] || 'Insert', l.insType === 'foam' ? l.foamMat : '', l.foamThick ? fmtN(n0(l.foamThick)) + ' mm' : '', l.insColour, l.cover && l.cover !== 'none' ? l.cover + ' covering' + (l.coverColour ? ' (' + l.coverColour + ')' : '') : ''].filter(Boolean).join(', '));
-  return ['Dimension: ' + (sizeText(j).replace(/\s+/g, ' ') || '—'), 'Printing: ' + (pr.length ? pr.join('; ') : prints.length ? '—' : 'None'), 'Lamination: ' + (lam || '—'), 'Inserts: ' + (ins.length ? ins.join('; ') : 'None')].join('\n');
+  return [(RIGID.has(j.boxType) ? 'Dimension (tray size): ' : 'Dimension: ') + (sizeText(j).replace(/\s+/g, ' ') || '—'), 'Printing: ' + (pr.length ? pr.join('; ') : prints.length ? '—' : 'None'), 'Lamination: ' + (lam || '—'), 'Inserts: ' + (ins.length ? ins.join('; ') : 'None')].join('\n');
 }
 async function proformaFromCosting(j){
   const ex = j.proformaId && S.bills.get(j.proformaId);
@@ -6707,7 +6709,7 @@ function coatFxText(c){
 }
 const insertText = c => c.inserts.filter(i => i.type).map(i => [INSERTS[i.type] || i.type, i.material, i.thick ? i.thick + ' mm' : '', i.colour, i.cover ? i.cover + ' covering' + (i.coverColour ? ' (' + i.coverColour + ')' : '') : ''].filter(Boolean).join(', ')).join(' · ');
 function discussPoints(c){
-  const P = partsFor(c), rigid = RIGID.has(c.boxType), out = [['Size (L × W × H)', sizeText(c)]];
+  const P = partsFor(c), rigid = RIGID.has(c.boxType), out = [[trayLbl(c.boxType, 'Size (L × W × H)'), sizeText(c)]];
   if (hasDiff(c)) out.push(['Height difference (top & bottom)', diffText(c)]);
   if (rigid) out.push(['Board thickness', boardThickText(c)], ['Box style: half cut or grooving', MAKING[c.making] || ''], ['Inside paper printed?', IN_PRINT[c.inPrint] || '']);
   if (P.includes('finish')) out.push(['Coating & special effects', coatFxText(c)]);
@@ -6717,7 +6719,7 @@ function discussPoints(c){
 // Blocks: {h:title} {kv:[[label,value]]} {table:{heads,rows}} {checks:[...]} {text} {warn} {sign:true | [labels]} {discuss:[[label,value]]}
 function jobBlock(c, extra){
   return {job:true, kv:[['Order type', SERIES[c.series] || ''], ['Item', c.description],
-    ['Box size L × W × H', sizeText(c)], ['Delivery due', fmtDate(c.due)], ...(extra || [])]};
+    [trayLbl(c.boxType, 'Box size L × W × H'), sizeText(c)], ['Delivery due', fmtDate(c.due)], ...(extra || [])]};
 }
 function teamBlocks(c, k){
   const B = [], qty = n0(c.qty), P = partsFor(c);
@@ -6756,7 +6758,7 @@ function teamBlocks(c, k){
     B.push(extra.length ? {table:{heads:['Item','Details','Die (tick / no.)','Plates (tick / no.)', ...rh], rows:extra, minRow:20}} : none);
     B.push({h:'Check before sending to printing'}, {checks:[
       'Client has approved the final artwork. The approved version is in the file name.',
-      'Dieline is made to the box size ' + (sizeText(c) || '(size not set)') + (RIGID.has(c.boxType) ? ', with board thickness ' + (boardThickText(c) || '(not set)') + ' and ' + (MAKING[c.making] ? MAKING[c.making].toLowerCase() : 'box making') + ' allowance' : '') + '.',
+      'Dieline is made to the ' + (RIGID.has(c.boxType) ? 'tray size ' : 'box size ') + (sizeText(c) || '(size not set)') + (RIGID.has(c.boxType) ? ', with board thickness ' + (boardThickText(c) || '(not set)') + ' and ' + (MAKING[c.making] ? MAKING[c.making].toLowerCase() : 'box making') + ' allowance' : '') + '.',
       ...(hasDiff(c) && diffText(c) ? ['Lid and base heights follow the height difference of ' + diffText(c) + '.'] : []),
       'Ups on every sheet match the table above. Colours and Pantone shades match.',
       ...(fx.length ? ['A separate file is made for each block and the spot UV positive.'] : [])]});
@@ -6870,7 +6872,7 @@ function teamBlocks(c, k){
 function missingFor(c){
   const m = [], P = partsFor(c);
   if (!n0(c.qty)) m.push('Quantity');
-  if (!n0(c.l) || !n0(c.w) || (!n0(c.h) && c.boxType !== 'printing')) m.push('Box size L × W × H');
+  if (!n0(c.l) || !n0(c.w) || (!n0(c.h) && c.boxType !== 'printing')) m.push(trayLbl(c.boxType, 'Box size L × W × H'));
   if (hasDiff(c) && (c.diff == null || c.diff === '')) m.push('Height difference');
   if (RIGID.has(c.boxType) && !boardThickText(c)) m.push('Board thickness');
   if (RIGID.has(c.boxType) && !c.making) m.push('Box making (grooving or half cut)');
@@ -7500,7 +7502,7 @@ function renderCard(){
         txt('Contact person', 'contact'), txt('Phone / WhatsApp', 'phone'),
         fld('Box / job type', sel(boxOptions(c.boxType), c.boxType || 'rigid', {onchange:e => { set('boxType', e.target.value); renderCard(); }})),
         txt('Item / description', 'description', {cls:'wide'}), nm('Quantity (pcs)', 'qty'),
-        nm('Length L (mm)', 'l'), nm('Width W (mm)', 'w'), nm('Height H (mm)', 'h'),
+        nm(trayLbl(c.boxType, 'Length L (mm)'), 'l'), nm(trayLbl(c.boxType, 'Width W (mm)'), 'w'), nm(trayLbl(c.boxType, 'Height H (mm)'), 'h'),
         hasDiff(c) ? fld('Height difference (mm)', numIn(c.diff, v => { set('diff', v); const n = $('#jc-lid'); if (n) n.textContent = diffText(c) ? 'Lid height ' + fmtN(n0(c.h) - n0(c.diff), 1) + ' mm' : ''; }), '') : null,
         RIGID.has(c.boxType) ? fld('Board thickness', sel([['','—'], ...[...THICK, ...(c.boardThick && !THICK.includes(String(c.boardThick)) ? [String(c.boardThick)] : [])].map(t => [t, t + ' mm'])], c.boardThick ? String(c.boardThick) : '', {onchange:e => set('boardThick', e.target.value)})) : null,
         RIGID.has(c.boxType) ? fld('Inside paper printed?', sel([['','—'], ['yes','Yes, printed inside'], ['no','No, plain']], c.inPrint || '', {onchange:e => set('inPrint', e.target.value)})) : null),
