@@ -2658,8 +2658,8 @@ function rememberItem(it){
   itemTimers[id] = setTimeout(() => {
     const ex = S.billItems.get(id), now = Date.now();
     const keep = (k, v) => v != null && v !== '' ? v : (ex ? ex[k] ?? '' : '');
-    const doc = {name, hsn: keep('hsn', it.hsn), unit: it.unit || '', rate: it.rate ?? (ex ? ex.rate : null), qty: keep('qty', it.qty), desc: keep('desc', String(it.desc || '').trim()), size: it.size || (ex ? ex.size || '' : ''), savedAt: ex && ex.savedAt ? ex.savedAt : now, updatedAt: now};
-    if (ex && ex.name === doc.name && ex.hsn === doc.hsn && ex.unit === doc.unit && n0(ex.rate) === n0(doc.rate) && n0(ex.qty) === n0(doc.qty) && (ex.desc || '') === doc.desc && (ex.size || '') === doc.size && now - n0(ex.updatedAt) < 60000) return;
+    const doc = {name, hsn: keep('hsn', it.hsn), unit: it.unit || '', gst: it.gst ?? (ex ? ex.gst ?? null : null), rate: it.rate ?? (ex ? ex.rate : null), qty: keep('qty', it.qty), desc: keep('desc', String(it.desc || '').trim()), size: it.size || (ex ? ex.size || '' : ''), savedAt: ex && ex.savedAt ? ex.savedAt : now, updatedAt: now};
+    if (ex && ex.name === doc.name && ex.hsn === doc.hsn && ex.unit === doc.unit && n0(ex.rate) === n0(doc.rate) && n0(ex.gst) === n0(doc.gst) && n0(ex.qty) === n0(doc.qty) && (ex.desc || '') === doc.desc && (ex.size || '') === doc.size && now - n0(ex.updatedAt) < 60000) return;
     S.billItems.set(id, {...doc, id}); flush('billItems/' + id, () => doc);
   }, 1500);
 }
@@ -3112,8 +3112,9 @@ function renderBill(){
   // Items
   const inter = () => billInter(b);
   // Proforma: no HSN/SAC or Unit columns (Raj's choice); tax invoice has both.
-  const tpl = () => dc ? '3.2fr 1.1fr 1fr 1fr' : pf ? (inter() ? '3fr 1fr 1fr 1.15fr 1.05fr 1.2fr' : '2.7fr .95fr .95fr 1.1fr .95fr .95fr 1.15fr') : (inter() ? '2.6fr 1fr .9fr .95fr 1fr 1.1fr 1fr 1.15fr' : '2.3fr 1fr .85fr .9fr .95fr 1.05fr .9fr .9fr 1.1fr');
-  const heads = () => dc ? ['Item', 'HSN/SAC', 'Quantity', 'Unit'] : ['Item', ...(pf ? [] : ['HSN/SAC']), 'Quantity', ...(pf ? [] : ['Unit']), 'Rate', 'Amount', ...(inter() ? ['IGST'] : ['CGST', 'SGST']), 'Total'];
+  // Raj: GST % can be changed on each line (like Refrens' "GST Rate"); a new line starts at the Billing details default.
+  const tpl = () => dc ? '3.2fr 1.1fr 1fr 1fr' : pf ? (inter() ? '2.8fr 1fr 1fr .85fr 1.15fr 1.05fr 1.2fr' : '2.5fr .9fr .95fr .85fr 1.1fr .95fr .95fr 1.15fr') : (inter() ? '2.3fr 1fr .85fr .9fr 1fr .85fr 1.1fr 1fr 1.15fr' : '2.05fr .95fr .8fr .85fr .95fr .8fr 1.05fr .9fr .9fr 1.1fr');
+  const heads = () => dc ? ['Item', 'HSN/SAC', 'Quantity', 'Unit'] : ['Item', ...(pf ? [] : ['HSN/SAC']), 'Quantity', ...(pf ? [] : ['Unit']), 'Rate', 'GST %', 'Amount', ...(inter() ? ['IGST'] : ['CGST', 'SGST']), 'Total'];
   const itemsBox = h('div',{});
   const listId = 'bill-items-list';
   const drawItems = () => {
@@ -3129,6 +3130,7 @@ function renderBill(){
         onchange:e => { const x = findItem(e.target.value); if (!x) return;
           it.name = x.name; if (x.hsn) it.hsn = x.hsn; if (x.unit) it.unit = x.unit;
           if (x.qty != null && x.qty !== '') it.qty = n0(x.qty); if (x.rate != null && x.rate !== '') it.rate = n0(x.rate);
+          if (x.gst != null && x.gst !== '') it.gst = n0(x.gst);
           const d = String(x.desc || '').trim() || (x.size ? 'Dimensions: ' + x.size : ''); if (d) it.desc = d;
           touch(); drawItems(); }});
       const unitSel = sel([...new Set([...UNITS, it.unit || 'NOS'])].map(u => [u, u]), it.unit || 'NOS', {'aria-label':'Unit', onchange:e => set('unit', e.target.value)});
@@ -3148,6 +3150,7 @@ function renderBill(){
           h('div',{'data-l':'Quantity'}, numIn(it.qty, v => set('qty', v), {'aria-label':'Quantity', placeholder:'0'})),
           pf ? null : h('div',{'data-l':'Unit'}, unitSel),
           dc ? null : h('div',{'data-l':'Rate (₹)'}, numIn(it.rate, v => set('rate', v), {'aria-label':'Rate', placeholder:'Rate'})),
+          dc ? null : h('div',{'data-l':'GST %'}, sel([...new Set([0, 5, 12, 18, 28, n0(it.gst)])].sort((a, c) => a - c).map(v => [String(v), v + '%']), String(n0(it.gst)), {'aria-label':'GST % on item ' + (i + 1), onchange:e => set('gst', +e.target.value)})),
           ...(dc ? [] : [amtEl, ...taxEls, totEl])),
         extra,
         h('div',{class:'inv-links'},
@@ -3161,7 +3164,7 @@ function renderBill(){
         dc ? h('div',{}) : h('button',{type:'button', class:'inv-add', onclick:() => { b.items.push({...blankItem(), name:'Freight Charges', hsn:'9965', qty:1}); touch(); drawItems(); }}, icon('plus'), ' Add freight charges')));
   };
   drawItems();
-  paper.append(h('section',{class:'inv-items'}, itemsBox, h('div',{class:'note', style:'margin-top:8px'}, dc ? 'A delivery challan lists goods and quantities only, no prices.' : 'GST is ' + n0(cfg.gst) + '% on every item' + (own ? ' (change in ⚙ Billing details)' : '') + '.')));
+  paper.append(h('section',{class:'inv-items'}, itemsBox, h('div',{class:'note', style:'margin-top:8px'}, dc ? 'A delivery challan lists goods and quantities only, no prices.' : 'GST % can be changed on each line. New lines start at ' + n0(cfg.gst) + '%' + (own ? ' (change in ⚙ Billing details)' : '') + '.')));
 
   // Bank details (left) and totals (right)
   const totBox = h('div',{class:'inv-tot'});
@@ -3243,7 +3246,7 @@ function renderBilling(){
     h('div',{class:'grid'}, t('Tax invoice prefix', 'invPrefix', 'e.g. FB'), nm('Next tax invoice no.', 'invNext'), t('Proforma prefix', 'pfPrefix', 'Optional'), nm('Next proforma no.', 'pfNext'),
       t('Delivery challan prefix', 'dcPrefix', 'e.g. DC-'), nm('Next challan no.', 'dcNext'), t('Payment receipt prefix', 'rcPrefix', 'e.g. RCPT-'), nm('Next receipt no.', 'rcNext'),
       t('Default HSN/SAC', 'hsn'), fld('Default unit', sel(UNITS.map(u => [u, u]), d.unit || 'NOS', {onchange:e => { d.unit = e.target.value; save(); }})),
-      fld('GST on every item', sel([0, 5, 12, 18, 28].map(x => [x, x + '%']), n0(d.gst), {onchange:e => { d.gst = +e.target.value; save(); }}))),
+      fld('GST % for new lines', sel([0, 5, 12, 18, 28].map(x => [x, x + '%']), n0(d.gst), {onchange:e => { d.gst = +e.target.value; save(); }}))),
     h('label',{class:'row', style:'gap:6px'}, h('input',{type:'checkbox', checked: d.roundOff ? true : null, onchange:e => { d.roundOff = e.target.checked; save(); }}), 'Round totals off to the rupee on new invoices'),
     h('div',{class:'note'}, 'If a higher number has already been used, the app carries on from that one. GST and terms apply to new invoices; ones already made keep theirs.')));
   const tb = (title, k, ph) => termsBox(title, d[k], v => { d[k] = v; save(); }, ph);
