@@ -1114,11 +1114,19 @@ function effUps(src){
 const totalUps = src => hasVars(src) ? src.vars.reduce((a, v) => a + n0(v.ups), 0) : hasPastels(src) ? src.pastels.reduce((a, p) => a + n0(p.ups), 0) : n0(src.ups);
 const pastelText = l => l.pastels.map(p => p.name + ' × ' + fmtN(n0(p.ups))).join(', ');
 // Raj: extra sheets of the same size (e.g. 250 more for inner or foam pasting) are added on top of the worked-out count.
+// Raj: wastage on printed sheets goes by how many sheets are printed — up to 1000 sheets 10 %, up to 2500 sheets 7.5 %, more than 2500 sheets 5 %.
+// Set in Rate list › Defaults (settings.wasteSlab). A % typed on a line (wasteManual) wins; board and other sheets keep their own %.
+const WASTE_SLAB = {upTo1:1000, p1:10, upTo2:2500, p2:7.5, p3:5};
+const wasteSlab = () => ({...WASTE_SLAB, ...(S.settings.wasteSlab || {})});
+const slabPct = base => { const w = wasteSlab(); return base <= n0(w.upTo1) ? n0(w.p1) : base <= n0(w.upTo2) ? n0(w.p2) : n0(w.p3); };
+const autoWaste = src => !!src && src.calc === 'sheet' && !src.wasteManual && partOf(src) === 'print';
+const baseSheets = (src, qty) => { if (hasVars(src)) return varBase(src); const ups = effUps(src); return ups > 0 && qty > 0 ? Math.ceil(qty / ups) : 0; };
+const wasteOf = (src, qty) => autoWaste(src) ? slabPct(baseSheets(src, qty)) : n0(src.wastage);
 function sheetsOf(src, qty){
   const extra = Math.max(0, Math.round(n0(src.extraSheets)));
-  if (hasVars(src)){ const b = varBase(src); return (b ? Math.ceil(b * (1 + n0(src.wastage) / 100)) : 0) + extra; }
+  if (hasVars(src)){ const b = varBase(src); return (b ? Math.ceil(b * (1 + wasteOf(src, qty) / 100)) : 0) + extra; }
   const ups = effUps(src); if (ups <= 0 || qty <= 0) return extra;
-  return Math.ceil(qty / ups * (1 + n0(src.wastage)/100)) + extra;
+  return Math.ceil(qty / ups * (1 + wasteOf(src, qty)/100)) + extra;
 }
 const extraTxt = l => n0(l.extraSheets) > 0 ? ' + ' + fmtN(Math.round(n0(l.extraSheets))) + ' extra' + (l.extraFor ? ' (' + l.extraFor + ')' : '') : '';
 function calcLine(l, j, byId){
@@ -1143,7 +1151,7 @@ function calcLine(l, j, byId){
     const perSheet = l.unit === 'sheet' ? n0(l.rate) : kg * n0(l.rate);
     const eu = effUps(l), base = hasVars(l) ? varBase(l) : eu > 0 ? Math.ceil(qty / eu) : 0;
     const upsTxt = hasVars(l) ? l.vars.length + ' variants on one sheet, the largest decides' : hasPastels(l) ? pastelText(l) + ' per sheet → qty ÷ ' + fmtN(eu) : 'qty ÷ ' + fmtN(eu) + ' ups';
-    let d = sh ? fmtN(base) + ' sheets (' + upsTxt + ') + ' + fmtN(n0(l.wastage),1) + '% wastage' + extraTxt(l) + ' = ' + fmtN(sh) + ' sheets × ₹' + perSheet.toFixed(2) + ' per sheet' : 'Enter quantity and ups to get sheet count';
+    let d = sh ? fmtN(base) + ' sheets (' + upsTxt + ') + ' + fmtN(wasteOf(l, qty),1) + '% wastage' + (autoWaste(l) ? ' (by sheet count)' : '') + extraTxt(l) + ' = ' + fmtN(sh) + ' sheets × ₹' + perSheet.toFixed(2) + ' per sheet' : 'Enter quantity and ups to get sheet count';
     if (gsmFor(l)) d += '  ·  GSM = ' + l.thick + ' mm × ' + fmtN(millFactor(l)) + ' = ' + fmtN(gsmFor(l));
     if (sh && l.unit !== 'sheet') d += '  ·  price per sheet = ' + fmtN(n0(l.L),2) + ' × ' + fmtN(n0(l.W),2) + ' × ' + fmtN(n0(l.gsm)) + ' GSM × ₹' + fmtN(n0(l.rate),2) + ' ÷ 15,50,000';
     const qd = sh ? (hasVars(l) ? l.vars.length + ' variants  ·  ' : hasPastels(l) ? pastelText(l) + ' per sheet  ·  ' : '') + fmtN(sh) + ' sheets' + (n0(l.extraSheets) > 0 ? ' (incl. ' + fmtN(Math.round(n0(l.extraSheets))) + ' extra' + (l.extraFor ? ' for ' + l.extraFor : '') + ')' : '') + (l.unit !== 'sheet' ? '  ·  ' + fmtN(sh * kg, 1) + ' kg' : '') + (gsmFor(l) ? '  ·  ' + l.thick + ' mm = ' + fmtN(gsmFor(l)) + ' GSM' : '') : d;
@@ -5820,7 +5828,7 @@ function varsEditor(l){
         h('tbody',{}, rows))),
       h('div',{class:'row', style:'justify-content:space-between;gap:10px'},
         h('button',{type:'button', class:'btn small', onclick:() => { l.vars.push({id:uid(), name:'', qty:null, ups:1}); touch(); draw(); }}, '+ Add variant'),
-        h('span',{class:'note'}, base ? 'Sheets: ' + fmtN(base) + ' (★ variant decides) + ' + fmtN(n0(l.wastage), 1) + '% wastage = ' + fmtN(sh) + '  ·  total ' + fmtN(varQty(l)) + ' pcs' : 'Enter each variant’s quantity and ups.')),
+        h('span',{class:'note'}, base ? 'Sheets: ' + fmtN(base) + ' (★ variant decides) + ' + fmtN(wasteOf(l, 0), 1) + '% wastage = ' + fmtN(sh) + '  ·  total ' + fmtN(varQty(l)) + ' pcs' : 'Enter each variant’s quantity and ups.')),
       h('div',{class:'note'}, 'Tip: give more ups to the variant with the biggest quantity, so fewer sheets are wasted.'));
   };
   draw();
@@ -6130,12 +6138,15 @@ function renderLinesInner(){
     const rateSel = sel([['', isPrintSheet ? 'Choose paper…' : isCoat ? 'Choose type…' : 'Type rate manually'], ...rates.map(r => [r.id, isPrintSheet ? r.name : isCoat ? (r.name || '').replace(/^(Lamination|Varnish) – /i, '') : r.name + ' (' + r.category + ')'])], l.rateId && S.rates.has(l.rateId) ? l.rateId : '',
       {onchange:e => { const r = S.rates.get(e.target.value); if (r){ if (r.calc !== l.calc && !(l.calc === 'sheet' && r.category === 'Paper')){ l.calc = r.calc; if (l.passes == null) l.passes = 1; } applyRate(l, r, false); } else l.rateId = null; touch(); renderLines(); }});
     const f = [];
-    const ownCount = () => [fld('Ups / sheet', numIn(l.ups, v => upd('ups', v))), fld('Wastage %', numIn(l.wastage, v => upd('wastage', v)))];
+    // Printed sheets: wastage % comes from the sheet count (Rate list slabs) unless a % is typed here.
+    const wasteF = () => partOf(l) === 'print' ? fld('Wastage %', numIn(l.wasteManual ? l.wastage : null, v => { l.wasteManual = v != null; upd('wastage', v ?? (S.settings.wastagePct ?? 5)); }, {placeholder:'Auto', title:'Leave empty: up to ' + fmtN(n0(wasteSlab().upTo1)) + ' sheets ' + fmtN(n0(wasteSlab().p1), 1) + '%, up to ' + fmtN(n0(wasteSlab().upTo2)) + ' sheets ' + fmtN(n0(wasteSlab().p2), 1) + '%, more ' + fmtN(n0(wasteSlab().p3), 1) + '%'}))
+      : fld('Wastage %', numIn(l.wastage, v => upd('wastage', v)));
+    const ownCount = () => [fld('Ups / sheet', numIn(l.ups, v => upd('ups', v))), wasteF()];
     if (l.calc === 'sheet'){
       if (millLine) f.push(fld('Thickness', sel([['','Other'], ...THICK.map(t => [t, t + ' mm'])], l.thick || '', {onchange:e => {
         l.thick = e.target.value || null; if (gsmFor(l)) l.gsm = gsmFor(l); touch(); renderLines(); }})));
       f.push(fld('Sheet size L (in)', numIn(l.L, v => upd('L', v))), fld('Sheet size W (in)', numIn(l.W, v => upd('W', v))), (millLine || l.thick || l.corr) ? fld(l.corr ? 'Board GSM' : 'GSM', numIn(l.gsm, v => upd('gsm', v))) : gsmField(l, upd),
-        ...(hasPastels(l) || hasVars(l) ? [fld('Wastage %', numIn(l.wastage, v => upd('wastage', v)))] : ownCount()),
+        ...(hasPastels(l) || hasVars(l) ? [wasteF()] : ownCount()),
         ...(partOf(l) === 'print' ? [fld('Extra sheets', numIn(l.extraSheets, v => upd('extraSheets', v), {inputmode:'numeric', placeholder:'e.g. 250', title:'Extra sheets of the same size, added to the count (e.g. for inner or foam pasting)'})),
           fld('Extra sheets for', h('input',{value:l.extraFor || '', placeholder:'e.g. foam pasting', style:'width:150px', oninput:e => upd('extraFor', e.target.value)}))] : []),
         (lr && lr.askRate) || (l.corr && !lr)
@@ -7305,7 +7316,7 @@ function cardCalcSections(c, secNo, redraw){
         fld('GSM', sel([['','Choose'], ...gsmOpts.map(g => [String(g), g + ' GSM'])], n0(s.gsm) ? String(n0(s.gsm)) : '', {onchange:e => upd(s, 'gsm', num(e.target.value))})),
         usesBox ? null : numF('Ups / sheet', s, 'upsN', {inputmode:'numeric'}),
         s.upsText && !usesBox && !n0(s.upsN) ? txtF('Parts & ups (written earlier)', s, 'upsText', '', 220) : null,
-        numF('Sheets to print', s, 'count', {inputmode:'numeric', placeholder: need ? String(need) + ' + wastage' : ''}),
+        numF('Sheets to print', s, 'count', {inputmode:'numeric', placeholder: need ? fmtN(Math.ceil(need * (1 + slabPct(need) / 100))) + ' (' + fmtN(need) + ' + ' + fmtN(slabPct(need), 1) + '% wastage)' : '', title: need ? 'Suggested: ' + fmtN(need) + ' sheets + ' + fmtN(slabPct(need), 1) + '% wastage' : ''}),
         numF('of which extra sheets', s, 'extra', {inputmode:'numeric', placeholder:'e.g. 250', title:'Extra sheets of the same size included in “Sheets to print”'}),
         txtF('Extra sheets for', s, 'extraFor', 'e.g. foam pasting', 150)];
       // Rigid boxes: pastels with their ups; other products: variants printed together.
@@ -7893,9 +7904,17 @@ function renderRates(){
       h('h3',{style:'margin-bottom:10px'},'Defaults for new jobs'),
       h('div',{class:'defaults'},
         fld('Profit % on cost', numIn(st.marginPct, v => { st.marginPct = v; saveSettings(); }, {id:'d-margin'})),
-        fld('Sheet wastage %', numIn(st.wastagePct, v => { st.wastagePct = v; saveSettings(); }, {id:'d-waste'})),
+        fld('Other sheet wastage % (board etc.)', numIn(st.wastagePct, v => { st.wastagePct = v; saveSettings(); }, {id:'d-waste'})),
         fld('Lamination labour %', numIn(st.lamLabourPct ?? 100, v => { st.lamLabourPct = v; saveSettings(); }, {id:'d-lamlab', title:'Added on top of the lamination roll cost for labour and machine time'})),
-        h('div',{class:'note', style:'max-width:420px'},'Sheet wastage and lamination labour apply to every product.'))),
+        h('div',{class:'note', style:'max-width:420px'},'Sheet wastage and lamination labour apply to every product.')),
+      (() => { const ws = wasteSlab(), setW = (k, v) => { st.wasteSlab = {...wasteSlab(), [k]: v ?? WASTE_SLAB[k]}; saveSettings(); };
+        return h('div',{style:'margin-top:14px;display:grid;gap:8px'},
+          h('b',{}, 'Printed sheet wastage (by number of sheets)'),
+          h('div',{class:'defaults'},
+            fld('Up to … sheets', numIn(ws.upTo1, v => setW('upTo1', v), {id:'d-w1'})), fld('Wastage %', numIn(ws.p1, v => setW('p1', v), {id:'d-wp1'})),
+            fld('Up to … sheets', numIn(ws.upTo2, v => setW('upTo2', v), {id:'d-w2'})), fld('Wastage %', numIn(ws.p2, v => setW('p2', v), {id:'d-wp2'})),
+            fld('More than that: wastage %', numIn(ws.p3, v => setW('p3', v), {id:'d-wp3'}))),
+          h('div',{class:'note'}, 'Every printed item on every cost sheet uses these, unless a wastage % is typed on that item. The sheet count before wastage decides the %.')); })()),
     h('div',{class:'card', style:'margin-bottom:16px;display:grid;gap:10px'},
       h('h3',{},'Overheads % by product'),
       h('div',{class:'note'},'Rent, electricity, salaries and other running costs, added on top of the calculators. Each product has its own %. New costings use these; open an older costing and press “Use latest rates”, or change its box type, to bring it up to date.'),
