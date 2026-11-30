@@ -747,6 +747,10 @@ const STATUSES = ['Estimate','Quoted','Confirmed','Completed','Lost'];
 // Names match the Firstbox Works job card (product + rigid box type).
 const BOX = {rigid:'Rigid box – Top & bottom',shoulder:'Rigid box – Shoulder neck',magnetic:'Rigid box – Magnetic',slider:'Rigid box – Slider',mono:'Mono carton',corrugated:'Corrugated box',mdf:'MDF box',custom:'Custom box',printing:'Printing service'};
 const RIGID = new Set(['rigid','shoulder','magnetic','slider']);
+// Overheads % per product (Raj): set in Settings › Rate list; all rigid box styles share one. Falls back to the old single overheads %.
+const OH_GROUPS = [['rigid','Rigid boxes'], ['mono','Mono cartons'], ['corrugated','Corrugated boxes'], ['mdf','MDF boxes'], ['custom','Custom boxes'], ['printing','Printing service']];
+const ohGroup = bt => RIGID.has(bt) ? 'rigid' : (bt || 'rigid');
+const ohFor = bt => { const v = (S.settings.overheadBy || {})[ohGroup(bt)]; return v != null && v !== '' ? v : (S.settings.overheadPct ?? 12); };
 // “Type of box” asked when a corrugated or MDF costing starts. Custom adds a notes box.
 const BOX_STYLES = {corrugated:{mailer:'Mailer box', peti:'Peti shape', handle:'With handle', custom:'Custom box'},
   mdf:{tb:'Top & bottom', magnetic:'Magnetic', custom:'Custom shape'}};
@@ -5609,7 +5613,7 @@ function newJobForm(){
     if (!client.value.trim()){ client.focus(); client.placeholder = 'Enter the client name'; return; }
     const id = uid();
     const job = {id, boxType: st.box, client: client.value.trim(), description: desc.value.trim(), size:'',
-      qty: num(qty.value), date: today(), status:'Estimate', overheadPct: S.settings.overheadPct, marginPct: S.settings.marginPct,
+      qty: num(qty.value), date: today(), status:'Estimate', overheadPct: ohFor(st.box), marginPct: S.settings.marginPct,
       quotePrice:null, soldPrice:null, soldQty:null, notes:'', lines: linesFromTemplate(st.box), createdAt: Date.now(), updatedAt: Date.now(),
       ...(BOX_STYLES[st.box] ? {boxStyle: st.style || null, boxStyleNote: st.style === 'custom' ? (st.styleNote || '') : ''} : {})};
     S.jobs.set(id, job); S.newOpen = false;
@@ -5859,6 +5863,7 @@ function renderJob(){
       if (l.uvSlab && l.fxKind === 'spotuv' && !(l.rateId && S.rates.get(l.rateId))){ snapUv(l, {name: l.uvCrystal ? 'crystal' : ''}); n++; continue; }
       const r = l.rateId && S.rates.get(l.rateId); if (r){ applyRate(l, r, false); n++; }
     }
+    if (n0(j.overheadPct) !== n0(ohFor(j.boxType))){ j.overheadPct = ohFor(j.boxType); const oh = $('#j-oh'); if (oh) oh.value = j.overheadPct ?? ''; n++; }   // this product's overheads %
     touch(); renderLines(); refreshBtn.textContent = n ? 'Updated ' + n + ' rates' : 'No linked rates';
     setTimeout(() => refreshBtn.textContent = 'Use latest rates', 2500);
   };
@@ -5880,7 +5885,7 @@ function renderJob(){
     h('div',{class:'details'},
       fld('Client', h('input',{id:'j-client', value:j.client||'', oninput:e => { setJ('client', e.target.value); $('#job-title').textContent = e.target.value || 'Untitled costing'; }}), 'wide'),
       fld('Date', h('input',{id:'j-date', type:'date', value:j.date||'', onchange:e => setJ('date', e.target.value)})),
-      fld('Box / job type', sel(boxOptions(j.boxType), j.boxType||'rigid', {id:'j-box', onchange:e => { setJ('boxType', e.target.value); renderJob(); }})),
+      fld('Box / job type', sel(boxOptions(j.boxType), j.boxType||'rigid', {id:'j-box', onchange:e => { setJ('boxType', e.target.value); setJ('overheadPct', ohFor(e.target.value)); renderJob(); }})),
       fld('Quantity (pcs)', numIn(j.qty, v => setJ('qty', v), {id:'j-qty', inputmode:'numeric'})),
       fld('Item / description', h('input',{id:'j-desc', value:j.description||'', placeholder:'e.g. Magnetic box for perfume', oninput:e => setJ('description', e.target.value)}), 'wide'),
       fld('Size in', sel([['mm','mm'],['in','inches']], j.dimUnit || 'mm', {id:'j-unit', onchange:e => { setJ('dimUnit', e.target.value); renderJob(); }})),
@@ -7740,11 +7745,14 @@ function renderRates(){
     h('div',{class:'card', style:'margin-bottom:16px'},
       h('h3',{style:'margin-bottom:10px'},'Defaults for new jobs'),
       h('div',{class:'defaults'},
-        fld('Overheads %', numIn(st.overheadPct, v => { st.overheadPct = v; saveSettings(); }, {id:'d-oh'})),
         fld('Profit % on cost', numIn(st.marginPct, v => { st.marginPct = v; saveSettings(); }, {id:'d-margin'})),
         fld('Sheet wastage %', numIn(st.wastagePct, v => { st.wastagePct = v; saveSettings(); }, {id:'d-waste'})),
         fld('Lamination labour %', numIn(st.lamLabourPct ?? 100, v => { st.lamLabourPct = v; saveSettings(); }, {id:'d-lamlab', title:'Added on top of the lamination roll cost for labour and machine time'})),
-        h('div',{class:'note', style:'max-width:420px'},'Overheads cover rent, electricity, salaries and other costs not in the lines. They are added on top of material and process cost.'))),
+        h('div',{class:'note', style:'max-width:420px'},'Sheet wastage and lamination labour apply to every product.'))),
+    h('div',{class:'card', style:'margin-bottom:16px;display:grid;gap:10px'},
+      h('h3',{},'Overheads % by product'),
+      h('div',{class:'note'},'Rent, electricity, salaries and other running costs, added on top of the calculators. Each product has its own %. New costings use these; open an older costing and press “Use latest rates”, or change its box type, to bring it up to date.'),
+      h('div',{class:'defaults'}, OH_GROUPS.map(([k, n]) => fld(n + ' %', numIn(ohFor(k), v => { st.overheadBy = {...(st.overheadBy || {}), [k]: v}; saveSettings(); }, {id:'d-oh-' + k}))))),
     printRatesCard(),
     dieRatesCard(),
     uvRatesCard(),
