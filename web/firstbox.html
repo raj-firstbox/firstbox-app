@@ -37,7 +37,30 @@ h1{font-size:22px} h2{font-size:17px} h3{font-size:14px}
 .hlogo{width:min(260px,64vw);height:auto;margin-bottom:18px}
 .hhero h1{font-size:22px}
 .hhero .note{font-size:14px}
-.hsignout{position:absolute;top:0;right:0}
+.hacts{position:absolute;top:0;right:0;display:flex;align-items:center;gap:8px}
+.bellwrap{position:relative;display:flex}
+.bellwrap[hidden]{display:none}
+.bar .bellwrap{margin-left:auto}
+.bar .bellwrap + #fbc-signout{margin-left:8px}
+.bellbtn{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;padding:0}
+.bellbtn:hover{border-color:var(--brand);color:var(--accent)}
+.bellcount{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#D93025;color:#fff;font-size:11px;font-weight:700;line-height:19px;text-align:center;box-shadow:0 0 0 2px var(--surface)}
+.bellcount[hidden]{display:none}
+.notepanel{position:fixed;z-index:60;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 40px rgba(31,26,22,.18);max-height:min(560px,calc(100vh - 90px));display:flex;flex-direction:column;overflow:hidden}
+.notepanel[hidden]{display:none}
+.notehead{display:flex;justify-content:space-between;align-items:center;padding:10px 10px 10px 16px;border-bottom:1px solid var(--line)}
+.noteask{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--accent-soft);font-size:13px}
+.notelist{overflow-y:auto;padding:6px}
+.noteitem{display:flex;gap:10px;width:100%;text-align:left;border:0;background:none;border-radius:10px;padding:10px;cursor:pointer;font:inherit;color:var(--fg)}
+.noteitem:hover{background:var(--sunk)}
+.notedot{flex:0 0 8px;height:8px;border-radius:50%;margin-top:6px;background:transparent}
+.noteitem.unread .notedot{background:var(--brand)}
+.noteitem.unread b{font-weight:700}
+.notebody{display:grid;gap:2px;min-width:0}
+.notebody b{font-weight:500;font-size:14px}
+.notebody span{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.notebody small{color:var(--muted);font-size:12px}
+.noteempty{padding:22px 16px;color:var(--muted);font-size:14px}
 .hdivider{border:0;height:1px;background:var(--line);margin:26px 0 22px;position:relative;overflow:visible}
 .hdivider::after{content:"";position:absolute;left:50%;top:-1px;width:56px;height:3px;margin-left:-28px;background:var(--brand);border-radius:2px}
 .hsub{display:flex;align-items:center;gap:12px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
@@ -620,7 +643,7 @@ body.has-side .side{display:flex}
   body:not(.side-open) .side .sidei .tabbadge{position:absolute;top:3px;right:1px;min-width:16px;height:16px;padding:0 4px;margin:0;font-size:10px}
   .side .sidei .sidet{white-space:nowrap}
 }
-@media (max-width:640px){.bar .wrap{min-height:54px}.bar .brand img{height:32px}.menubtn{width:38px;height:38px}#fbc-signout{padding:6px 10px}}
+@media (max-width:640px){.bar .menubtn{order:-2}.bar .bellwrap{order:-1;margin-left:0}.bar .bellwrap + #fbc-signout{margin-left:auto}.bar .bellbtn{width:38px;height:38px}.bar .wrap{min-height:54px}.bar .brand img{height:32px}.menubtn{width:38px;height:38px}#fbc-signout{padding:6px 10px}}
 @media print{.side,.sideshade,.menubtn{display:none!important}body.has-side main.wrap{margin:0!important;padding:0!important}}
 /* Phones: the section tabs become a bar along the bottom, lists become cards, inputs use 16px text so iPhones don't zoom in. */
 .tico{display:none}
@@ -670,7 +693,9 @@ body.has-side .side{display:flex}
   /* Raj: logo and Sign out on one line, both centred on it (logo in the middle, Sign out at the right edge) */
   .hhero{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;padding-top:10px}
   .hhero .hlogo{grid-column:2;grid-row:1;width:min(150px,42vw);margin:0}
-  .hhero .hsignout{position:static;grid-column:3;grid-row:1;justify-self:end;align-self:center}
+  .hhero .hacts{display:contents}
+  .hhero .hacts .bellwrap{grid-column:1;grid-row:1;justify-self:start;align-self:center}
+  .hhero .hacts .hsignout{grid-column:3;grid-row:1;justify-self:end;align-self:center;white-space:nowrap}
   .hhero>h1,.hhero>.note{grid-column:1/-1}
   .hhero>h1{margin-top:16px}
 }
@@ -2076,7 +2101,7 @@ function poForm(ex){
           if (parts.some(p => p.variants.length > 1 && p.variants.some(v => !String(v.name || '').trim()))){ alert0(wrap, 'When a part has several variants, give each one a name.'); return; }
           const o = {...st, id: ex ? ex.id : uid(), client: st.client, poNo: String(st.poNo || '').trim(), notes: st.notes || '', due: st.due || '',
             parts: parts.map(p => ({id:p.id, name:p.name, cards:p.cards || [], variants:p.variants.map(v => ({id:v.id, name:String(v.name || '').trim(), qty:n0(v.qty)}))})),
-            dispatches: ex ? (S.orders.get(ex.id) || ex).dispatches || [] : [], requests: ex ? (S.orders.get(ex.id) || ex).requests || [] : [], createdAt: ex ? ex.createdAt : Date.now()};
+            dispatches: ex ? (S.orders.get(ex.id) || ex).dispatches || [] : [], requests: ex ? (S.orders.get(ex.id) || ex).requests || [] : [], createdAt: ex ? ex.createdAt : Date.now(), by: ex ? ex.by || '' : S.myName || ''};
           flattenParts(o);
           const names = o.variants.map(v => normC(v.name));
           if (new Set(names).size !== names.length){ alert0(wrap, 'Two variants end up with the same name. Give them different names.'); return; }
@@ -4315,7 +4340,133 @@ function lockRO(node){
 }
 new MutationObserver(ms => { if (!isRO()) return; for (const m of ms) for (const n of m.addedNodes) lockRO(n); }).observe(document.body, {childList:true, subtree:true});
 let homeT = null;
-function homeSoon(){ if (S.view !== 'home') return; clearTimeout(homeT); homeT = setTimeout(() => { if (S.view === 'home') renderHome(); }, 120); }
+function homeSoon(){ notifySoon(); if (S.view !== 'home') return; clearTimeout(homeT); homeT = setTimeout(() => { if (S.view === 'home') renderHome(); }, 120); }
+// ---------- Notifications (Raj, Nov 2026): a 🔔 with a red count + pop-up alerts on the computer while the app is open ----------
+// Nothing new is stored: each alert is worked out from what the app already has (quotes on leads, payments, samples, job cards, POs),
+// for this login only, from the last 14 days. "Read up to" is kept per person on this device (localStorage).
+const NOTE_DAYS = 14;
+let notesT = null, notesList = [], notesStart = Date.now();
+const notesKnown = new Set();
+const notesKey = () => 'fb-notes-seen:' + (S.myName || S.role || '');
+const notesSeen = () => { try { return n0(localStorage.getItem(notesKey())); } catch(e){ return 0; } };
+const setNotesSeen = t => { try { localStorage.setItem(notesKey(), String(t)); } catch(e){} };
+const notesFor = () => !!S.role && (S.role === 'owner' || ['sales', 'jobcards', 'inventory'].includes(S.role));
+function notesAll(){
+  const me = myName(), out = [], since = Date.now() - NOTE_DAYS * 864e5, own = isOwnerRole(), role = S.role;
+  const add = (id, at, title, sub, open, old) => { at = n0(at); if (at > since) out.push({id, at, title, sub: sub || '', open, old: !!old}); };
+  const toQuotes = () => { S.crmTab = 'quote'; S.qdraft = null; go('crm'); };
+  if ((own || role === 'sales') && S.loaded.leads){
+    for (const {q, l} of allQuotes()){
+      const who = l.name || q.name || 'a client';
+      if (own && q.askedAt && q.askedBy && q.askedBy !== me) add('qa-' + q.id, q.askedAt, 'Quotation request from ' + q.askedBy, who, toQuotes);
+      if (own && q.pi && q.pi.at && q.pi.by !== me) add('pi-' + q.id, q.pi.at, 'Proforma invoice requested' + (q.pi.by ? ' by ' + q.pi.by : ''), who, toQuotes);
+      if (role === 'sales' && q.pricedAt && (!q.askedBy || q.askedBy === me)) add('qp-' + q.id, q.pricedAt, 'Price ready – send it to the client', who, toQuotes);
+      if (role === 'sales' && q.pi && q.pi.madeAt && (!q.pi.by || q.pi.by === me)) add('pm-' + q.id, q.pi.madeAt, 'Proforma invoice ' + (q.pi.billNo || '') + ' made', who, toQuotes);
+    }
+    if (role === 'sales'){
+      const f = followLists(), n = f.over.length + f.today.length;
+      if (n) add('fu-' + today(), new Date(new Date().toDateString()).getTime() + 1, n + (n === 1 ? ' client follow-up' : ' client follow-ups') + ' due today' + (f.over.length ? ' (' + f.over.length + ' overdue)' : ''),
+        'Call or WhatsApp them from Clients & leads', () => { S.crmTab = 'leads'; go('crm'); }, true);
+    }
+  }
+  if (own && S.loaded.payments) for (const p of S.payments.values()){
+    if (p.cancelled || !p.createdAt || !n0(p.amount) || p.by === me) continue;
+    add('pay-' + p.id, p.createdAt, 'Payment received: ' + rs(n0(p.amount)), [(p.client || {}).name, p.by ? 'recorded by ' + p.by : ''].filter(Boolean).join(' · '), () => go('pay', p.id));
+  }
+  if ((own || role === 'sales') && S.loaded.samples) for (const x of S.samples.values()){
+    if (x.status !== 'ready' || (x.readyBy && x.readyBy === me)) continue;
+    if (role === 'sales' && x.by && x.by !== me) continue;
+    const at = x.readyTs || (x.readyAt ? Date.parse(x.readyAt + 'T12:00:00') : 0);
+    add('smp-' + x.id, at, 'Sample ' + x.id + ' is ready', [x.client, x.readyBy ? 'by ' + x.readyBy : ''].filter(Boolean).join(' · '),
+      () => { if (role === 'sales'){ S.crmTab = 'sample'; go('crm'); } else { S.smpTab = 'ready'; go('samples'); } }, !x.readyTs);
+  }
+  if ((role === 'jobcards' || role === 'inventory') && S.loaded.cards) for (const c of S.cards.values()){
+    if (!c.createdAt || (c.by && c.by === me)) continue;
+    add('jc-' + c.id, c.createdAt, 'New job card ' + c.id, [c.client, BOX[c.boxType], c.qty ? fmtN(c.qty) + ' pcs' : ''].filter(Boolean).join(' · '), () => go('card', c.id), !c.by);
+  }
+  if (role === 'jobcards' && S.loaded.orders) for (const o of S.orders.values()){
+    if (!o.createdAt || (o.by && o.by === me)) continue;
+    add('po-' + o.id, o.createdAt, 'New client PO' + (o.poNo ? ' ' + o.poNo : ''), o.client || '', () => go('order', o.id), !o.by);
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, 60);
+}
+function notifySoon(){ clearTimeout(notesT); notesT = setTimeout(notesRun, 400); }
+function notesRun(){
+  if (!notesFor()){ document.querySelectorAll('.bellwrap').forEach(e => e.hidden = true); return; }
+  notesList = notesAll();
+  for (const n of notesList){
+    if (notesKnown.has(n.id)) continue;
+    notesKnown.add(n.id);
+    if (!n.old && n.at > notesStart - 5000) popNote(n);
+  }
+  // Sales: one pop-up a day for the follow-ups due.
+  const fu = notesList.find(n => n.id === 'fu-' + today());
+  if (fu){ const k = 'fb-fu-pop:' + (S.myName || S.role); let done = ''; try { done = localStorage.getItem(k) || ''; } catch(e){}
+    if (done !== today() && popNote(fu)) try { localStorage.setItem(k, today()); } catch(e){} }
+  drawBells();
+}
+function popNote(n){
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+    const x = new Notification(n.title, {body: n.sub, tag: n.id, icon: 'icons/icon-192.png'});
+    x.onclick = () => { try { window.focus(); } catch(e){} closeNotes(); n.open(); x.close(); };
+    return true;
+  } catch(e){ return false; }
+}
+function drawBells(){
+  const seen = notesSeen(), unread = notesList.filter(n => n.at > seen).length;
+  document.querySelectorAll('.bellwrap').forEach(w => {
+    w.hidden = !notesFor();
+    const b = w.querySelector('.bellcount'); if (b){ b.textContent = unread > 99 ? '99+' : String(unread); b.hidden = !unread; }
+    const btn = w.querySelector('.bellbtn'); if (btn) btn.setAttribute('aria-label', unread ? unread + ' new notifications' : 'Notifications');
+  });
+  if (S.notesOpen) drawNotesPanel();
+}
+const BELL_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+function bellButton(){
+  const btn = h('button',{type:'button', class:'bellbtn', 'aria-label':'Notifications', 'aria-haspopup':'dialog', title:'Notifications',
+    onclick:e => { e.stopPropagation(); if (S.notesOpen) closeNotes(); else openNotes(btn); }});
+  btn.innerHTML = BELL_SVG; btn.append(h('span',{class:'bellcount', hidden:true}));
+  const w = h('div',{class:'bellwrap'}, btn); w.hidden = !notesFor();
+  return w;
+}
+let notesPanel = null, notesSeenAtOpen = 0;
+function openNotes(btn){
+  S.notesOpen = true; notesSeenAtOpen = notesSeen();
+  if (!notesPanel){ notesPanel = h('div',{class:'notepanel', role:'dialog', 'aria-label':'Notifications'}); document.body.append(notesPanel); }
+  const r = btn.getBoundingClientRect(), w = Math.min(380, window.innerWidth - 24);
+  notesPanel.style.top = Math.round(r.bottom + 8) + 'px';
+  notesPanel.style.left = Math.round(Math.max(12, Math.min(window.innerWidth - w - 12, r.right - w))) + 'px';
+  notesPanel.style.width = w + 'px'; notesPanel.hidden = false;
+  drawNotesPanel();
+  setNotesSeen(Math.max(Date.now(), ...notesList.map(n => n.at)));
+  drawBells();
+}
+function closeNotes(){ S.notesOpen = false; if (notesPanel) notesPanel.hidden = true; }
+const agoTxt = t => { const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'Just now'; if (m < 60) return m + ' min ago'; if (m < 60 * 6) return Math.round(m / 60) + (Math.round(m / 60) === 1 ? ' hour ago' : ' hours ago');
+  const d = new Date(t), tm = d.toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'});
+  if (ymd(d) === today()) return 'Today ' + tm; const y = new Date(); y.setDate(y.getDate() - 1); if (ymd(d) === ymd(y)) return 'Yesterday ' + tm;
+  return d.toLocaleDateString('en-IN', {day:'numeric', month:'short'}) + ' ' + tm; };
+function drawNotesPanel(){
+  if (!notesPanel) return;
+  const canAsk = 'Notification' in window && Notification.permission === 'default';
+  const blocked = 'Notification' in window && Notification.permission === 'denied';
+  const hint = {owner:'quotation requests, proforma invoice requests, payments and samples made ready', sales:'prices ready to send, proforma invoices made, your samples made ready and follow-ups due',
+    jobcards:'new job cards and new client POs', inventory:'new job cards'}[S.role] || '';
+  notesPanel.replaceChildren(...[
+    h('div',{class:'notehead'}, h('b',{}, 'Notifications'), h('button',{type:'button', class:'iconbtn', 'aria-label':'Close', onclick:closeNotes}, icon('x'))),
+    canAsk ? h('div',{class:'noteask'}, h('span',{}, 'Get a pop-up on this computer when something new comes in.'),
+      h('button',{type:'button', class:'btn small primary', onclick:async () => { try { await Notification.requestPermission(); } catch(e){} drawNotesPanel(); }}, 'Turn on pop-ups')) : null,
+    blocked ? h('div',{class:'note', style:'padding:8px 14px'}, 'Pop-ups are switched off for this app in the computer’s settings. The bell still works.') : null,
+    notesList.length ? h('div',{class:'notelist'}, notesList.map(n => h('button',{type:'button', class:'noteitem' + (n.at > notesSeenAtOpen ? ' unread' : ''), onclick:() => { closeNotes(); n.open(); }},
+        h('span',{class:'notedot', 'aria-hidden':'true'}), h('span',{class:'notebody'}, h('b',{}, n.title), n.sub ? h('span',{}, n.sub) : null, h('small',{}, n.id.startsWith('fu-') ? 'Today' : agoTxt(n.at))))))
+      : h('div',{class:'noteempty'}, 'Nothing new.' + (hint ? ' You’ll see ' + hint + ' here.' : ''))].filter(Boolean));
+}
+document.addEventListener('click', e => { if (S.notesOpen && notesPanel && !notesPanel.contains(e.target) && !e.target.closest('.bellbtn')) closeNotes(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.notesOpen) closeNotes(); });
+window.addEventListener('resize', () => { if (S.notesOpen) closeNotes(); });
+setInterval(() => { if (S.role) notesRun(); }, 5 * 60000);   // the follow-ups of a new day, and "5 min ago" times
 // ---------- Samples (Raj): samples to be made, seen by the whole team; whoever makes one marks it ready ----------
 // samples/<SM-n>: {id, date, client, make ('basic'|'die'), prod ('mono'|'rigid'), boxType (rigid style, or 'mono'),
 //   sizeBy ('input'|'product'), l, w, h, unit ('mm'|'in'), board (rigid: board thickness mm), gsm (mono: paper GSM),
@@ -4412,7 +4563,7 @@ function nextSampleNo(){
 function saveSample(s){ s.updatedAt = Date.now(); S.samples.set(s.id, s); const snap = clone(s); flush('samples/' + s.id, () => snap); }
 function markSample(s, ready){
   const x = {...s, status: ready ? 'ready' : 'todo'};
-  if (ready){ x.readyBy = S.myName || ROLES[S.role]?.n || 'Owner'; x.readyAt = today(); } else { delete x.readyBy; delete x.readyAt; }
+  if (ready){ x.readyBy = S.myName || ROLES[S.role]?.n || 'Owner'; x.readyAt = today(); x.readyTs = Date.now(); } else { delete x.readyBy; delete x.readyAt; delete x.readyTs; }
   // Raj: a sample's photos delete themselves once it is marked ready, to save space.
   if (ready && (s.picIds || []).length){
     for (const id of s.picIds){ picCache.delete(id); removeDoc('samplePics/' + id); }
@@ -5425,7 +5576,7 @@ function renderHome(){
   const hr = new Date().getHours();
   const so = document.getElementById('fbc-signout');
   root.append(h('div',{class:'hhero'},
-    so ? h('button',{class:'btn small hsignout', type:'button', onclick:() => so.click()}, 'Sign out') : '',
+    h('div',{class:'hacts'}, bellButton(), so ? h('button',{class:'btn small hsignout', type:'button', onclick:() => so.click()}, 'Sign out') : null),
     h('img',{class:'hlogo', src:($('#logo') || {}).src || '', alt:'Firstbox'}),
     h('h1',{}, (S.myName ? 'Hi ' + S.myName + ', ' : '') + (hr < 12 ? (S.myName ? 'good morning' : 'Good morning') : hr < 17 ? (S.myName ? 'good afternoon' : 'Good afternoon') : (S.myName ? 'good evening' : 'Good evening'))),
     h('div',{class:'note'}, 'What would you like to work on?')));
@@ -5621,6 +5772,9 @@ const canView = v => { const a = allowedViews(); return !a || a.includes(v); };
 const homeView = () => S.role === 'owner' ? 'home' : ((ROLES[S.role] || {views:['access']}).views[0]);
 
 function applyRoleChrome(){
+  // 🔔 in the top bar, just before Sign out (the Home screen has its own next to its Sign out).
+  { const wrap = document.querySelector('.bar .wrap'); if (wrap && !wrap.querySelector('.bellwrap')){ const so = document.getElementById('fbc-signout'), bw = bellButton(); if (so) wrap.insertBefore(bw, so); else wrap.append(bw); } }
+  notifySoon();
   const own = isOwnerRole(), r = ROLES[S.role];
   [['tab-jobs','jobs'], ['tab-cards','cards'], ['tab-crm','crm'], ['tab-samples','samples'], ['tab-orders','orders'], ['tab-pos','pos'], ['tab-bills','bills'], ['tab-stock','stock']].forEach(([id, v]) => { const el = $('#' + id); if (el) el.hidden = !(S.role && canView(v) && (own || r)); });
   { const el = $('#tab-db'); if (el) el.hidden = !(r && !own && canView('past')); }   // the owner finds the Database under Settings
@@ -6544,7 +6698,7 @@ function blankCard(series, o){
   const num = nextCardNum(series); let id = series + '-' + num;
   return {id, series, num, date: today(), due:'', contact:'', phone:'', notes:'', costingId:null,
     client:'', description:'', boxType:'rigid', qty:null, l:null, w:null, h:null, making:'', diff:null, boardThick:'', inPrint:'',
-    sheets:[], coat:'', fx:[], boards:[], inserts:[], acc:[], dies:null, createdAt: Date.now(), updatedAt: Date.now(), ...(o || {})};
+    sheets:[], coat:'', fx:[], boards:[], inserts:[], acc:[], dies:null, createdAt: Date.now(), updatedAt: Date.now(), by: S.myName || '', ...(o || {})};
 }
 function saveCard(c, now){ c.updatedAt = Date.now(); S.cards.set(c.id, clone(c)); const snap = clone(c); (now ? scheduleSave : pageSave)('jobcards/' + c.id, () => snap); }
 function createCard(series, fromJob){
@@ -6613,7 +6767,7 @@ function addToOrderPanel(c){
     h('div',{class:'row'}, h('button',{class:'btn primary', onclick:() => {
       if (!String(st.client).trim()){ alert0(wrap, 'Enter the client name.'); return; }
       if (!String(st.name).trim() || !(n0(st.qty) > 0)){ alert0(wrap, 'Enter the part name and its quantity.'); return; }
-      const o = {id:uid(), client:String(st.client).trim(), poNo:String(st.poNo || '').trim(), poDate:st.poDate, due:st.due || '', notes:'', dispatches:[], requests:[], createdAt:Date.now(),
+      const o = {id:uid(), client:String(st.client).trim(), poNo:String(st.poNo || '').trim(), poDate:st.poDate, due:st.due || '', notes:'', dispatches:[], requests:[], createdAt:Date.now(), by: S.myName || '',
         parts:[{id:uid(), name:String(st.name).trim(), cards:[c.id], variants:[{id:uid(), name:'', qty:n0(st.qty)}]}]};
       flattenParts(o); saveOrder(o); done(o.id);
     }}, 'Create order'), h('span',{class:'note'}, 'You can add more parts, variants and delivery requests on the order page.')),
@@ -8459,6 +8613,7 @@ async function boot(){
         for (const d of snap.docs){ const path = 'payments/' + d.id; m.set(d.id, busy(path) && S.payments.has(d.id) ? S.payments.get(d.id) : {...d.data(), id:d.id}); }
         for (const [id, x] of S.payments) if (!m.has(id) && busy('payments/' + id)) m.set(id, x);
         S.payments = m; if (!snap.metadata.fromCache) S.loaded.payments = true;
+        notifySoon();
         if (S.view === 'bills' && !$('#view-bills').contains(document.activeElement)) renderBills();
         else if (S.view === 'bill' && !$('#view-bill').contains(document.activeElement)) renderBill();
         else if (S.view === 'pay'){
@@ -8489,6 +8644,7 @@ async function boot(){
       for (const d of snap.docs){ const path = 'orders/' + d.id; m.set(d.id, busy(path) && S.orders.has(d.id) ? S.orders.get(d.id) : {...d.data(), id:d.id}); }
       for (const [id, x] of S.orders) if (!m.has(id) && busy('orders/' + id)) m.set(id, x);
       S.orders = m; if (!snap.metadata.fromCache) S.loaded.orders = true;
+      notifySoon();
       if (S.view === 'orders' && !$('#view-orders').contains(document.activeElement)) renderOrders();
       if (S.view === 'pos' && !$('#view-pos').contains(document.activeElement)) renderPos();
       if (S.view === 'order' && !$('#view-order').contains(document.activeElement)) renderOrder();
