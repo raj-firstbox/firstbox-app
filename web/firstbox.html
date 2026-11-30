@@ -5564,14 +5564,23 @@ async function setMember(id, role, label){
 // Owner keeps a small list the team may read: paper names and lamination roll divisors (no prices).
 function publishSharedLists(){
   if (!isOwnerRole() || !S.loaded.rates || !S.loaded.shared) return;
-  const lam = {}, papers = [];
+  const lam = {}, papers = [], coats = [];
   for (const r of ratesSorted()){
     if (r.category === 'Lamination' && n0(r.sqmPerKg)) lam[normS(r.name)] = n0(r.sqmPerKg);
+    if (r.category === 'Lamination' && r.name && !coats.includes(r.name)) coats.push(r.name);   // coating names for the job card's Coating menu
     if (r.category === 'Paper' && !papers.includes(r.name)) papers.push(r.name);
   }
-  const next = {lam, papers};
-  if (stable(next) === stable({lam: S.shared.lam || {}, papers: S.shared.papers || []})) return;
+  const next = {lam, papers, coats};
+  if (stable(next) === stable({lam: S.shared.lam || {}, papers: S.shared.papers || [], coats: S.shared.coats || []})) return;
   S.shared = next; flush('shared/lists', () => clone(next));
+}
+// Raj: the job card's coating is picked from a menu — the coatings in the rate list (lamination types, varnish, hybrid), else a standard list.
+const COAT_STD = ['Lamination – Gloss', 'Lamination – Matte', 'Lamination – Thermal matte', 'Lamination – Soft touch', 'Lamination – Anti-scratch', 'Varnish', 'Hybrid'];
+function coatNames(cur){
+  const fromRates = isOwnerRole() && S.loaded.rates ? ratesSorted().filter(r => r.category === 'Lamination' && r.name).map(r => r.name) : (S.shared.coats || []);
+  const list = [...new Set(fromRates.length ? fromRates : COAT_STD)];
+  if (cur && !/^none$/i.test(cur) && !list.some(x => normS(x) === normS(cur))) list.push(cur);
+  return list;
 }
 const paperNames = () => S.role === 'owner' ? [...new Set(ratesSorted().filter(r => r.category === 'Paper').map(r => r.name))] : (S.shared.papers || []);
 
@@ -6720,7 +6729,7 @@ function missingFor(c){
   if (P.includes('print') && !c.repeat) m.push('Repeat job (yes or no)');
   if (c.repeat === 'yes' && !c.repeatOf) m.push('Earlier job card no. for the repeat job');
   c.sheets.forEach(s => { const miss = [!s.paper && 'paper', !s.gsm && 'GSM', !(s.L && s.W) && 'sheet size', !s.ups && 'ups', !s.count && 'sheets to print'].filter(Boolean); if (miss.length) m.push(s.name + ': ' + miss.join(', ')); });
-  if (P.includes('finish') && !c.coat) m.push('Coating (write None if there is no coating)');
+  if (P.includes('finish') && !c.coat) m.push('Coating (choose None if there is no coating)');
   c.fx.forEach(f => { if (!f.kind) m.push('Special effect type'); else if (f.kind !== 'spotuv' && !f.blocks) m.push(FX[f.kind] + ': number of blocks'); if (f.kind === 'foil' && !f.colour) m.push('Foiling: foil colour'); });
   if (P.includes('die') && (c.dies == null || c.dies === '')) m.push('Number of dies');
   if (P.includes('board') && !c.boards.length) m.push('Kappa board');
@@ -7105,6 +7114,7 @@ function renderCard(){
   };
   const sec = (n, title, ...kids) => h('section',{class:'card jcsec'}, h('div',{class:'part-title'}, n ? h('span',{class:'pnum', 'aria-hidden':'true'}, n) : '', h('h2',{style:'align-self:center'}, title)), ...kids);
   const P = partsFor(c);
+  let secN = 0; const secNo = () => String(++secN);   // sections numbered 1, 2, 3 … in the order shown for this product
   const sheetNames = c.sheets.map(s => [s.name, s.name]).filter(x => x[0]);
 
   const editor = () => h('div',{style:'display:grid;gap:16px'},
@@ -7124,7 +7134,7 @@ function renderCard(){
       hasDiff(c) ? h('div',{class:'note', id:'jc-lid'}, n0(c.h) && diffText(c) ? 'Lid height ' + fmtN(n0(c.h) - n0(c.diff), 1) + ' mm' : '') : null,
       RIGID.has(c.boxType) ? h('div',{class:'note'}, 'Size, height difference, board thickness, box making, inside paper, coating & special effects and inserts are what you settle with the floor manager first. They print at the top of the master sheet.') : null),
     isRepeat(c) ? reuseEditor(c, sec) : null,
-    P.includes('print') ? sec('1', 'Printing & paper',
+    P.includes('print') ? sec(secNo(), 'Printing & paper',
       h('div',{class:'row', style:'align-items:flex-end;gap:12px;margin-bottom:6px'},
         fld('Repeat job?', sel([['','—'], ['no','No, new job'], ['yes','Yes, repeat job']], c.repeat || '', {onchange:e => { set('repeat', e.target.value); renderCard(); }})),
         c.repeat === 'yes' ? fld('Earlier job card no.', h('input',{value:c.repeatOf || '', placeholder:'e.g. CO-102', list:'jc-ids', style:'width:150px;text-transform:uppercase', oninput:e => set('repeatOf', e.target.value.toUpperCase().trim())})) : null,
@@ -7132,16 +7142,19 @@ function renderCard(){
         h('div',{class:'note', style:'flex:1;min-width:220px'}, c.repeat === 'yes' ? 'The printing team matches the colours with that job.' : c.repeat === 'no' ? 'The printing team gets the colours approved before full production.' : 'Repeat jobs are matched with the earlier job; new jobs get colour approval first.')),
       rowsFor('sheets', [['name','Sheet'],['paper','Paper'],['gsm','GSM','num'],['L','Size L (in)','num'],['W','Size W (in)','num'],['ups','Parts & ups on sheet','wide','e.g. Top × 2, Bottom × 2'],['colours','Colours','num'],['pms','Pantones','num'],['pantone','Pantone code','', 'e.g. 186 C'],['count','Sheets to print','num']],
       () => ({name:'Printed sheet ' + (c.sheets.length + 1), paper:'', gsm:null, L:null, W:null, ups:'', colours:4, pantone:'', count:null}), 'Add printed sheet')) : '',
-    P.includes('finish') ? sec('2', 'Finishing', txt('Coating (all printed sheets)', 'coat', {ph:'e.g. Lamination – Thermal matte, or None'}),
+    P.includes('finish') ? sec(secNo(), 'Coating',
+      h('div',{style:'max-width:360px'}, fld('Coating (all printed sheets)', sel([['', 'Choose coating…'], ['None', 'None (no coating)'], ...coatNames(c.coat).map(x => [x, x])],
+        /^none$/i.test(c.coat || '') ? 'None' : (coatNames(c.coat).find(x => normS(x) === normS(c.coat)) || ''), {onchange:e => set('coat', e.target.value)})))) : '',
+    P.includes('finish') || P.includes('fx') ? sec(secNo(), 'Special effects',
       rowsFor('fx', [['kind','Special effect','sel',Object.entries(FX)],['sheet','On sheet', sheetNames.length ? 'sel' : '', sheetNames.length ? sheetNames : ''],['part','Part','wide','e.g. logo on lid'],['blocks','Blocks','num'],['colour','Foil colour / UV type','', 'e.g. Gold']],
         () => ({kind:'', sheet:'', part:'', blocks:null, colour:''}), 'Add special effect')) : '',
-    P.includes('board') ? sec('3', 'Kappa board', rowsFor('boards', [['type','Board','wide','e.g. Grey back'],['thick','Thickness (mm)','sel',THICK.map(t => [t, t + ' mm'])],['L','Size L (in)','num'],['W','Size W (in)','num'],['ups','Ups','num'],['count','Sheets','num']],
+    P.includes('board') ? sec(secNo(), 'Kappa board', rowsFor('boards', [['type','Board','wide','e.g. Grey back'],['thick','Thickness (mm)','sel',THICK.map(t => [t, t + ' mm'])],['L','Size L (in)','num'],['W','Size W (in)','num'],['ups','Ups','num'],['count','Sheets','num']],
       () => ({type:'', thick:'', L:null, W:null, ups:null, count:null}), 'Add kappa board sheet')) : '',
-    P.includes('insert') ? sec('4', 'Inserts', rowsFor('inserts', [['type','Insert type','sel',Object.entries(INSERTS)],['material','Material','', 'EVA / PU / EPE'],['thick','Thickness (mm)','num'],['colour','Colour'],['cover','Covering','sel',[['paper','Paper'],['velvet','Velvet']]],['coverColour','Covering colour']],
+    P.includes('insert') ? sec(secNo(), 'Inserts', rowsFor('inserts', [['type','Insert type','sel',Object.entries(INSERTS)],['material','Material','', 'EVA / PU / EPE'],['thick','Thickness (mm)','num'],['colour','Colour'],['cover','Covering','sel',[['paper','Paper'],['velvet','Velvet']]],['coverColour','Covering colour']],
       () => ({type:'', material:'', thick:null, colour:'', cover:'', coverColour:''}), 'Add insert')) : '',
-    P.includes('acc') ? sec('5', 'Additional accessories', rowsFor('acc', [['name','Item','', 'e.g. Thank you card'],['perBox','Per box','num'],['details','Details','wide','size, printing, type…']],
+    P.includes('acc') ? sec(secNo(), 'Additional accessories', rowsFor('acc', [['name','Item','', 'e.g. Thank you card'],['perBox','Per box','num'],['details','Details','wide','size, printing, type…']],
       () => ({name:'', perBox:null, details:''}), 'Add accessory')) : '',
-    P.includes('die') ? sec('6', 'Die', h('div',{style:'max-width:200px'}, nm('Number of dies', 'dies'))) : '',
+    P.includes('die') ? sec(secNo(), 'Die', h('div',{style:'max-width:200px'}, nm('Number of dies', 'dies'))) : '',
     sec('', 'Special instructions for each team',
       h('div',{class:'note'},'These print on that team’s sheet and on the master sheet.'),
       teamsFor(c).map(t => fld(t.n, h('textarea',{rows:'2', placeholder:'Anything special for the ' + t.n.toLowerCase(), oninput:e => set(t.note, e.target.value)}, c[t.note] || ''))),
