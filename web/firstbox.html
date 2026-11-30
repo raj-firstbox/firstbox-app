@@ -2841,9 +2841,10 @@ function renderBill(){
   // E-way bill panel (tax invoices): what's missing, the file for the portal, then the number back.
   const ewbBox = h('div',{}), ewbMsg = h('div',{class:'note', role:'status', 'aria-live':'polite'}); root.append(ewbBox);
   let trBox = null;
-  let ewbDyn = null;
+  let ewbDyn = null, showEwbNo = null;
   function drawEwb(onlyDyn){
     const btn = $('#ewb-btn'); if (btn) btn.textContent = (b.transport || {}).eway ? 'E-way bill ' + b.transport.eway : 'Generate e-way bill';
+    if (showEwbNo) showEwbNo();
     if (!(b.type === 'invoice' || dc) || S.ewbOpen !== b.id){ ewbBox.replaceChildren(); ewbDyn = null; return; }
     if (dc && !b.ewbc) b.ewbc = ewbChallanStart(b);
     const api = window.firstboxEwb;
@@ -2852,8 +2853,11 @@ function renderBill(){
     const msg = ewbMsg;
     const say = (t, bad) => { msg.className = 'note' + (bad ? ' warnline' : ''); msg.textContent = t; };
     const refreshTr = () => { if (trBox){ const nb = transportCard(b, touch); trBox.replaceWith(nb); trBox = nb; } };
-    const num = h('input',{value: tr.eway || '', placeholder:'12-digit e-way bill no.', inputmode:'numeric', style:'max-width:220px', 'aria-label':'E-way bill number'});
-    const saveNum = () => { const v = num.value.replace(/\D/g, '');
+    // A box to type the number of an e-way bill made outside the app (portal / bulk file). Shown in every state, not only in the manual steps.
+    const numRow = () => { const inp = h('input',{value: tr.eway || '', placeholder:'12-digit e-way bill no.', inputmode:'numeric', style:'max-width:220px', 'aria-label':'E-way bill number',
+        onkeydown:e => { if (e.key === 'Enter'){ e.preventDefault(); saveNum(inp); } }});
+      return h('div',{class:'row'}, inp, h('button',{class:'btn', onclick:() => saveNum(inp)}, 'Save number')); };
+    const saveNum = num => { const v = num.value.replace(/\D/g, '');
       if (v && v.length !== 12){ say('An e-way bill number has 12 digits.', true); return; }
       b.transport = b.transport || {mode:'Road'}; b.transport.eway = v; if (v) b.transport.on = true; touch(); refreshTr(); drawEwb(); };
     const errText = r => { const code = String(r.error_code || ''), e = String(r.error || r.message || 'The e-way bill was not made.');
@@ -2869,7 +2873,7 @@ function renderBill(){
       h('div',{}, h('b',{}, '2. '), 'Open the e-way bill portal and log in → e-Waybill → Generate Bulk → choose the file → Upload → Generate.'),
       h('div',{class:'row'}, h('a',{class:'btn', href: EWB_PORTAL, target:'_blank', rel:'noopener'}, 'Open e-way bill portal')),
       h('div',{}, h('b',{}, '3. '), 'Type the e-way bill number the portal gives you. It prints on the invoice PDF.'),
-      h('div',{class:'row'}, num, h('button',{class:'btn', onclick:saveNum}, 'Save number'))];
+      numRow()];
     const generate = async t => {
       t.disabled = true; t.textContent = 'Making the e-way bill…'; say('');
       try {
@@ -2928,7 +2932,9 @@ function renderBill(){
       body = [h('div',{class:'inv-pbox'},
         h('b',{}, 'Fill these in first (this list updates as you type):'),
         h('ul',{style:'margin:4px 0 0 18px;padding:0'}, probs.map(t => h('li',{}, t))),
-        h('div',{}, h('button',{class:'btn', onclick:drawEwb}, 'Check again')))];
+        h('div',{}, h('button',{class:'btn', onclick:drawEwb}, 'Check again'))),
+        h('div',{class:'inv-pbox'}, h('b',{}, tr.eway ? 'E-way bill number on this ' + (dc ? 'challan' : 'invoice') : 'Already made the e-way bill on the portal?'),
+          h('div',{class:'note'}, 'Type its number here. It shows on the ' + (dc ? 'challan' : 'invoice') + ' and prints on the PDF.'), numRow())];
     } else if (live){
       const sh = ewbShip(b);
       body = [h('div',{class:'inv-pbox'},
@@ -2939,7 +2945,8 @@ function renderBill(){
               (tr.mode || 'Road') === 'Road' ? (ewbVehicle(tr.vehicle) ? 'vehicle ' + ewbVehicle(tr.vehicle) : 'transporter ' + String(tr.id || '').toUpperCase()) : tr.mode, ', ' + n0(tr.distance) + ' km.'),
              h('div',{class:'row'}, h('button',{class:'btn primary', onclick:e => generate(e.currentTarget)}, 'Yes, generate e-way bill'), h('button',{class:'btn', onclick:() => { S.ewbConfirm = null; drawEwb(); }}, 'Not now'))]
           : h('div',{class:'row'}, h('button',{class:'btn primary', onclick:() => { S.ewbConfirm = b.id; drawEwb(); }}, S.ewbApi.test ? 'Test e-way bill' : 'Generate e-way bill now'))),
-        h('details',{}, h('summary',{class:'note', style:'cursor:pointer'}, 'Or make it yourself on the portal'), h('div',{class:'inv-pbox', style:'margin-top:8px'}, ...manual()))];
+        h('details',{}, h('summary',{class:'note', style:'cursor:pointer'}, 'Or make it yourself on the portal'), h('div',{class:'inv-pbox', style:'margin-top:8px'}, ...manual().slice(0, -2))),
+        h('div',{class:'inv-pbox'}, h('b',{}, 'Already made the e-way bill on the portal?'), h('div',{class:'note'}, 'Type its number here. It shows on the ' + (dc ? 'challan' : 'invoice') + ' and prints on the PDF.'), numRow())];
     } else {
       body = [h('div',{class:'inv-pbox'}, h('b',{}, '✓ All the details are there.'), ...manual(),
         isOwnerRole() && api ? h('div',{class:'note'}, 'To make e-way bills with one click, set up the connection in ', h('button',{class:'linkbtn', onclick:() => go('billing')}, '⚙ Billing details'), '.') : null)];
@@ -2990,8 +2997,14 @@ function renderBill(){
         h('label',{for:'bill-no-in'}, (pf ? 'Proforma Invoice No' : dc ? 'Challan No' : 'Invoice No'), h('span',{class:'req'},'*')),
         h('input',{id:'bill-no-in', value:b.no || '', oninput:e => { b.no = e.target.value.trim(); const m = /(\d+)$/.exec(b.no); b.num = m ? +m[1] : null; touch(); }}),
         h('label',{for:'bill-date-in'}, (pf ? 'Proforma Invoice Date' : dc ? 'Challan Date' : 'Invoice Date'), h('span',{class:'req'},'*')),
-        h('input',{id:'bill-date-in', type:'date', value:String(b.date || '').slice(0, 10), onchange:e => { b.date = e.target.value; touch(); }}))),
+        h('input',{id:'bill-date-in', type:'date', value:String(b.date || '').slice(0, 10), onchange:e => { b.date = e.target.value; touch(); }}),
+        // Raj: the e-way bill number shows on the invoice itself (as on the PDF), once there is one.
+        b.type === 'invoice' || dc ? h('span',{class:'ewb-lab', style:'color:var(--muted)'}, 'E-Way Bill No') : null,
+        b.type === 'invoice' || dc ? h('b',{class:'ewb-val', id:'bill-ewb'}) : null)),
     topSum));
+  showEwbNo = () => { const v = String((b.transport || {}).eway || '').trim(), on = !!v;
+    paper.querySelectorAll('.ewb-lab, .ewb-val').forEach(e => e.style.display = on ? '' : 'none'); const el = paper.querySelector('#bill-ewb'); if (el) el.textContent = v; };
+  showEwbNo();
 
   // Billed To
   const party = h('section',{class:'inv-party'});
