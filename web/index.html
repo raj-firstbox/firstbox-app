@@ -764,8 +764,10 @@ const CALC_ORDER = ['sheet','area','impression','perup','piece','lump'];
 const CATS = ['Board','Paper','Printing','Lamination','Foiling','Spot UV','Embossing','Die cutting','Pasting & labour','Accessories','Inserts','Packing','Other'];
 const STATUSES = ['Estimate','Quoted','Confirmed','Completed','Lost'];
 // Names match the Firstbox Works job card (product + rigid box type).
-const BOX = {rigid:'Rigid box – Top & bottom',shoulder:'Rigid box – Shoulder neck',magnetic:'Rigid box – Magnetic',slider:'Rigid box – Slider',mono:'Mono carton',corrugated:'Corrugated box',mdf:'MDF box',custom:'Custom box',printing:'Printing service'};
-const RIGID = new Set(['rigid','shoulder','magnetic','slider']);
+const BOX = {rigid:'Rigid box – Top & bottom',shoulder:'Rigid box – Shoulder neck',magnetic:'Rigid box – Magnetic',collapsible:'Rigid box – Collapsible',slider:'Rigid box – Slider',mono:'Mono carton',corrugated:'Corrugated box',mdf:'MDF box',custom:'Custom box',printing:'Printing service'};
+const RIGID = new Set(['rigid','shoulder','magnetic','collapsible','slider']);
+// Raj: magnetic and collapsible boxes are always made by grooving — no grooving / half cut question for them.
+const GROOVE_ONLY = new Set(['magnetic','collapsible']);
 // Overheads % per product (Raj): set in Settings › Rate list; all rigid box styles share one. Falls back to the old single overheads %.
 const OH_GROUPS = [['rigid','Rigid boxes'], ['mono','Mono cartons'], ['corrugated','Corrugated boxes'], ['mdf','MDF boxes'], ['custom','Custom boxes'], ['printing','Printing service']];
 const ohGroup = bt => RIGID.has(bt) ? 'rigid' : (bt || 'rigid');
@@ -782,7 +784,7 @@ const jStyle = j => j.boxStyle ?? j.corrStyle ?? null, jStyleNote = j => j.boxSt
 // Types no longer offered; older costings that use one still show it.
 const RETIRED = ['custom'];
 // Papers allowed on printed sheets, by product. Products not listed can use any paper.
-const PAPERS_FOR = {rigid:['art paper'], shoulder:['art paper'], magnetic:['art paper'], slider:['art paper'], mono:['sbs','art card','duplex','imported paper','imported sheet','imported kraft paper','imported kraft']};
+const PAPERS_FOR = {rigid:['art paper'], shoulder:['art paper'], magnetic:['art paper'], collapsible:['art paper'], slider:['art paper'], mono:['sbs','art card','duplex','imported paper','imported sheet','imported kraft paper','imported kraft']};
 // A paper shows for a product when its name contains one of that product's paper words ("White SBS" → mono cartons);
 // a paper that matches no product's words (a new kind Raj adds) shows for every product, so a new rate never goes missing.
 const paperAllowed = (box, r) => {
@@ -810,6 +812,15 @@ const TEMPLATES = {
     {name:'Die & die cutting',calc:'diecut',dies:null,part:'die'},
     {name:'Making charges',calc:'piece',making:true,jobRate:true,part:'make'}],
   magnetic:[
+    {k:'board',name:'Kappa board (tray + cover)',calc:'sheet',cat:'Board',hint:'grey',thick:'1.9',L:25,W:36,ups:2,gsm:1200,part:'board'},
+    {k:'p1',name:'Printed item 1',calc:'sheet',cat:'Paper',hint:'art paper',L:20,W:30,gsm:130,pastels:[{name:'Outer',ups:1},{name:'Tray outer',ups:1}]},
+    {name:'Printing',calc:'impression',cat:'Printing',link:'p1',passes:4},
+    {name:'Coating',calc:'area',link:'p1',part:'finish'},
+    {name:'Magnets',calc:'piece',cat:'Accessories',hint:'magnet',auto:'magnets'},
+    {name:'Insert',calc:'piece',insert:true,part:'insert'},
+    {name:'Die & die cutting',calc:'diecut',dies:null,part:'die'},
+    {name:'Making charges',calc:'piece',making:true,jobRate:true,part:'make'}],
+  collapsible:[
     {k:'board',name:'Kappa board (tray + cover)',calc:'sheet',cat:'Board',hint:'grey',thick:'1.9',L:25,W:36,ups:2,gsm:1200,part:'board'},
     {k:'p1',name:'Printed item 1',calc:'sheet',cat:'Paper',hint:'art paper',L:20,W:30,gsm:130,pastels:[{name:'Outer',ups:1},{name:'Tray outer',ups:1}]},
     {name:'Printing',calc:'impression',cat:'Printing',link:'p1',passes:4},
@@ -867,7 +878,7 @@ const PARTS = {
   insert:{n:'4', title:'Inserts', note:'Choose the insert type first: foam, paper cavity or kappa board tray. Then fill in its details.',
     adds:[['piece','Add an insert',{name:'Insert', insert:true}]]},
   acc:{n:'5', title:'Additional accessories', note:'Anything that goes with the box: thank you cards, mono cartons, envelopes, handles, magnets, ribbon. Type how many per box (or the total) and the cost per piece.',
-    adds:[['piece','Thank you card',{name:'Thank you card', jobRate:true, accKind:'card'}],['piece','Mono carton',{name:'Mono carton', jobRate:true, accKind:'mono'}],['piece','Envelope',{name:'Envelope', jobRate:true, accKind:'envelope'}],['piece','Handle',{name:'Handle', jobRate:true, accKind:'handle', boxes:['mdf']}],['piece','Magnets',{name:'Magnets', cat:'Accessories', hint:'magnet', perBox:0, boxes:['magnetic','mdf']}],['piece','Ribbon',{name:'Ribbon', cat:'Accessories', hint:'ribbon', perBox:0, boxes:['magnetic','slider']}],['piece','Other accessory',{name:'Accessory', jobRate:true}]]},
+    adds:[['piece','Thank you card',{name:'Thank you card', jobRate:true, accKind:'card'}],['piece','Mono carton',{name:'Mono carton', jobRate:true, accKind:'mono'}],['piece','Envelope',{name:'Envelope', jobRate:true, accKind:'envelope'}],['piece','Handle',{name:'Handle', jobRate:true, accKind:'handle', boxes:['mdf']}],['piece','Magnets',{name:'Magnets', cat:'Accessories', hint:'magnet', perBox:0, boxes:['magnetic','collapsible','mdf']}],['piece','Ribbon',{name:'Ribbon', cat:'Accessories', hint:'ribbon', perBox:0, boxes:['magnetic','collapsible','slider']}],['piece','Other accessory',{name:'Accessory', jobRate:true}]]},
   die:{n:'6', title:'Die & die cutting', note:'Enter the number of dies. Die cutting is worked out on the total of all printed sheets. Cost = dies + die cutting.',
     adds:[]},
   make:{n:'7', title:'Making charges', note:'Type the making charge per box for this job. It is multiplied by the quantity.',
@@ -4714,7 +4725,7 @@ const rajPhone = () => waNumber(billCfg().phone);
 // ---- Quotation details (Raj, Nov 2026): asked in the order the sales rep asks the client, sitting with them ----
 // A quote holds one or more boxes (`items`); each box can have more than one printing option (the client wants a price for both),
 // and Raj gives a price per piece for every quantity × printing option. Older quotes (one box, fields on the quote itself) are read by quoteItems.
-const QBOX_TYPES = ['rigid','shoulder','magnetic','slider','mono','corrugated','mdf'];   // Raj: no custom box or printing service here
+const QBOX_TYPES = ['rigid','shoulder','magnetic','collapsible','slider','mono','corrugated','mdf'];   // Raj: no custom box or printing service here
 // MDF boxes (Raj): same questions as a rigid box, plus accessories typed by hand.
 const qRigidLike = k => RIGID.has(k) || k === 'mdf';
 // Mono cartons (Raj): carton style and paper as a choice + GSM (no pasting question — Raj).
@@ -5742,6 +5753,7 @@ const PASTELS = {
   rigid:['Top','Top inner','Bottom','Bottom inner'],
   shoulder:['Top','Top inner','Bottom','Bottom inner','Neck outer','Neck inner'],
   magnetic:['Outer','Astar','Tray outer','Tray inner'],
+  collapsible:['Outer','Astar','Tray outer','Tray inner'],
   slider:['Jacket outer','Jacket inner','Tray outer','Tray inner']
 };
 // Variants printed together on one sheet (mono cartons, printing jobs, corrugated).
@@ -5966,7 +5978,7 @@ function renderJob(){
       dimField('Length L', 'l', 'j-l'), dimField('Width W', 'w', 'j-w'), dimField('Height H', 'h', 'j-h'),
       h('div',{class:'note wide', id:'dim-other', style:'align-self:end'}),
       h('div',{class:'wide', id:'made-before', style:'align-self:end'}),
-      RIGID.has(j.boxType) ? fld('Box making', sel([['','—'],['grooving','Grooving'],['halfcut','Half cut']], j.making || '', {id:'j-making', onchange:e => setJ('making', e.target.value || null)})) : null,
+      RIGID.has(j.boxType) && !GROOVE_ONLY.has(j.boxType) ? fld('Box making', sel([['','—'],['grooving','Grooving'],['halfcut','Half cut']], j.making || '', {id:'j-making', onchange:e => setJ('making', e.target.value || null)})) : null,
       BOX_STYLES[j.boxType] ? fld(styleLabel(j.boxType), sel([['','Choose…'], ...Object.entries(BOX_STYLES[j.boxType])], BOX_STYLES[j.boxType][jStyle(j)] ? jStyle(j) : '', {id:'j-style', onchange:e => { setJ('boxStyle', e.target.value || null); renderJob(); }})) : null,
       BOX_STYLES[j.boxType] && jStyle(j) === 'custom' ? fld(styleNoteLabel(j.boxType), h('input',{id:'j-stylenote', value:jStyleNote(j), placeholder:'Describe it', oninput:e => setJ('boxStyleNote', e.target.value)}), 'wide') : null,
       j.size ? h('div',{class:'note wide', style:'align-self:end'}, 'Old size note: ' + j.size) : null
@@ -6378,7 +6390,7 @@ function specFromCosting(j){
   // Only fill board thickness / inside paper when the costing says so, so "Update from costing" never wipes what was settled with the floor manager.
   const thick = boards.map(b => b.thick).find(Boolean), inner = RIGID.has(j.boxType) && sheets.some(s => /inner|astar/i.test(s.ups || ''));
   return {client: j.client || '', description: j.description || '', boxType: j.boxType, qty: j.qty ?? null, l: j.l ?? null, w: j.w ?? null, h: j.h ?? null,
-    making: RIGID.has(j.boxType) ? (j.making || '') : '', sheets, coat, fx, boards, inserts, acc, dies: dieL ? (dieL.dies ?? null) : null,
+    making: GROOVE_ONLY.has(j.boxType) ? 'grooving' : RIGID.has(j.boxType) ? (j.making || '') : '', sheets, coat, fx, boards, inserts, acc, dies: dieL ? (dieL.dies ?? null) : null,
     ...(fabL ? {fab: {euro: !!fabL.euro, window: !!fabL.window, neck: !!fabL.neck}} : {}), ...(packL && packL.mode ? {pack: packL.mode} : {}), ...(mdfL && mdfL.vendor ? {mdfBoard: mdfL.vendor} : {}),
     ...(RIGID.has(j.boxType) && thick ? {boardThick: String(thick)} : {}), ...(inner ? {inPrint: 'yes'} : {})};
 }
@@ -7222,7 +7234,7 @@ const CARD_PART_NOTE = {
   pack:'How the cartons are packed: in sheets or in cartons.',
   mdfboard:'The MDF board for this job: vendor and board details.'
 };
-const CARD_ACC_ADDS = [['card','Thank you card'], ['mono','Mono carton'], ['envelope','Envelope'], ['handle','Handle', ['mdf']], ['magnets','Magnets', ['magnetic','mdf']], ['ribbon','Ribbon', ['magnetic','slider']], ['other','Other accessory']];
+const CARD_ACC_ADDS = [['card','Thank you card'], ['mono','Mono carton'], ['envelope','Envelope'], ['handle','Handle', ['mdf']], ['magnets','Magnets', ['magnetic','collapsible','mdf']], ['ribbon','Ribbon', ['magnetic','collapsible','slider']], ['other','Other accessory']];
 const CARD_BOARDS = ['Grey board', 'White back board', 'Black board'];
 // Old text of a printed sheet's ups, worked out from its boxes.
 const sheetCountTxt = sh => sh.count ? fmtN(sh.count) + (n0(sh.extra) > 0 ? ' (incl. ' + fmtN(n0(sh.extra)) + ' extra' + (sh.extraFor ? ' for ' + sh.extraFor : '') + ')' : '') : '';
@@ -7405,7 +7417,9 @@ function cardCalcSections(c, secNo, redraw){
   // Die
   if (P.includes('die')) out.push(part('die', 'Die', [box('Die', null, null, [numF('No. of dies', c, 'dies', {inputmode:'numeric', placeholder:'enter', class:'bigin'})])]));
   // Box making (rigid): grooving or half cut
-  if (P.includes('make') && RIGID.has(c.boxType)) out.push(part('make', 'Box making', [box('Box making', null, null, [fld('Grooving or half cut', sel([['','Choose…'], ...Object.entries(MAKING)], c.making || '', {onchange:e => { c.making = e.target.value; T(); }}))])]));
+  if (P.includes('make') && RIGID.has(c.boxType)) out.push(part('make', 'Box making', [box('Box making', null, null, GROOVE_ONLY.has(c.boxType)
+    ? [h('div',{class:'note'}, h('b',{}, 'Grooving'), ' — ' + (BOX[c.boxType] || '').replace(/^Rigid box – /, '').toLowerCase() + ' boxes are always made by grooving.')]
+    : [fld('Grooving or half cut', sel([['','Choose…'], ...Object.entries(MAKING)], c.making || '', {onchange:e => { c.making = e.target.value; T(); }}))])]));
   // Fabrication and packing (mono cartons, corrugated)
   if (P.includes('fab')){
     c.fab = c.fab || {};
@@ -7426,6 +7440,7 @@ function cardCalcSections(c, secNo, redraw){
 function alertBox(t){ const b = $('#jc-alert'); if (b) b.replaceChildren(h('div',{class:'banner'}, t)); }
 function touchCard(){ const c = S.cdraft; if (!c) return; saveCard(c); if (!MANUAL.has(S.view)) scheduleCardSync(); }
 function renderCard(){
+  if (S.cdraft && GROOVE_ONLY.has(S.cdraft.boxType) && S.cdraft.making !== 'grooving') S.cdraft.making = 'grooving';   // magnetic / collapsible: always grooving
   const root = $('#view-card'); root.replaceChildren();
   const c = S.cdraft;
   if (!c){ root.append(h('div',{class:'empty'}, S.loaded.cards ? 'This job card no longer exists.' : 'Loading job card…'), h('div',{class:'row', style:'justify-content:center'}, h('button',{class:'btn', onclick:() => go('cards')},'Back to job cards'))); return; }
