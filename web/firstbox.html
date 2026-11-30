@@ -5921,7 +5921,7 @@ function renderJob(){
         h('button',{class:'btn small', onclick:() => go('jobs'), style:'margin-bottom:8px'},'← All costings'),
         h('h1',{id:'job-title'}, j.client || 'Untitled costing'),
         h('div',{class:'note'}, (BOX[j.boxType] || 'Custom') + ' · amounts before GST')),
-      h('div',{class:'row'}, saveBtn(), jobCardButton(j), ratesToggle(), refreshBtn, h('button',{class:'btn', onclick:dup},'Duplicate'), delBtn)),
+      h('div',{class:'row'}, saveBtn(), jobCardButton(j), proformaButton(j), ratesToggle(), refreshBtn, h('button',{class:'btn', onclick:dup},'Duplicate'), delBtn)),
     h('div',{id:'jc-make'}),
     j.example ? h('div',{class:'banner'},'This is an example job with example rates. Edit it or delete it once you have added your own.') : ''
   );
@@ -6459,6 +6459,26 @@ function seriesPicker(onPick, label){
   s.addEventListener('change', () => no.textContent = s.value + '-' + nextCardNum(s.value));
   return h('div',{class:'row', style:'align-items:flex-end'}, fld('Series', s), h('div',{class:'fld'}, h('span',{class:'fl'},'Job card no.'), no),
     h('button',{class:'btn primary', onclick:() => onPick(s.value)}, label));
+}
+// Raj: make a proforma invoice straight from a costing — client from the client book, one line with the item, size, quantity and
+// the quoted price per piece (else the suggested price). The costing keeps a link (proformaId) and then shows "Open proforma …".
+async function proformaFromCosting(j){
+  const ex = j.proformaId && S.bills.get(j.proformaId);
+  if (ex){ await saveAll(); go('bill', ex.id); return; }
+  const c = billCfg(), cl = clientFor(j.client || ''), calc = computeJob(j);
+  const price = j.quotePrice != null && j.quotePrice !== '' ? n0(j.quotePrice) : r2(calc.suggested || 0);
+  const style = j.boxStyle && j.boxStyle !== 'custom' ? ((BOX_STYLES[j.boxType] || {})[j.boxStyle] || '') : (j.boxStyleNote || '');
+  const desc = [sizeText(j) ? 'Dimensions: ' + sizeText(j) : '', [BOX[j.boxType], style].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+  const b = newBill('proforma', {client: cl, costingId: j.id,
+    items: [{id: uid(), name: j.description || BOX[j.boxType] || 'Box', hsn: c.hsn, size: '', desc, qty: n0(j.qty) || null, unit: c.unit, rate: price || null, gst: n0(c.gst)}]});
+  saveBill(b);
+  j.proformaId = b.id; j.proformaNo = b.no; touch(); await saveAll();
+  go('bill', b.id);
+}
+function proformaButton(j){
+  const ex = j.proformaId && S.bills.get(j.proformaId);
+  return h('button',{class:'btn', title: ex ? 'Open the proforma invoice made from this costing' : 'Make a proforma invoice for this client from this costing (quoted price per piece)', onclick:() => proformaFromCosting(j)},
+    ex ? 'Open proforma ' + ex.no : 'Make proforma invoice');
 }
 function jobCardButton(j){
   const c = j.jobCardId && S.cards.get(j.jobCardId);
