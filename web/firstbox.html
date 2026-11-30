@@ -996,6 +996,9 @@ function comboPick(o){
   });
   return wrap;
 }
+// Raj: Firstbox uses only three GST rates — none, 5 % and 18 %. An older bill with another rate keeps it in its own list.
+const GST_RATES = [0, 5, 18];
+const gstOpts = cur => [...new Set([...GST_RATES, n0(cur)])].sort((a, c) => a - c).map(v => [String(v), v ? v + '%' : 'None']);
 function sel(options, value, attrs){
   const s = h('select', attrs, options.map(o => Array.isArray(o) ? h('option',{value:o[0]},o[1]) : h('option',{value:o},o)));
   s.value = value == null ? '' : String(value);
@@ -2968,7 +2971,7 @@ function renderBill(){
     const showTot = () => { const t = ewbTotal(b); totTxt.textContent = rs2(t); };
     const reason = h('div',{class:'row', style:'gap:8px;flex-wrap:wrap'}, EWB_CHL_REASONS.map(([k, label]) => h('label',{class:'row', style:'gap:6px'},
       h('input',{type:'radio', name:'ewb-reason-' + b.id, checked: e.reason === k ? true : null, onchange:() => { e.reason = k; save(); }}), label)));
-    const gst = sel([0, 5, 12, 18, 28].map(v => [String(v), v + '%']), String(n0(e.gst)), {'aria-label':'GST %', onchange:ev => { e.gst = +ev.target.value; showTot(); refreshAmts(); save(); }});
+    const gst = sel(gstOpts(e.gst), String(n0(e.gst)), {'aria-label':'GST %', onchange:ev => { e.gst = +ev.target.value; showTot(); refreshAmts(); save(); }});
     const amts = [];
     const refreshAmts = () => amts.forEach(([it, el]) => { el.textContent = rs2(r2(n0(it.qty) * n0((e.vals || {})[it.id]))); });
     const rows = lines.map((it, i) => { const amt = h('span',{class:'note'});
@@ -3131,7 +3134,7 @@ function renderBill(){
           h('div',{'data-l':'Quantity'}, numIn(it.qty, v => set('qty', v), {'aria-label':'Quantity', placeholder:'0'})),
           pf ? null : h('div',{'data-l':'Unit'}, unitSel),
           dc ? null : h('div',{'data-l':'Rate (₹)'}, numIn(it.rate, v => set('rate', v), {'aria-label':'Rate', placeholder:'Rate'})),
-          dc ? null : h('div',{'data-l':'GST %'}, sel([...new Set([0, 5, 12, 18, 28, n0(it.gst)])].sort((a, c) => a - c).map(v => [String(v), v + '%']), String(n0(it.gst)), {'aria-label':'GST % on item ' + (i + 1), onchange:e => set('gst', +e.target.value)})),
+          dc ? null : h('div',{'data-l':'GST %'}, sel(gstOpts(it.gst), String(n0(it.gst)), {'aria-label':'GST % on item ' + (i + 1), onchange:e => set('gst', +e.target.value)})),
           ...(dc ? [] : [amtEl, ...taxEls, totEl])),
         extra,
         h('div',{class:'inv-links'},
@@ -3227,7 +3230,7 @@ function renderBilling(){
     h('div',{class:'grid'}, t('Tax invoice prefix', 'invPrefix', 'e.g. FB'), nm('Next tax invoice no.', 'invNext'), t('Proforma prefix', 'pfPrefix', 'Optional'), nm('Next proforma no.', 'pfNext'),
       t('Delivery challan prefix', 'dcPrefix', 'e.g. DC-'), nm('Next challan no.', 'dcNext'), t('Payment receipt prefix', 'rcPrefix', 'e.g. RCPT-'), nm('Next receipt no.', 'rcNext'),
       t('Default HSN/SAC', 'hsn'), fld('Default unit', sel(UNITS.map(u => [u, u]), d.unit || 'NOS', {onchange:e => { d.unit = e.target.value; save(); }})),
-      fld('GST % for new lines', sel([0, 5, 12, 18, 28].map(x => [x, x + '%']), n0(d.gst), {onchange:e => { d.gst = +e.target.value; save(); }}))),
+      fld('GST % for new lines', sel(gstOpts(d.gst), String(n0(d.gst)), {onchange:e => { d.gst = +e.target.value; save(); }}))),
     h('label',{class:'row', style:'gap:6px'}, h('input',{type:'checkbox', checked: d.roundOff ? true : null, onchange:e => { d.roundOff = e.target.checked; save(); }}), 'Round totals off to the rupee on new invoices'),
     h('div',{class:'note'}, 'If a higher number has already been used, the app carries on from that one. GST and terms apply to new invoices; ones already made keep theirs.')));
   const tb = (title, k, ph) => termsBox(title, d[k], v => { d[k] = v; save(); }, ph);
