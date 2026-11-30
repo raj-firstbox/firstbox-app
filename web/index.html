@@ -1139,7 +1139,9 @@ function calcLine(l, j, byId){
     if (l.calc === 'area'){
       // Coating covers every printed sheet of the job (one coating type for the whole box).
       const printed = (j.lines || []).filter(x => x.calc === 'sheet' && partOf(x) === 'print');
-      const parts = (printed.length ? printed : [src]).map((x, i) => ({n: printed.length ? 'Sheet ' + (i + 1) : 'Sheet', sh: sheetsOf(x, qty), L: n0(x.L), W: n0(x.W)}))
+      // Raj: lamination can run on a smaller roll than the printed sheet (the wastage edge isn't laminated): its own size per sheet, else the sheet size.
+      const lz = x => (l.coat === 'lam' && l.lamSize && l.lamSize[x.id]) || {};
+      const parts = (printed.length ? printed : [src]).map((x, i) => ({n: printed.length ? 'Sheet ' + (i + 1) : 'Sheet', sh: sheetsOf(x, qty), L: n0(lz(x).L) || n0(x.L), W: n0(lz(x).W) || n0(x.W)}))
         .filter(p => p.sh > 0);
       const totSh = parts.reduce((t, p) => t + p.sh, 0);
       const sumArea = parts.reduce((t, p) => t + p.L * p.W * p.sh, 0);
@@ -5744,6 +5746,21 @@ function corrEditor(l){
       fld('Fluting paper GSM', numIn(l.fluteGsm, v => set('fluteGsm', v)))),
     h('div',{class:'note'}, n0(l.linerGsm) && n0(l.fluteGsm) ? 'Board GSM: ' + corrText(l) + '. Flutes: A thickest (4.8 mm), C 3.6 mm, B 2.5 mm, E 1.5 mm, F thinnest (0.8 mm).' : 'Enter the liner and fluting paper GSM.'));
 }
+// Lamination size per printed sheet (Raj): the roll is often narrower than the sheet. Empty = the sheet size.
+function lamSizeEditor(l){
+  const j = S.draft, printed = j.lines.filter(x => x.calc === 'sheet' && partOf(x) === 'print');
+  if (!printed.length) return null;
+  l.lamSize = l.lamSize || {};
+  return h('div',{class:'pastels'},
+    h('b',{}, 'Lamination size'),
+    h('div',{class:'note'}, 'Size actually laminated on each printed sheet. Leave empty to use the full sheet size.'),
+    ...printed.map((x, i) => { const z = l.lamSize[x.id] || {};
+      const set = (k, v) => { l.lamSize[x.id] = {...(l.lamSize[x.id] || {}), [k]: v}; touch(); };
+      return h('div',{class:'row', style:'gap:8px;align-items:flex-end'},
+        h('span',{style:'min-width:140px;align-self:center'}, itemName(x) || 'Printed item ' + (i + 1), h('span',{class:'note'}, ' (sheet ' + (n0(x.L) && n0(x.W) ? fmtN(n0(x.L), 2) + ' × ' + fmtN(n0(x.W), 2) + ' in' : 'size not set') + ')')),
+        fld('Lamination L (in)', numIn(z.L, v => set('L', v), {placeholder: n0(x.L) ? String(n0(x.L)) : ''})),
+        fld('Lamination W (in)', numIn(z.W, v => set('W', v), {placeholder: n0(x.W) ? String(n0(x.W)) : ''}))); }));
+}
 function varsEditor(l){
   const j = S.draft, box = h('div',{class:'pastels'});
   const sync = () => {
@@ -6209,6 +6226,7 @@ function renderLinesInner(){
         h('div',{class:'row', style:'gap:4px'},
           del)),
       h('div',{class:'fields'}, f),
+      l.calc === 'area' && l.coat === 'lam' ? lamSizeEditor(l) : null,
       l.calc === 'sheet' && partOf(l) !== 'board' && RIGID.has(j.boxType) ? pastelEditor(l, upd) : null,
       l.calc === 'sheet' && partOf(l) === 'print' && !RIGID.has(j.boxType) ? varsEditor(l) : null,
       l.calc === 'sheet' && partOf(l) === 'board' && j.boxType === 'corrugated' ? corrEditor(l) : null,
@@ -6320,6 +6338,7 @@ function specFromCosting(j){
       ups: hasVars(l) ? l.vars.map((v, k) => (v.name || 'Variant ' + (k + 1)) + ' × ' + fmtN(n0(v.ups)) + ' (' + fmtN(n0(v.qty)) + ' pcs)').join(', ') : hasPastels(l) ? pastelText(l) : (l.ups != null ? String(l.ups) + ' ups' : ''), colours: pr ? (pr.colours ?? null) : null, pms: pr ? pmsN(pr) : 0, pantone: pr && pr.pms === 'yes' ? (pr.pantone || 'Code not given') : '', count: sheetsOf(l, qty) || null};
   });
   const coatL = j.lines.find(l => l.calc === 'area' && inPart(l, 'finish'));
+  if (coatL && coatL.coat === 'lam' && coatL.lamSize) sheetsL.forEach((l, i) => { const z = coatL.lamSize[l.id]; if (z && (n0(z.L) || n0(z.W))){ sheets[i].lamL = z.L ?? null; sheets[i].lamW = z.W ?? null; } });
   const coat = !coatL || !coatL.coat ? '' : coatL.coat === 'none' ? 'None' : (rname(coatL) || COATS[coatL.coat]);
   const fx = j.lines.filter(l => l.fx && l.fxKind && inPart(l, 'fx')).map(l => ({kind: l.fxKind, sheet: l.link ? sheetName(l.link) : '', part: l.fxPart || '',
     blocks: l.fxKind === 'spotuv' ? null : (l.passes ?? null), colour: l.fxKind === 'foil' ? (l.foilColour || '') : l.fxKind === 'spotuv' ? rname(l).replace(/^spot uv\s*[–-]\s*/i, '') : ''}));
@@ -6705,7 +6724,7 @@ function teamBlocks(c, k){
   if (k === 'fab'){
     B.push(jobBlock(c));
     const steps = [], fx = fxSorted(c);
-    if (c.coat && !/^none$/i.test(c.coat)) steps.push(['Coating', c.coat, 'All printed sheets', '', '', fmtN(totalSheets(c)) || '']);
+    if (c.coat && !/^none$/i.test(c.coat)) steps.push(['Coating', c.coat + (lamSizeText(c) ? ' · size ' + lamSizeText(c) : ''), 'All printed sheets', '', '', fmtN(totalSheets(c)) || '']);
     const R = isRepeat(c), fk = f => (f.kind === 'spotuv' ? 'uv:' : 'block:') + f.kind + ':' + (f.part || '') + ':' + (f.sheet || '');
     if (steps.length && R) steps[0].push('');
     fx.forEach(f => steps.push([FX[f.kind], f.part, f.sheet || 'Not set', f.blocks ?? '', f.colour, sheetCount(c, f.sheet) ? fmtN(sheetCount(c, f.sheet)) : '', ...(R ? [toolText(c, fk(f), f.kind === 'spotuv' ? 'positive' : 'block')] : [])]));
@@ -6861,7 +6880,7 @@ function teamSummary(c, k){
     return L.join('\n') + (c.notesPrint ? '\nNote: ' + c.notesPrint : '');
   }
   if (k === 'fab'){
-    const steps = [c.coat && !/^none$/i.test(c.coat) ? c.coat : '', ...fx.map(f => FX[f.kind] + (f.colour ? ' (' + f.colour + ')' : '') + (f.part ? ' – ' + f.part : ''))].filter(Boolean);
+    const steps = [c.coat && !/^none$/i.test(c.coat) ? c.coat + (lamSizeText(c) ? ' (' + lamSizeText(c) + ')' : '') : '', ...fx.map(f => FX[f.kind] + (f.colour ? ' (' + f.colour + ')' : '') + (f.part ? ' – ' + f.part : ''))].filter(Boolean);
     out.push(steps.length ? steps.join(' → ') + (totalSheets(c) ? ' · ' + fmtN(totalSheets(c)) + ' sheets' : '') : 'No coating or special effects');
     if (fabText(c)) out.push('pasting: ' + fabText(c)); if (packText(c)) out.push('packing ' + packText(c).toLowerCase());
   }
@@ -7153,6 +7172,8 @@ const CARD_PART_NOTE = {
 const CARD_ACC_ADDS = [['card','Thank you card'], ['mono','Mono carton'], ['envelope','Envelope'], ['handle','Handle', ['mdf']], ['magnets','Magnets', ['magnetic','mdf']], ['ribbon','Ribbon', ['magnetic','slider']], ['other','Other accessory']];
 const CARD_BOARDS = ['Grey board', 'White back board', 'Black board'];
 // Old text of a printed sheet's ups, worked out from its boxes.
+const lamDim = (s, k) => n0(s['lam' + k]) || n0(s[k]);   // lamination size of a job card sheet, else the sheet size
+const lamSizeText = c => /lamination/i.test(c.coat || '') ? c.sheets.filter(s => n0(s.lamL) || n0(s.lamW)).map(s => (c.sheets.length > 1 ? (s.name || 'Sheet') + ': ' : '') + fmtN(lamDim(s, 'L'), 2) + ' × ' + fmtN(lamDim(s, 'W'), 2) + ' in').join(', ') : '';
 function cardUpsText(s){
   if (Array.isArray(s.vars) && s.vars.length) return s.vars.map((v, k) => (v.name || 'Variant ' + (k + 1)) + ' × ' + fmtN(n0(v.ups)) + (n0(v.qty) ? ' (' + fmtN(n0(v.qty)) + ' pcs)' : '')).join(', ');
   if (Array.isArray(s.pastels) && s.pastels.length) return s.pastels.map(p => p.name + ' × ' + fmtN(n0(p.ups))).join(', ');
@@ -7262,7 +7283,13 @@ function cardCalcSections(c, secNo, redraw){
   // 2. Coating
   if (P.includes('finish')){
     const cur = /^none$/i.test(c.coat || '') ? 'None' : (coatNames(c.coat).find(x => normS(x) === normS(c.coat)) || '');
-    out.push(part('finish', 'Coating', [box('', fld('Coating', sel([['', 'Choose coating…'], ['None', 'None (no coating)'], ...coatNames(c.coat).map(x => [x, x])], cur, {onchange:e => { c.coat = e.target.value; T(); }}), 'name coatpick'))]));
+    const lam = /lamination/i.test(c.coat || '') && c.sheets.length;
+    out.push(part('finish', 'Coating', [box('', fld('Coating', sel([['', 'Choose coating…'], ['None', 'None (no coating)'], ...coatNames(c.coat).map(x => [x, x])], cur, {onchange:e => { c.coat = e.target.value; T(); redraw(); }}), 'name coatpick'), null, null,
+      lam ? [h('div',{class:'pastels'}, h('b',{}, 'Lamination size'), h('div',{class:'note'}, 'Size actually laminated on each printed sheet (the roll can be narrower than the sheet). Leave empty for the full sheet size.'),
+        ...c.sheets.map((s, i) => h('div',{class:'row', style:'gap:8px;align-items:flex-end'},
+          h('span',{style:'min-width:140px;align-self:center'}, (/^printed (sheet|item) \d+$/i.test(s.name || '') ? 'Printed item ' + (i + 1) : s.name) , h('span',{class:'note'}, ' (sheet ' + (n0(s.L) && n0(s.W) ? fmtN(n0(s.L), 2) + ' × ' + fmtN(n0(s.W), 2) + ' in' : 'size not set') + ')')),
+          fld('Lamination L (in)', numIn(s.lamL, v => upd(s, 'lamL', v), {placeholder: n0(s.L) ? String(n0(s.L)) : ''})),
+          fld('Lamination W (in)', numIn(s.lamW, v => upd(s, 'lamW', v), {placeholder: n0(s.W) ? String(n0(s.W)) : ''})))))] : [])]));
   }
   // 3. Special effects
   if (P.includes('finish') || P.includes('fx')){
@@ -7493,9 +7520,9 @@ function cardNeeds(c){
     out.push({key:'b:' + k, kind:'Board', label:['Kappa board', b.type, b.thick ? b.thick + ' mm' : '', b.L && b.W ? b.L + ' × ' + b.W + ' in' : ''].filter(Boolean).join(' · '), itemId: m ? m.id : '', qty: n0(b.count), unit:'sheets'}); });
   if (partsFor(c).includes('finish') && /lamination/i.test(c.coat || '')){
     const r = ratesSorted().find(x => x.category === 'Lamination' && normS(x.name) === normS(c.coat));
-    const div = r ? n0(r.sqmPerKg) : n0((S.shared.lam || {})[normS(c.coat)]), area = (c.sheets || []).reduce((a, s) => a + n0(s.L) * n0(s.W) * n0(s.count), 0);
+    const div = r ? n0(r.sqmPerKg) : n0((S.shared.lam || {})[normS(c.coat)]), area = (c.sheets || []).reduce((a, s) => a + lamDim(s, 'L') * lamDim(s, 'W') * n0(s.count), 0);
     const kg = div && area ? Math.ceil(area / 1552 / div * 10) / 10 : null;
-    const cw = words(c.coat), minSide = Math.min(...(c.sheets || []).map(s => Math.min(n0(s.L) || 99, n0(s.W) || 99)));
+    const cw = words(c.coat), minSide = Math.min(...(c.sheets || []).map(s => Math.min(lamDim(s, 'L') || 99, lamDim(s, 'W') || 99)));
     const cands = find('lam', i => words(i.name).length && words(i.name).every(w => cw.includes(w)));
     const m = cands.filter(i => !n0(i.width) || n0(i.width) >= minSide).sort((a, b) => n0(a.width) - n0(b.width))[0] || cands[0];
     out.push({key:'lam', kind:'Lamination', label:'Lamination roll · ' + String(c.coat).replace(/^lamination\s*[–-]\s*/i, '') + (minSide < 99 ? ' · at least ' + minSide + ' in wide' : ''), itemId: m ? m.id : '', qty: kg, unit:'kg'});
