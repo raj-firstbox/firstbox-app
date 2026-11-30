@@ -6462,13 +6462,28 @@ function seriesPicker(onPick, label){
 }
 // Raj: make a proforma invoice straight from a costing — client from the client book, one line with the item, size, quantity and
 // the quoted price per piece (else the suggested price). The costing keeps a link (proformaId) and then shows "Open proforma …".
+// Proforma description from a costing, in Raj's format: Dimension / Printing / Lamination / Inserts.
+function costingDesc(j){
+  const P = partsFor(j), rn = l => { const r = l.rateId && S.rates.get(l.rateId); return r ? r.name || '' : ''; };
+  const lines = (j.lines || []).filter(l => P.includes(partOf(l)));
+  const sheets = lines.filter(l => l.calc === 'sheet' && partOf(l) === 'print');
+  const prints = lines.filter(l => l.calc === 'printing');
+  const pr = prints.map(l => { const sh = sheets.find(x => x.id === l.link), c = n0(l.colours), pn = pmsN(l);
+    const t = c || pn ? colourText(c, pn) + (pn && l.pantone ? ' (' + l.pantone + ')' : '') : '';
+    return t ? (prints.length > 1 && sh && itemName(sh) ? itemName(sh) + ': ' : '') + t : ''; }).filter(Boolean);
+  const coat = lines.find(l => l.calc === 'area' && partOf(l) === 'finish');
+  const lam = !coat || !coat.coat ? '' : coat.coat === 'none' ? 'None'
+    : coat.coat === 'lam' ? (rn(coat).replace(/^lamination\s*[–-]\s*/i, '') || 'Yes') + (coat.coat === 'lam' && !/lamination/i.test(rn(coat).replace(/^lamination\s*[–-]\s*/i, '')) ? ' lamination' : '')
+    : rn(coat) || COATS[coat.coat] || '';
+  const ins = lines.filter(l => l.insert && l.insType).map(l => [INSERTS[l.insType] || 'Insert', l.insType === 'foam' ? l.foamMat : '', l.foamThick ? fmtN(n0(l.foamThick)) + ' mm' : '', l.insColour, l.cover && l.cover !== 'none' ? l.cover + ' covering' + (l.coverColour ? ' (' + l.coverColour + ')' : '') : ''].filter(Boolean).join(', '));
+  return ['Dimension: ' + (sizeText(j).replace(/\s+/g, ' ') || '—'), 'Printing: ' + (pr.length ? pr.join('; ') : prints.length ? '—' : 'None'), 'Lamination: ' + (lam || '—'), 'Inserts: ' + (ins.length ? ins.join('; ') : 'None')].join('\n');
+}
 async function proformaFromCosting(j){
   const ex = j.proformaId && S.bills.get(j.proformaId);
   if (ex){ await saveAll(); go('bill', ex.id); return; }
   const c = billCfg(), cl = clientFor(j.client || ''), calc = computeJob(j);
   const price = j.quotePrice != null && j.quotePrice !== '' ? n0(j.quotePrice) : r2(calc.suggested || 0);
-  const style = j.boxStyle && j.boxStyle !== 'custom' ? ((BOX_STYLES[j.boxType] || {})[j.boxStyle] || '') : (j.boxStyleNote || '');
-  const desc = [sizeText(j) ? 'Dimensions: ' + sizeText(j) : '', [BOX[j.boxType], style].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+  const desc = costingDesc(j);
   const b = newBill('proforma', {client: cl, costingId: j.id,
     items: [{id: uid(), name: j.description || BOX[j.boxType] || 'Box', hsn: c.hsn, size: '', desc, qty: n0(j.qty) || null, unit: c.unit, rate: price || null, gst: n0(c.gst)}]});
   saveBill(b);
