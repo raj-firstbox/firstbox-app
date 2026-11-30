@@ -761,7 +761,13 @@ const jStyle = j => j.boxStyle ?? j.corrStyle ?? null, jStyleNote = j => j.boxSt
 const RETIRED = ['custom'];
 // Papers allowed on printed sheets, by product. Products not listed can use any paper.
 const PAPERS_FOR = {rigid:['art paper'], shoulder:['art paper'], magnetic:['art paper'], slider:['art paper'], mono:['sbs','art card','duplex','imported paper','imported sheet','imported kraft paper','imported kraft']};
-const paperAllowed = (box, r) => !PAPERS_FOR[box] || PAPERS_FOR[box].includes(String(r.name || '').trim().toLowerCase());
+// A paper shows for a product when its name contains one of that product's paper words ("White SBS" → mono cartons);
+// a paper that matches no product's words (a new kind Raj adds) shows for every product, so a new rate never goes missing.
+const paperAllowed = (box, r) => {
+  const n = String(r.name || '').trim().toLowerCase(), has = list => list.some(w => n.includes(w));
+  if (!PAPERS_FOR[box]) return true;
+  return has(PAPERS_FOR[box]) || !Object.values(PAPERS_FOR).some(has);
+};
 const boxOptions = cur => Object.entries(BOX).filter(([k]) => !RETIRED.includes(k) || k === cur);
 const MOQ = () => 0; // minimum order warning switched off
 const TEMPLATES = {
@@ -6045,13 +6051,13 @@ function renderLinesInner(){
     const upd = (k, v) => { l[k] = v; touch(); };
     const fam = c => (c === 'impression' || c === 'perup') ? ['impression','perup'] : [c];
     const isFx = !!l.fx;
-    const rates = ratesSorted().filter(r => fam(l.calc).includes(r.calc) && (l.calc !== 'sheet' || partOf(l) !== 'print' || paperAllowed(j.boxType, r)) && (!isFx || r.category === FX_CAT[l.fxKind]) && (l.calc !== 'area' || (l.coat && coatMatch(l.coat, r))) &&
+    const rates = ratesSorted().filter(r => (fam(l.calc).includes(r.calc) || (l.calc === 'sheet' && partOf(l) === 'print' && r.category === 'Paper')) && (l.calc !== 'sheet' || partOf(l) !== 'print' || paperAllowed(j.boxType, r)) && (!isFx || r.category === FX_CAT[l.fxKind]) && (l.calc !== 'area' || (l.coat && coatMatch(l.coat, r))) &&
       (l.calc !== 'sheet' || (partOf(l) === 'board' ? isMill(r) : partOf(l) === 'print' ? (!isMill(r) || ((/inner/i.test(l.name || '') || (hasPastels(l) && l.pastels.some(p => /inner/i.test(p.name)))) && /white|black/i.test(r.name || ''))) : true)));
     const isPrintSheet = l.calc === 'sheet' && partOf(l) === 'print';
     const isCoat = l.calc === 'area';
     const isIns = !!l.insert;
     const rateSel = sel([['', isPrintSheet ? 'Choose paper…' : isCoat ? 'Choose type…' : 'Type rate manually'], ...rates.map(r => [r.id, isPrintSheet ? r.name : isCoat ? (r.name || '').replace(/^(Lamination|Varnish) – /i, '') : r.name + ' (' + r.category + ')'])], l.rateId && S.rates.has(l.rateId) ? l.rateId : '',
-      {onchange:e => { const r = S.rates.get(e.target.value); if (r){ if (r.calc !== l.calc){ l.calc = r.calc; if (l.passes == null) l.passes = 1; } applyRate(l, r, false); } else l.rateId = null; touch(); renderLines(); }});
+      {onchange:e => { const r = S.rates.get(e.target.value); if (r){ if (r.calc !== l.calc && !(l.calc === 'sheet' && r.category === 'Paper')){ l.calc = r.calc; if (l.passes == null) l.passes = 1; } applyRate(l, r, false); } else l.rateId = null; touch(); renderLines(); }});
     const f = [];
     const ownCount = () => [fld('Ups / sheet', numIn(l.ups, v => upd('ups', v))), fld('Wastage %', numIn(l.wastage, v => upd('wastage', v)))];
     if (l.calc === 'sheet'){
@@ -7171,7 +7177,7 @@ function cardCalcSections(c, secNo, redraw){
       h('datalist',{id:'jc-ids'}, [...S.cards.values()].filter(x => x.id !== c.id).map(x => h('option',{value:x.id, label:[x.client, x.description].filter(Boolean).join(' · ')}))),
       h('div',{class:'note', style:'flex:1;min-width:220px'}, c.repeat === 'yes' ? 'The printing team matches the colours with that job.' : c.repeat === 'no' ? 'The printing team gets the colours approved before full production.' : 'Repeat jobs are matched with the earlier job; new jobs get colour approval first.'))];
     c.sheets.forEach((s, i) => {
-      const papers = paperNames(), pOpts = [...new Set([...papers, ...(s.paper ? [s.paper] : [])])];
+      const papers = paperNames().filter(n => paperAllowed(c.boxType, {name: n})), pOpts = [...new Set([...papers, ...(s.paper ? [s.paper] : [])])];
       const nm = h('label',{class:'fld name'}, h('span',{class:'ctype'}, 'Printed item'),
         h('input',{value: /^printed (sheet|item) \d+$/i.test(s.name || '') ? '' : (s.name || ''), placeholder:'e.g. Lid + Base, or Sunscreen carton', 'aria-label':'Printed item name',
           oninput:e => { const old = s.name; s.name = e.target.value.trim() || 'Printed item ' + (i + 1); c.fx.forEach(f => { if (f.sheet === old) f.sheet = s.name; }); T(); }}));
@@ -7793,7 +7799,7 @@ function renderRates(){
     const isSheet = r.calc === 'sheet', hasMin = r.calc === 'area' || r.calc === 'impression' || r.calc === 'perup';
     tb.append(h('tr',{'data-rate':r.id},
       h('td',{class:'w-name'}, h('div',{class:'row', style:'flex-wrap:nowrap;gap:4px'}, h('input',{value:r.name||'', placeholder:'e.g. Art paper 130 GSM', oninput:e => upd('name', e.target.value)}), r.example ? h('span',{class:'chip', title:'Example rate. Replace with your real rate.'},'example') : null)),
-      h('td',{}, sel(CATS, r.category, {onchange:e => { upd('category', e.target.value); renderRates(); }})),
+      h('td',{}, sel(CATS, r.category, {onchange:e => { upd('category', e.target.value); if ((r.category === 'Paper' || r.category === 'Board') && r.calc !== 'sheet'){ r.calc = 'sheet'; r.unit = r.unit || 'kg'; saveRate(r); } renderRates(); }})),   // paper and board are always costed per sheet
       h('td',{}, sel(CALC_ORDER.map(c => [c, CALC[c].label]), r.calc, {onchange:e => { upd('calc', e.target.value); renderRates(); }})),
       h('td',{class:'w-num'}, r.category === 'Lamination' && /^(varnish|hybrid)/i.test(r.name || '') ? h('div',{}, numIn(r.paisaDiv, v => upd('paisaDiv', v), {'aria-label':'Varnish: L × W divided by'}), h('div',{class:'note', style:'text-align:right'},'L×W ÷ (paisa)')) : r.category === 'Lamination' ? h('div',{}, numIn(r.sqmPerKg, v => upd('sqmPerKg', v), {'aria-label':'Divide by'}), h('div',{class:'note', style:'text-align:right'},'divide by')) : !isSheet ? h('span',{class:'muted'},'—')
         : (r.gsmPerMm != null || /mill/i.test(r.name || ''))
