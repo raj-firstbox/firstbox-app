@@ -242,6 +242,8 @@ tr.paycan td{color:var(--muted)}
 
 /* Job cards */
 .jcsec{display:grid;gap:10px}
+.jcvars{display:grid;grid-template-columns:minmax(0,1fr) 100px 70px auto;gap:6px 8px;align-items:center}.jcvars input{width:100%;min-width:0}
+@media (max-width:640px){.jcvars{grid-template-columns:minmax(0,1fr) 76px 52px auto;gap:6px}}
 .jcrow{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
 .jcrow input,.jcrow select{width:100%}
 .jcrow .fld{flex:1 1 110px}
@@ -6262,26 +6264,35 @@ function specFromCosting(j){
   const sheetName = id => { const s = sheetsL.find(x => x.id === id); return s ? (s.name || 'Printed sheet ' + (sheetsL.indexOf(s) + 1)) : ''; };
   const sheets = sheetsL.map((l, i) => {
     const pr = j.lines.find(x => x.calc === 'printing' && x.link === l.id);
-    return {name: l.name || 'Printed sheet ' + (i + 1), paper: rname(l), gsm: l.gsm ?? null, L: l.L ?? null, W: l.W ?? null,
+    return {id: uid(), upsN: hasVars(l) || hasPastels(l) ? null : (l.ups ?? null), pastels: hasPastels(l) ? l.pastels.map(p => ({name: p.name, ups: p.ups ?? null})) : null,
+      vars: hasVars(l) ? l.vars.map(v => ({id: v.id || uid(), name: v.name || '', qty: v.qty ?? null, ups: v.ups ?? null})) : null, pmsOn: !!(pr && pr.pms === 'yes'), pmsCount: pr ? pmsN(pr) : 0,
+      name: l.name || 'Printed sheet ' + (i + 1), paper: rname(l), gsm: l.gsm ?? null, L: l.L ?? null, W: l.W ?? null,
       ups: hasVars(l) ? l.vars.map((v, k) => (v.name || 'Variant ' + (k + 1)) + ' × ' + fmtN(n0(v.ups)) + ' (' + fmtN(n0(v.qty)) + ' pcs)').join(', ') : hasPastels(l) ? pastelText(l) : (l.ups != null ? String(l.ups) + ' ups' : ''), colours: pr ? (pr.colours ?? null) : null, pms: pr ? pmsN(pr) : 0, pantone: pr && pr.pms === 'yes' ? (pr.pantone || 'Code not given') : '', count: sheetsOf(l, qty) || null};
   });
   const coatL = j.lines.find(l => l.calc === 'area' && inPart(l, 'finish'));
   const coat = !coatL || !coatL.coat ? '' : coatL.coat === 'none' ? 'None' : (rname(coatL) || COATS[coatL.coat]);
   const fx = j.lines.filter(l => l.fx && l.fxKind && inPart(l, 'fx')).map(l => ({kind: l.fxKind, sheet: l.link ? sheetName(l.link) : '', part: l.fxPart || '',
     blocks: l.fxKind === 'spotuv' ? null : (l.passes ?? null), colour: l.fxKind === 'foil' ? (l.foilColour || '') : l.fxKind === 'spotuv' ? rname(l).replace(/^spot uv\s*[–-]\s*/i, '') : ''}));
-  const boards = j.lines.filter(l => l.calc === 'sheet' && inPart(l, 'board')).map(l => ({type: rname(l) || l.name || '', thick: l.thick || '', L: l.L ?? null, W: l.W ?? null, ups: l.ups ?? null, count: sheetsOf(l, qty) || null}));
+  const boards = j.lines.filter(l => l.calc === 'sheet' && inPart(l, 'board')).map(l => {
+    const b = {type: rname(l) || l.name || '', thick: l.thick || '', L: l.L ?? null, W: l.W ?? null, ups: l.ups ?? null, count: sheetsOf(l, qty) || null};
+    if (l.corr){ Object.assign(b, {ply: n0(l.ply) || 3, flute: l.flute || 'B', linerGsm: l.linerGsm ?? null, fluteGsm: l.fluteGsm ?? null}); b.type = cardBoardText(b); }
+    return b; });
   const inserts = j.lines.filter(l => l.insert && l.insType && inPart(l, 'insert')).map(l => ({type: l.insType || '', material: l.foamMat || '', thick: l.foamThick ?? null, colour: l.insColour || '', cover: l.cover && l.cover !== 'none' ? l.cover : '', coverColour: l.coverColour || ''}));
   const acc = j.lines.filter(l => inPart(l, 'acc')).map(l => {
     const a = l.acc || {};
     const per = l.auto === 'magnets' && l.perBox == null ? (n0(j.w) > 170 ? 2 : 1) : (l.perBox ?? null);
     const det = l.accKind === 'card' ? [a.method ? (a.method === 'digital' ? 'Digital' : 'Offset') : '', a.desc] : [a.colour ? 'Colour: ' + a.colour : '', a.size, a.type, a.printing, a.desc];
-    return {name: l.name || 'Accessory', perBox: per, details: det.filter(Boolean).join(' · ')};
+    const kind = l.accKind || (l.auto === 'magnets' || /magnet/i.test(l.name || '') ? 'magnets' : /ribbon/i.test(l.name || '') ? 'ribbon' : 'other');
+    const details = det.filter(Boolean).join(' · ');
+    return {name: l.name || 'Accessory', perBox: per, details, kind, acc: ['card','mono','handle','envelope'].includes(kind) ? clone(a) : {desc: details}};
   });
+  const fabL = j.lines.find(l => l.calc === 'fab'), packL = j.lines.find(l => l.calc === 'pack'), mdfL = j.lines.find(l => l.calc === 'mdf');
   const dieL = j.lines.find(l => l.calc === 'diecut' && inPart(l, 'die'));
   // Only fill board thickness / inside paper when the costing says so, so "Update from costing" never wipes what was settled with the floor manager.
   const thick = boards.map(b => b.thick).find(Boolean), inner = RIGID.has(j.boxType) && sheets.some(s => /inner|astar/i.test(s.ups || ''));
   return {client: j.client || '', description: j.description || '', boxType: j.boxType, qty: j.qty ?? null, l: j.l ?? null, w: j.w ?? null, h: j.h ?? null,
     making: RIGID.has(j.boxType) ? (j.making || '') : '', sheets, coat, fx, boards, inserts, acc, dies: dieL ? (dieL.dies ?? null) : null,
+    ...(fabL ? {fab: {euro: !!fabL.euro, window: !!fabL.window, neck: !!fabL.neck}} : {}), ...(packL && packL.mode ? {pack: packL.mode} : {}), ...(mdfL && mdfL.vendor ? {mdfBoard: mdfL.vendor} : {}),
     ...(RIGID.has(j.boxType) && thick ? {boardThick: String(thick)} : {}), ...(inner ? {inPrint: 'yes'} : {})};
 }
 function blankCard(series, o){
@@ -6540,6 +6551,9 @@ function dieWork(c){
   const isP = sh => c.boxType === 'mdf' || (PASTELS[c.boxType] || []).some(n => (sh.ups || '').includes(n));
   return {pasted, pastels: pasted ? c.sheets.filter(isP) : [], others: pasted ? c.sheets.filter(sh => !isP(sh)) : [], boards: partsFor(c).includes('board') ? c.boards : []};
 }
+// Mono cartons / corrugated (Raj): pasting and packing from the job card's Fabrication and Packaging sections.
+const fabText = c => partsFor(c).includes('fab') ? ['Side pasting', (c.fab || {}).euro ? 'Euro slot' : '', (c.fab || {}).window ? 'Window pasting' : '', (c.fab || {}).neck ? 'Manual neck pasting' : ''].filter(Boolean).join(', ') : '';
+const packText = c => !partsFor(c).includes('pack') ? '' : c.pack === 'carton' ? 'In cartons' + (n0(c.qty) ? ' (' + fmtN(Math.ceil(n0(c.qty) / 1000)) + ' cartons of 1000)' : '') : c.pack === 'sheet' ? 'In sheets' : '';
 const fxSorted = c => [...c.fx].filter(f => f.kind).sort((a, b) => FX_ORDER.indexOf(a.kind) - FX_ORDER.indexOf(b.kind));
 const thickList = c => [...new Set(c.boards.map(b => b.thick).filter(Boolean))].map(t => t + ' mm').join(', ');
 
@@ -6648,6 +6662,7 @@ function teamBlocks(c, k){
     if (!steps.length) B.push({warn:'No coating or special effects on this job. Pass the printed sheets straight to the die team.'});
     else B.push({h:'Work in this order'}, {table:{heads:['Step','Process','Part / type','On sheet','Blocks','Foil colour / UV type','Sheets', ...(R ? ['Block / positive'] : [])], rows:steps.map((s, i) => [String(i + 1), ...s])}});
     if (/^none$/i.test(c.coat || '')) B.push({text:'No coating on this job.'});
+    if (fabText(c) || P.includes('pack')) B.push({h:'After die cutting: pasting and packing'}, {kv:[['Pasting', fabText(c)], ...(P.includes('pack') ? [['Packing', packText(c) || 'Not set']] : [])]});
     B.push({h:'Check'}, {checks:[
       ...(c.coat && !/^none$/i.test(c.coat) ? ['Coating done on every printed sheet before any special effect.'] : []),
       ...(fx.some(f => f.kind === 'foil') ? ['Foil colour matches the table.'] : []),
@@ -6697,7 +6712,8 @@ function teamBlocks(c, k){
   }
   if (k === 'make'){
     B.push(jobBlock(c, [['Box making', MAKING[c.making] || (RIGID.has(c.boxType) ? 'Not set' : '')],
-      ...(RIGID.has(c.boxType) ? [['Board thickness', boardThickText(c) || 'Not set']] : []), ...(hasDiff(c) ? [['Height difference', diffText(c) || 'Not set']] : [])]));
+      ...(RIGID.has(c.boxType) ? [['Board thickness', boardThickText(c) || 'Not set']] : []), ...(hasDiff(c) ? [['Height difference', diffText(c) || 'Not set']] : []),
+      ...(c.boxType === 'mdf' ? [['MDF board', c.mdfBoard || 'Not set']] : [])]));
     if (P.includes('board') && c.boards.length) B.push({h:'Kappa board'}, {table:{heads:['Board','Thickness','Sheet size','Ups','Sheets'], rows:c.boards.map(b => [b.type, b.thick ? b.thick + ' mm' : '', shSize(b), b.ups, b.count ? fmtN(b.count) : ''])}});
     const names = pastelNames(c);
     if (names.length) B.push({h:'Printed parts to paste'}, {text:names.join(', ')});
@@ -6732,6 +6748,7 @@ function missingFor(c){
   if (P.includes('finish') && !c.coat) m.push('Coating (choose None if there is no coating)');
   c.fx.forEach(f => { if (!f.kind) m.push('Special effect type'); else if (f.kind !== 'spotuv' && !f.blocks) m.push(FX[f.kind] + ': number of blocks'); if (f.kind === 'foil' && !f.colour) m.push('Foiling: foil colour'); });
   if (P.includes('die') && (c.dies == null || c.dies === '')) m.push('Number of dies');
+  if (P.includes('pack') && !c.pack) m.push('Packing (in sheet or in carton)');
   if (P.includes('board') && !c.boards.length) m.push('Kappa board');
   c.boards.forEach(b => { if (!b.thick) m.push('Kappa board: thickness'); });
   c.inserts.forEach(i => { if (!i.type) m.push('Insert type'); });
@@ -6796,6 +6813,7 @@ function teamSummary(c, k){
   if (k === 'fab'){
     const steps = [c.coat && !/^none$/i.test(c.coat) ? c.coat : '', ...fx.map(f => FX[f.kind] + (f.colour ? ' (' + f.colour + ')' : '') + (f.part ? ' – ' + f.part : ''))].filter(Boolean);
     out.push(steps.length ? steps.join(' → ') + (totalSheets(c) ? ' · ' + fmtN(totalSheets(c)) + ' sheets' : '') : 'No coating or special effects');
+    if (fabText(c)) out.push('pasting: ' + fabText(c)); if (packText(c)) out.push('packing ' + packText(c).toLowerCase());
   }
   if (k === 'die'){
     const D = dieWork(c), dies = c.dies != null && c.dies !== '' ? c.dies + (n0(c.dies) === 1 ? ' die' : ' dies') : 'dies not set';
@@ -6811,7 +6829,7 @@ function teamSummary(c, k){
   if (k === 'make'){
     const acc = c.acc.filter(a => a.name).map(a => a.name + (a.perBox ? ' × ' + a.perBox : ''));
     out.push(RIGID.has(c.boxType) ? MAKING[c.making] || 'Box making not set' : '', RIGID.has(c.boxType) && boardThickText(c) ? 'board ' + boardThickText(c) : '',
-      hasDiff(c) && diffText(c) ? 'height difference ' + diffText(c) : '', insertText(c) ? 'insert: ' + insertText(c) : '', acc.length ? 'accessories: ' + acc.join(', ') : '', qty ? fmtN(qty) + ' boxes' : '');
+      hasDiff(c) && diffText(c) ? 'height difference ' + diffText(c) : '', c.boxType === 'mdf' && c.mdfBoard ? 'MDF board: ' + c.mdfBoard : '', insertText(c) ? 'insert: ' + insertText(c) : '', acc.length ? 'accessories: ' + acc.join(', ') : '', qty ? fmtN(qty) + ' boxes' : '');
   }
   const note = c[(TEAMS.find(t => t.k === k) || {}).note];
   return join(out) + (note ? '. Note: ' + note : '');
@@ -7066,6 +7084,212 @@ async function downloadPdf(c, tabs, btn){
     catch(e){ if (e && e.code === 'declined') return; if (e && e.code === 'rate_limited'){ alertBox('A download is already waiting for you to confirm.'); return; } alertBox('The download didn’t work here. Use Print and choose “Save as PDF” instead.'); }
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
 }
+// ----- Job card "Edit details" in the same format as the cost calculator (Raj): the same sections in the same order for the product,
+// the same boxes and menus, just without prices. Each printed sheet keeps its old text fields (ups, pms…) worked out from the boxes,
+// so the team sheets and PDFs read it as before.
+const CARD_PART_NOTE = {
+  print:'One box for each printed item: paper, sheet size, GSM, ups and printing colours.',
+  finish:'Coating (lamination, varnish or hybrid) covers all printed sheets.',
+  fx:'Foiling, spot UV, embossing or debossing, and the printed item each runs on.',
+  board:'Kappa board sheets for the box: board type, thickness, sheet size and ups.',
+  insert:'Choose the insert type first: foam, paper cavity or kappa board tray. Then fill in its details.',
+  acc:'Anything that goes with the box: thank you cards, mono cartons, envelopes, handles, magnets, ribbon.',
+  die:'Number of dies for this job.',
+  make:'How the box is made.',
+  fab:'Side pasting is always done. Tick Euro slot, Window pasting or Manual neck pasting if the carton has them.',
+  pack:'How the cartons are packed: in sheets or in cartons.',
+  mdfboard:'The MDF board for this job: vendor and board details.'
+};
+const CARD_ACC_ADDS = [['card','Thank you card'], ['mono','Mono carton'], ['envelope','Envelope'], ['handle','Handle', ['mdf']], ['magnets','Magnets', ['magnetic','mdf']], ['ribbon','Ribbon', ['magnetic','slider']], ['other','Other accessory']];
+const CARD_BOARDS = ['Grey board', 'White back board', 'Black board'];
+// Old text of a printed sheet's ups, worked out from its boxes.
+function cardUpsText(s){
+  if (Array.isArray(s.vars) && s.vars.length) return s.vars.map((v, k) => (v.name || 'Variant ' + (k + 1)) + ' × ' + fmtN(n0(v.ups)) + (n0(v.qty) ? ' (' + fmtN(n0(v.qty)) + ' pcs)' : '')).join(', ');
+  if (Array.isArray(s.pastels) && s.pastels.length) return s.pastels.map(p => p.name + ' × ' + fmtN(n0(p.ups))).join(', ');
+  if (n0(s.upsN)) return fmtN(n0(s.upsN)) + ' ups';
+  return s.upsText || '';
+}
+// Older job cards kept ups as text: read a plain "6 ups" back into the number; anything else stays as text until boxes are used.
+function cardSheetFix(s){
+  if (!s.id) s.id = uid();
+  if (s.pmsOn == null){ s.pmsOn = n0(s.pms) > 0 || !!String(s.pantone || '').trim(); if (s.pmsOn && !n0(s.pmsCount)) s.pmsCount = n0(s.pms) || 1; }
+  if (s.upsN == null && !s.pastels && !s.vars && s.ups){ const m = /^\s*(\d+)\s*(ups?)?\s*$/i.exec(String(s.ups)); if (m) s.upsN = +m[1]; else s.upsText = s.upsText ?? s.ups; }
+  return s;
+}
+const cardBoardText = b => b.ply ? b.ply + ' ply ' + (b.flute || '') + ' flute' + (n0(b.linerGsm) || n0(b.fluteGsm) ? ' (liner ' + (b.linerGsm || '?') + ' / fluting ' + (b.fluteGsm || '?') + ' GSM)' : '') : (b.board || b.type || '');
+const cardAccText = a => { const x = a.acc || {};
+  return a.kind === 'card' ? [x.method ? (x.method === 'digital' ? 'Digital' : 'Offset') : '', x.desc].filter(Boolean).join(' · ')
+    : a.kind && a.kind !== 'other' && a.kind !== 'magnets' && a.kind !== 'ribbon' ? [x.colour ? 'Colour: ' + x.colour : '', x.size, x.type, x.printing, x.desc].filter(Boolean).join(' · ') : (x.desc ?? a.details ?? ''); };
+function cardCalcSections(c, secNo, redraw){
+  const P = partsFor(c), out = [];
+  const T = () => touchCard();
+  const sync = () => {   // keep the text fields the team sheets read in step with the boxes
+    c.sheets.forEach(s => { s.ups = cardUpsText(s); s.pms = n0(s.pmsCount) && s.pmsOn ? n0(s.pmsCount) : s.pmsOn ? 1 : 0; if (!s.pmsOn) s.pantone = ''; });
+    c.boards.forEach(b => { if (b.ply) b.type = cardBoardText(b); });
+    c.acc.forEach(a => { a.details = cardAccText(a); });
+  };
+  const upd = (o, k, v) => { o[k] = v; sync(); T(); };
+  const part = (k, title, lines, adds) => h('section',{class:'part jcpart', id:'jc-part-' + k},
+    h('div',{class:'part-head'}, h('div',{class:'part-title'}, h('span',{class:'pnum', 'aria-hidden':'true'}, secNo()),
+      h('div',{style:'min-width:0'}, h('h2',{}, title), h('div',{class:'note'}, CARD_PART_NOTE[k] || '')))),
+    h('div',{class:'lines'}, lines.length ? lines : h('div',{class:'card empty', style:'padding:14px'}, k === 'print' ? 'No printed item yet. Press “+ Add a printed item” below.' : 'Nothing added yet. Use the buttons below if this job needs it.')),
+    adds && adds.length ? h('div',{class:'adds'}, h('span',{class:'note', style:'align-self:center'}, 'Add:'), adds) : '');
+  const box = (title, name, rm, fields, extra) => h('div',{class:'line'},
+    h('div',{class:'line-top'}, name || h('div',{class:'fld name'}, h('span',{class:'ctype'}, title)), rm ? h('div',{class:'row', style:'gap:4px'}, h('button',{class:'btn small danger', type:'button', onclick:rm}, 'Remove')) : null),
+    fields && fields.length ? h('div',{class:'fields'}, fields) : null, ...(extra || []));
+  const addBtn = (label, fn) => h('button',{class:'btn small', type:'button', onclick:() => { fn(); sync(); T(); redraw(); }}, '+ ' + label);
+  const numF = (label, o, k, x) => fld(label, numIn(o[k], v => upd(o, k, v), x || {}));
+  const txtF = (label, o, k, ph, w) => fld(label, h('input',{value:o[k] || '', placeholder:ph || '', style: w ? 'width:' + w + 'px' : '', oninput:e => upd(o, k, e.target.value)}));
+  const selF = (label, o, k, opts, then) => fld(label, sel(opts, o[k] == null ? '' : String(o[k]), {onchange:e => { o[k] = e.target.value; sync(); T(); if (then) then(e.target.value); }}));
+  const sheetOpts = () => c.sheets.map((s, i) => [s.name || 'Printed item ' + (i + 1), s.name || 'Printed item ' + (i + 1)]);
+  c.sheets.forEach(cardSheetFix);
+  c.acc.forEach(a => { a.acc = a.acc || {}; if (!a.kind) a.kind = 'other'; if (!['card','mono','handle','envelope'].includes(a.kind) && a.acc.desc == null) a.acc.desc = a.details || ''; });
+
+  // 1. Printing & paper
+  if (P.includes('print')){
+    const lines = [h('div',{class:'row', style:'align-items:flex-end;gap:12px'},
+      fld('Repeat job?', sel([['','—'], ['no','No, new job'], ['yes','Yes, repeat job']], c.repeat || '', {onchange:e => { c.repeat = e.target.value; T(); redraw(); }})),
+      c.repeat === 'yes' ? fld('Earlier job card no.', h('input',{value:c.repeatOf || '', placeholder:'e.g. CO-102', list:'jc-ids', style:'width:150px;text-transform:uppercase', oninput:e => { c.repeatOf = e.target.value.toUpperCase().trim(); T(); }})) : null,
+      h('datalist',{id:'jc-ids'}, [...S.cards.values()].filter(x => x.id !== c.id).map(x => h('option',{value:x.id, label:[x.client, x.description].filter(Boolean).join(' · ')}))),
+      h('div',{class:'note', style:'flex:1;min-width:220px'}, c.repeat === 'yes' ? 'The printing team matches the colours with that job.' : c.repeat === 'no' ? 'The printing team gets the colours approved before full production.' : 'Repeat jobs are matched with the earlier job; new jobs get colour approval first.'))];
+    c.sheets.forEach((s, i) => {
+      const papers = paperNames(), pOpts = [...new Set([...papers, ...(s.paper ? [s.paper] : [])])];
+      const nm = h('label',{class:'fld name'}, h('span',{class:'ctype'}, 'Printed item'),
+        h('input',{value: /^printed (sheet|item) \d+$/i.test(s.name || '') ? '' : (s.name || ''), placeholder:'e.g. Lid + Base, or Sunscreen carton', 'aria-label':'Printed item name',
+          oninput:e => { const old = s.name; s.name = e.target.value.trim() || 'Printed item ' + (i + 1); c.fx.forEach(f => { if (f.sheet === old) f.sheet = s.name; }); T(); }}));
+      const paper = fld('Paper', pOpts.length ? sel([['','Choose paper…'], ...pOpts.map(p => [p, p])], s.paper || '', {onchange:e => upd(s, 'paper', e.target.value)})
+        : h('input',{value:s.paper || '', placeholder:'e.g. SBS', oninput:e => upd(s, 'paper', e.target.value)}), 'rsel');
+      const gsmOpts = [...new Set([...DEFAULT_GSM, ...(n0(s.gsm) ? [n0(s.gsm)] : [])])].sort((a, b) => a - b);
+      const usesBox = (Array.isArray(s.pastels) && s.pastels.length) || (Array.isArray(s.vars) && s.vars.length);
+      const need = n0(c.qty) && !usesBox && n0(s.upsN) ? Math.ceil(n0(c.qty) / n0(s.upsN)) : 0;
+      const fields = [numF('Sheet size L (in)', s, 'L'), numF('Sheet size W (in)', s, 'W'),
+        fld('GSM', sel([['','Choose'], ...gsmOpts.map(g => [String(g), g + ' GSM'])], n0(s.gsm) ? String(n0(s.gsm)) : '', {onchange:e => upd(s, 'gsm', num(e.target.value))})),
+        usesBox ? null : numF('Ups / sheet', s, 'upsN', {inputmode:'numeric'}),
+        s.upsText && !usesBox && !n0(s.upsN) ? txtF('Parts & ups (written earlier)', s, 'upsText', '', 220) : null,
+        numF('Sheets to print', s, 'count', {inputmode:'numeric', placeholder: need ? String(need) + ' + wastage' : ''})];
+      // Rigid boxes: pastels with their ups; other products: variants printed together.
+      let extra;
+      if (RIGID.has(c.boxType)){
+        const all = PASTELS[c.boxType] || [], list = Array.isArray(s.pastels) ? s.pastels : [], used = new Set(list.map(p => p.name));
+        const pick = sel([['','Add a pastel…'], ...all.filter(n => !used.has(n)).map(n => [n, n]), ['__other','Other part…']], '', {'aria-label':'Add a pastel to this sheet'});
+        const other = h('input',{placeholder:'Part name', hidden:true, style:'width:130px'});
+        const add = name => { if (!name || list.some(p => p.name.toLowerCase() === name.toLowerCase())) return; s.pastels = [...list, {name, ups: list.length ? null : (n0(s.upsN) || 1)}]; sync(); T(); redraw(); };
+        pick.addEventListener('change', () => { if (pick.value === '__other'){ other.hidden = false; other.focus(); } else add(pick.value); });
+        other.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); add(other.value.trim()); } });
+        other.addEventListener('blur', () => add(other.value.trim()));
+        extra = h('div',{class:'pastels'}, h('div',{class:'fl'}, 'Ups on this sheet'),
+          h('div',{class:'prow'}, list.map((p, k) => h('div',{class:'pchip'}, h('span',{class:'pname'}, p.name),
+            h('label',{class:'pups'}, h('span',{class:'note'}, 'ups'), numIn(p.ups, v => { p.ups = v; sync(); T(); }, {'aria-label':'Ups of ' + p.name + ' on this sheet', inputmode:'numeric'})),
+            h('button',{class:'pdel', type:'button', 'aria-label':'Remove ' + p.name + ' from this sheet', onclick:e => { e.preventDefault(); list.splice(k, 1); if (!list.length) s.pastels = null; sync(); T(); redraw(); }}, '×'))), pick, other),
+          h('div',{class:'note'}, list.length ? 'Every box needs one of each pastel.' : 'Add the pastels printed on this sheet with their ups, e.g. Top × 2 and Bottom × 2. Or just use “Ups / sheet” above.'));
+      } else if (!(Array.isArray(s.vars) && s.vars.length)){
+        extra = h('div',{class:'pastels'}, h('div',{class:'row', style:'justify-content:space-between;gap:10px'},
+          h('div',{}, h('b',{}, 'Different variants on this sheet?'), h('div',{class:'note'}, 'For example 4 sunscreen cartons printed together. Add each with its quantity and ups.')),
+          h('button',{type:'button', class:'btn small', onclick:() => { const u = n0(s.upsN) || 1; s.vars = [{id:uid(), name:'', qty:null, ups: Math.max(1, Math.floor(u / 2))}, {id:uid(), name:'', qty:null, ups: Math.max(1, Math.ceil(u / 2))}]; sync(); T(); redraw(); }}, '+ Add variants')));
+      } else {
+        extra = h('div',{class:'pastels'}, h('b',{}, 'Variants on this sheet'),
+          h('div',{class:'jcvars'}, h('span',{class:'fl'}, 'Variant'), h('span',{class:'fl'}, 'Quantity'), h('span',{class:'fl'}, 'Ups'), h('span',{}),
+            ...s.vars.flatMap((v, k) => [
+              h('input',{value:v.name || '', placeholder:'Variant ' + (k + 1), 'aria-label':'Variant ' + (k + 1) + ' name', oninput:e => upd(v, 'name', e.target.value)}),
+              numIn(v.qty, x => upd(v, 'qty', x), {'aria-label':'Quantity of variant ' + (k + 1), placeholder:'pcs'}),
+              numIn(v.ups, x => upd(v, 'ups', x), {'aria-label':'Ups of variant ' + (k + 1), placeholder:'ups'}),
+              h('button',{type:'button', class:'rowdel', 'aria-label':'Remove variant ' + (k + 1), onclick:() => { s.vars.splice(k, 1); if (!s.vars.length) s.vars = null; sync(); T(); redraw(); }}, '✕')])),
+          h('div',{}, h('button',{type:'button', class:'btn small', onclick:() => { s.vars.push({id:uid(), name:'', qty:null, ups:1}); sync(); T(); redraw(); }}, '+ Add variant')));
+      }
+      // Printing on this sheet: colours and Pantone, as on the cost sheet.
+      const printBox = h('div',{class:'line'}, h('div',{class:'line-top'}, h('div',{class:'fld name'}, h('span',{class:'ctype'}, 'Printing'))),
+        h('div',{class:'fields'},
+          fld(s.pmsOn ? 'Colours (without Pantone)' : 'Colours', sel([['0','No printing'], ...['1','2','3','4','5','6'].map(x => [x, x + (x === '1' ? ' colour' : ' colours')])], String(s.colours == null ? 4 : n0(s.colours)), {onchange:e => upd(s, 'colours', +e.target.value)})),
+          fld('Pantone colour?', sel([['no','No'], ['yes','Yes']], s.pmsOn ? 'yes' : 'no', {onchange:e => { s.pmsOn = e.target.value === 'yes'; if (s.pmsOn && !n0(s.pmsCount)) s.pmsCount = 1; sync(); T(); redraw(); }})),
+          s.pmsOn ? fld('No. of Pantones', sel(['1','2','3','4'].map(x => [x, x + ' Pantone']), String(n0(s.pmsCount) || 1), {onchange:e => upd(s, 'pmsCount', +e.target.value)})) : null,
+          s.pmsOn ? txtF('Pantone code', s, 'pantone', 'e.g. PMS 186 C, 7621 C', 190) : null));
+      lines.push(h('div',{class:'sheetgrp'},
+        h('div',{class:'sghead'}, h('span',{class:'sgnum'}, 'Printed item ' + (i + 1) + (/^printed (sheet|item) \d+$/i.test(s.name || '') ? '' : s.name ? ' · ' + s.name : ''))),
+        h('div',{class:'lines'}, box('', h('div',{style:'display:contents'}, nm, paper), () => { c.sheets.splice(i, 1); sync(); T(); redraw(); }, fields, [extra]), printBox)));
+    });
+    out.push(part('print', 'Printing & paper', lines, [addBtn('Add a printed item', () => c.sheets.push({id:uid(), name:'Printed item ' + (c.sheets.length + 1), paper:'', gsm:null, L:null, W:null, upsN:null, ups:'', colours:4, pms:0, pantone:'', count:null}))]));
+  }
+  // 2. Coating
+  if (P.includes('finish')){
+    const cur = /^none$/i.test(c.coat || '') ? 'None' : (coatNames(c.coat).find(x => normS(x) === normS(c.coat)) || '');
+    out.push(part('finish', 'Coating', [box('', fld('Coating', sel([['', 'Choose coating…'], ['None', 'None (no coating)'], ...coatNames(c.coat).map(x => [x, x])], cur, {onchange:e => { c.coat = e.target.value; T(); }}), 'name coatpick'))]));
+  }
+  // 3. Special effects
+  if (P.includes('finish') || P.includes('fx')){
+    out.push(part('fx', 'Special effects', c.fx.map((f, i) => box('', fld('Special effect', sel([['','Choose effect…'], ...Object.entries(FX)], f.kind || '', {onchange:e => { f.kind = e.target.value; if (f.kind === 'spotuv'){ f.blocks = null; if (!/crystal/i.test(f.colour || '')) f.colour = 'Normal'; } else if (f.colour === 'Normal' || /crystal/i.test(f.colour || '')) f.colour = ''; T(); redraw(); }}), 'name coatpick'),
+      () => { c.fx.splice(i, 1); T(); redraw(); },
+      [fld('Sheets from', sel([['','Choose printed item…'], ...sheetOpts(), ...(f.sheet && !c.sheets.some(s => s.name === f.sheet) ? [[f.sheet, f.sheet]] : [])], f.sheet || '', {onchange:e => upd(f, 'sheet', e.target.value)})),
+        f.kind === 'spotuv' ? fld('Type', sel([['Normal','Normal'], ['Crystal','Crystal']], /crystal/i.test(f.colour || '') ? 'Crystal' : 'Normal', {onchange:e => upd(f, 'colour', e.target.value)})) : null,
+        f.kind && f.kind !== 'spotuv' ? numF('No. of blocks', f, 'blocks', {inputmode:'numeric', placeholder:'enter', class:'bigin'}) : null,
+        f.kind ? txtF(f.kind === 'foil' ? 'Foiling part' : 'Part', f, 'part', 'e.g. logo on lid', 200) : null,
+        f.kind === 'foil' ? txtF('Foil colour', f, 'colour', 'e.g. Gold', 130) : null])),
+      [addBtn('Add special effect', () => c.fx.push({kind:'', sheet: c.sheets.length ? c.sheets[c.sheets.length - 1].name : '', part:'', blocks:null, colour:''}))]));
+  }
+  // Kappa board / corrugated board
+  if (P.includes('board')){
+    const corr = c.boxType === 'corrugated';
+    out.push(part('board', corr ? 'Corrugation' : 'Kappa board', c.boards.map((b, i) => corr
+      ? box('Corrugated board sheet', null, () => { c.boards.splice(i, 1); T(); redraw(); }, [
+          fld('Corrugation type', sel([['3','3 ply'],['5','5 ply'],['7','7 ply']], String(n0(b.ply) || 3), {onchange:e => { b.ply = +e.target.value; if (!FLUTES_FOR[b.ply].includes(b.flute)) b.flute = FLUTES_FOR[b.ply][0]; sync(); T(); redraw(); }})),
+          fld('Flute', sel(FLUTES_FOR[n0(b.ply) || 3].map(x => [x, fluteName(x)]), b.flute || FLUTES_FOR[n0(b.ply) || 3][0], {onchange:e => upd(b, 'flute', e.target.value)})),
+          numF('Liner paper GSM', b, 'linerGsm'), numF('Fluting paper GSM', b, 'fluteGsm'),
+          numF('Sheet size L (in)', b, 'L'), numF('Sheet size W (in)', b, 'W'), numF('Ups / sheet', b, 'ups'), numF('Sheets', b, 'count')])
+      : box('', h('label',{class:'fld name'}, h('span',{class:'ctype'}, 'Kappa board'), h('input',{value: b.type || '', list:'jc-boards', placeholder:'e.g. Grey board', oninput:e => upd(b, 'type', e.target.value)})),
+          () => { c.boards.splice(i, 1); T(); redraw(); }, [
+          fld('Thickness', sel([['','Choose'], ...[...THICK, ...(b.thick && !THICK.includes(String(b.thick)) ? [String(b.thick)] : [])].map(t => [t, t + ' mm'])], b.thick ? String(b.thick) : '', {onchange:e => upd(b, 'thick', e.target.value)})),
+          numF('Sheet size L (in)', b, 'L'), numF('Sheet size W (in)', b, 'W'), numF('Ups / sheet', b, 'ups'), numF('Sheets', b, 'count')])),
+      [addBtn(corr ? 'Corrugated board sheet' : 'Kappa board sheet', () => c.boards.push(corr ? {ply:3, flute:'B', linerGsm:150, fluteGsm:120, type:'', thick:'', L:null, W:null, ups:null, count:null} : {type:'', thick:'', L:null, W:null, ups:null, count:null})),
+        h('datalist',{id:'jc-boards'}, CARD_BOARDS.map(x => h('option',{value:x})))]));
+  }
+  // Inserts
+  if (P.includes('insert')){
+    out.push(part('insert', 'Inserts', c.inserts.map((n, i) => box('', fld('Insert type', sel([['','Choose insert type…'], ...Object.entries(INSERTS)], n.type || '', {onchange:e => { n.type = e.target.value; T(); redraw(); }}), 'name coatpick'),
+      () => { c.inserts.splice(i, 1); T(); redraw(); },
+      n.type === 'foam' ? [
+        fld('Material', sel([['','Choose…'], ...FOAMS.map(m => [m, m])], n.material || '', {onchange:e => upd(n, 'material', e.target.value)})),
+        numF('Thickness (mm)', n, 'thick'),
+        fld('Colour', sel([['','—'],['Black','Black'],['White','White'], ...(n.colour && !/^(black|white)$/i.test(n.colour) ? [[n.colour, n.colour]] : [])], n.colour || '', {onchange:e => upd(n, 'colour', e.target.value)})),
+        fld('Covering', sel([['','None'],['paper','Paper'],['velvet','Velvet']], n.cover || '', {onchange:e => { n.cover = e.target.value; T(); redraw(); }})),
+        n.cover ? txtF('Covering colour', n, 'coverColour', '', 120) : null,
+        n0(c.h) && n0(n.thick) > n0(c.h) ? h('div',{class:'note warnline', style:'flex-basis:100%'}, 'Foam thickness is more than the box height H (' + fmtN(n0(c.h)) + ' mm).') : null]
+      : n.type ? [txtF(n.type === 'cavity' ? 'Cavity colour' : 'Tray colour', n, 'colour', '', 140)] : [])),
+      [addBtn('Add an insert', () => c.inserts.push({type:'', material:'', thick:null, colour:'', cover:'', coverColour:''}))]));
+  }
+  // Additional accessories
+  if (P.includes('acc')){
+    out.push(part('acc', 'Additional accessories', c.acc.map((a, i) => {
+      a.acc = a.acc || {};
+      const tx = (label, key, ph, w) => fld(label, h('input',{value:a.acc[key] || '', placeholder:ph || '', style:'width:' + (w || 150) + 'px', oninput:e => { a.acc[key] = e.target.value; sync(); T(); }}));
+      const f = [fld('Per box', numIn(a.perBox, v => upd(a, 'perBox', v), {inputmode:'decimal', placeholder: a.kind === 'magnets' ? (n0(c.w) > 170 ? '2' : '1') : ''}))];
+      if (a.kind === 'card') f.push(fld('Printing', sel([['','Choose…'],['digital','Digital'],['offset','Offset']], a.acc.method || '', {onchange:e => { a.acc.method = e.target.value; sync(); T(); }})), tx('Description', 'desc', 'e.g. 4×6 in, 350 GSM, foil logo', 280));
+      else if (a.kind === 'mono') f.push(tx('Size', 'size', 'e.g. 4 × 2 × 6 in'), tx('Printing', 'printing', 'e.g. 4 colour + matte lam'), tx('Description', 'desc', '', 220));
+      else if (a.kind === 'handle') f.push(tx('Handle colour', 'colour', 'e.g. Black, Gold, Tan'), tx('Type', 'type', 'e.g. Rope, leather, metal'), tx('Description', 'desc', '', 220));
+      else if (a.kind === 'envelope') f.push(tx('Size', 'size', 'e.g. 9 × 4 in'), tx('Printing', 'printing', 'e.g. 1 colour logo'), tx('Type', 'type', 'e.g. Kraft, window'), tx('Description', 'desc', '', 220));
+      else { if (a.acc.desc == null) a.acc.desc = a.details || ''; f.push(tx('Details', 'desc', 'size, printing, type…', 260)); }
+      return box('', h('label',{class:'fld name'}, h('span',{class:'ctype'}, 'Accessory'), h('input',{value:a.name || '', placeholder:'e.g. Thank you card', oninput:e => upd(a, 'name', e.target.value)})), () => { c.acc.splice(i, 1); T(); redraw(); }, f);
+    }), CARD_ACC_ADDS.filter(x => !x[2] || x[2].includes(c.boxType)).map(([kind, label]) => addBtn(label, () => c.acc.push({name: kind === 'other' ? '' : label, kind, perBox: kind === 'magnets' ? (n0(c.w) > 170 ? 2 : 1) : 1, details:'', acc:{}})))));
+  }
+  // Die
+  if (P.includes('die')) out.push(part('die', 'Die', [box('Die', null, null, [numF('No. of dies', c, 'dies', {inputmode:'numeric', placeholder:'enter', class:'bigin'})])]));
+  // Box making (rigid): grooving or half cut
+  if (P.includes('make') && RIGID.has(c.boxType)) out.push(part('make', 'Box making', [box('Box making', null, null, [fld('Grooving or half cut', sel([['','Choose…'], ...Object.entries(MAKING)], c.making || '', {onchange:e => { c.making = e.target.value; T(); }}))])]));
+  // Fabrication and packing (mono cartons, corrugated)
+  if (P.includes('fab')){
+    c.fab = c.fab || {};
+    const opt = (key, label) => h('div',{class:'fabopt' + (key && !c.fab[key] ? ' off' : '')}, key
+      ? h('label',{class:'row', style:'gap:8px'}, h('input',{type:'checkbox', checked: c.fab[key] ? true : null, onchange:e => { c.fab[key] = e.target.checked; T(); redraw(); }}), h('b',{}, label))
+      : h('label',{class:'row', style:'gap:8px'}, h('input',{type:'checkbox', checked:true, disabled:true}), h('b',{}, label), h('span',{class:'note'}, '(always)')));
+    out.push(part('fab', 'Fabrication', [box('Fabrication', null, null, null, [h('div',{class:'fabopts'}, opt(null, 'Side pasting'), opt('euro', 'Euro slot'), opt('window', 'Window pasting'), opt('neck', 'Manual neck pasting'))])]));
+  }
+  if (P.includes('pack')){
+    const mode = (m, label) => h('label',{class:'packopt' + (c.pack === m ? ' on' : '')}, h('input',{type:'radio', name:'jc-pack', checked: c.pack === m ? true : null, onchange:() => { c.pack = m; T(); redraw(); }}), h('span',{}, h('b',{}, label)));
+    out.push(part('pack', 'Packaging & forwarding', [box('Packing', null, null, null, [h('div',{class:'packopts', role:'radiogroup', 'aria-label':'Packing'}, mode('sheet', 'Packing in sheet'), mode('carton', 'Packing in carton'))])]));
+  }
+  if (P.includes('mdfboard')) out.push(part('mdfboard', 'MDF board', [box('Board from vendor', null, null, [txtF('Vendor / board details', c, 'mdfBoard', 'e.g. Sharma Boards, 6 mm MDF', 280)])]));
+  sync();
+  return out;
+}
+
 function alertBox(t){ const b = $('#jc-alert'); if (b) b.replaceChildren(h('div',{class:'banner'}, t)); }
 function touchCard(){ const c = S.cdraft; if (!c) return; saveCard(c); if (!MANUAL.has(S.view)) scheduleCardSync(); }
 function renderCard(){
@@ -7115,7 +7339,7 @@ function renderCard(){
   const sec = (n, title, ...kids) => h('section',{class:'card jcsec'}, h('div',{class:'part-title'}, n ? h('span',{class:'pnum', 'aria-hidden':'true'}, n) : '', h('h2',{style:'align-self:center'}, title)), ...kids);
   const P = partsFor(c);
   let secN = 0; const secNo = () => String(++secN);   // sections numbered 1, 2, 3 … in the order shown for this product
-  const sheetNames = c.sheets.map(s => [s.name, s.name]).filter(x => x[0]);
+  const redraw = () => { const y = window.scrollY; renderCard(); window.scrollTo(0, y); };
 
   const editor = () => h('div',{style:'display:grid;gap:16px'},
     sec('', 'Job',
@@ -7129,32 +7353,11 @@ function renderCard(){
         nm('Length L (mm)', 'l'), nm('Width W (mm)', 'w'), nm('Height H (mm)', 'h'),
         hasDiff(c) ? fld('Height difference (mm)', numIn(c.diff, v => { set('diff', v); const n = $('#jc-lid'); if (n) n.textContent = diffText(c) ? 'Lid height ' + fmtN(n0(c.h) - n0(c.diff), 1) + ' mm' : ''; }), '') : null,
         RIGID.has(c.boxType) ? fld('Board thickness', sel([['','—'], ...[...THICK, ...(c.boardThick && !THICK.includes(String(c.boardThick)) ? [String(c.boardThick)] : [])].map(t => [t, t + ' mm'])], c.boardThick ? String(c.boardThick) : '', {onchange:e => set('boardThick', e.target.value)})) : null,
-        RIGID.has(c.boxType) ? fld('Box making', sel([['','—'], ...Object.entries(MAKING)], c.making || '', {onchange:e => set('making', e.target.value)})) : null,
         RIGID.has(c.boxType) ? fld('Inside paper printed?', sel([['','—'], ['yes','Yes, printed inside'], ['no','No, plain']], c.inPrint || '', {onchange:e => set('inPrint', e.target.value)})) : null),
       hasDiff(c) ? h('div',{class:'note', id:'jc-lid'}, n0(c.h) && diffText(c) ? 'Lid height ' + fmtN(n0(c.h) - n0(c.diff), 1) + ' mm' : '') : null,
       RIGID.has(c.boxType) ? h('div',{class:'note'}, 'Size, height difference, board thickness, box making, inside paper, coating & special effects and inserts are what you settle with the floor manager first. They print at the top of the master sheet.') : null),
     isRepeat(c) ? reuseEditor(c, sec) : null,
-    P.includes('print') ? sec(secNo(), 'Printing & paper',
-      h('div',{class:'row', style:'align-items:flex-end;gap:12px;margin-bottom:6px'},
-        fld('Repeat job?', sel([['','—'], ['no','No, new job'], ['yes','Yes, repeat job']], c.repeat || '', {onchange:e => { set('repeat', e.target.value); renderCard(); }})),
-        c.repeat === 'yes' ? fld('Earlier job card no.', h('input',{value:c.repeatOf || '', placeholder:'e.g. CO-102', list:'jc-ids', style:'width:150px;text-transform:uppercase', oninput:e => set('repeatOf', e.target.value.toUpperCase().trim())})) : null,
-        h('datalist',{id:'jc-ids'}, [...S.cards.values()].filter(x => x.id !== c.id).map(x => h('option',{value:x.id, label:[x.client, x.description].filter(Boolean).join(' · ')}))),
-        h('div',{class:'note', style:'flex:1;min-width:220px'}, c.repeat === 'yes' ? 'The printing team matches the colours with that job.' : c.repeat === 'no' ? 'The printing team gets the colours approved before full production.' : 'Repeat jobs are matched with the earlier job; new jobs get colour approval first.')),
-      rowsFor('sheets', [['name','Sheet'],['paper','Paper'],['gsm','GSM','num'],['L','Size L (in)','num'],['W','Size W (in)','num'],['ups','Parts & ups on sheet','wide','e.g. Top × 2, Bottom × 2'],['colours','Colours','num'],['pms','Pantones','num'],['pantone','Pantone code','', 'e.g. 186 C'],['count','Sheets to print','num']],
-      () => ({name:'Printed sheet ' + (c.sheets.length + 1), paper:'', gsm:null, L:null, W:null, ups:'', colours:4, pantone:'', count:null}), 'Add printed sheet')) : '',
-    P.includes('finish') ? sec(secNo(), 'Coating',
-      h('div',{style:'max-width:360px'}, fld('Coating (all printed sheets)', sel([['', 'Choose coating…'], ['None', 'None (no coating)'], ...coatNames(c.coat).map(x => [x, x])],
-        /^none$/i.test(c.coat || '') ? 'None' : (coatNames(c.coat).find(x => normS(x) === normS(c.coat)) || ''), {onchange:e => set('coat', e.target.value)})))) : '',
-    P.includes('finish') || P.includes('fx') ? sec(secNo(), 'Special effects',
-      rowsFor('fx', [['kind','Special effect','sel',Object.entries(FX)],['sheet','On sheet', sheetNames.length ? 'sel' : '', sheetNames.length ? sheetNames : ''],['part','Part','wide','e.g. logo on lid'],['blocks','Blocks','num'],['colour','Foil colour / UV type','', 'e.g. Gold']],
-        () => ({kind:'', sheet:'', part:'', blocks:null, colour:''}), 'Add special effect')) : '',
-    P.includes('board') ? sec(secNo(), 'Kappa board', rowsFor('boards', [['type','Board','wide','e.g. Grey back'],['thick','Thickness (mm)','sel',THICK.map(t => [t, t + ' mm'])],['L','Size L (in)','num'],['W','Size W (in)','num'],['ups','Ups','num'],['count','Sheets','num']],
-      () => ({type:'', thick:'', L:null, W:null, ups:null, count:null}), 'Add kappa board sheet')) : '',
-    P.includes('insert') ? sec(secNo(), 'Inserts', rowsFor('inserts', [['type','Insert type','sel',Object.entries(INSERTS)],['material','Material','', 'EVA / PU / EPE'],['thick','Thickness (mm)','num'],['colour','Colour'],['cover','Covering','sel',[['paper','Paper'],['velvet','Velvet']]],['coverColour','Covering colour']],
-      () => ({type:'', material:'', thick:null, colour:'', cover:'', coverColour:''}), 'Add insert')) : '',
-    P.includes('acc') ? sec(secNo(), 'Additional accessories', rowsFor('acc', [['name','Item','', 'e.g. Thank you card'],['perBox','Per box','num'],['details','Details','wide','size, printing, type…']],
-      () => ({name:'', perBox:null, details:''}), 'Add accessory')) : '',
-    P.includes('die') ? sec(secNo(), 'Die', h('div',{style:'max-width:200px'}, nm('Number of dies', 'dies'))) : '',
+    ...cardCalcSections(c, secNo, redraw),
     sec('', 'Special instructions for each team',
       h('div',{class:'note'},'These print on that team’s sheet and on the master sheet.'),
       teamsFor(c).map(t => fld(t.n, h('textarea',{rows:'2', placeholder:'Anything special for the ' + t.n.toLowerCase(), oninput:e => set(t.note, e.target.value)}, c[t.note] || ''))),
