@@ -3561,11 +3561,7 @@ async function buildBillPdf(b, opt){
       });
     }
   }
-  // Raj: every tax invoice PDF carries its receiving copy as the following page(s).
-  if (b.type === 'invoice' && !rc){
-    const rd = await PDFDocument.load(await buildBillPdf(b, {receiving: true}));
-    for (const pg of await doc.copyPages(rd, rd.getPageIndices())) doc.addPage(pg);
-  }
+  // Raj (Nov 2026): the receiving copy is no longer added after the tax invoice — it has its own "Get receiving copy" button.
   return await doc.save();
 }
 
