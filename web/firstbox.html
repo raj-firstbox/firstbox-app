@@ -2949,7 +2949,7 @@ function renderBill(){
     const choose = c => { Object.assign(cl, {name:c.name, address:c.address || '', state:c.state || '', pin:c.pin || '', gstin:c.gstin || '', pan:c.pan || '', email:c.email || '', phone:c.phone || ''});
       S.clientEdit = false; touch(); drawParty(); };
     const pick = h('div',{},
-      h('input',{type:'search', list: dlId, 'aria-label':'Select a client', placeholder: opts.length ? 'Search ' + opts.length + ' saved clients by name or GSTIN' : 'No saved clients yet', onchange:e => {
+      h('input',{type:'search', list: dlId, 'aria-label':'Select a client', style:'width:100%;box-sizing:border-box', placeholder: opts.length ? 'Search ' + opts.length + ' saved clients by name or GSTIN' : 'No saved clients yet', onchange:e => {
         const v = e.target.value.trim(), c = opts.find(x => lab(x) === v) || opts.find(x => normC(x.name) === normC(v)) || opts.find(x => x.gstin && x.gstin === v.toUpperCase()); if (c) choose(c); }}),
       h('datalist',{id: dlId}, opts.map(c => h('option',{value: lab(c)}, [GST_STATES[c.state], c.tag === 'prospect' ? 'prospect' : ''].filter(Boolean).join(' · ')))));
     const kids = [h('h2',{}, 'Billed To ', h('span',{}, '(Client’s Details)')), pick];
@@ -3458,7 +3458,7 @@ function shipCard(b, touch){
         f.state = sel(stateOptions(), sp.state || '', {onchange:e => { sp.state = e.target.value; touch(); }});
         const bc = clientMatch((b.client || {}).name, (b.client || {}).gstin), saved = (bc && bc.ships) || [];
         const pick = sel([['', 'Pick a saved delivery address or client'], ...saved.map((x, i) => ['s:' + i, '📦 ' + shipLabel(x)]),
-          ...realClients().sort((a, c) => String(a.name).localeCompare(String(c.name))).map(c => [c.id, c.name])], '', {'aria-label':'Pick a saved client for the delivery address', onchange:e => {
+          ...realClients().sort((a, c) => String(a.name).localeCompare(String(c.name))).map(c => [c.id, c.name])], '', {'aria-label':'Pick a saved client for the delivery address', style:'width:100%;box-sizing:border-box', onchange:e => {
           const v = e.target.value, x = v.startsWith('s:') ? saved[+v.slice(2)] : S.clients.get(v); if (!x) return;
           Object.assign(sp, {name:x.name || '', address:x.address || '', state:x.state || '', pin:x.pin || '', gstin:x.gstin || '', phone:x.phone || ''}); touch(); draw(); }});
         kids.push(pick, h('div',{class:'inv-pbox', style:'gap:10px'},
