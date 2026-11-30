@@ -2739,24 +2739,16 @@ document.addEventListener('click', e => { const t = e.target; if (t instanceof H
 // ----- List: Proforma invoices | Tax invoices | Saved items -----
 // Desktop app only: where its PDFs are saved, with Change / Open (Raj). The picker needs the app from v1.0.3;
 // older installs get a hint to update. Browsers and phones show nothing (files go to the browser's Downloads).
+// Raj (Nov 2026): every PDF goes to the computer's Downloads folder, on every computer; nobody can change it.
 function saveFolderBar(sub){
   const d = window.firstboxDesktop; if (!d) return null;
-  const box = h('div',{class:'savefolder'}), sep = d.platform === 'win32' ? '\\' : '/';
-  if (!d.getSaveFolder){
-    box.append(h('span',{}, '📁 PDFs are saved in Documents › Firstbox › ' + sub + '. To choose another folder, update the Firstbox app (Help › Check for updates).'));
+  const box = h('div',{class:'savefolder'});
+  if (!d.fixedDownloads){
+    box.append(h('span',{}, '📁 This Firstbox app is an older version. Update it (Help › Check for updates) so PDFs are saved in your Downloads folder.'));
     return box;
   }
-  const draw = info => {
-    if (!info) return;
-    box.replaceChildren(...[
-      h('span',{class:'sfpath'}, '📁 PDFs are saved in ', h('b',{}, info.folder + sep + sub)),
-      info.missing ? h('span',{class:'neg'}, ' (the folder you chose isn’t available right now, so Documents › Firstbox is used)') : null,
-      h('span',{class:'sfbtns'},
-        h('button',{type:'button', class:'linkbtn', onclick: async () => draw(await d.chooseSaveFolder())}, 'Change folder'),
-        h('button',{type:'button', class:'linkbtn', onclick: () => d.openFolder()}, 'Open folder'),
-        info.custom || info.missing ? h('button',{type:'button', class:'linkbtn', onclick: async () => draw(await d.resetSaveFolder())}, 'Use standard folder') : null)].filter(Boolean));
-  };
-  d.getSaveFolder().then(draw, () => {});
+  box.append(...[h('span',{class:'sfpath'}, '📁 PDFs are saved in your ', h('b',{}, 'Downloads'), ' folder'),
+    d.openFolder ? h('span',{class:'sfbtns'}, h('button',{type:'button', class:'linkbtn', onclick: () => d.openFolder()}, 'Open folder')) : null].filter(Boolean));
   return box;
 }
 function renderBills(){

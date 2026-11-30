@@ -1,4 +1,4 @@
-// The only computer abilities the Firstbox page gets: save a file into the Firstbox save folder, open it, and choose which folder that is.
+// The only computer abilities the Firstbox page gets: save a file into the Downloads folder and open that folder.
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('firstboxDesktop', {
@@ -9,5 +9,6 @@ contextBridge.exposeInMainWorld('firstboxDesktop', {
   resetSaveFolder: () => ipcRenderer.invoke('firstbox:reset-save-folder'),
   version: () => ipcRenderer.invoke('firstbox:version'),
   platform: process.platform,
-  confirmsUnload: true   // main.js shows the unsaved-changes question on close
+  confirmsUnload: true,  // main.js shows the unsaved-changes question on close
+  fixedDownloads: true   // files always go to Downloads; nobody can change it (Raj, Nov 2026)
 });
