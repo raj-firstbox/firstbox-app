@@ -1767,7 +1767,20 @@ const posOfCard = id => [...S.orders.values()].filter(o => poCards(o).includes(i
 function knownClients(){
   const s = new Set();
   for (const m of [S.orders, S.cards, S.jobs, S.past]) for (const x of m.values()) if (x.client && String(x.client).trim()) s.add(String(x.client).trim());
-  return [...s].sort((a, b) => a.localeCompare(b));
+  // Raj: also the client book (Settings › Clients), the sales team's clients & leads and everyone billed, so a name can be picked instead of typed.
+  for (const c of realClients()) if (c.name && String(c.name).trim()) s.add(String(c.name).trim());
+  for (const l of (S.leads || new Map()).values()) if (l.name && String(l.name).trim()) s.add(String(l.name).trim());
+  for (const b of (S.bills || new Map()).values()) if (b.client && b.client.name && String(b.client.name).trim()) s.add(String(b.client.name).trim());
+  const seen = new Set(), out = [];
+  for (const n of [...s].sort((a, b) => a.localeCompare(b))){ const k = normC(n); if (!seen.has(k)){ seen.add(k); out.push(n); } }   // one entry per name, whatever the spacing or case
+  return out;
+}
+const clientList = () => h('datalist',{id:'known-clients'}, knownClients().map(c => h('option',{value:c})));
+// Contact and phone of a picked client, from the sales team's leads or the client book.
+function clientContact(name){
+  const n = normC(name); if (!n) return null;
+  const l = [...(S.leads || new Map()).values()].find(x => normC(x.name) === n), c = realClients().find(x => normC(x.name) === n);
+  return l || c ? {contact: (l && l.contact) || '', phone: (l && l.phone) || (c && c.phone) || ''} : null;
 }
 
 const daysTo = d => d ? Math.round((new Date(d + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5) : null;
@@ -5595,7 +5608,7 @@ function kpi(label, value, sub, cls){
 }
 function newJobForm(){
   const st = {box:'rigid'};
-  const client = h('input',{id:'nj-client', placeholder:'Client name'});
+  const client = h('input',{id:'nj-client', placeholder:'Type or pick a client', list:'known-clients', autocomplete:'off'});
   const desc = h('input',{id:'nj-desc', placeholder:'e.g. Magnetic box for perfume'});
   const qty = h('input',{id:'nj-qty', type:'number', inputmode:'numeric', placeholder:'e.g. 1000'});
   const styleWrap = h('div',{class:'grid', hidden:true});
@@ -5622,7 +5635,7 @@ function newJobForm(){
   };
   return h('div',{class:'newjob'},
     h('h2',{},'New costing'),
-    h('div',{class:'grid'}, fld('Client', client), fld('Item', desc), fld('Box / job type', box), fld('Quantity (pcs)', qty)),
+    h('div',{class:'grid'}, fld('Client', client), fld('Item', desc), fld('Box / job type', box), fld('Quantity (pcs)', qty)), clientList(),
     styleWrap,
     h('div',{class:'note'},'The cost sheet starts with the usual cost lines for this box type, filled from your rate list. Delete any lines that don’t apply, such as material the client supplies.'),
     h('div',{class:'row'}, h('button',{class:'btn primary', onclick:create},'Create cost sheet')));
@@ -5883,7 +5896,7 @@ function renderJob(){
   const statusSel = sel(STATUSES, j.status || 'Estimate', {id:'j-status', onchange:e => { setJ('status', e.target.value); renderTotals(); }});
   const details = h('div',{class:'card'},
     h('div',{class:'details'},
-      fld('Client', h('input',{id:'j-client', value:j.client||'', oninput:e => { setJ('client', e.target.value); $('#job-title').textContent = e.target.value || 'Untitled costing'; }}), 'wide'),
+      fld('Client', h('input',{id:'j-client', value:j.client||'', list:'known-clients', autocomplete:'off', placeholder:'Type or pick a client', oninput:e => { setJ('client', e.target.value); $('#job-title').textContent = e.target.value || 'Untitled costing'; }}), 'wide'), clientList(),
       fld('Date', h('input',{id:'j-date', type:'date', value:j.date||'', onchange:e => setJ('date', e.target.value)})),
       fld('Box / job type', sel(boxOptions(j.boxType), j.boxType||'rigid', {id:'j-box', onchange:e => { setJ('boxType', e.target.value); setJ('overheadPct', ohFor(e.target.value)); renderJob(); }})),
       fld('Quantity (pcs)', numIn(j.qty, v => setJ('qty', v), {id:'j-qty', inputmode:'numeric'})),
@@ -6364,7 +6377,7 @@ function addToOrderPanel(c){
     h('h2',{}, 'Add ' + c.id + ' to a client order'),
     h('h3',{style:'margin:4px 0'}, 'New order from this job card'),
     h('div',{class:'grid'},
-      fld('Client', h('input',{value:st.client, oninput:e => st.client = e.target.value})),
+      fld('Client', h('input',{value:st.client, list:'known-clients', autocomplete:'off', oninput:e => st.client = e.target.value})), clientList(),
       fld('PO no.', h('input',{value:'', placeholder:'Leave empty if there is no PO', oninput:e => st.poNo = e.target.value})),
       fld('Order date', h('input',{type:'date', value:st.poDate, onchange:e => st.poDate = e.target.value})),
       fld('Deliver by', h('input',{type:'date', value:st.due, onchange:e => st.due = e.target.value})),
@@ -6454,10 +6467,10 @@ function renderCards(){
       h('div',{class:'row', style:'margin:8px 0'}, rq), res));
     drawRes(); setTimeout(() => rq.focus());
   } else if (S.newCardOpen){
-    client = h('input',{placeholder:'Client name'}); desc = h('input',{placeholder:'e.g. Magnetic box for perfume'});
+    client = h('input',{placeholder:'Type or pick a client', list:'known-clients', autocomplete:'off'}); desc = h('input',{placeholder:'e.g. Magnetic box for perfume'});
     box = sel(boxOptions(), 'rigid'); qty = h('input',{type:'number', inputmode:'numeric', placeholder:'e.g. 1000'});
     root.append(h('div',{class:'newjob'}, h('h2',{},'New job card'), newCardModes(),
-      h('div',{class:'grid'}, fld('Client', client), fld('Item', desc), fld('Box / job type', box), fld('Quantity (pcs)', qty)),
+      h('div',{class:'grid'}, fld('Client', client), fld('Item', desc), fld('Box / job type', box), fld('Quantity (pcs)', qty)), clientList(),
       seriesPicker(series => {
         if (!client.value.trim()){ client.focus(); client.placeholder = 'Enter the client name'; return; }
         S.newCardOpen = false;
@@ -7352,7 +7365,9 @@ function renderCard(){
         fld('Job card no.', h('input',{value:c.id, readonly:true})),
         fld('Date', h('input',{type:'date', value:c.date || '', onchange:e => set('date', e.target.value)})),
         fld('Delivery due', h('input',{type:'date', value:c.due || '', onchange:e => set('due', e.target.value)})),
-        txt('Client', 'client', {cls:'wide'}), txt('Contact person', 'contact'), txt('Phone / WhatsApp', 'phone'),
+        fld('Client', h('input',{value: c.client ?? '', list:'known-clients', autocomplete:'off', placeholder:'Type or pick a client', oninput:e => { set('client', e.target.value); $('#jc-title').textContent = c.id + ' · ' + (e.target.value || 'No client'); },
+          onchange:e => { const x = clientContact(e.target.value); if (x && (!c.contact && x.contact || !c.phone && x.phone)){ if (!c.contact) c.contact = x.contact; if (!c.phone) c.phone = x.phone; touchCard(); renderCard(); } }}), 'wide'), clientList(),
+        txt('Contact person', 'contact'), txt('Phone / WhatsApp', 'phone'),
         fld('Box / job type', sel(boxOptions(c.boxType), c.boxType || 'rigid', {onchange:e => { set('boxType', e.target.value); renderCard(); }})),
         txt('Item / description', 'description', {cls:'wide'}), nm('Quantity (pcs)', 'qty'),
         nm('Length L (mm)', 'l'), nm('Width W (mm)', 'w'), nm('Height H (mm)', 'h'),
