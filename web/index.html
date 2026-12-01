@@ -773,6 +773,7 @@ body.has-side .side{display:flex}
   <section id="view-purch" hidden></section>
   <section id="view-billhub" hidden></section>
   <section id="view-ledger" hidden></section>
+  <section id="view-acct" hidden></section>
   <section id="view-purchase" hidden></section>
   <section id="view-bill" hidden></section>
   <section id="view-billing" hidden></section>
@@ -971,7 +972,7 @@ const partOf = l => l.fx ? 'fx' : l.calc === 'diecut' && (l.part === 'print' || 
 
 // ---------- state ----------
 const S = {db:null, rates:new Map(), jobs:new Map(), settings:{overheadPct:12, marginPct:25, wastagePct:5},
-  loaded:{rates:false, jobs:false, hist:false, cards:false, stock:false, shared:false, past:false, orders:false, bills:false, payments:false, purchases:false, supPays:false, gst2b:false, samples:false, leads:false, priceBook:false}, samples:new Map(), leads:new Map(), priceBook:new Map(), crmTab:'leads', smpTab:'todo', smpQ:'', smpNew:false, smpEdit:null, smpOpen:null, bills:new Map(), clients:new Map(), billItems:new Map(), payments:new Map(), suppliers:new Map(), purchases:new Map(), supPays:new Map(), gst2b:new Map(), pdraft:null, purId:null, purTab:'bills', purQ:'', paydraft:null, payId:null, billTab:'proforma', clientEdit:false, billing:null, bdraft:null, billQ:'', billFilter:'all', orders:new Map(), poRates:new Map(), orderId:null, ordQ:'', ordFilter:'open', ordNew:false, ordEdit:false, dispEdit:null, dispOpen:false, hist:new Map(), cards:new Map(), cardId:null, cdraft:null, newCardOpen:false, cardQ:'', past:new Map(), pq:null, pastNew:false, pastEdit:null, role:null, myId:null, myRequest:null, user:null, team:new Map(), requests:new Map(), shared:{}, cardTab:'master', printAll:false, stock:new Map(), slog:new Map(), stockCat:'all', stockQ:'', stockOpen:null, stockNew:false, issue:null,
+  loaded:{rates:false, jobs:false, hist:false, cards:false, stock:false, shared:false, past:false, orders:false, bills:false, payments:false, purchases:false, supPays:false, gst2b:false, accounts:false, expenses:false, journals:false, samples:false, leads:false, priceBook:false}, samples:new Map(), leads:new Map(), priceBook:new Map(), crmTab:'leads', smpTab:'todo', smpQ:'', smpNew:false, smpEdit:null, smpOpen:null, bills:new Map(), clients:new Map(), billItems:new Map(), payments:new Map(), suppliers:new Map(), purchases:new Map(), accounts:new Map(), expenses:new Map(), journals:new Map(), supPays:new Map(), gst2b:new Map(), pdraft:null, purId:null, purTab:'bills', purQ:'', paydraft:null, payId:null, billTab:'proforma', clientEdit:false, billing:null, bdraft:null, billQ:'', billFilter:'all', orders:new Map(), poRates:new Map(), orderId:null, ordQ:'', ordFilter:'open', ordNew:false, ordEdit:false, dispEdit:null, dispOpen:false, hist:new Map(), cards:new Map(), cardId:null, cdraft:null, newCardOpen:false, cardQ:'', past:new Map(), pq:null, pastNew:false, pastEdit:null, role:null, myId:null, myRequest:null, user:null, team:new Map(), requests:new Map(), shared:{}, cardTab:'master', printAll:false, stock:new Map(), slog:new Map(), stockCat:'all', stockQ:'', stockOpen:null, stockNew:false, issue:null,
   hs:{cat:null, sel:null, slots:{}, mode:'rs', range:'all', focus:null}, slow:false, view:'jobs', jobId:null, draft:null,
   filters:{q:'', status:'all', month:'all'},
   diecutDefaults:{die:1500, first:1000, next:800},
@@ -1624,7 +1625,7 @@ function fromHash(){
   else if (hsh.startsWith('bill-')) go('bill', hsh.slice(5));
   else if (hsh.startsWith('pay-')) go('pay', hsh.slice(4));
   else if (hsh.startsWith('purchase-')) go('purchase', hsh.slice(9));
-  else go(['home','jobs','rates','history','cards','stock','team','past','orders','pos','samples','crm','bills','billing','clients','items','purch','billhub','ledger'].includes(hsh) ? hsh : homeView());
+  else go(['home','jobs','rates','history','cards','stock','team','past','orders','pos','samples','crm','bills','billing','clients','items','purch','billhub','ledger','acct'].includes(hsh) ? hsh : homeView());
 }
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { closeSettings(); go(b.dataset.go); }));
 // Settings menu (top-left gear): Rate list and Price history.
@@ -1645,7 +1646,7 @@ function render(){
   renderSide();
   const ready = S.role === 'owner' || !!ROLES[S.role];
   $('#view-access').hidden = ready;
-  if (!ready){ ['home','past','jobs','job','rates','history','cards','stock','card','team','orders','order','pos','samples','crm','bills','bill','billing','clients','items','pay','purch','purchase','billhub','ledger'].forEach(v => $('#view-' + v).hidden = true); renderAccess(); return; }
+  if (!ready){ ['home','past','jobs','job','rates','history','cards','stock','card','team','orders','order','pos','samples','crm','bills','bill','billing','clients','items','pay','purch','purchase','billhub','ledger','acct'].forEach(v => $('#view-' + v).hidden = true); renderAccess(); return; }
   $('#view-team').hidden = S.view !== 'team';
   $('#tab-team').setAttribute('aria-current', S.view === 'team' ? 'page' : 'false');
   $('#view-home').hidden = S.view !== 'home';
@@ -1671,13 +1672,14 @@ function render(){
   $('#view-purch').hidden = S.view !== 'purch';
   $('#view-billhub').hidden = S.view !== 'billhub';
   $('#view-ledger').hidden = S.view !== 'ledger';
+  $('#view-acct').hidden = S.view !== 'acct';
   $('#view-purchase').hidden = S.view !== 'purchase';
   $('#view-billing').hidden = S.view !== 'billing';
   $('#view-clients').hidden = S.view !== 'clients';
   $('#view-items').hidden = S.view !== 'items';
   $('#tab-clients').setAttribute('aria-current', S.view === 'clients' ? 'page' : 'false');
   $('#tab-items').setAttribute('aria-current', S.view === 'items' ? 'page' : 'false');
-  $('#tab-bills').setAttribute('aria-current', ['bills','bill','pay','billhub','purch','purchase','ledger'].includes(S.view) ? 'page' : 'false');
+  $('#tab-bills').setAttribute('aria-current', ['bills','bill','pay','billhub','purch','purchase','ledger','acct'].includes(S.view) ? 'page' : 'false');
   $('#tab-billing').setAttribute('aria-current', S.view === 'billing' ? 'page' : 'false');
   $('#view-order').hidden = S.view !== 'order';
   $('#tab-orders').setAttribute('aria-current', S.view === 'orders' ? 'page' : 'false');
@@ -1709,6 +1711,7 @@ function render(){
   else if (S.view === 'purch') renderPurch();
   else if (S.view === 'billhub') renderBillHub();
   else if (S.view === 'ledger') renderLedger();
+  else if (S.view === 'acct') renderAcct();
   else if (S.view === 'purchase') renderPurchase();
   else if (S.view === 'billing') renderBilling();
   else if (S.view === 'clients') renderClients();
@@ -2416,7 +2419,7 @@ function gstinInfo(g){
 }
 const BILL_DEFAULTS = {name:'Firstbox', address:'', state:'07', pin:'', gstin:'', pan:'', email:'', phone:'',
   accName:'Firstbox', accNo:'', ifsc:'', accType:'Current', bank:'',
-  invPrefix:'FB', invNext:1, pfPrefix:'', pfNext:1, dcPrefix:'DC-', dcNext:1, rcPrefix:'RCPT-', rcNext:1, hsn:'48191010', gst:5, unit:'NOS', roundOff:true,
+  invPrefix:'FB', invNext:1, pfPrefix:'', pfNext:1, dcPrefix:'DC-', dcNext:1, rcPrefix:'RCPT-', rcNext:1, hsn:'48191010', gst:5, unit:'NOS', roundOff:true, booksFrom:'2027-01-01',
   invTerms:'All disputes are subject to Delhi jurisdiction.\nGoods once sold will not be taken back or exchanged.\nInterest @24% p.a. will be charged if the bill is not cleared within 15 days.',
   pfTerms:'Final production will proceed based on the approved artwork/file shared by the client. Any errors or changes post-approval are the client’s responsibility and may incur additional charges.\nAny damage or loss during transit is not our liability. Buyers are requested to inspect packages at the time of delivery and raise claims directly with the transporter.\nOrders once confirmed and processed are non-cancellable. In case of unavoidable cancellation, any expenses incurred till that point will be chargeable.\nAll disputes are subject to the jurisdiction of Delhi Courts only.\nThe price is valid for 15 days only. Prices are subjected to increase if payment is not made.',
   pfPayTerms:'',
@@ -3340,7 +3343,8 @@ function renderBilling(){
     h('div',{class:'grid'}, t('Tax invoice prefix', 'invPrefix', 'e.g. FB'), nm('Next tax invoice no.', 'invNext'), t('Proforma prefix', 'pfPrefix', 'Optional'), nm('Next proforma no.', 'pfNext'),
       t('Delivery challan prefix', 'dcPrefix', 'e.g. DC-'), nm('Next challan no.', 'dcNext'), t('Payment receipt prefix', 'rcPrefix', 'e.g. RCPT-'), nm('Next receipt no.', 'rcNext'),
       t('Default HSN/SAC', 'hsn'), fld('Default unit', sel(UNITS.map(u => [u, u]), d.unit || 'NOS', {onchange:e => { d.unit = e.target.value; save(); }})),
-      fld('GST % for new lines', sel(gstOpts(d.gst), String(n0(d.gst)), {onchange:e => { d.gst = +e.target.value; save(); }}))),
+      fld('GST % for new lines', sel(gstOpts(d.gst), String(n0(d.gst)), {onchange:e => { d.gst = +e.target.value; save(); }})),
+      fld('Books start on (accounts)', h('input',{type:'date', value: d.booksFrom || '2027-01-01', onchange:e => { d.booksFrom = e.target.value; save(); }}))),
     h('label',{class:'row', style:'gap:6px'}, h('input',{type:'checkbox', checked: d.roundOff ? true : null, onchange:e => { d.roundOff = e.target.checked; save(); }}), 'Round totals off to the rupee on new invoices'),
     h('div',{class:'note'}, 'If a higher number has already been used, the app carries on from that one. GST and terms apply to new invoices; ones already made keep theirs.')));
   const tb = (title, k, ph) => termsBox(title, d[k], v => { d[k] = v; save(); }, ph);
@@ -4272,6 +4276,8 @@ function renderPay(){
       payDetails())));
   // Order Raj asked for: payment against, amount, type, mode, (UPI: account number), notes.
   function payDetails(){
+    if (p.acc == null && moneyAccs().length && NEWDOC.has(p.id)) p.acc = autoAcc(p.mode);
+    const accSel = sel([['', 'Not chosen yet'], ...moneyAccs().map(a => [a.id, a.name])], accOf(p), {'aria-label':'Received in', onchange:e => { p.acc = e.target.value; p.accTouched = true; touch(); }});
     const refBox = h('div',{});
     const drawRef = () => { const l = payRefLabel(p.mode); const up = /UPI/.test(p.mode || '');
       refBox.replaceChildren(l ? fld(l, h('input',{value: up ? (p.upiAcc || '') : (p.ref || ''), placeholder: up ? 'Account no. or UPI ID the money came to' : 'Optional', oninput:e => { if (up) p.upiAcc = e.target.value; else p.ref = e.target.value; touch(); }})) : ''); };
@@ -4279,7 +4285,8 @@ function renderPay(){
     return h('div',{class:'inv-pbox', style:'gap:12px'},
       fld('1. Payment against', forSel),
       h('div',{class:'grid'}, fld('2. Amount received (₹)', amtIn), fld('3. Type', kindSel)),
-      h('div',{class:'grid'}, fld('4. Mode', sel([...new Set([...PAY_MODES, p.mode || PAY_MODES[0]])].map(m => [m, m]), p.mode || PAY_MODES[0], {onchange:e => { p.mode = e.target.value; drawRef(); touch(); }})), refBox),
+      h('div',{class:'grid'}, fld('4. Mode', sel([...new Set([...PAY_MODES, p.mode || PAY_MODES[0]])].map(m => [m, m]), p.mode || PAY_MODES[0], {onchange:e => { p.mode = e.target.value; if (!p.accTouched && moneyAccs().length){ p.acc = autoAcc(p.mode); accSel.value = p.acc || ''; } drawRef(); touch(); }})), refBox),
+      moneyAccs().length ? fld('Received in (bank / cash)', accSel) : null,
       n0(p.tds) ? fld('TDS deducted by client (₹)', numIn(p.tds, v => { p.tds = v; autoKind(); touch(); })) : null,
       fld('5. Notes (if any, prints on the receipt)', h('textarea',{rows:'2', placeholder:'Optional', oninput:e => { p.note = e.target.value; touch(); }}, p.note || '')));
   }
@@ -4801,7 +4808,8 @@ function supInlineForm(p, changed, done){
 // ----- Payments made to suppliers -----
 function supPayForm(pre, done){
   const ex = pre && pre.id ? S.supPays.get(pre.id) : null;
-  const x = ex ? clone(ex) : {id: uid(), date: today(), supId: pre && pre.supId || '', sup: pre && pre.sup ? {...pre.sup} : {name: '', gstin: ''}, billId: pre && pre.billId || '', amount: null, tds: null, mode: PAY_MODES[0], ref: '', note: '', by: S.myName || '', createdAt: Date.now()};
+  const x = ex ? clone(ex) : {id: uid(), date: today(), supId: pre && pre.supId || '', sup: pre && pre.sup ? {...pre.sup} : {name: '', gstin: ''}, billId: pre && pre.billId || '', amount: null, tds: null, mode: PAY_MODES[0], acc: autoAcc(PAY_MODES[0]), ref: '', note: '', by: S.myName || '', createdAt: Date.now()};
+  const accSel = sel([['', 'Not chosen yet'], ...moneyAccs().map(a => [a.id, a.name])], accOf(x), {'aria-label':'Paid from', onchange:e => { x.acc = e.target.value; x.accTouched = true; }});
   const note = h('div',{class:'note', role:'status'});
   const L = payables();
   const openBills = () => { const k = x.supId || (supMatch(x.sup.name, x.sup.gstin) || {}).id; const e = L.list.find(e => e.key === k); return e ? e.bills : []; };
@@ -4831,7 +4839,8 @@ function supPayForm(pre, done){
     h('b',{}, ex ? 'Edit payment' : 'Record a payment to a supplier'),
     h('div',{class:'grid'}, fld('Supplier', supSel), fld('Payment against', billSel)),
     h('div',{class:'grid'}, fld('Amount paid (₹)', amtIn), fld('Date', h('input',{type:'date', value: x.date || '', onchange:e => x.date = e.target.value})),
-      fld('Mode', sel(PAY_MODES.map(m => [m, m]), x.mode || PAY_MODES[0], {onchange:e => { x.mode = e.target.value; refFld.querySelector('.fl').textContent = refLbl(); }})), refFld),
+      fld('Mode', sel(PAY_MODES.map(m => [m, m]), x.mode || PAY_MODES[0], {onchange:e => { x.mode = e.target.value; if (!x.accTouched){ x.acc = autoAcc(x.mode); accSel.value = x.acc || ''; } refFld.querySelector('.fl').textContent = refLbl(); }})), refFld,
+      moneyAccs().length ? fld('Paid from (bank / cash)', accSel) : null),
     h('div',{class:'grid'}, fld('TDS deducted (₹, if any)', numIn(x.tds, v => x.tds = v, {placeholder:'Optional'})), fld('Note', h('input',{value: x.note || '', placeholder:'Optional', oninput:e => x.note = e.target.value}), 'wide')),
     note, h('div',{class:'row'}, save, h('button',{class:'btn', onclick:() => done(null)}, 'Cancel')));
 }
@@ -5177,11 +5186,12 @@ function renderBillHub(){
   const root = $('#view-billhub'); root.replaceChildren();
   const icon = k => { const s = h('span',{class:'hicon', 'aria-hidden':'true'}); s.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[k] + '</svg>'; return s; };
   const tile = (k, title, desc, onclick) => h('button',{type:'button', class:'htile', onclick}, icon(k), h('span',{class:'htext'}, h('span',{class:'htitle'}, title), h('span',{class:'hdesc'}, desc)));
-  root.append(h('div',{class:'head'}, h('div',{}, h('h1',{}, 'Billing'), h('div',{class:'note'}, 'Sales bills, purchase bills and the ledger of every client and supplier.'))));
-  root.append(h('div',{class:'hgrid'},
+  root.append(h('div',{class:'head'}, h('div',{}, h('h1',{}, 'Billing'), h('div',{class:'note'}, 'Sales bills, purchase bills, the ledger of every client and supplier, and the accounts.'))));
+  root.append(h('div',{class:'hgrid work'},
     tile('bills', 'Sale', 'Proforma, tax invoices, delivery challans, payment receipts, reports', () => go('bills')),
     tile('purch', 'Purchase', 'Supplier bills, payments to suppliers, what we owe, GSTR-2B check', () => go('purch')),
-    tile('ledger', 'Ledger', 'Account statement of each client and supplier, with balance', () => go('ledger'))));
+    tile('ledger', 'Ledger', 'Account statement of each client and supplier, with balance', () => go('ledger')),
+    tile('acct', 'Accounts', 'Bank & cash books, expenses, journal entries', () => go('acct'))));
 }
 const billBack = () => h('button',{class:'linkbtn', onclick:() => go('billhub')}, '← Billing');
 
@@ -5204,7 +5214,12 @@ function ledParties(kind){
     for (const p of S.payments.values()){ if (p.cancelled || NEWDOC.has(p.id)) continue; const cl = p.client || {}; if (!String(cl.name || '').trim() || !(n0(p.amount) > 0)) continue;
       const e = get(cl.name, cl.gstin); e.rows.push({date: p.date, at: n0(p.createdAt), doc: 'Payment received' + (p.mode ? ' · ' + p.mode : ''), no: p.no, dr: 0, cr: r2(n0(p.amount)), open: () => go('pay', p.id)});
       if (n0(p.tds)) e.rows.push({date: p.date, at: n0(p.createdAt) + 1, doc: 'TDS deducted by client', no: p.no, dr: 0, cr: r2(n0(p.tds)), open: () => go('pay', p.id)}); }
-  } else {
+  } else {}
+  // Journal entries on a client / supplier (Accounts › Journal entries)
+  for (const j of S.journals.values()) for (const l of j.lines || []) if (l.ref === (kind === 'client' ? 'c' : 's')){
+    const e = m.get(l.id) || get(l.name, String(l.id).startsWith('g:') ? String(l.id).slice(2) : '');
+    e.rows.push({date: j.date, at: n0(j.createdAt), doc: 'Journal' + (j.narration ? ': ' + j.narration : ''), no: '', dr: r2(n0(l.dr)), cr: r2(n0(l.cr)), open: () => { S.acctTab = 'jv'; S.jvEdit = j.id; go('acct'); }}); }
+  if (kind !== 'client') {
     for (const s of supList()) get(s.name, s.gstin, s);
     for (const p of S.purchases.values()){ if (NEWDOC.has(p.id)) continue; const sp = p.sup || {}; if (!String(sp.name || '').trim()) continue;
       const s = supOf(p), e = get(s ? s.name : sp.name, s ? s.gstin : sp.gstin, s); e.rows.push({date: p.date, at: n0(p.createdAt), doc: 'Purchase bill', no: p.no, dr: 0, cr: purCalc(p).total, open: () => go('purchase', p.id)}); }
@@ -5426,6 +5441,295 @@ async function downloadLedger(e, from, to, btn, say, view){
 let ledT = null;
 function ledSoon(){ if (S.view !== 'ledger' && S.view !== 'billhub') return; clearTimeout(ledT); ledT = setTimeout(() => { if (S.view === 'ledger' && !$('#view-ledger').contains(document.activeElement)) renderLedger(); }, 150); }
 
+// ---------- Accounts (Raj, Dec 2026; step 1 of the books): bank & cash accounts, expenses, journal entries, chart of accounts ----------
+// accounts/<id>  {name, group (ACC_GROUPS key), opening {amt, side:'dr'|'cr'}, bank, accNo, ifsc, note, createdAt}
+// expenses/<id>  {date, head (accounts id, an expense account), payee, desc, amount (before GST), gst (%), itc, paidFrom (bank/cash account id), ref, by, createdAt}
+// journals/<id>  {date, narration, lines:[{ref:'a'|'c'|'s', id (account id or party ledger key), name, dr, cr}], by, createdAt}
+// Payment receipts keep `acc` (bank/cash it came into); supplier payments keep `acc` (bank/cash it was paid from).
+// The books start on billCfg().booksFrom (Billing details, default 1 Jan 2027): bank & cash books count entries from that date; the opening balance covers before.
+const ACC_GROUPS = {
+  bank:{n:'Bank accounts', nat:'dr'}, cash:{n:'Cash in hand', nat:'dr'},
+  dexp:{n:'Direct expenses', nat:'dr', exp:true}, iexp:{n:'Indirect expenses', nat:'dr', exp:true},
+  fixed:{n:'Fixed assets', nat:'dr'}, cassets:{n:'Other current assets', nat:'dr'}, loansgiven:{n:'Loans & advances given', nat:'dr'},
+  capital:{n:'Capital account', nat:'cr'}, loans:{n:'Loans taken', nat:'cr'}, cliab:{n:'Other current liabilities', nat:'cr'}, duties:{n:'Duties & taxes', nat:'cr'},
+  iinc:{n:'Other income', nat:'cr'}
+};
+const ACC_DEFAULTS = [
+  ['a-cash', 'Cash in hand', 'cash'],
+  ['a-wages', 'Wages (factory)', 'dexp'], ['a-power', 'Electricity / power', 'dexp'], ['a-jobwork', 'Job work charges paid', 'dexp'], ['a-freightin', 'Freight & cartage inward', 'dexp'],
+  ['a-salary', 'Salary', 'iexp'], ['a-rent', 'Rent', 'iexp'], ['a-phone', 'Telephone & internet', 'iexp'], ['a-office', 'Office expenses', 'iexp'], ['a-stationery', 'Printing & stationery', 'iexp'],
+  ['a-repairs', 'Repairs & maintenance', 'iexp'], ['a-travel', 'Travelling & conveyance', 'iexp'], ['a-freightout', 'Freight & delivery outward', 'iexp'], ['a-profee', 'Professional & CA fees', 'iexp'],
+  ['a-bankchg', 'Bank charges', 'iexp'], ['a-interest', 'Interest paid', 'iexp'], ['a-advert', 'Advertising & marketing', 'iexp'], ['a-staffwel', 'Staff welfare', 'iexp'], ['a-misc', 'Miscellaneous expenses', 'iexp'],
+  ['a-depr', 'Depreciation', 'iexp'],
+  ['a-capital', 'Capital account', 'capital'], ['a-machinery', 'Plant & machinery', 'fixed'], ['a-furniture', 'Furniture & fixtures', 'fixed'], ['a-computers', 'Computers', 'fixed'],
+  ['a-tdsrec', 'TDS receivable', 'cassets'], ['a-tdspay', 'TDS payable', 'duties'], ['a-intrec', 'Interest received', 'iinc']
+];
+const booksFrom = () => billCfg().booksFrom || '2027-01-01';
+const accList = grp => [...S.accounts.values()].filter(a => !grp || (Array.isArray(grp) ? grp.includes(a.group) : a.group === grp)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+const moneyAccs = () => [...accList('bank'), ...accList('cash')];
+const expHeads = () => [...S.accounts.values()].filter(a => (ACC_GROUPS[a.group] || {}).exp).sort((a, b) => (a.group === b.group ? 0 : a.group === 'dexp' ? -1 : 1) || String(a.name).localeCompare(String(b.name)));
+const accName = id => (S.accounts.get(id) || {}).name || '';
+// The bank / cash account a receipt or payment went through: chosen on it, else cash for Cash mode, else the only bank account.
+const autoAcc = mode => /cash/i.test(mode || '') ? (S.accounts.has('a-cash') ? 'a-cash' : '') : (accList('bank').length === 1 ? accList('bank')[0].id : '');
+const accOf = x => x.acc && S.accounts.has(x.acc) ? x.acc : '';
+function seedAccounts(){
+  if (S.didAccSeed || !S.loaded.accounts || isRO() || !(isOwnerRole() || S.role === 'jobcards')) return; S.didAccSeed = true;
+  if (S.accounts.size) return;
+  for (const [id, name, group] of ACC_DEFAULTS){ const doc = {name, group, opening: null, createdAt: Date.now(), by: 'Firstbox app'}; S.accounts.set(id, {...doc, id}); flush('accounts/' + id, () => doc); }
+  const c = billCfg(); if (c.accNo){ const doc = {name: (c.bank || 'Bank') + ' ' + String(c.accNo).slice(-4), group: 'bank', bank: c.bank || '', accNo: c.accNo, ifsc: c.ifsc || '', opening: null, createdAt: Date.now(), by: 'Firstbox app'}; S.accounts.set('a-bank1', {...doc, id: 'a-bank1'}); flush('accounts/a-bank1', () => doc); }
+}
+const expCalc = x => { const amt = r2(n0(x.amount)), tax = r2(amt * n0(x.gst) / 100); return {amt, tax, total: r2(amt + tax)}; };
+// Every money movement through a bank / cash account, from the books start date: [{date, at, acc, inn, out, label, ref, open}]
+function moneyMoves(){
+  const from = booksFrom(), out = [];
+  const add = (acc, date, at, inn, outv, label, ref, open) => { if (!acc || String(date || '') < from) return; out.push({acc, date, at: n0(at), inn: r2(inn), out: r2(outv), label, ref: ref || '', open}); };
+  for (const p of S.payments.values()){ if (p.cancelled || NEWDOC.has(p.id) || !(n0(p.amount) > 0)) continue; add(accOf(p), p.date, p.createdAt, n0(p.amount), 0, 'Received from ' + ((p.client || {}).name || 'client'), p.no, () => go('pay', p.id)); }
+  for (const x of S.supPays.values()){ if (!(n0(x.amount) > 0)) continue; add(accOf(x), x.date, x.createdAt, 0, n0(x.amount), 'Paid to ' + ((x.sup || {}).name || 'supplier'), x.ref, () => { S.purTab = 'pay'; S.spEdit = x.id; go('purch'); }); }
+  for (const x of S.expenses.values()){ add(x.paidFrom, x.date, x.createdAt, 0, expCalc(x).total, accName(x.head) + (x.payee ? ' · ' + x.payee : ''), x.ref, () => { S.acctTab = 'exp'; S.expEdit = x.id; go('acct'); }); }
+  for (const j of S.journals.values()) for (const l of j.lines || []) if (l.ref === 'a' && ['bank', 'cash'].includes((S.accounts.get(l.id) || {}).group))
+    add(l.id, j.date, j.createdAt, n0(l.dr), n0(l.cr), 'Journal' + (j.narration ? ': ' + j.narration : ''), '', () => { S.acctTab = 'jv'; S.jvEdit = j.id; go('acct'); });
+  return out.sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.at - b.at);
+}
+const accOpen = a => { const o = a && a.opening; return o && n0(o.amt) ? (o.side === 'cr' ? -1 : 1) * n0(o.amt) : 0; };   // + = debit balance
+// Balance of any account (Dr +): opening + expenses + journals + money moves (bank/cash).
+function accBalances(){
+  const m = new Map(); for (const a of S.accounts.values()) m.set(a.id, accOpen(a));
+  const add = (id, v) => { if (m.has(id)) m.set(id, r2(m.get(id) + v)); };
+  const from = booksFrom();
+  for (const mv of moneyMoves()) add(mv.acc, mv.inn - mv.out);
+  for (const x of S.expenses.values()) if (String(x.date || '') >= from) add(x.head, expCalc(x).amt + (x.itc === false ? expCalc(x).tax : 0));
+  for (const j of S.journals.values()) if (String(j.date || '') >= from) for (const l of j.lines || []) if (l.ref === 'a' && !['bank', 'cash'].includes((S.accounts.get(l.id) || {}).group)) add(l.id, n0(l.dr) - n0(l.cr));
+  return m;
+}
+const drcrTxt = v => Math.abs(v) < 0.005 ? '₹0' : rs2(Math.abs(v)) + (v > 0 ? ' Dr' : ' Cr');
+
+function renderAcct(){
+  const root = $('#view-acct'); root.replaceChildren();
+  const tab = ['bank', 'exp', 'jv', 'coa'].includes(S.acctTab) ? S.acctTab : 'bank';
+  const NEW = {bank: ['+ Add bank account', () => { S.accEdit = 'new:bank'; renderAcct(); }], exp: ['+ Add expense', () => { S.expEdit = 'new'; renderAcct(); }], jv: ['+ New journal entry', () => { S.jvEdit = 'new'; renderAcct(); }], coa: ['+ Add account', () => { S.accEdit = 'new'; renderAcct(); }]};
+  root.append(h('div',{class:'head'},
+    h('div',{}, billBack(), h('h1',{style:'margin-top:6px'}, 'Accounts'), h('div',{class:'note'}, 'Bank and cash books, expenses, journal entries and the list of accounts. Books start on ' + fmtDate(booksFrom()) + '.')),
+    h('button',{class:'btn primary', onclick: NEW[tab][1]}, NEW[tab][0])));
+  const optTab = (k, n, d) => h('button',{type:'button', class:'saletab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.acctTab = k; S.accOpenId = null; S.accEdit = null; S.expEdit = null; S.jvEdit = null; S.acctQ = ''; renderAcct(); }}, h('b',{}, n), h('span',{}, d));
+  root.append(h('nav',{class:'saletabs', 'aria-label':'Accounts'},
+    optTab('bank', 'Bank & cash', 'Each account’s book and balance'), optTab('exp', 'Expenses', 'Salary, rent, power, transport…'),
+    optTab('jv', 'Journal entries', 'Adjustments, transfers, depreciation'), optTab('coa', 'List of accounts', 'Expense heads, assets, capital, loans')));
+  const box = h('div',{}); root.append(box);
+  if (!S.db){ box.append(h('div',{class:'card empty'}, 'Saved data is not available here.')); return; }
+  if (!S.loaded.accounts || !S.loaded.expenses || !S.loaded.journals || !S.loaded.payments || !S.loaded.supPays){ box.append(h('div',{class:'card empty'}, 'Loading…')); return; }
+  if (tab === 'exp') return expensesTab(box);
+  if (tab === 'jv') return journalTab(box);
+  if (tab === 'coa') return coaTab(box);
+  bankTab(box);
+}
+// ----- Bank & cash -----
+function bankTab(box){
+  const from = booksFrom(), accs = moneyAccs(), moves = moneyMoves(), bal = accBalances();
+  if (S.accEdit === 'new:bank') box.append(accEditor({group: 'bank'}, () => { S.accEdit = null; renderAcct(); }));
+  const unset = [...[...S.payments.values()].filter(p => !p.cancelled && !NEWDOC.has(p.id) && n0(p.amount) > 0 && !accOf(p) && String(p.date || '') >= from).map(p => ({t: 'r', x: p})),
+    ...[...S.supPays.values()].filter(x => n0(x.amount) > 0 && !accOf(x) && String(x.date || '') >= from).map(x => ({t: 'p', x}))];
+  if (S.accOpenId && S.accounts.has(S.accOpenId)) return accBook(box, S.accounts.get(S.accOpenId), moves);
+  box.append(h('div',{class:'kpis'},
+    kpi('Bank balance', drcrTxt(accList('bank').reduce((a, x) => a + (bal.get(x.id) || 0), 0)).replace(' Dr', ''), accList('bank').length + (accList('bank').length === 1 ? ' bank account' : ' bank accounts')),
+    kpi('Cash in hand', drcrTxt(accList('cash').reduce((a, x) => a + (bal.get(x.id) || 0), 0)).replace(' Dr', ''), 'cash accounts'),
+    kpi('Not assigned to an account', String(unset.length), unset.length ? 'receipts / payments to sort out below' : 'every payment has its account', unset.length ? 'neg' : 'pos')));
+  if (!accs.length) box.append(h('div',{class:'card empty'}, 'No bank account yet. Press “+ Add bank account”.'));
+  else box.append(h('div',{class:'hgrid'}, accs.map(a => h('button',{type:'button', class:'htile small', onclick:() => { S.accOpenId = a.id; renderAcct(); window.scrollTo(0, 0); }},
+    h('span',{class:'htext'}, h('span',{class:'htitle'}, a.name), h('span',{class:'hdesc'}, (a.group === 'cash' ? 'Cash' : [a.bank, a.accNo ? 'A/c ' + a.accNo : ''].filter(Boolean).join(' · ') || 'Bank') + ' · ' + moves.filter(m => m.acc === a.id).length + ' entries'),
+      h('span',{style:'font-size:20px;font-weight:700;margin-top:6px'}, drcrTxt(bal.get(a.id) || 0).replace(' Dr', '')))))));
+  if (unset.length){
+    box.append(h('h2',{style:'margin:18px 0 4px'}, 'Receipts and payments without a bank / cash account (' + unset.length + ')'),
+      h('div',{class:'note', style:'margin-bottom:8px'}, 'Choose where the money went, so the bank and cash books are complete.'));
+    const tb = h('tbody',{});
+    for (const {t, x} of unset.sort((a, b) => String(a.x.date).localeCompare(String(b.x.date)))){
+      const pick = sel([['', 'Choose account…'], ...accs.map(a => [a.id, a.name])], '', {'aria-label':'Account', onchange:async e => { if (!e.target.value) return; const doc = {...x, acc: e.target.value}; delete doc.id;
+        if (t === 'r'){ S.payments.set(x.id, {...doc, id: x.id}); await flush('payments/' + x.id, () => doc); } else { S.supPays.set(x.id, {...doc, id: x.id}); await flush('supPayments/' + x.id, () => doc); } renderAcct(); }});
+      tb.append(h('tr',{}, h('td',{}, fmtDate(x.date)), h('td',{}, t === 'r' ? 'Received from ' + ((x.client || {}).name || '—') + (x.no ? ' · ' + x.no : '') : 'Paid to ' + ((x.sup || {}).name || '—')), h('td',{}, x.mode || ''), h('td',{class:'n'}, rs2(x.amount)), h('td',{}, pick)));
+    }
+    box.append(h('div',{class:'tablebox'}, h('table',{class:'jobs'}, h('thead',{}, h('tr',{}, h('th',{}, 'Date'), h('th',{}, 'Entry'), h('th',{}, 'Mode'), h('th',{class:'n'}, 'Amount'), h('th',{}, 'Account'))), tb)));
+  }
+  box.append(h('div',{class:'row', style:'margin-top:14px'}, h('button',{class:'btn', onclick:() => { S.acctTab = 'jv'; S.jvEdit = 'new:contra'; renderAcct(); }}, 'Move money between accounts (e.g. cash deposited in bank)')));
+}
+function accBook(box, a, moves){
+  const mine = moves.filter(m => m.acc === a.id), fromD = S.accFrom || '', toD = S.accTo || '';
+  let bal = accOpen(a), open = bal; const rows = [];
+  for (const m of mine){ if (fromD && m.date < fromD){ open = r2(open + m.inn - m.out); bal = open; continue; } if (toD && m.date > toD) continue; bal = r2(bal + m.inn - m.out); rows.push({...m, bal}); }
+  box.append(h('div',{class:'row', style:'margin-bottom:10px'}, h('button',{class:'linkbtn', onclick:() => { S.accOpenId = null; renderAcct(); }}, '← All bank & cash accounts')));
+  box.append(h('div',{class:'card', style:'display:grid;gap:10px;margin-bottom:12px'},
+    h('div',{class:'row', style:'justify-content:space-between;align-items:flex-start'},
+      h('div',{}, h('h2',{style:'margin:0'}, a.name), h('div',{class:'note'}, a.group === 'cash' ? 'Cash' : [a.bank, a.accNo ? 'A/c ' + a.accNo : '', a.ifsc].filter(Boolean).join(' · '))),
+      h('div',{style:'text-align:right'}, h('div',{class:'note'}, 'Balance'), h('div',{style:'font-size:24px;font-weight:700'}, drcrTxt(bal).replace(' Dr', '')))),
+    h('div',{class:'row', style:'align-items:flex-end;gap:10px'},
+      fld('From', h('input',{type:'date', value: fromD, onchange:e => { S.accFrom = e.target.value; renderAcct(); }})), fld('To', h('input',{type:'date', value: toD, onchange:e => { S.accTo = e.target.value; renderAcct(); }})),
+      h('button',{class:'btn small', onclick:() => { S.accFrom = ''; S.accTo = ''; renderAcct(); }}, 'All dates'))));
+  const tb = h('tbody',{}, h('tr',{}, h('td',{}, fromD ? fmtDate(fromD) : fmtDate(booksFrom())), h('td',{}, h('b',{}, 'Opening balance')), h('td',{}), h('td',{class:'n'}), h('td',{class:'n'}), h('td',{class:'n'}, drcrTxt(open).replace(' Dr', ''))),
+    ...rows.map(r => h('tr',{tabindex:'0', class:'click', onclick: r.open, onkeydown:e => { if (e.key === 'Enter') r.open(); }}, h('td',{}, fmtDate(r.date)), h('td',{style:'white-space:normal'}, r.label), h('td',{}, r.ref), h('td',{class:'n'}, r.inn ? rs2(r.inn) : ''), h('td',{class:'n'}, r.out ? rs2(r.out) : ''), h('td',{class:'n'}, drcrTxt(r.bal).replace(' Dr', '')))),
+    h('tr',{class:'cat-row'}, h('td',{}), h('td',{}, h('b',{}, 'Closing balance')), h('td',{}), h('td',{class:'n'}, h('b',{}, rs2(rows.reduce((x, r) => x + r.inn, 0)))), h('td',{class:'n'}, h('b',{}, rs2(rows.reduce((x, r) => x + r.out, 0)))), h('td',{class:'n'}, h('b',{}, drcrTxt(bal).replace(' Dr', '')))));
+  box.append(h('div',{class:'tablebox'}, h('table',{class:'jobs ledger'}, h('thead',{}, h('tr',{}, h('th',{}, 'Date'), h('th',{}, 'Particulars'), h('th',{}, 'No. / ref.'), h('th',{class:'n'}, 'Money in'), h('th',{class:'n'}, 'Money out'), h('th',{class:'n'}, 'Balance'))), tb)),
+    h('div',{class:'note', style:'margin:8px 0 14px'}, 'Money in: payments received from clients and journal entries. Money out: payments to suppliers, expenses and journal entries. Tap a line to open it. A minus (Cr) balance on a bank account means it is overdrawn.'),
+    h('details',{}, h('summary',{}, h('b',{}, 'Account details and opening balance')), accEditor(a, () => renderAcct())));
+}
+// ----- Add / edit an account -----
+function accEditor(a0, done){
+  const isNew = !a0.id, d = clone({name: '', group: 'iexp', opening: null, bank: '', accNo: '', ifsc: '', note: '', ...a0}), o = d.opening || {};
+  const f = {amt: o.amt ?? null, side: o.side || (ACC_GROUPS[d.group] || {}).nat || 'dr'}, note = h('div',{class:'note', role:'status'});
+  const bankBox = h('div',{class:'grid'});
+  const drawBank = () => bankBox.replaceChildren(...(d.group === 'bank' ? [fld('Bank name', h('input',{value: d.bank || '', oninput:e => d.bank = e.target.value})), fld('Account no.', h('input',{value: d.accNo || '', oninput:e => d.accNo = e.target.value})), fld('IFSC', h('input',{value: d.ifsc || '', style:'text-transform:uppercase', oninput:e => d.ifsc = e.target.value.toUpperCase()}))] : []));
+  drawBank();
+  const sideSel = sel([['dr', 'Debit (Dr) — money we have / asset / expense'], ['cr', 'Credit (Cr) — capital, loan, payable / overdrawn bank']], f.side, {onchange:e => f.side = e.target.value});
+  const save = h('button',{class:'btn primary', onclick:async () => {
+    d.name = cleanTxt(d.name); if (!d.name){ note.className = 'note warnline'; note.textContent = 'Type the account name.'; return; }
+    if ([...S.accounts.values()].some(x => x.id !== d.id && normC(x.name) === normC(d.name))){ note.className = 'note warnline'; note.textContent = 'An account with this name already exists.'; return; }
+    const id = d.id || 'a-' + uid(), doc = {...d, opening: n0(f.amt) ? {amt: n0(f.amt), side: f.side} : null, updatedAt: Date.now()}; delete doc.id;
+    if (isNew){ doc.createdAt = Date.now(); doc.by = S.myName || ''; }
+    save.disabled = true; S.accounts.set(id, {...doc, id}); const ok = await flush('accounts/' + id, () => doc); save.disabled = false;
+    if (!ok){ note.className = 'note warnline'; note.textContent = 'Couldn’t save. Try again.'; return; } done(id);
+  }}, isNew ? 'Add account' : 'Save account');
+  return h('div',{class:'inv-pbox', style:'gap:10px;margin:6px 0 12px'},
+    h('b',{}, isNew ? (d.group === 'bank' ? 'Add a bank account' : 'Add an account') : 'Edit ' + (a0.name || 'account')),
+    h('div',{class:'grid'}, fld('Account name', h('input',{value: d.name, placeholder: d.group === 'bank' ? 'e.g. HDFC current a/c' : 'e.g. Generator diesel', oninput:e => d.name = e.target.value}), 'wide'),
+      fld('Group', sel(Object.entries(ACC_GROUPS).map(([k, g]) => [k, g.n]), d.group, {onchange:e => { d.group = e.target.value; f.side = (ACC_GROUPS[d.group] || {}).nat || 'dr'; sideSel.value = f.side; drawBank(); }}))),
+    bankBox,
+    h('div',{class:'grid'}, fld('Opening balance on ' + fmtDate(booksFrom()) + ' (₹)', numIn(f.amt, v => f.amt = v, {placeholder:'0'})), fld('Opening is', sideSel)),
+    h('div',{class:'note'}, 'Opening balance = the balance in Tally (or the bank statement) on the day before the books start in this app.'),
+    note, h('div',{class:'row'}, save, h('button',{type:'button', class:'btn', onclick:() => done(null)}, 'Cancel')));
+}
+// ----- Expenses -----
+function expForm(x0, done){
+  const ex = x0 && x0.id ? S.expenses.get(x0.id) : null;
+  const x = ex ? clone(ex) : {id: uid(), date: today(), head: '', payee: '', desc: '', amount: null, gst: 0, itc: true, paidFrom: autoAcc('') || (moneyAccs()[0] || {}).id || '', ref: '', by: S.myName || '', createdAt: Date.now()};
+  const note = h('div',{class:'note', role:'status'}), tot = h('div',{class:'note'});
+  const upd = () => { const c = expCalc(x); tot.textContent = 'GST ' + rs2(c.tax) + ' · Total paid ' + rs2(c.total); };
+  const heads = expHeads();
+  const save = h('button',{class:'btn primary', onclick:async () => {
+    const miss = [!x.head && 'choose the expense head', !(n0(x.amount) > 0) && 'enter the amount', !x.paidFrom && 'choose the bank / cash it was paid from', !x.date && 'enter the date'].filter(Boolean);
+    if (miss.length){ note.className = 'note warnline'; note.textContent = 'To save, ' + miss.join(', ') + '.'; return; }
+    save.disabled = true; x.updatedAt = Date.now(); const doc = clone(x); delete doc.id; S.expenses.set(x.id, {...doc, id: x.id});
+    const ok = await flush('expenses/' + x.id, () => doc); save.disabled = false;
+    if (!ok){ note.className = 'note warnline'; note.textContent = 'Couldn’t save. Check your internet and try again.'; return; } done(x.id);
+  }}, 'Save expense');
+  upd();
+  return h('div',{class:'inv-pbox', style:'gap:10px;margin:6px 0 12px'},
+    h('b',{}, ex ? 'Edit expense' : 'Add an expense'),
+    h('div',{class:'grid'}, fld('Date', h('input',{type:'date', value: x.date, onchange:e => x.date = e.target.value})),
+      fld('Expense head', sel([['', 'Choose…'], ...heads.map(a => [a.id, a.name + ' (' + (a.group === 'dexp' ? 'direct' : 'indirect') + ')'])], x.head, {onchange:e => x.head = e.target.value})),
+      fld('Paid to', h('input',{value: x.payee || '', placeholder:'Optional, e.g. BSES, landlord', oninput:e => x.payee = e.target.value}))),
+    h('div',{class:'grid'}, fld('Amount before GST (₹)', numIn(x.amount, v => { x.amount = v; upd(); })),
+      fld('GST %', sel(purGstOpts(x.gst), String(n0(x.gst)), {onchange:e => { x.gst = +e.target.value; upd(); }})),
+      fld('Paid from', sel([['', 'Choose bank / cash…'], ...moneyAccs().map(a => [a.id, a.name])], x.paidFrom, {onchange:e => x.paidFrom = e.target.value})),
+      fld('Bill no. / ref.', h('input',{value: x.ref || '', placeholder:'Optional', oninput:e => x.ref = e.target.value}))),
+    fld('Details', h('input',{value: x.desc || '', placeholder:'Optional, e.g. November salary for 12 people', oninput:e => x.desc = e.target.value})),
+    h('label',{class:'row', style:'gap:8px'}, h('input',{type:'checkbox', checked: x.itc !== false ? true : null, onchange:e => x.itc = e.target.checked}), 'Claim the GST on this (input tax credit)'),
+    tot, note, h('div',{class:'row'}, save, h('button',{class:'btn', onclick:() => done(null)}, 'Cancel')));
+}
+function expensesTab(box){
+  const own = isOwnerRole();
+  box.append(periodBar(renderAcct));
+  if (S.expEdit === 'new') box.append(expForm(null, () => { S.expEdit = null; renderAcct(); }));
+  const all = [...S.expenses.values()].filter(x => inPeriod(x.date));
+  const byHead = new Map(); for (const x of all) byHead.set(x.head, r2((byHead.get(x.head) || 0) + expCalc(x).amt));
+  const top = [...byHead].sort((a, b) => b[1] - a[1])[0];
+  box.append(h('div',{class:'kpis'},
+    kpi('Expenses (before GST)', rs(all.reduce((a, x) => a + expCalc(x).amt, 0)), all.length + (all.length === 1 ? ' entry · ' : ' entries · ') + periodLabel()),
+    kpi('GST on expenses', rs(all.filter(x => x.itc !== false).reduce((a, x) => a + expCalc(x).tax, 0)), 'input tax credit to claim'),
+    kpi('Biggest head', top ? accName(top[0]) || '—' : '—', top ? rs(top[1]) : 'nothing yet')));
+  const search = h('input',{type:'search', placeholder:'Search head, paid to, details', value: S.acctQ || '', style:'flex:1 1 240px'}), tbox = h('div',{class:'tablebox'});
+  box.append(h('div',{class:'row', style:'margin-bottom:10px'}, search), tbox);
+  const draw = () => {
+    tbox.replaceChildren();
+    if (!all.length){ tbox.append(h('div',{class:'empty'}, S.expenses.size && (S.billPeriod || 'month') !== 'all' ? 'No expenses in this period. Choose another period above, or “All time”.' : 'No expenses yet. Press “+ Add expense”.')); return; }
+    const q = normC(S.acctQ);
+    const rows = all.filter(x => !q || normC([accName(x.head), x.payee, x.desc, x.ref].join(' ')).includes(q)).sort((a, b) => String(b.date).localeCompare(String(a.date)) || n0(b.createdAt) - n0(a.createdAt));
+    const tb = h('tbody',{});
+    for (const x of rows){ const open = S.expEdit === x.id, c = expCalc(x);
+      tb.append(h('tr',{tabindex:'0', onclick:() => { S.expEdit = open ? null : x.id; draw(); }, onkeydown:e => { if (e.key === 'Enter'){ S.expEdit = open ? null : x.id; draw(); } }},
+        h('td',{}, fmtDate(x.date)), h('td',{}, h('div',{class:'jobno'}, accName(x.head) || '—'), h('div',{class:'sub'}, [x.payee, x.desc].filter(Boolean).join(' · '))),
+        h('td',{}, accName(x.paidFrom) || '—'), h('td',{class:'n'}, rs2(c.amt)), h('td',{class:'n'}, c.tax ? rs2(c.tax) : '—'), h('td',{class:'n'}, h('b',{}, rs2(c.total))),
+        own ? h('td',{class:'act', onclick:e => e.stopPropagation()}, rowDelete('expense of ' + rs(c.total), async () => { S.expenses.delete(x.id); await removeDoc('expenses/' + x.id); renderAcct(); })) : null));
+      if (open) tb.append(h('tr',{class:'detailrow'}, h('td',{colspan: own ? '7' : '6'}, expForm({id: x.id}, () => { S.expEdit = null; renderAcct(); }))));
+    }
+    tbox.append(h('table',{class:'jobs'}, h('thead',{}, h('tr',{}, h('th',{}, 'Date'), h('th',{}, 'Expense'), h('th',{}, 'Paid from'), h('th',{class:'n'}, 'Amount'), h('th',{class:'n'}, 'GST'), h('th',{class:'n'}, 'Total'), own ? h('th',{class:'act'}, h('span',{class:'sr'}, 'Delete')) : null)), tb));
+  };
+  search.addEventListener('input', e => { S.acctQ = e.target.value; draw(); });
+  draw();
+}
+// ----- Journal entries -----
+function jvOptions(){
+  const opts = [...S.accounts.values()].sort((a, b) => String(a.name).localeCompare(String(b.name))).map(a => ({value: 'a|' + a.id, label: a.name, sub: (ACC_GROUPS[a.group] || {}).n || ''}));
+  for (const e of ledParties('client')) opts.push({value: 'c|' + e.key, label: e.name, sub: 'Client' + (e.gstin ? ' · ' + e.gstin : '')});
+  for (const e of ledParties('supplier')) opts.push({value: 's|' + e.key, label: e.name, sub: 'Supplier' + (e.gstin ? ' · ' + e.gstin : '')});
+  return opts;
+}
+const jvLineName = l => l.ref === 'a' ? accName(l.id) || l.name || '—' : l.name || '—';
+function jvForm(j0, done){
+  const ex = j0 && j0.id ? S.journals.get(j0.id) : null, contra = j0 && j0.contra;
+  const j = ex ? clone(ex) : {id: uid(), date: today(), narration: contra ? 'Cash deposited in bank' : '', lines: [{ref: '', id: '', name: '', dr: null, cr: null}, {ref: '', id: '', name: '', dr: null, cr: null}], by: S.myName || '', createdAt: Date.now()};
+  if (contra && !ex){ const b = accList('bank')[0], c = accList('cash')[0]; if (b){ Object.assign(j.lines[0], {ref: 'a', id: b.id, name: b.name}); } if (c){ Object.assign(j.lines[1], {ref: 'a', id: c.id, name: c.name}); } }
+  const opts = jvOptions(), note = h('div',{class:'note', role:'status'}), linesBox = h('div',{style:'display:grid;gap:8px'}), totEl = h('div',{class:'note'});
+  const totals = () => ({dr: r2(j.lines.reduce((a, l) => a + n0(l.dr), 0)), cr: r2(j.lines.reduce((a, l) => a + n0(l.cr), 0))});
+  const upd = () => { const t = totals(); totEl.className = 'note' + (Math.abs(t.dr - t.cr) > 0.005 ? ' warnline' : ''); totEl.textContent = 'Debit ' + rs2(t.dr) + ' · Credit ' + rs2(t.cr) + (Math.abs(t.dr - t.cr) > 0.005 ? ' · difference ' + rs2(Math.abs(t.dr - t.cr)) + ' (both sides must be equal)' : ' · ✓ balanced'); };
+  const drawLines = () => { linesBox.replaceChildren(...j.lines.map((l, i) => h('div',{class:'row', style:'gap:8px;align-items:flex-end;flex-wrap:wrap'},
+    h('div',{style:'flex:2 1 240px'}, h('div',{class:'note'}, l.ref ? jvLineName(l) + (l.ref === 'c' ? ' (client)' : l.ref === 's' ? ' (supplier)' : '') : 'Account ' + (i + 1)),
+      comboPick({placeholder: l.ref ? 'Change account' : 'Choose account, client or supplier', label:'Account ' + (i + 1), options: opts, onPick: v => { const [r, id] = v.split('|'), o = opts.find(x => x.value === v); Object.assign(l, {ref: r, id, name: o ? o.label : ''}); drawLines(); }})),
+    fld('Debit (₹)', numIn(l.dr, v => { l.dr = v; if (n0(v)) l.cr = null; upd(); }, {style:'max-width:140px'})),
+    fld('Credit (₹)', numIn(l.cr, v => { l.cr = v; if (n0(v)) l.dr = null; upd(); }, {style:'max-width:140px'})),
+    j.lines.length > 2 ? h('button',{type:'button', class:'iconbtn', title:'Remove', 'aria-label':'Remove line ' + (i + 1), onclick:() => { j.lines.splice(i, 1); drawLines(); }}, icon('x')) : null))); upd(); };
+  drawLines();
+  const save = h('button',{class:'btn primary', onclick:async () => {
+    const t = totals(), lines = j.lines.filter(l => l.ref && (n0(l.dr) || n0(l.cr)));
+    if (lines.length < 2){ note.className = 'note warnline'; note.textContent = 'Choose at least two accounts with amounts.'; return; }
+    if (Math.abs(t.dr - t.cr) > 0.005 || !t.dr){ note.className = 'note warnline'; note.textContent = 'Debit and credit must be equal.'; return; }
+    save.disabled = true; j.lines = lines.map(l => ({ref: l.ref, id: l.id, name: l.name || '', dr: r2(n0(l.dr)), cr: r2(n0(l.cr))})); j.updatedAt = Date.now();
+    const doc = clone(j); delete doc.id; S.journals.set(j.id, {...doc, id: j.id});
+    const ok = await flush('journals/' + j.id, () => doc); save.disabled = false;
+    if (!ok){ note.className = 'note warnline'; note.textContent = 'Couldn’t save. Try again.'; return; } done(j.id);
+  }}, 'Save journal entry');
+  return h('div',{class:'inv-pbox', style:'gap:10px;margin:6px 0 12px'},
+    h('b',{}, ex ? 'Edit journal entry' : contra ? 'Move money between accounts' : 'New journal entry'),
+    contra ? h('div',{class:'note'}, 'Debit the account the money goes into, credit the one it comes out of. E.g. cash deposited in bank: Bank Debit, Cash Credit.') : h('div',{class:'note'}, 'Debit and credit must be equal. Pick any account, client or supplier.'),
+    h('div',{class:'grid'}, fld('Date', h('input',{type:'date', value: j.date, onchange:e => j.date = e.target.value})), fld('Narration', h('input',{value: j.narration || '', placeholder:'What this entry is for', oninput:e => j.narration = e.target.value}), 'wide')),
+    linesBox, h('div',{}, h('button',{type:'button', class:'btn small', onclick:() => { j.lines.push({ref: '', id: '', name: '', dr: null, cr: null}); drawLines(); }}, '+ Add line')),
+    totEl, note, h('div',{class:'row'}, save, h('button',{class:'btn', onclick:() => done(null)}, 'Cancel')));
+}
+function journalTab(box){
+  const own = isOwnerRole();
+  box.append(periodBar(renderAcct));
+  if (S.jvEdit === 'new' || S.jvEdit === 'new:contra') box.append(jvForm(S.jvEdit === 'new:contra' ? {contra: true} : null, () => { S.jvEdit = null; renderAcct(); }));
+  const all = [...S.journals.values()].filter(j => inPeriod(j.date)).sort((a, b) => String(b.date).localeCompare(String(a.date)) || n0(b.createdAt) - n0(a.createdAt));
+  if (!all.length){ box.append(h('div',{class:'card empty'}, S.journals.size ? 'No journal entries in this period.' : 'No journal entries yet. Use them for adjustments your CA gives you (depreciation, provisions), loans, capital, or moving money between bank and cash.')); return; }
+  const tb = h('tbody',{});
+  for (const j of all){ const open = S.jvEdit === j.id, amt = r2((j.lines || []).reduce((a, l) => a + n0(l.dr), 0));
+    tb.append(h('tr',{tabindex:'0', onclick:() => { S.jvEdit = open ? null : j.id; renderAcct(); }, onkeydown:e => { if (e.key === 'Enter'){ S.jvEdit = open ? null : j.id; renderAcct(); } }},
+      h('td',{}, fmtDate(j.date)), h('td',{style:'white-space:normal'}, h('div',{class:'jobno'}, j.narration || 'Journal entry'),
+        h('div',{class:'sub'}, (j.lines || []).map(l => jvLineName(l) + ' ' + (n0(l.dr) ? 'Dr ' + rs(l.dr) : 'Cr ' + rs(l.cr))).join(' · '))),
+      h('td',{class:'n'}, h('b',{}, rs2(amt))),
+      own ? h('td',{class:'act', onclick:e => e.stopPropagation()}, rowDelete('journal entry', async () => { S.journals.delete(j.id); await removeDoc('journals/' + j.id); renderAcct(); })) : null));
+    if (open) tb.append(h('tr',{class:'detailrow'}, h('td',{colspan: own ? '4' : '3'}, jvForm({id: j.id}, () => { S.jvEdit = null; renderAcct(); }))));
+  }
+  box.append(h('div',{class:'tablebox'}, h('table',{class:'jobs'}, h('thead',{}, h('tr',{}, h('th',{}, 'Date'), h('th',{}, 'Entry'), h('th',{class:'n'}, 'Amount'), own ? h('th',{class:'act'}, h('span',{class:'sr'}, 'Delete')) : null)), tb)));
+}
+// ----- List of accounts (chart of accounts) -----
+function coaTab(box){
+  const own = isOwnerRole(), bal = accBalances();
+  if (S.accEdit === 'new') box.append(accEditor({group: 'iexp'}, () => { S.accEdit = null; renderAcct(); }));
+  const used = id => [...S.expenses.values()].some(x => x.head === id || x.paidFrom === id) || [...S.journals.values()].some(j => (j.lines || []).some(l => l.ref === 'a' && l.id === id)) || [...S.payments.values(), ...S.supPays.values()].some(x => x.acc === id);
+  box.append(h('div',{class:'note', style:'margin-bottom:10px'}, 'Clients and suppliers are not listed here: they have their own ledgers (Billing › Ledger). Sales, purchases and GST accounts are added in the next step, with profit & loss.'));
+  for (const [g, G] of Object.entries(ACC_GROUPS)){
+    const list = accList(g); if (!list.length) continue;
+    const tb = h('tbody',{});
+    for (const a of list){ const open = S.accEdit === a.id;
+      tb.append(h('tr',{tabindex:'0', onclick:() => { S.accEdit = open ? null : a.id; renderAcct(); }, onkeydown:e => { if (e.key === 'Enter'){ S.accEdit = open ? null : a.id; renderAcct(); } }},
+        h('td',{}, h('div',{class:'jobno'}, a.name), a.group === 'bank' && a.accNo ? h('div',{class:'sub'}, [a.bank, 'A/c ' + a.accNo].filter(Boolean).join(' · ')) : null),
+        h('td',{class:'n'}, accOpen(a) ? drcrTxt(accOpen(a)) : '—'), h('td',{class:'n'}, h('b',{}, drcrTxt(bal.get(a.id) || 0))),
+        own ? h('td',{class:'act', onclick:e => e.stopPropagation()}, used(a.id) ? null : rowDelete('account ' + a.name, async () => { S.accounts.delete(a.id); await removeDoc('accounts/' + a.id); renderAcct(); })) : null));
+      if (open) tb.append(h('tr',{class:'detailrow'}, h('td',{colspan: own ? '4' : '3'}, accEditor(a, () => { S.accEdit = null; renderAcct(); }))));
+    }
+    box.append(h('h2',{style:'margin:16px 0 6px'}, G.n), h('div',{class:'tablebox'}, h('table',{class:'jobs'}, h('thead',{}, h('tr',{}, h('th',{}, 'Account'), h('th',{class:'n'}, 'Opening'), h('th',{class:'n'}, 'Balance now'), own ? h('th',{class:'act'}, h('span',{class:'sr'}, 'Delete')) : null)), tb)));
+  }
+}
+let acctT = null;
+function acctSoon(){ if (S.view !== 'acct' || S.expEdit || S.jvEdit || S.accEdit) return; clearTimeout(acctT); acctT = setTimeout(() => { if (S.view === 'acct' && !$('#view-acct').contains(document.activeElement)) renderAcct(); }, 150); }
+
 // ---------- Home: big tiles for the main sections ----------
 const ICONS = {
   jobs:'<path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
@@ -5443,6 +5747,7 @@ const ICONS = {
   past:'<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8v-13"/><path d="M4.5 12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8"/>',
   samples:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/>',
   pos:'<path d="M2 6h12v10H2z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>',
+  acct:'<path d="M3 21h18"/><path d="M4 10h16"/><path d="M12 3l8 5H4z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8"/>',
   ledger:'<path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z"/><path d="M5 19a2 2 0 0 1 2-2h12"/><path d="M9 7h6M9 11h6"/>',
   purch:'<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.2h11.8L22 7H6.2"/>',
   team:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.2c2.8.3 5 2.6 5 5.8"/>'
@@ -5458,6 +5763,7 @@ const sideSvg = (d, cls) => { const s = h('span',{class: cls || 'sico', 'aria-hi
 const crmSub = k => ({view:'crm', set:() => { S.crmTab = k; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; }, on:() => S.view === 'crm' && (S.crmTab || 'leads') === k});
 const billSub = k => ({view:'bills', set:() => { S.billTab = k; S.billQ = ''; }, on:() => (S.view === 'bills' && (S.billTab || 'proforma') === k) || (k === 'payments' && S.view === 'pay') || (S.view === 'bill' && S.bdraft && S.bdraft.type === k)});
 const purSub = k => ({view:'purch', set:() => { S.purTab = k; S.purQ = ''; S.spEdit = null; S.supOpen = null; }, on:() => (S.view === 'purch' && (S.purTab || 'bills') === k) || (k === 'bills' && S.view === 'purchase')});
+const acctSub = k => ({view:'acct', set:() => { S.acctTab = k; S.accOpenId = null; S.accEdit = null; S.expEdit = null; S.jvEdit = null; }, on:() => S.view === 'acct' && (S.acctTab || 'bank') === k});
 const SIDE = [
   {key:'home', n:'Home', icon: SIDE_ICONS.home, view:'home'},
   {key:'jobs', n:'Cost calculator', icon: () => ICONS.jobs, view:'jobs', on:() => ['jobs', 'job'].includes(S.view)},
@@ -5471,7 +5777,8 @@ const SIDE = [
     {n:'Billing home', view:'billhub'},
     {n:'Sale · Proforma invoices', ...billSub('proforma')}, {n:'Sale · Tax invoices', ...billSub('invoice')}, {n:'Sale · Delivery challans', ...billSub('challan')}, {n:'Sale · Payment receipts', ...billSub('payments')}, {n:'Sale · Reports', ...billSub('reports')},
     {n:'Purchase · Bills', ...purSub('bills')}, {n:'Purchase · Payments made', ...purSub('pay')}, {n:'Purchase · Suppliers & dues', ...purSub('sup')}, {n:'Purchase · GSTR-2B check', ...purSub('2b')},
-    {n:'Ledger', view:'ledger'}]},
+    {n:'Ledger', view:'ledger'},
+    {n:'Accounts · Bank & cash', ...acctSub('bank')}, {n:'Accounts · Expenses', ...acctSub('exp')}, {n:'Accounts · Journal entries', ...acctSub('jv')}, {n:'Accounts · List of accounts', ...acctSub('coa')}]},
   {key:'stock', n:'Stock', icon: () => ICONS.stock, view:'stock'},
   {key:'db', n:'Database', icon: () => ICONS.past, view:'past', staffOnly:true},
   {key:'set', n:'Settings', icon: SIDE_ICONS.set, ownerOnly:true, subs:[
@@ -6824,7 +7131,7 @@ function renderHome(){
     tile('samples', 'samples', 'Samples', 'Samples to be made for clients; the team marks them ready'),
     tile('orders', 'orders', 'Orders', 'Running orders in the factory, by product'),
     tile('pos', 'pos', 'Client POs & dispatches', 'Client POs, parts, delivery requests and dispatches'),
-    tile('bills', 'billhub', 'Billing', 'Sale, purchase and ledger'),
+    tile('bills', 'billhub', 'Billing', 'Sale, purchase, ledger and accounts'),
     tile('stock', 'stock', 'Stock', 'Materials in stock, what to buy for upcoming jobs'),
     own ? null : tile('past', 'past', 'Database', 'Boxes made before and their selling prices')));
   // Live running orders (Raj): updates by itself whenever an order or dispatch changes.
@@ -6993,7 +7300,7 @@ function rowDelete(what, onConfirm){
 // job cards, stock and the shared lists are open to people the page is shared with for editing.
 // Logins (Raj, Nov 2026). The owner and admins (role 'admin' in the database) have full control: the page treats an admin like the owner.
 const ROLES = {
-  jobcards:{n:'Accounts team', d:'Job cards, running orders, client POs & dispatches, billing (sale: proforma, tax invoices, challans, payment receipts; purchase: supplier bills, payments to suppliers, GSTR-2B check; ledger) and stock: view, add and edit', views:['home','cards','card','orders','pos','order','billhub','bills','bill','pay','purch','purchase','ledger','stock']},
+  jobcards:{n:'Accounts team', d:'Job cards, running orders, client POs & dispatches, billing (sale: proforma, tax invoices, challans, payment receipts; purchase: supplier bills, payments to suppliers, GSTR-2B check; ledger; accounts: bank & cash, expenses, journal entries) and stock: view, add and edit', views:['home','cards','card','orders','pos','order','billhub','bills','bill','pay','purch','purchase','ledger','acct','stock']},
   sales:{n:'Sales team', d:'Sales & marketing (clients & leads, quotations) and samples: view, add and edit. Running orders and the Database (selling prices, no costs): view only', views:['home','crm','orders','past','samples']},
   manager:{n:'Manager', d:'View only: running orders, job cards, samples, Sales & marketing, stock and the Database. No cost calculator, client POs or billing', views:['home','orders','cards','card','samples','crm','stock','past'], ro:true},
   inventory:{n:'Stock team', d:'Stock: add materials, record purchases when they arrive, correct counts, see what to buy; see running orders; see samples and mark them ready', views:['home','stock','orders','samples']}
@@ -9848,7 +10155,7 @@ async function boot(){
         const m = new Map();
         for (const d of snap.docs){ const path = 'payments/' + d.id; m.set(d.id, busy(path) && S.payments.has(d.id) ? S.payments.get(d.id) : {...d.data(), id:d.id}); }
         for (const [id, x] of S.payments) if (!m.has(id) && (busy('payments/' + id) || NEWDOC.has(id))) m.set(id, x);
-        S.payments = m; if (!snap.metadata.fromCache) S.loaded.payments = true; ledSoon();
+        S.payments = m; if (!snap.metadata.fromCache) S.loaded.payments = true; ledSoon(); acctSoon();
         notifySoon();
         if (S.view === 'bills' && !$('#view-bills').contains(document.activeElement)) renderBills();
         else if (S.view === 'bill' && !$('#view-bill').contains(document.activeElement)) renderBill();
@@ -9898,7 +10205,7 @@ async function boot(){
         const m = new Map();
         for (const d of snap.docs){ const path = 'supPayments/' + d.id; m.set(d.id, busy(path) && S.supPays.has(d.id) ? S.supPays.get(d.id) : {...d.data(), id:d.id}); }
         for (const [id, x] of S.supPays) if (!m.has(id) && busy('supPayments/' + id)) m.set(id, x);
-        S.supPays = m; if (!snap.metadata.fromCache) S.loaded.supPays = true;
+        S.supPays = m; if (!snap.metadata.fromCache) S.loaded.supPays = true; acctSoon();
         if (!S.spEdit) purView();
         if (S.view === 'purchase' && !$('#view-purchase').contains(document.activeElement) && !S.spEdit) renderPurchase();
       }, () => { S.loaded.supPays = true; purView(); });
@@ -9915,6 +10222,15 @@ async function boot(){
         purView();
       }, () => { S.loaded.gst2b = true; purView(); });
     }
+    // Accounts (Raj, Dec 2026): bank & cash accounts, expenses, journal entries — owner/admin + accounts team
+    if (S.role === 'owner' || canView('acct')) for (const [col, key, done] of [['accounts', 'accounts', () => seedAccounts()], ['expenses', 'expenses'], ['journals', 'journals']])
+      db.collection(col).onSnapshot(snap => {
+        const m = new Map();
+        for (const d of snap.docs){ const path = col + '/' + d.id; m.set(d.id, busy(path) && S[key].has(d.id) ? S[key].get(d.id) : {...d.data(), id:d.id}); }
+        for (const [id, x] of S[key]) if (!m.has(id) && busy(col + '/' + id)) m.set(id, x);
+        S[key] = m; if (!snap.metadata.fromCache) S.loaded[key] = true;
+        if (done) done(); acctSoon(); ledSoon();
+      }, () => { S.loaded[key] = true; acctSoon(); });
     if (S.role === 'owner' || canView('orders')) db.collection('orders').onSnapshot(snap => {
       const m = new Map();
       for (const d of snap.docs){ const path = 'orders/' + d.id; m.set(d.id, busy(path) && S.orders.has(d.id) ? S.orders.get(d.id) : {...d.data(), id:d.id}); }
