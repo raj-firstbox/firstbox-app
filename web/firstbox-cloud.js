@@ -273,7 +273,7 @@
     canEdit: async () => !!(me && ADMIN.includes(me.role)),
     can: async () => true,
     id: async () => (session ? session.user.id : null),
-    me: async () => ({ id: session ? session.user.id : null, name: (me && me.name) || '', email: session ? session.user.email : null, isOwner: !!(me && ADMIN.includes(me.role)), canEdit: !!(me && ADMIN.includes(me.role)), avatarUrl: '', color: '#EB6123' }),
+    me: async () => ({ id: session ? session.user.id : null, name: (me && me.name) || '', role: (me && me.role) || '', email: session ? session.user.email : null, isOwner: !!(me && ADMIN.includes(me.role)), canEdit: !!(me && ADMIN.includes(me.role)), avatarUrl: '', color: '#EB6123' }),
     async profiles(ids) {
       const out = {};
       for (const id of [].concat(ids)) { const r = members.get(id); out[id] = { id, name: r ? (r.name || r.email || '') : '', email: r ? r.email : null, avatarUrl: '', color: '#EB6123', isMe: !!(session && id === session.user.id), guest: false }; }

@@ -1575,6 +1575,7 @@ function nextJobNo(prefix){
 // ---------- routing ----------
 const hashFor = (view, id) => view === 'job' ? '#job-' + id : view === 'card' ? '#card-' + id : view === 'order' ? '#order-' + id : view === 'bill' ? '#bill-' + id : view === 'pay' ? '#pay-' + id : view === 'purchase' ? '#purchase-' + id : '#' + view;
 function go(view, id, force){
+  if (view === 'acct' && !acctOK()) view = 'billhub';
   if (S.role && S.role !== 'owner' && ROLES[S.role] && !canView(view)){ view = homeView(); id = null; }
   const same = view === S.view && (id ?? null) === curId(), leavingId = curId(), leavingView = S.view;
   // A new bill / receipt that still has no client or item: leave without asking, it is dropped below.
@@ -4257,7 +4258,7 @@ function renderPay(){
       payDetails())));
   // Order Raj asked for: payment against, amount, type, mode, (UPI: account number), notes.
   function payDetails(){
-    if (p.acc == null && moneyAccs().length && NEWDOC.has(p.id)) p.acc = autoAcc(p.mode);
+    if (p.acc == null && moneyAccs().length && NEWDOC.has(p.id)) p.acc = autoAcc(p.mode);   // set for everyone (S.accounts only loads for the owner); the box shows only for him
     const accSel = sel([['', 'Not chosen yet'], ...moneyAccs().map(a => [a.id, a.name])], accOf(p), {'aria-label':'Received in', onchange:e => { p.acc = e.target.value; p.accTouched = true; touch(); }});
     const refBox = h('div',{});
     const drawRef = () => { const l = payRefLabel(p.mode); const up = /UPI/.test(p.mode || '');
@@ -4267,7 +4268,7 @@ function renderPay(){
       fld('1. Payment against', forSel),
       h('div',{class:'grid'}, fld('2. Amount received (₹)', amtIn), fld('3. Type', kindSel)),
       h('div',{class:'grid'}, fld('4. Mode', sel([...new Set([...PAY_MODES, p.mode || PAY_MODES[0]])].map(m => [m, m]), p.mode || PAY_MODES[0], {onchange:e => { p.mode = e.target.value; if (!p.accTouched && moneyAccs().length){ p.acc = autoAcc(p.mode); accSel.value = p.acc || ''; } drawRef(); touch(); }})), refBox),
-      moneyAccs().length ? fld('Received in (bank / cash)', accSel) : null,
+      acctOK() && moneyAccs().length ? fld('Received in (bank / cash)', accSel) : null,
       n0(p.tds) ? fld('TDS deducted by client (₹)', numIn(p.tds, v => { p.tds = v; autoKind(); touch(); })) : null,
       fld('5. Notes (if any, prints on the receipt)', h('textarea',{rows:'2', placeholder:'Optional', oninput:e => { p.note = e.target.value; touch(); }}, p.note || '')));
   }
@@ -4821,7 +4822,7 @@ function supPayForm(pre, done){
     h('div',{class:'grid'}, fld('Supplier', supSel), fld('Payment against', billSel)),
     h('div',{class:'grid'}, fld('Amount paid (₹)', amtIn), fld('Date', h('input',{type:'date', value: x.date || '', onchange:e => x.date = e.target.value})),
       fld('Mode', sel(PAY_MODES.map(m => [m, m]), x.mode || PAY_MODES[0], {onchange:e => { x.mode = e.target.value; if (!x.accTouched){ x.acc = autoAcc(x.mode); accSel.value = x.acc || ''; } refFld.querySelector('.fl').textContent = refLbl(); }})), refFld,
-      moneyAccs().length ? fld('Paid from (bank / cash)', accSel) : null),
+      acctOK() && moneyAccs().length ? fld('Paid from (bank / cash)', accSel) : null),
     h('div',{class:'grid'}, fld('TDS deducted (₹, if any)', numIn(x.tds, v => x.tds = v, {placeholder:'Optional'})), fld('Note', h('input',{value: x.note || '', placeholder:'Optional', oninput:e => x.note = e.target.value}), 'wide')),
     note, h('div',{class:'row'}, save, h('button',{class:'btn', onclick:() => done(null)}, 'Cancel')));
 }
@@ -5167,12 +5168,12 @@ function renderBillHub(){
   const root = $('#view-billhub'); root.replaceChildren();
   const icon = k => { const s = h('span',{class:'hicon', 'aria-hidden':'true'}); s.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[k] + '</svg>'; return s; };
   const tile = (k, title, desc, onclick) => h('button',{type:'button', class:'htile', onclick}, icon(k), h('span',{class:'htext'}, h('span',{class:'htitle'}, title), h('span',{class:'hdesc'}, desc)));
-  root.append(h('div',{class:'head'}, h('div',{}, h('h1',{}, 'Billing'), h('div',{class:'note'}, 'Sales bills, purchase bills, the ledger of every client and supplier, and the accounts.'))));
-  root.append(h('div',{class:'hgrid work'},
+  root.append(h('div',{class:'head'}, h('div',{}, h('h1',{}, 'Billing'), h('div',{class:'note'}, acctOK() ? 'Sales bills, purchase bills, the ledger of every client and supplier, and the accounts.' : 'Sales bills, purchase bills and the ledger of every client and supplier.'))));
+  root.append(h('div',{class:'hgrid' + (acctOK() ? ' work' : '')},
     tile('bills', 'Sale', 'Proforma, tax invoices, delivery challans, payment receipts, reports', () => go('bills')),
     tile('purch', 'Purchase', 'Supplier bills, payments to suppliers, what we owe, GSTR-2B check', () => go('purch')),
     tile('ledger', 'Ledger', 'Account statement of each client and supplier, with balance', () => go('ledger')),
-    tile('acct', 'Accounts', 'Bank & cash books, expenses, journal entries', () => go('acct'))));
+    acctOK() ? tile('acct', 'Accounts', 'Bank & cash books, expenses, journal entries', () => go('acct')) : null));
 }
 const billBack = () => h('button',{class:'linkbtn', onclick:() => go('billhub')}, '← Billing');
 
@@ -5445,6 +5446,8 @@ const ACC_DEFAULTS = [
   ['a-capital', 'Capital account', 'capital'], ['a-machinery', 'Plant & machinery', 'fixed'], ['a-furniture', 'Furniture & fixtures', 'fixed'], ['a-computers', 'Computers', 'fixed'],
   ['a-tdsrec', 'TDS receivable', 'cassets'], ['a-tdspay', 'TDS payable', 'duties'], ['a-intrec', 'Interest received', 'iinc']
 ];
+// Raj (Dec 2026): Accounts is shown only to him (the owner login) for now — not to admins or the accounts team.
+const acctOK = () => S.trueOwner === true;
 const booksFrom = () => billCfg().booksFrom || '2027-01-01';
 const accList = grp => [...S.accounts.values()].filter(a => !grp || (Array.isArray(grp) ? grp.includes(a.group) : a.group === grp)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
 const moneyAccs = () => [...accList('bank'), ...accList('cash')];
@@ -5744,7 +5747,7 @@ const sideSvg = (d, cls) => { const s = h('span',{class: cls || 'sico', 'aria-hi
 const crmSub = k => ({view:'crm', set:() => { S.crmTab = k; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; }, on:() => S.view === 'crm' && (S.crmTab || 'leads') === k});
 const billSub = k => ({view:'bills', set:() => { S.billTab = k; S.billQ = ''; }, on:() => (S.view === 'bills' && (S.billTab || 'proforma') === k) || (k === 'payments' && S.view === 'pay') || (S.view === 'bill' && S.bdraft && S.bdraft.type === k)});
 const purSub = k => ({view:'purch', set:() => { S.purTab = k; S.purQ = ''; S.spEdit = null; S.supOpen = null; }, on:() => (S.view === 'purch' && (S.purTab || 'bills') === k) || (k === 'bills' && S.view === 'purchase')});
-const acctSub = k => ({view:'acct', set:() => { S.acctTab = k; S.accOpenId = null; S.accEdit = null; S.expEdit = null; S.jvEdit = null; }, on:() => S.view === 'acct' && (S.acctTab || 'bank') === k});
+const acctSub = k => ({view:'acct', when: () => acctOK(), set:() => { S.acctTab = k; S.accOpenId = null; S.accEdit = null; S.expEdit = null; S.jvEdit = null; }, on:() => S.view === 'acct' && (S.acctTab || 'bank') === k});
 const SIDE = [
   {key:'home', n:'Home', icon: SIDE_ICONS.home, view:'home'},
   {key:'jobs', n:'Cost calculator', icon: () => ICONS.jobs, view:'jobs', on:() => ['jobs', 'job'].includes(S.view)},
@@ -5777,7 +5780,7 @@ function renderSide(){
   const own = isOwnerRole(), ready = own || !!ROLES[S.role];
   document.body.classList.toggle('has-side', ready);
   if (!ready){ side.replaceChildren(); return; }
-  const shows = it => (it.view ? (own || canView(it.view)) : true) && !(it.ownerOnly && !own) && !(it.staffOnly && own) && !(it.hideFor || []).includes(S.role);
+  const shows = it => (!it.when || it.when()) && (it.view ? (own || canView(it.view)) : true) && !(it.ownerOnly && !own) && !(it.staffOnly && own) && !(it.hideFor || []).includes(S.role);
   const isOn = it => it.on ? it.on() : S.view === it.view;
   const list = h('nav',{class:'sidenav', 'aria-label':'Main menu'});
   for (const it of SIDE){
@@ -7112,7 +7115,7 @@ function renderHome(){
     tile('samples', 'samples', 'Samples', 'Samples to be made for clients; the team marks them ready'),
     tile('orders', 'orders', 'Orders', 'Running orders in the factory, by product'),
     tile('pos', 'pos', 'Client POs & dispatches', 'Client POs, parts, delivery requests and dispatches'),
-    tile('bills', 'billhub', 'Billing', 'Sale, purchase, ledger and accounts'),
+    tile('bills', 'billhub', 'Billing', acctOK() ? 'Sale, purchase, ledger and accounts' : 'Sale, purchase and ledger'),
     tile('stock', 'stock', 'Stock', 'Materials in stock, what to buy for upcoming jobs'),
     own ? null : tile('past', 'past', 'Database', 'Boxes made before and their selling prices')));
   // Live running orders (Raj): updates by itself whenever an order or dispatch changes.
@@ -7281,7 +7284,7 @@ function rowDelete(what, onConfirm){
 // job cards, stock and the shared lists are open to people the page is shared with for editing.
 // Logins (Raj, Nov 2026). The owner and admins (role 'admin' in the database) have full control: the page treats an admin like the owner.
 const ROLES = {
-  jobcards:{n:'Accounts team', d:'Job cards, running orders, client POs & dispatches, billing (sale: proforma, tax invoices, challans, payment receipts; purchase: supplier bills, payments to suppliers, GSTR-2B check; ledger; accounts: bank & cash, expenses, journal entries) and stock: view, add and edit', views:['home','cards','card','orders','pos','order','billhub','bills','bill','pay','purch','purchase','ledger','acct','stock']},
+  jobcards:{n:'Accounts team', d:'Job cards, running orders, client POs & dispatches, billing (sale: proforma, tax invoices, challans, payment receipts; purchase: supplier bills, payments to suppliers, GSTR-2B check; ledger) and stock: view, add and edit', views:['home','cards','card','orders','pos','order','billhub','bills','bill','pay','purch','purchase','ledger','stock']},
   sales:{n:'Sales team', d:'Sales & marketing (clients & leads, quotations) and samples: view, add and edit. Running orders and the Database (selling prices, no costs): view only', views:['home','crm','orders','past','samples']},
   manager:{n:'Manager', d:'View only: running orders, job cards, samples, Sales & marketing, stock and the Database. No cost calculator, client POs or billing', views:['home','orders','cards','card','samples','crm','stock','past'], ro:true},
   inventory:{n:'Stock team', d:'Stock: add materials, record purchases when they arrive, correct counts, see what to buy; see running orders; see samples and mark them ready', views:['home','stock','orders','samples']}
@@ -10070,7 +10073,7 @@ async function boot(){
   const user = window.claude.use ? await window.claude.use('user') : null;
   S.user = user;
   const owner = user ? await user.isOwner() : false;
-  if (user && user.me) user.me().then(m => { S.myName = String((m && m.name) || '').trim().split(/[\s,–-]+/)[0] || ''; homeSoon(); }).catch(() => {});
+  if (user && user.me) user.me().then(m => { S.myName = String((m && m.name) || '').trim().split(/[\s,–-]+/)[0] || ''; S.trueOwner = window.FIRSTBOX_CLOUD ? (m && m.role) === 'owner' : owner; homeSoon(); if (S.trueOwner && location.hash === '#acct' && S.view !== 'acct') go('acct'); else if (S.view === 'billhub') render(); else renderSide(); }).catch(() => {});
   db.doc('shared/billing').onSnapshot(s => {
     if (busy('shared/billing')) return;
     S.billing = s.exists ? (s.data() || {}) : null;
