@@ -3666,7 +3666,8 @@ async function buildBillPdf(b, opt){
   const boxW = (BW - 10) / 2, pad = 14, lh = 12.5;
   const partyLines = (p, isUs) => {
     const L = [];
-    L.push({t: p.name || '', f: FB});
+    // Raj (Dec 2026): a long client name goes onto a second line instead of running out of the box.
+    for (const ln of (wrap(p.name || '', FB, 9, boxW - 2 * pad).filter(Boolean).length ? wrap(p.name || '', FB, 9, boxW - 2 * pad).filter(Boolean) : [''])) L.push({t: ln, f: FB});
     for (const ln of wrap(p.address || '', F, 9, boxW - 2 * pad)) if (ln) L.push({t: ln});
     const st = GST_STATES[p.state] || '';
     if (st || p.pin) L.push({t: [st, 'India'].filter(Boolean).join(', ') + (p.pin ? ' - ' + p.pin : '')});
@@ -4364,7 +4365,7 @@ async function buildReceiptPdf(p){
   try { const src = ($('#logo') || {}).src || ''; if (src.startsWith('data:image/')){ const bytes = Uint8Array.from(atob(src.split(',')[1]), ch => ch.charCodeAt(0)); const img = /^data:image\/png/.test(src) ? await doc.embedPng(bytes) : await doc.embedJpg(bytes); const hh = 44, ww = Math.min(170, img.width * hh / img.height), hh2 = ww * img.height / img.width; page.drawImage(img, {x: W - M - ww, y: H - 34 - hh2, width: ww, height: hh2}); } } catch(e){}
   // Parties
   let y = H - 124; const boxW = (BW - 10) / 2, pad = 14, lh = 12.5;
-  const lines = (q, us) => { const L = [{t: q.name || '', f: FB}]; for (const ln of wrap(q.address || '', F, 9, boxW - 2 * pad)) if (ln) L.push({t: ln});
+  const lines = (q, us) => { const L = wrap(q.name || '', FB, 9, boxW - 2 * pad).filter(Boolean).map(t => ({t, f: FB})); if (!L.length) L.push({t: '', f: FB}); for (const ln of wrap(q.address || '', F, 9, boxW - 2 * pad)) if (ln) L.push({t: ln});
     const st = GST_STATES[q.state] || ''; if (st || q.pin) L.push({t: [st, 'India'].filter(Boolean).join(', ') + (q.pin ? ' - ' + q.pin : '')});
     if (q.gstin) L.push({k:'GSTIN:', t: String(q.gstin).toUpperCase()}); if (us && q.email) L.push({k:'Email:', t: q.email}); if (us && q.phone) L.push({k:'Phone:', t: q.phone}); return L; };
   const us = lines({name: cfg.name, address: cfg.address, state: cfg.state, pin: cfg.pin, gstin: cfg.gstin, email: cfg.email, phone: cfg.phone}, true);
