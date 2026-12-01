@@ -5173,7 +5173,7 @@ function renderBillHub(){
     tile('bills', 'Sale', 'Proforma, tax invoices, delivery challans, payment receipts, reports', () => go('bills')),
     tile('purch', 'Purchase', 'Supplier bills, payments to suppliers, what we owe, GSTR-2B check', () => go('purch')),
     tile('ledger', 'Ledger', 'Account statement of each client and supplier, with balance', () => go('ledger')),
-    acctOK() ? tile('acct', 'Accounts', 'Bank & cash books, expenses, journal entries', () => go('acct')) : null));
+    acctOK() ? tile('acct', 'Accounts', 'Bank & cash, expenses, journal entries, profit & loss', () => go('acct')) : null));
 }
 const billBack = () => h('button',{class:'linkbtn', onclick:() => go('billhub')}, '← Billing');
 
@@ -5489,21 +5489,22 @@ const drcrTxt = v => Math.abs(v) < 0.005 ? '₹0' : rs2(Math.abs(v)) + (v > 0 ? 
 
 function renderAcct(){
   const root = $('#view-acct'); root.replaceChildren();
-  const tab = ['bank', 'exp', 'jv', 'coa'].includes(S.acctTab) ? S.acctTab : 'bank';
+  const tab = ['bank', 'exp', 'jv', 'coa', 'pl'].includes(S.acctTab) ? S.acctTab : 'bank';
   const NEW = {bank: ['+ Add bank account', () => { S.accEdit = 'new:bank'; renderAcct(); }], exp: ['+ Add expense', () => { S.expEdit = 'new'; renderAcct(); }], jv: ['+ New journal entry', () => { S.jvEdit = 'new'; renderAcct(); }], coa: ['+ Add account', () => { S.accEdit = 'new'; renderAcct(); }]};
   root.append(h('div',{class:'head'},
     h('div',{}, billBack(), h('h1',{style:'margin-top:6px'}, 'Accounts'), h('div',{class:'note'}, 'Bank and cash books, expenses, journal entries and the list of accounts. Books start on ' + fmtDate(booksFrom()) + '.')),
-    h('button',{class:'btn primary', onclick: NEW[tab][1]}, NEW[tab][0])));
+    NEW[tab] ? h('button',{class:'btn primary', onclick: NEW[tab][1]}, NEW[tab][0]) : null));
   const optTab = (k, n, d) => h('button',{type:'button', class:'saletab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.acctTab = k; S.accOpenId = null; S.accEdit = null; S.expEdit = null; S.jvEdit = null; S.acctQ = ''; renderAcct(); }}, h('b',{}, n), h('span',{}, d));
-  root.append(h('nav',{class:'saletabs', 'aria-label':'Accounts'},
+  root.append(h('nav',{class:'saletabs five', 'aria-label':'Accounts'},
     optTab('bank', 'Bank & cash', 'Each account’s book and balance'), optTab('exp', 'Expenses', 'Salary, rent, power, transport…'),
-    optTab('jv', 'Journal entries', 'Adjustments, transfers, depreciation'), optTab('coa', 'List of accounts', 'Expense heads, assets, capital, loans')));
+    optTab('jv', 'Journal entries', 'Adjustments, transfers, depreciation'), optTab('coa', 'List of accounts', 'Expense heads, assets, capital, loans'), optTab('pl', 'Profit & loss', 'Sales, costs and profit')));
   const box = h('div',{}); root.append(box);
   if (!S.db){ box.append(h('div',{class:'card empty'}, 'Saved data is not available here.')); return; }
-  if (!S.loaded.accounts || !S.loaded.expenses || !S.loaded.journals || !S.loaded.payments || !S.loaded.supPays){ box.append(h('div',{class:'card empty'}, 'Loading…')); return; }
+  if (!S.loaded.accounts || !S.loaded.expenses || !S.loaded.journals || !S.loaded.payments || !S.loaded.supPays || !S.loaded.bills || !S.loaded.purchases){ box.append(h('div',{class:'card empty'}, 'Loading…')); return; }
   if (tab === 'exp') return expensesTab(box);
   if (tab === 'jv') return journalTab(box);
   if (tab === 'coa') return coaTab(box);
+  if (tab === 'pl') return plTab(box);
   bankTab(box);
 }
 // ----- Bank & cash -----
@@ -5639,7 +5640,7 @@ function expensesTab(box){
 }
 // ----- Journal entries -----
 function jvOptions(){
-  const opts = [...S.accounts.values()].sort((a, b) => String(a.name).localeCompare(String(b.name))).map(a => ({value: 'a|' + a.id, label: a.name, sub: (ACC_GROUPS[a.group] || {}).n || ''}));
+  const opts = [...S.accounts.values()].filter(a => ACC_GROUPS[a.group]).sort((a, b) => String(a.name).localeCompare(String(b.name))).map(a => ({value: 'a|' + a.id, label: a.name, sub: (ACC_GROUPS[a.group] || {}).n || ''}));
   for (const e of ledParties('client')) opts.push({value: 'c|' + e.key, label: e.name, sub: 'Client' + (e.gstin ? ' · ' + e.gstin : '')});
   for (const e of ledParties('supplier')) opts.push({value: 's|' + e.key, label: e.name, sub: 'Supplier' + (e.gstin ? ' · ' + e.gstin : '')});
   return opts;
@@ -5711,6 +5712,160 @@ function coaTab(box){
     box.append(h('h2',{style:'margin:16px 0 6px'}, G.n), h('div',{class:'tablebox'}, h('table',{class:'jobs'}, h('thead',{}, h('tr',{}, h('th',{}, 'Account'), h('th',{class:'n'}, 'Opening'), h('th',{class:'n'}, 'Balance now'), own ? h('th',{class:'act'}, h('span',{class:'sr'}, 'Delete')) : null)), tb)));
   }
 }
+// ----- Profit & loss (Raj, Dec 2026; step 2 of the books; owner only for now like the rest of Accounts) -----
+// Sales = tax invoices before GST; purchases = purchase bills before GST (+ GST not claimed); expenses by head (+ GST not claimed) and journal lines on
+// expense / other-income accounts; stock: closing stock value typed per month (accounts/_stock {group:'stockval', vals:{'YYYY-MM': ₹}}).
+const stockVals = () => ((S.accounts.get('_stock') || {}).vals) || {};
+// A month without a typed value uses the nearest earlier typed month (else the first later one), so missing months don't look like stock gains or losses.
+function stockAt(ym){
+  const sv = stockVals(), has = k => sv[k] != null && sv[k] !== '';
+  if (has(ym)) return {v: n0(sv[ym]), typed: true, from: ym};
+  const ks = Object.keys(sv).filter(has).sort(), before = ks.filter(k => k < ym).pop(), after = ks.find(k => k > ym), k = before || after;
+  return k ? {v: n0(sv[k]), typed: false, from: k} : {v: 0, typed: false, from: ''};
+}
+const ymPrev = ym => { const [y, m] = ym.split('-').map(Number); return m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0'); };
+const ymNext = ym => { const [y, m] = ym.split('-').map(Number); return m === 12 ? (y + 1) + '-01' : y + '-' + String(m + 1).padStart(2, '0'); };
+function plFor(from, to){
+  const inR = d => { d = String(d || '').slice(0, 10); return (!from || d >= from) && (!to || d <= to); };
+  const P = {sales: 0, salesN: 0, purch: 0, purchN: 0, dexp: new Map(), iexp: new Map(), iinc: new Map()};
+  const addTo = (m, k, v) => m.set(k, r2((m.get(k) || 0) + v));
+  for (const b of S.bills.values()){ if (b.type !== 'invoice' || NEWDOC.has(b.id) || !inR(b.date) || !String((b.client || {}).name || '').trim()) continue; P.sales = r2(P.sales + billCalc(b).amount); P.salesN++; }
+  for (const p of S.purchases.values()){ if (NEWDOC.has(p.id) || !inR(p.date)) continue; const c = purCalc(p); P.purch = r2(P.purch + c.amount + (p.itc === false ? c.tax : 0)); P.purchN++; }
+  for (const x of S.expenses.values()){ if (!inR(x.date)) continue; const a = S.accounts.get(x.head), c = expCalc(x), v = c.amt + (x.itc === false ? c.tax : 0);
+    addTo(a && a.group === 'dexp' ? P.dexp : P.iexp, a ? a.name : 'Other expenses', v); }
+  for (const j of S.journals.values()){ if (!inR(j.date)) continue; for (const l of j.lines || []){ if (l.ref !== 'a') continue; const a = S.accounts.get(l.id); if (!a) continue;
+    if (a.group === 'dexp') addTo(P.dexp, a.name, n0(l.dr) - n0(l.cr)); else if (a.group === 'iexp') addTo(P.iexp, a.name, n0(l.dr) - n0(l.cr)); else if (a.group === 'iinc') addTo(P.iinc, a.name, n0(l.cr) - n0(l.dr)); } }
+  const sv = stockVals(), fYm = (from || booksFrom()).slice(0, 7), tYm = (to || today()).slice(0, 7);
+  const os = stockAt(ymPrev(fYm)), cs = stockAt(tYm);
+  P.openStock = os.v; P.closeStock = cs.v; P.openKnown = os.typed; P.closeKnown = cs.typed; P.openFrom = os.from; P.closeFrom = cs.from;
+  const sum = m => r2([...m.values()].reduce((a, v) => a + v, 0));
+  P.dexpT = sum(P.dexp); P.iexpT = sum(P.iexp); P.iincT = sum(P.iinc);
+  P.cogs = r2(P.openStock + P.purch + P.dexpT - P.closeStock);
+  P.gross = r2(P.sales - P.cogs);
+  P.net = r2(P.gross + P.iincT - P.iexpT);
+  return P;
+}
+function plMonths(from, to){
+  const out = []; let ym = (from || booksFrom()).slice(0, 7); const last = (to || today()).slice(0, 7); let g = 0;
+  while (ym <= last && g++ < 120){ const [y, m] = ym.split('-').map(Number), f = ym + '-01', t = ymd(new Date(y, m, 0)); out.push({ym, ...plFor(f < (from || f) ? from : f, t > (to || t) ? to : t)}); ym = ymNext(ym); }
+  return out;
+}
+function plTab(box){
+  box.append(periodBar(renderAcct));
+  const [f0, t0] = periodRange(S.billPeriod || 'month'), from = f0 || booksFrom(), to = t0 && t0 < today() ? t0 : today();
+  const P = plFor(from, to), say = t => msg.replaceChildren(t ? h('div',{class:'banner'}, t) : ''), msg = h('div',{});
+  if (from < booksFrom()) box.append(h('div',{class:'banner'}, 'This period starts before the books start in the app (' + fmtDate(booksFrom()) + '). Only what was entered in the app is counted, so it may not match Tally.'));
+  box.append(h('div',{class:'kpis'},
+    kpi('Sales (before GST)', rs(P.sales), P.salesN + (P.salesN === 1 ? ' tax invoice' : ' tax invoices')),
+    kpi('Gross profit', rs(P.gross), P.sales ? Math.round(P.gross / P.sales * 100) + '% of sales' : '—', P.gross < 0 ? 'neg' : 'pos'),
+    kpi('Net profit', rs(P.net), P.sales ? Math.round(P.net / P.sales * 100) + '% of sales' : '—', P.net < 0 ? 'neg' : 'pos')));
+  const view = S.plView === 'month' ? 'month' : 'total';
+  box.append(h('div',{class:'row', style:'justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px'},
+    h('nav',{class:'jump', 'aria-label':'P&L view', style:'position:static;padding:4px;width:max-content;max-width:100%'},
+      [['total', 'For the period'], ['month', 'Month by month']].map(([k, n]) => h('button',{type:'button', class:'jctab', 'aria-current': view === k ? 'page' : 'false', onclick:() => { S.plView = k; renderAcct(); }}, n))),
+    h('div',{class:'row', style:'gap:8px'},
+      h('button',{class:'btn primary', onclick:ev => downloadPl(from, to, ev.currentTarget, say)}, '⬇ Download PDF'),
+      h('button',{class:'btn', onclick:async ev => { const bt = ev.currentTarget; bt.disabled = true; try { await printPdfBytes(await buildPlPdf(from, to), 'Profit and loss'); } catch(er){ console.error(er); say('Couldn’t open printing here. Use Download instead.'); } finally { bt.disabled = false; } }}, 'Print'))), msg);
+  if (view === 'total'){
+    const tr = (l, v, o) => h('tr',{class: o && o.cls || null}, h('td',{style:'padding-left:' + (o && o.ind ? 28 : 12) + 'px;white-space:normal'}, o && o.b ? h('b',{}, l) : l, o && o.note ? h('div',{class:'sub'}, o.note) : null), h('td',{class:'n'}, v == null ? '' : o && o.b ? h('b',{}, rs2(v)) : rs2(v)));
+    const rows = [
+      tr('Sales', P.sales, {b: true, note: 'Tax invoices, before GST'}),
+      tr('Cost of goods sold', null, {b: true}),
+      tr('Opening stock', P.openStock, {ind: true, note: P.openKnown ? 'Closing stock of ' + monthName(ymPrev(from.slice(0, 7))) : 'Not typed for ' + monthName(ymPrev(from.slice(0, 7))) + (P.openFrom ? ': using ' + monthName(P.openFrom) + '’s value' : '') + '. Add it below.'}),
+      tr('Add: Purchases', P.purch, {ind: true, note: P.purchN + ' purchase bills, before GST'}),
+      ...[...P.dexp].sort((a, b) => b[1] - a[1]).map(([k, v]) => tr('Add: ' + k, v, {ind: true})),
+      tr('Less: Closing stock', P.closeStock, {ind: true, note: P.closeKnown ? 'Closing stock of ' + monthName(to.slice(0, 7)) : 'Not typed for ' + monthName(to.slice(0, 7)) + (P.closeFrom ? ': using ' + monthName(P.closeFrom) + '’s value' : '') + '. Add it below.'}),
+      tr('Cost of goods sold', P.cogs, {b: true, cls: 'cat-row'}),
+      tr(P.gross < 0 ? 'Gross loss' : 'Gross profit', P.gross, {b: true, cls: 'cat-row'}),
+      ...(P.iinc.size ? [tr('Add: Other income', null, {b: true}), ...[...P.iinc].map(([k, v]) => tr(k, v, {ind: true}))] : []),
+      tr('Less: Indirect expenses', null, {b: true}),
+      ...(P.iexp.size ? [...P.iexp].sort((a, b) => b[1] - a[1]).map(([k, v]) => tr(k, v, {ind: true})) : [tr('None entered', 0, {ind: true})]),
+      tr('Total indirect expenses', P.iexpT, {b: true}),
+      tr(P.net < 0 ? 'Net loss' : 'Net profit', P.net, {b: true, cls: 'cat-row'})];
+    box.append(h('div',{class:'tablebox'}, h('table',{class:'jobs ledger'}, h('thead',{}, h('tr',{}, h('th',{}, 'Profit & loss · ' + fmtDate(from) + ' to ' + fmtDate(to)), h('th',{class:'n'}, 'Amount'))), h('tbody',{}, rows))));
+  } else {
+    const ms = plMonths(from, to);
+    box.append(h('div',{class:'tablebox'}, h('table',{class:'jobs ledger'},
+      h('thead',{}, h('tr',{}, ['Month', 'Sales', 'Purchases', 'Stock change', 'Direct exp.', 'Gross profit', 'Other income', 'Indirect exp.', 'Net profit'].map((x, i) => h('th',{class: i ? 'n' : null}, x)))),
+      h('tbody',{}, ms.map(m => h('tr',{}, h('td',{}, h('b',{}, monthName(m.ym))), h('td',{class:'n'}, rs(m.sales)), h('td',{class:'n'}, rs(m.purch)), h('td',{class:'n'}, rs(m.closeStock - m.openStock)), h('td',{class:'n'}, rs(m.dexpT)),
+          h('td',{class:'n'}, rs(m.gross)), h('td',{class:'n'}, m.iincT ? rs(m.iincT) : '—'), h('td',{class:'n'}, rs(m.iexpT)), h('td',{class:'n ' + (m.net < 0 ? 'neg' : '')}, h('b',{}, rs(m.net))))),
+        h('tr',{class:'cat-row'}, h('td',{}, h('b',{}, 'Total')), h('td',{class:'n'}, rs(P.sales)), h('td',{class:'n'}, rs(P.purch)), h('td',{class:'n'}, rs(P.closeStock - P.openStock)), h('td',{class:'n'}, rs(P.dexpT)), h('td',{class:'n'}, rs(P.gross)), h('td',{class:'n'}, P.iincT ? rs(P.iincT) : '—'), h('td',{class:'n'}, rs(P.iexpT)), h('td',{class:'n'}, h('b',{}, rs(P.net))))))),
+      h('div',{class:'note', style:'margin-top:6px'}, 'Stock change = closing stock − opening stock of the month (more stock left over lowers the cost). Gross profit = sales − purchases − direct expenses + stock change.'));
+  }
+  // Closing stock values (typed, like in Tally)
+  const sv = {...stockVals()}, months = []; { let ym = ymPrev(from.slice(0, 7)); const last = to.slice(0, 7); let g = 0; while (ym <= last && g++ < 130){ months.push(ym); ym = ymNext(ym); } }
+  const note = h('div',{class:'note', role:'status'});
+  const save = h('button',{class:'btn', onclick:async () => { save.disabled = true; const cur = S.accounts.get('_stock') || {};
+    const doc = {name: 'Closing stock values', group: 'stockval', vals: Object.fromEntries(Object.entries(sv).filter(([, v]) => v != null && v !== '')), updatedAt: Date.now(), createdAt: cur.createdAt || Date.now()};
+    S.accounts.set('_stock', {...doc, id: '_stock'}); const ok = await flush('accounts/_stock', () => doc); save.disabled = false; if (ok) renderAcct(); else note.textContent = 'Couldn’t save. Try again.'; }}, 'Save stock values');
+  box.append(h('details',{open: (!P.openKnown || !P.closeKnown) ? true : null, style:'margin-top:16px'}, h('summary',{}, h('b',{}, 'Closing stock value at the end of each month')),
+    h('div',{class:'inv-pbox', style:'gap:10px;margin-top:8px'},
+      h('div',{class:'note'}, 'Type the value of all stock (paper, board, other materials, work in progress and finished boxes) at the end of each month, as you would give it in Tally. The month before the period is its opening stock.'),
+      h('div',{class:'grid'}, months.map(ym => fld(monthName(ym), numIn(sv[ym] ?? null, v => sv[ym] = v, {placeholder:'₹'})))),
+      note, h('div',{class:'row'}, save))));
+}
+async function buildPlPdf(from, to){
+  const P = plFor(from, to), cfg = billCfg(), ms = plMonths(from, to);
+  const {PDFDocument, StandardFonts, rgb} = await loadPdfLib();
+  const doc = await PDFDocument.create(); doc.setTitle('Profit and loss ' + fmtDate(from) + ' to ' + fmtDate(to)); doc.setAuthor(cfg.name || 'Firstbox');
+  const F = await doc.embedFont(StandardFonts.Helvetica), FB = await doc.embedFont(StandardFonts.HelveticaBold);
+  const W = 595.28, H = 841.89, M = 36, BW = W - 2 * M;
+  const OR = rgb(0.92, 0.38, 0.137), SOFT = rgb(0.992, 0.922, 0.875), INK = rgb(0.1, 0.1, 0.12), GREY = rgb(0.42, 0.42, 0.45), WHITE = rgb(1, 1, 1), LINE = rgb(0.88, 0.85, 0.82);
+  const num = v => (v < 0 ? '-' : '') + new Intl.NumberFormat('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(Math.abs(r2(n0(v))));
+  const pages = []; let page, y, logo = null;
+  try { const src = ($('#logo') || {}).src || ''; if (src.startsWith('data:image/')){ const bytes = Uint8Array.from(atob(src.split(',')[1]), ch => ch.charCodeAt(0)); logo = /^data:image\/png/.test(src) ? await doc.embedPng(bytes) : await doc.embedJpg(bytes); } } catch(er){}
+  const T = (t, x, yy, f, s, c) => page.drawText(pdfSafe(String(t == null ? '' : t)), {x, y: yy, size: s, font: f, color: c || INK});
+  const TR = (t, xr, yy, f, s, c) => { t = pdfSafe(String(t == null ? '' : t)); page.drawText(t, {x: xr - f.widthOfTextAtSize(t, s), y: yy, size: s, font: f, color: c || INK}); };
+  const newPage = () => { page = doc.addPage([W, H]); pages.push(page);
+    page.drawRectangle({x: 0, y: H - 6, width: W, height: 6, color: OR}); let lx = M;
+    if (logo){ const hh = 28, ww = Math.min(120, logo.width * hh / logo.height), h2 = ww * logo.height / logo.width; page.drawImage(logo, {x: M, y: H - 22 - h2, width: ww, height: h2}); lx = M + ww + 12; }
+    T('Profit & Loss', lx, H - 34, FB, 16, OR); T(fmtDate(from) + ' to ' + fmtDate(to), lx, H - 48, F, 9, GREY);
+    [cfg.name || 'Firstbox', cfg.gstin ? 'GSTIN ' + upc(cfg.gstin) : '', 'Powered by Vintage Offset'].filter(Boolean).forEach((t, i) => TR(t, W - M, H - 24 - i * 11, i ? F : FB, i ? 8 : 9.5, i ? GREY : INK));
+    page.drawLine({start: {x: M, y: H - 62}, end: {x: W - M, y: H - 62}, thickness: 0.8, color: LINE}); y = H - 80; };
+  newPage();
+  const line = (l, v, o) => { o = o || {}; if (y < 70) newPage(); const f = o.b ? FB : F;
+    if (o.band){ page.drawRectangle({x: M, y: y - 6, width: BW, height: 20, color: o.band === 'or' ? OR : SOFT}); }
+    const c = o.band === 'or' ? WHITE : INK;
+    T(l, M + (o.ind ? 22 : 8), y, f, 10, c); if (v != null) TR(num(v), W - M - 8, y, f, 10, c); y -= o.band ? 24 : 17; };
+  line('Sales (tax invoices, before GST)', P.sales, {b: true, band: 'soft'});
+  line('Cost of goods sold', null, {b: true});
+  line('Opening stock', P.openStock, {ind: true}); line('Add: Purchases (before GST)', P.purch, {ind: true});
+  for (const [k, v] of [...P.dexp].sort((a, b) => b[1] - a[1])) line('Add: ' + k, v, {ind: true});
+  line('Less: Closing stock', P.closeStock, {ind: true});
+  line('Cost of goods sold', P.cogs, {b: true});
+  line(P.gross < 0 ? 'Gross loss' : 'Gross profit', P.gross, {b: true, band: 'soft'});
+  if (P.iinc.size){ line('Add: Other income', null, {b: true}); for (const [k, v] of P.iinc) line(k, v, {ind: true}); }
+  line('Less: Indirect expenses', null, {b: true});
+  for (const [k, v] of [...P.iexp].sort((a, b) => b[1] - a[1])) line(k, v, {ind: true});
+  line('Total indirect expenses', P.iexpT, {b: true});
+  line(P.net < 0 ? 'Net loss' : 'Net profit', P.net, {b: true, band: 'or'});
+  if (ms.length > 1){
+    y -= 14; if (y < 200) newPage();
+    T('Month by month', M, y, FB, 11, OR); y -= 18;
+    const cols = [['Month', 92], ['Sales', 62], ['Purchases', 62], ['Stock chg', 54], ['Direct exp', 56], ['Gross profit', 62], ['Indirect exp', 62], ['Net profit', 0]]; cols[7][1] = BW - cols.reduce((a, c) => a + c[1], 0);
+    const xs = []; { let x = M; for (const c of cols){ xs.push(x); x += c[1]; } }
+    const head = () => { page.drawRectangle({x: M, y: y - 6, width: BW, height: 18, color: OR}); cols.forEach(([l, w], i) => i ? TR(l, xs[i] + w - 4, y, FB, 7.5, WHITE) : T(l, xs[i] + 4, y, FB, 7.5, WHITE)); y -= 20; };
+    head();
+    const row = (cells, b) => { if (y < 50){ newPage(); head(); } cells.forEach((c, i) => i ? TR(c, xs[i] + cols[i][1] - 4, y, b ? FB : F, 7.5) : T(c, xs[i] + 4, y, b ? FB : F, 7.5)); y -= 15; page.drawLine({start: {x: M, y: y + 10}, end: {x: W - M, y: y + 10}, thickness: 0.3, color: LINE}); };
+    const k = v => new Intl.NumberFormat('en-IN', {maximumFractionDigits: 0}).format(Math.round(n0(v)));
+    for (const m of ms) row([monthName(m.ym), k(m.sales), k(m.purch), k(m.closeStock - m.openStock), k(m.dexpT), k(m.gross), k(m.iexpT - m.iincT), k(m.net)]);
+    row(['Total', k(P.sales), k(P.purch), k(P.closeStock - P.openStock), k(P.dexpT), k(P.gross), k(P.iexpT - P.iincT), k(P.net)], true);
+  }
+  y -= 10; if (y < 50) newPage();
+  T('All amounts in Rupees, before GST. Made from the bills, expenses and journal entries entered in the Firstbox app; stock values as typed.', M, y, F, 7.5, GREY);
+  pages.forEach((pg, i) => { page = pg; page.drawLine({start: {x: M, y: 24}, end: {x: W - M, y: 24}, thickness: 0.5, color: LINE}); TR('Page ' + (i + 1) + ' of ' + pages.length, W - M, 12, F, 7.5, GREY); });
+  return await doc.save();
+}
+async function downloadPl(from, to, btn, say){
+  const label = btn.textContent; btn.disabled = true; btn.textContent = 'Making PDF…';
+  try {
+    const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+    if (!dl){ say('Downloading isn’t available in this view.'); return; }
+    let bytes; try { bytes = await buildPlPdf(from, to); } catch(er){ console.error(er); say('Couldn’t make the PDF. Try again.'); return; }
+    try { const res = await dl.save({filename: ('Profit and loss ' + fmtDate(from) + ' to ' + fmtDate(to)).replace(/[\\/:*?"<>|]+/g, ' ') + '.pdf', data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; if (res && res.path) say('Saved to ' + res.path); setTimeout(() => btn.textContent = label, 2000); return; }
+    catch(er){ if (er && er.code === 'declined') return; say('The download didn’t work here. Try again.'); }
+  } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
+}
 let acctT = null;
 function acctSoon(){ if (S.view !== 'acct' || S.expEdit || S.jvEdit || S.accEdit) return; clearTimeout(acctT); acctT = setTimeout(() => { if (S.view === 'acct' && !$('#view-acct').contains(document.activeElement)) renderAcct(); }, 150); }
 
@@ -5762,7 +5917,7 @@ const SIDE = [
     {n:'Sale · Proforma invoices', ...billSub('proforma')}, {n:'Sale · Tax invoices', ...billSub('invoice')}, {n:'Sale · Delivery challans', ...billSub('challan')}, {n:'Sale · Payment receipts', ...billSub('payments')}, {n:'Sale · Reports', ...billSub('reports')},
     {n:'Purchase · Bills', ...purSub('bills')}, {n:'Purchase · Payments made', ...purSub('pay')}, {n:'Purchase · Suppliers & dues', ...purSub('sup')}, {n:'Purchase · GSTR-2B check', ...purSub('2b')},
     {n:'Ledger', view:'ledger'},
-    {n:'Accounts · Bank & cash', ...acctSub('bank')}, {n:'Accounts · Expenses', ...acctSub('exp')}, {n:'Accounts · Journal entries', ...acctSub('jv')}, {n:'Accounts · List of accounts', ...acctSub('coa')}]},
+    {n:'Accounts · Bank & cash', ...acctSub('bank')}, {n:'Accounts · Expenses', ...acctSub('exp')}, {n:'Accounts · Journal entries', ...acctSub('jv')}, {n:'Accounts · List of accounts', ...acctSub('coa')}, {n:'Accounts · Profit & loss', ...acctSub('pl')}]},
   {key:'stock', n:'Stock', icon: () => ICONS.stock, view:'stock'},
   {key:'db', n:'Database', icon: () => ICONS.past, view:'past', staffOnly:true},
   {key:'set', n:'Settings', icon: SIDE_ICONS.set, ownerOnly:true, subs:[
