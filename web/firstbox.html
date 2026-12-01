@@ -756,6 +756,8 @@ body.has-side .side{display:flex}
   <section id="view-bills" hidden></section>
   <section id="view-pay" hidden></section>
   <section id="view-purch" hidden></section>
+  <section id="view-billhub" hidden></section>
+  <section id="view-ledger" hidden></section>
   <section id="view-purchase" hidden></section>
   <section id="view-bill" hidden></section>
   <section id="view-billing" hidden></section>
@@ -1603,7 +1605,7 @@ function fromHash(){
   else if (hsh.startsWith('bill-')) go('bill', hsh.slice(5));
   else if (hsh.startsWith('pay-')) go('pay', hsh.slice(4));
   else if (hsh.startsWith('purchase-')) go('purchase', hsh.slice(9));
-  else go(['home','jobs','rates','history','cards','stock','team','past','orders','pos','samples','crm','bills','billing','clients','items','purch'].includes(hsh) ? hsh : homeView());
+  else go(['home','jobs','rates','history','cards','stock','team','past','orders','pos','samples','crm','bills','billing','clients','items','purch','billhub','ledger'].includes(hsh) ? hsh : homeView());
 }
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { closeSettings(); go(b.dataset.go); }));
 // Settings menu (top-left gear): Rate list and Price history.
@@ -1624,7 +1626,7 @@ function render(){
   renderSide();
   const ready = S.role === 'owner' || !!ROLES[S.role];
   $('#view-access').hidden = ready;
-  if (!ready){ ['home','past','jobs','job','rates','history','cards','stock','card','team','orders','order','pos','samples','crm','bills','bill','billing','clients','items','pay','purch','purchase'].forEach(v => $('#view-' + v).hidden = true); renderAccess(); return; }
+  if (!ready){ ['home','past','jobs','job','rates','history','cards','stock','card','team','orders','order','pos','samples','crm','bills','bill','billing','clients','items','pay','purch','purchase','billhub','ledger'].forEach(v => $('#view-' + v).hidden = true); renderAccess(); return; }
   $('#view-team').hidden = S.view !== 'team';
   $('#tab-team').setAttribute('aria-current', S.view === 'team' ? 'page' : 'false');
   $('#view-home').hidden = S.view !== 'home';
@@ -1648,13 +1650,15 @@ function render(){
   $('#view-bill').hidden = S.view !== 'bill';
   $('#view-pay').hidden = S.view !== 'pay';
   $('#view-purch').hidden = S.view !== 'purch';
+  $('#view-billhub').hidden = S.view !== 'billhub';
+  $('#view-ledger').hidden = S.view !== 'ledger';
   $('#view-purchase').hidden = S.view !== 'purchase';
   $('#view-billing').hidden = S.view !== 'billing';
   $('#view-clients').hidden = S.view !== 'clients';
   $('#view-items').hidden = S.view !== 'items';
   $('#tab-clients').setAttribute('aria-current', S.view === 'clients' ? 'page' : 'false');
   $('#tab-items').setAttribute('aria-current', S.view === 'items' ? 'page' : 'false');
-  $('#tab-bills').setAttribute('aria-current', S.view === 'bills' || S.view === 'bill' || S.view === 'pay' ? 'page' : 'false');
+  $('#tab-bills').setAttribute('aria-current', ['bills','bill','pay','billhub','purch','purchase','ledger'].includes(S.view) ? 'page' : 'false');
   $('#tab-billing').setAttribute('aria-current', S.view === 'billing' ? 'page' : 'false');
   $('#view-order').hidden = S.view !== 'order';
   $('#tab-orders').setAttribute('aria-current', S.view === 'orders' ? 'page' : 'false');
@@ -1684,6 +1688,8 @@ function render(){
   else if (S.view === 'bill') renderBill();
   else if (S.view === 'pay') renderPay();
   else if (S.view === 'purch') renderPurch();
+  else if (S.view === 'billhub') renderBillHub();
+  else if (S.view === 'ledger') renderLedger();
   else if (S.view === 'purchase') renderPurchase();
   else if (S.view === 'billing') renderBilling();
   else if (S.view === 'clients') renderClients();
@@ -2791,7 +2797,7 @@ function renderBills(){
   const mk = type => { const b = newBill(type); S.bills.set(b.id, b); NEWDOC.add(b.id); go('bill', b.id); pageSave('invoices/' + b.id, () => clone(S.bdraft || b)); };
   const NEW = {proforma:'+ Create proforma', invoice:'+ Create invoice', challan:'+ Create delivery challan', payments:'+ Record payment'};
   root.append(h('div',{class:'head'},
-    h('div',{}, h('h1',{},'Billing'), h('div',{class:'note'},'Proforma invoices, tax invoices, delivery challans and payment receipts.')),
+    h('div',{}, billBack(), h('h1',{style:'margin-top:6px'},'Sale'), h('div',{class:'note'},'Proforma invoices, tax invoices, delivery challans, payment receipts and reports.')),
     NEW[tab] ? h('button',{class:'btn primary', onclick:() => tab === 'payments' ? newPaymentFor(null) : mk(tab)}, NEW[tab]) : null));
   root.append(saveFolderBar('Invoices') || '');
   const optTab = (k, n, d) => h('button',{type:'button', class:'saletab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.billTab = k; S.billQ = ''; renderBills(); }}, h('b',{}, n), h('span',{}, d));
@@ -4556,7 +4562,7 @@ function renderPurch(){
   const tab = ['bills', 'pay', 'sup', '2b'].includes(S.purTab) ? S.purTab : 'bills';
   const NEW = {bills: ['+ Enter purchase bill', () => openNewPurchase()], pay: ['+ Record payment', () => { S.spEdit = 'new'; S.spPre = null; renderPurch(); }], sup: ['+ Add supplier', () => { S.supOpen = 'new'; renderPurch(); }]};
   root.append(h('div',{class:'head'},
-    h('div',{}, h('h1',{}, 'Purchases'), h('div',{class:'note'}, 'Bills from your suppliers, payments made to them, what Firstbox owes, and the monthly GSTR-2B check.')),
+    h('div',{}, billBack(), h('h1',{style:'margin-top:6px'}, 'Purchase'), h('div',{class:'note'}, 'Bills from your suppliers, payments made to them, what Firstbox owes, and the monthly GSTR-2B check.')),
     NEW[tab] ? h('button',{class:'btn primary', onclick: NEW[tab][1]}, NEW[tab][0]) : null));
   const optTab = (k, n, d) => h('button',{type:'button', class:'saletab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.purTab = k; S.purQ = ''; S.spEdit = null; S.supOpen = null; renderPurch(); }}, h('b',{}, n), h('span',{}, d));
   root.append(h('nav',{class:'saletabs', 'aria-label':'Purchases'},
@@ -5147,6 +5153,229 @@ function enterFrom2b(r, ym){
     notes: 'Entered from GSTR-2B ' + monthName(ym || '')});
 }
 
+// ---------- Billing home (Raj, Dec 2026): three big tiles — Sale, Purchase, Ledger ----------
+function renderBillHub(){
+  const root = $('#view-billhub'); root.replaceChildren();
+  const icon = k => { const s = h('span',{class:'hicon', 'aria-hidden':'true'}); s.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[k] + '</svg>'; return s; };
+  const tile = (k, title, desc, onclick) => h('button',{type:'button', class:'htile', onclick}, icon(k), h('span',{class:'htext'}, h('span',{class:'htitle'}, title), h('span',{class:'hdesc'}, desc)));
+  root.append(h('div',{class:'head'}, h('div',{}, h('h1',{}, 'Billing'), h('div',{class:'note'}, 'Sales bills, purchase bills and the ledger of every client and supplier.'))));
+  root.append(h('div',{class:'hgrid'},
+    tile('bills', 'Sale', 'Proforma, tax invoices, delivery challans, payment receipts, reports', () => go('bills')),
+    tile('purch', 'Purchase', 'Supplier bills, payments to suppliers, what we owe, GSTR-2B check', () => go('purch')),
+    tile('ledger', 'Ledger', 'Account statement of each client and supplier, with balance', () => go('ledger'))));
+}
+const billBack = () => h('button',{class:'linkbtn', onclick:() => go('billhub')}, '← Billing');
+
+// ---------- Ledger (Raj, Dec 2026): account statement of each client and supplier ----------
+// Client: tax invoices are debits (they owe us), payment receipts (and TDS) credits; proformas don't count, cancelled receipts don't count.
+// Supplier: purchase bills are credits (we owe them), payments made (and TDS) debits.
+// Opening balance (from before the app) is kept on the client / supplier: opening {amt, side:'dr'|'cr', date}.
+const ledKeyOf = (name, gstin) => upc(gstin) ? 'g:' + upc(gstin) : 'n:' + normC(name);
+function ledParties(kind){
+  const m = new Map();
+  const get = (name, gstin, book) => { let k = ledKeyOf(name, gstin);
+    if (!upc(gstin)){ const same = [...m.values()].find(x => x.gstin && normC(x.name) === normC(name)); if (same) k = same.key; }   // a bill without GSTIN joins the same-named party
+    let e = m.get(k);
+    if (!e){ e = {key: k, kind, name: String(name || '').trim(), gstin: upc(gstin), book: null, rows: []}; m.set(k, e); }
+    if (book && !e.book) e.book = book; if (!e.name && name) e.name = name; return e; };
+  if (kind === 'client'){
+    for (const c of realClients()) get(c.name, c.gstin, c);
+    for (const b of S.bills.values()){ if (b.type !== 'invoice' || NEWDOC.has(b.id)) continue; const cl = b.client || {}; if (!String(cl.name || '').trim()) continue;
+      const e = get(cl.name, cl.gstin); const t = billCalc(b).total; e.rows.push({date: b.date, at: n0(b.createdAt), doc: 'Tax invoice', no: b.no, dr: t, cr: 0, open: () => go('bill', b.id)}); }
+    for (const p of S.payments.values()){ if (p.cancelled || NEWDOC.has(p.id)) continue; const cl = p.client || {}; if (!String(cl.name || '').trim() || !(n0(p.amount) > 0)) continue;
+      const e = get(cl.name, cl.gstin); e.rows.push({date: p.date, at: n0(p.createdAt), doc: 'Payment received' + (p.mode ? ' · ' + p.mode : ''), no: p.no, dr: 0, cr: r2(n0(p.amount)), open: () => go('pay', p.id)});
+      if (n0(p.tds)) e.rows.push({date: p.date, at: n0(p.createdAt) + 1, doc: 'TDS deducted by client', no: p.no, dr: 0, cr: r2(n0(p.tds)), open: () => go('pay', p.id)}); }
+  } else {
+    for (const s of supList()) get(s.name, s.gstin, s);
+    for (const p of S.purchases.values()){ if (NEWDOC.has(p.id)) continue; const sp = p.sup || {}; if (!String(sp.name || '').trim()) continue;
+      const s = supOf(p), e = get(s ? s.name : sp.name, s ? s.gstin : sp.gstin, s); e.rows.push({date: p.date, at: n0(p.createdAt), doc: 'Purchase bill', no: p.no, dr: 0, cr: purCalc(p).total, open: () => go('purchase', p.id)}); }
+    for (const x of S.supPays.values()){ const sp = x.sup || {}, s = (x.supId && S.suppliers.get(x.supId)) || supMatch(sp.name, sp.gstin); if (!s && !String(sp.name || '').trim()) continue;
+      const b = x.billId && S.purchases.get(x.billId), e = get(s ? s.name : sp.name, s ? s.gstin : sp.gstin, s);
+      e.rows.push({date: x.date, at: n0(x.createdAt), doc: 'Payment made' + (x.mode ? ' · ' + x.mode : '') + (b ? ' · bill ' + b.no : ''), no: x.ref || '', dr: r2(n0(x.amount)), cr: 0, open: () => { S.purTab = 'pay'; S.spEdit = x.id; go('purch'); }});
+      if (n0(x.tds)) e.rows.push({date: x.date, at: n0(x.createdAt) + 1, doc: 'TDS deducted', no: x.ref || '', dr: r2(n0(x.tds)), cr: 0}); }
+  }
+  for (const e of m.values()){
+    // a GSTIN-less name that matches a party with GSTIN joins it
+    e.rows.sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || a.at - b.at);
+    const o = (e.book || {}).opening, sign = kind === 'client' ? 1 : -1;   // client: + = they owe us; supplier: + = we owe them
+    e.open = o && n0(o.amt) ? (o.side === (kind === 'client' ? 'cr' : 'dr') ? -1 : 1) * n0(o.amt) : 0;
+    e.bal = r2(e.open + e.rows.reduce((a, r) => a + sign * (r.dr - r.cr), 0));
+  }
+  return [...m.values()].filter(e => e.name);
+}
+const ledBalTxt = (kind, v) => Math.abs(v) < 0.5 ? 'Settled' : kind === 'client' ? (v > 0 ? 'Owes us ' : 'Advance with us ') + rs(Math.abs(v)) : (v > 0 ? 'We owe ' : 'Advance paid ') + rs(Math.abs(v));
+const ledDrCr = (kind, v) => Math.abs(v) < 0.005 ? '0' : inr2.format(Math.abs(r2(v))) + ' ' + ((kind === 'client') === (v > 0) ? 'Dr' : 'Cr');
+function ledStatement(e, from, to){
+  const sign = e.kind === 'client' ? 1 : -1;
+  let open = e.open; const rows = [];
+  for (const r of e.rows){ const d = String(r.date || '');
+    if (from && d < from){ open = r2(open + sign * (r.dr - r.cr)); continue; }
+    if (to && d > to) continue; rows.push(r); }
+  let bal = open; for (const r of rows){ bal = r2(bal + sign * (r.dr - r.cr)); r.bal = bal; }
+  return {open, rows, close: bal, dr: r2(rows.reduce((a, r) => a + r.dr, 0)), cr: r2(rows.reduce((a, r) => a + r.cr, 0))};
+}
+function renderLedger(){
+  const root = $('#view-ledger'); root.replaceChildren();
+  const kind = S.ledTab === 'supplier' ? 'supplier' : 'client';
+  root.append(h('div',{class:'head'}, h('div',{}, billBack(), h('h1',{style:'margin-top:6px'}, 'Ledger'), h('div',{class:'note'}, 'Account statement of each client and supplier: bills, payments and the balance after each one.'))));
+  root.append(h('nav',{class:'saletabs two', 'aria-label':'Ledger'},
+    [['client', 'Clients', 'Tax invoices and payments received'], ['supplier', 'Suppliers', 'Purchase bills and payments made']].map(([k, n, d]) =>
+      h('button',{type:'button', class:'saletab', 'aria-current': kind === k ? 'page' : 'false', onclick:() => { S.ledTab = k; S.ledKey = null; S.ledQ = ''; renderLedger(); }}, h('b',{}, n), h('span',{}, d)))));
+  const box = h('div',{}); root.append(box);
+  if (!S.db){ box.append(h('div',{class:'card empty'}, 'Saved data is not available here.')); return; }
+  if (!S.loaded.bills || !S.loaded.payments || !S.loaded.purchases || !S.loaded.supPays){ box.append(h('div',{class:'card empty'}, 'Loading…')); return; }
+  const all = ledParties(kind);
+  const cur = S.ledKey && all.find(e => e.key === S.ledKey);
+  if (cur) return ledgerOne(box, cur, all);
+  const owe = all.filter(e => e.bal > 0.5), adv = all.filter(e => e.bal < -0.5);
+  box.append(h('div',{class:'kpis'}, kind === 'client' ? [
+      kpi('Clients owe us', rs(owe.reduce((a, e) => a + e.bal, 0)), owe.length + (owe.length === 1 ? ' client' : ' clients'), owe.length ? '' : 'pos'),
+      kpi('Advances with us', rs(-adv.reduce((a, e) => a + e.bal, 0)), adv.length + (adv.length === 1 ? ' client' : ' clients') + ' paid ahead'),
+      kpi('Clients', String(all.length), 'with a bill or in the client book')] : [
+      kpi('We owe suppliers', rs(owe.reduce((a, e) => a + e.bal, 0)), owe.length + (owe.length === 1 ? ' supplier' : ' suppliers'), owe.length ? '' : 'pos'),
+      kpi('Advances paid', rs(-adv.reduce((a, e) => a + e.bal, 0)), adv.length + (adv.length === 1 ? ' supplier' : ' suppliers') + ' paid ahead'),
+      kpi('Suppliers', String(all.length), 'with a bill or in the supplier book')]));
+  const search = h('input',{type:'search', placeholder: kind === 'client' ? 'Search client or GSTIN' : 'Search supplier or GSTIN', value: S.ledQ || '', style:'flex:1 1 240px'});
+  const onlyBal = h('label',{class:'row', style:'gap:6px'}, h('input',{type:'checkbox', checked: S.ledBal !== false ? true : null, onchange:e => { S.ledBal = e.target.checked; draw(); }}), 'Only with a balance');
+  const tbox = h('div',{class:'tablebox'});
+  box.append(h('div',{class:'row', style:'margin-bottom:10px;align-items:center'}, search, onlyBal), tbox);
+  let shown = 50;
+  const draw = () => {
+    const q = normC(S.ledQ);
+    const list = all.filter(e => (!q || normC(e.name + ' ' + e.gstin).includes(q)) && (S.ledBal === false || Math.abs(e.bal) >= 0.5))
+      .sort((a, b) => Math.abs(b.bal) - Math.abs(a.bal) || a.name.localeCompare(b.name));
+    if (!list.length){ tbox.replaceChildren(h('div',{class:'empty'}, all.length ? (q ? 'Nothing matches.' : 'Nobody has a balance. Untick “Only with a balance” to see everyone.') : kind === 'client' ? 'No tax invoices or payments yet.' : 'No purchase bills or payments yet.')); return; }
+    const open = e => { S.ledKey = e.key; renderLedger(); window.scrollTo(0, 0); };
+    tbox.replaceChildren(h('table',{class:'jobs'},
+      h('thead',{}, h('tr',{}, h('th',{}, kind === 'client' ? 'Client' : 'Supplier'), h('th',{class:'n'}, kind === 'client' ? 'Invoiced' : 'Billed'), h('th',{class:'n'}, kind === 'client' ? 'Received' : 'Paid'), h('th',{class:'n'}, 'Balance'), h('th',{}, ''))),
+      h('tbody',{}, list.slice(0, shown).map(e => { const sum = k => r2(e.rows.reduce((a, r) => a + r[k], 0));
+        return h('tr',{tabindex:'0', onclick:() => open(e), onkeydown:ev => { if (ev.key === 'Enter') open(e); }},
+          h('td',{}, h('div',{class:'jobno'}, e.name), h('div',{class:'sub'}, e.gstin || 'No GSTIN')),
+          h('td',{class:'n'}, rs2(kind === 'client' ? sum('dr') : sum('cr'))), h('td',{class:'n'}, rs2(kind === 'client' ? sum('cr') : sum('dr'))),
+          h('td',{class:'n'}, h('b',{class: e.bal > 0.5 ? '' : 'sub'}, ledDrCr(kind, e.bal))),
+          h('td',{}, h('span',{class: e.bal > 0.5 ? 'pill Quoted' : e.bal < -0.5 ? 'pill Confirmed' : 'pill Completed'}, ledBalTxt(kind, e.bal)))); }))),
+      list.length > shown ? h('div',{class:'row', style:'justify-content:center;margin-top:10px'}, h('button',{class:'btn', onclick:() => { shown += 50; draw(); }}, 'Show 50 more (' + (list.length - shown) + ' left)')) : '');
+  };
+  search.addEventListener('input', ev => { S.ledQ = ev.target.value; shown = 50; draw(); });
+  draw();
+}
+function ledFyStart(){ const t = new Date(), y = t.getMonth() >= 3 ? t.getFullYear() : t.getFullYear() - 1; return y + '-04-01'; }
+function ledgerOne(box, e, all){
+  const kind = e.kind, from = S.ledFrom ?? ledFyStart(), to = S.ledTo || today(), st = ledStatement(e, from, to);
+  const say = t => { msg2.replaceChildren(t ? h('div',{class:'banner'}, t) : ''); }, msg2 = h('div',{});
+  box.append(h('div',{class:'row', style:'margin-bottom:10px'}, h('button',{class:'linkbtn', onclick:() => { S.ledKey = null; renderLedger(); }}, '← All ' + (kind === 'client' ? 'clients' : 'suppliers'))));
+  const pick = comboPick({placeholder:'Change ' + (kind === 'client' ? 'client' : 'supplier'), label:'Change party', options: all.sort((a, b) => a.name.localeCompare(b.name)).map(x => ({value: x.key, label: x.name, sub: [x.gstin, ledBalTxt(kind, x.bal)].filter(Boolean).join(' · ')})),
+    onPick: k => { S.ledKey = k; renderLedger(); }});
+  const dl = h('button',{class:'btn primary', onclick:ev => downloadLedger(e, from, to, ev.currentTarget, say)}, '⬇ Download PDF');
+  const pr = h('button',{class:'btn', onclick:async ev => { const bt = ev.currentTarget, l = bt.textContent; bt.disabled = true; bt.textContent = 'Opening…';
+    try { await printPdfBytes(await buildLedgerPdf(e, from, to), 'Ledger ' + e.name); } catch(er){ console.error(er); say('Couldn’t open printing here. Use Download instead.'); } finally { bt.disabled = false; bt.textContent = l; } }}, 'Print');
+  box.append(h('div',{class:'card', style:'display:grid;gap:12px;margin-bottom:14px'},
+    h('div',{class:'row', style:'justify-content:space-between;align-items:flex-start;gap:16px'},
+      h('div',{}, h('h2',{style:'margin:0'}, e.name), h('div',{class:'note'}, [e.gstin ? 'GSTIN ' + e.gstin : 'No GSTIN', e.book && e.book.phone].filter(Boolean).join(' · '))),
+      h('div',{style:'text-align:right'}, h('div',{class:'note'}, 'Balance on ' + fmtDate(to)), h('div',{style:'font-size:24px;font-weight:700'}, ledBalTxt(kind, st.close)))),
+    h('div',{class:'row', style:'align-items:flex-end;gap:10px'},
+      h('div',{style:'flex:1 1 260px'}, pick),
+      fld('From', h('input',{type:'date', value: from || '', max: to, onchange:ev => { S.ledFrom = ev.target.value; renderLedger(); }})),
+      fld('To', h('input',{type:'date', value: to, min: from || null, onchange:ev => { S.ledTo = ev.target.value; renderLedger(); }})),
+      h('button',{class:'btn small', onclick:() => { S.ledFrom = ''; S.ledTo = ''; renderLedger(); }}, 'All dates'), dl, pr),
+    msg2));
+  const sign = kind === 'client' ? 1 : -1;
+  const tb = h('tbody',{},
+    h('tr',{}, h('td',{}, from ? fmtDate(from) : '—'), h('td',{}, h('b',{}, 'Opening balance')), h('td',{}), h('td',{class:'n'}, st.open * sign > 0 ? rs2(Math.abs(st.open)) : ''), h('td',{class:'n'}, st.open * sign < 0 ? rs2(Math.abs(st.open)) : ''), h('td',{class:'n'}, ledDrCr(kind, st.open))),
+    ...st.rows.map(r => h('tr',{tabindex: r.open ? '0' : null, class: r.open ? 'click' : null, onclick: r.open || null, onkeydown: r.open ? ev => { if (ev.key === 'Enter') r.open(); } : null},
+      h('td',{}, fmtDate(r.date)), h('td',{style:'white-space:normal'}, r.doc), h('td',{}, r.no || ''), h('td',{class:'n'}, r.dr ? rs2(r.dr) : ''), h('td',{class:'n'}, r.cr ? rs2(r.cr) : ''), h('td',{class:'n'}, ledDrCr(kind, r.bal)))),
+    h('tr',{class:'cat-row'}, h('td',{}), h('td',{}, h('b',{}, 'Closing balance')), h('td',{}), h('td',{class:'n'}, h('b',{}, rs2(st.dr))), h('td',{class:'n'}, h('b',{}, rs2(st.cr))), h('td',{class:'n'}, h('b',{}, ledDrCr(kind, st.close)))));
+  box.append(h('div',{class:'tablebox'}, h('table',{class:'jobs ledger'}, h('thead',{}, h('tr',{}, h('th',{}, 'Date'), h('th',{}, 'Particulars'), h('th',{}, kind === 'client' ? 'No.' : 'No. / ref.'), h('th',{class:'n'}, 'Debit'), h('th',{class:'n'}, 'Credit'), h('th',{class:'n'}, 'Balance'))), tb)),
+    h('div',{class:'note', style:'margin:8px 0 16px'}, kind === 'client' ? 'Debit = tax invoices (the client owes us). Credit = payments received and TDS. “Dr” balance = the client owes Firstbox. Proformas and cancelled receipts are not counted. Tap a line to open it.' : 'Credit = purchase bills (we owe the supplier). Debit = payments made and TDS. “Cr” balance = Firstbox owes the supplier. Tap a line to open it.'));
+  // Opening balance (from before the app) — saved on the client / supplier
+  const book = e.book, col = kind === 'client' ? 'clients' : 'suppliers', o = (book && book.opening) || {};
+  if (book){
+    const f = {amt: o.amt ?? null, side: o.side || (kind === 'client' ? 'dr' : 'cr'), date: o.date || ''}, note = h('div',{class:'note', role:'status'});
+    const save = h('button',{class:'btn', onclick:async () => { save.disabled = true; const doc = {...book, opening: n0(f.amt) ? {amt: n0(f.amt), side: f.side, date: f.date || ''} : null, updatedAt: Date.now()}; delete doc.id;
+      (kind === 'client' ? S.clients : S.suppliers).set(book.id, {...doc, id: book.id}); const ok = await flush(col + '/' + book.id, () => doc); save.disabled = false; if (ok) renderLedger(); else note.textContent = 'Couldn’t save. Try again.'; }}, 'Save opening balance');
+    box.append(h('details',{open: n0(o.amt) ? null : null}, h('summary',{}, h('b',{}, 'Opening balance'), n0(o.amt) ? ' · ' + rs2(o.amt) + ' ' + (o.side === 'dr' ? 'Dr' : 'Cr') + (o.date ? ' as on ' + fmtDate(o.date) : '') : ' · none (for dues from before the app)'),
+      h('div',{class:'inv-pbox', style:'gap:10px;margin-top:8px'},
+        h('div',{class:'note'}, kind === 'client' ? 'What this client owed Firstbox (or had paid in advance) before you started using the app.' : 'What Firstbox owed this supplier (or had paid in advance) before you started using the app.'),
+        h('div',{class:'grid'}, fld('Amount (₹)', numIn(f.amt, v => f.amt = v, {placeholder:'0'})),
+          fld('Who owes', sel(kind === 'client' ? [['dr', 'Client owes us (Dr)'], ['cr', 'Advance with us (Cr)']] : [['cr', 'We owe the supplier (Cr)'], ['dr', 'We paid in advance (Dr)']], f.side, {onchange:ev => f.side = ev.target.value})),
+          fld('As on', h('input',{type:'date', value: f.date, onchange:ev => f.date = ev.target.value}))),
+        note, h('div',{class:'row'}, save))));
+  } else box.append(h('div',{class:'note'}, kind === 'client' ? 'An opening balance can be added once this client is in the client book (it is saved there when its GSTIN is used on a bill).' : 'An opening balance can be added once this supplier is in the supplier book.'));
+}
+async function buildLedgerPdf(e, from, to){
+  const st = ledStatement(e, from, to), cfg = billCfg(), kind = e.kind;
+  const {PDFDocument, StandardFonts, rgb} = await loadPdfLib();
+  const doc = await PDFDocument.create(); doc.setTitle('Ledger ' + e.name); doc.setAuthor(cfg.name || 'Firstbox');
+  const F = await doc.embedFont(StandardFonts.Helvetica), FB = await doc.embedFont(StandardFonts.HelveticaBold);
+  const W = 595.28, H = 841.89, M = 30, BW = W - 2 * M, FOOT = 34;
+  const OR = rgb(0.92, 0.38, 0.137), SOFT = rgb(0.992, 0.922, 0.875), ROWA = rgb(1, 0.973, 0.953), INK = rgb(0.1, 0.1, 0.12), GREY = rgb(0.42, 0.42, 0.45), WHITE = rgb(1, 1, 1), LINE = rgb(0.88, 0.85, 0.82);
+  const num = v => new Intl.NumberFormat('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(r2(n0(v)));
+  const drcr = v => Math.abs(v) < 0.005 ? '0.00' : num(Math.abs(v)) + ((kind === 'client') === (v > 0) ? ' Dr' : ' Cr');
+  const pages = []; let page, y, logo = null;
+  try { const src = ($('#logo') || {}).src || ''; if (src.startsWith('data:image/')){ const bytes = Uint8Array.from(atob(src.split(',')[1]), ch => ch.charCodeAt(0)); logo = /^data:image\/png/.test(src) ? await doc.embedPng(bytes) : await doc.embedJpg(bytes); } } catch(er){}
+  const T = (t, x, yy, f, s, c) => page.drawText(pdfSafe(String(t == null ? '' : t)), {x, y: yy, size: s, font: f, color: c || INK});
+  const TR = (t, xr, yy, f, s, c) => { t = pdfSafe(String(t == null ? '' : t)); page.drawText(t, {x: xr - f.widthOfTextAtSize(t, s), y: yy, size: s, font: f, color: c || INK}); };
+  const fit = (t, f, s, w) => { t = pdfSafe(String(t || '')); if (f.widthOfTextAtSize(t, s) <= w) return t; while (t.length > 1 && f.widthOfTextAtSize(t + '...', s) > w) t = t.slice(0, -1); return t + '...'; };
+  const period = (from ? fmtDate(from) : 'Start') + ' to ' + fmtDate(to);
+  const cols = [['Date', 62, 'l'], ['Particulars', 0, 'l'], ['No.', 78, 'l'], ['Debit', 72, 'r'], ['Credit', 72, 'r'], ['Balance', 86, 'r']];
+  cols[1][1] = BW - cols.reduce((a, c) => a + c[1], 0);
+  const xs = []; { let x = M; for (const c of cols){ xs.push(x); x += c[1]; } }
+  const head = () => { page.drawRectangle({x: M, y: y - 18, width: BW, height: 20, color: OR});
+    cols.forEach(([l, w, al], i) => al === 'r' ? TR(l, xs[i] + w - 6, y - 12, FB, 8.5, WHITE) : T(l, xs[i] + 6, y - 12, FB, 8.5, WHITE)); y -= 22; };
+  const newPage = first => {
+    page = doc.addPage([W, H]); pages.push(page);
+    page.drawRectangle({x: 0, y: H - 6, width: W, height: 6, color: OR});
+    let lx = M;
+    if (logo){ const hh = 28, ww = Math.min(120, logo.width * hh / logo.height), h2 = ww * logo.height / logo.width; page.drawImage(logo, {x: M, y: H - 22 - h2, width: ww, height: h2}); lx = M + ww + 12; }
+    T('Ledger Statement', lx, H - 34, FB, 16, OR); T(period, lx, H - 48, F, 9, GREY);
+    [cfg.name || 'Firstbox', cfg.gstin ? 'GSTIN ' + upc(cfg.gstin) : '', 'Powered by Vintage Offset'].filter(Boolean).forEach((t, i) => TR(t, W - M, H - 24 - i * 11, i ? F : FB, i ? 8 : 9.5, i ? GREY : INK));
+    page.drawLine({start: {x: M, y: H - 62}, end: {x: W - M, y: H - 62}, thickness: 0.8, color: LINE});
+    y = H - 74;
+    if (first){
+      page.drawRectangle({x: M, y: y - 52, width: BW, height: 54, color: SOFT});
+      T(kind === 'client' ? 'Client' : 'Supplier', M + 12, y - 14, F, 8, GREY); T(fit(e.name, FB, 12, BW / 2), M + 12, y - 30, FB, 12);
+      T([e.gstin ? 'GSTIN ' + e.gstin : '', e.book && e.book.address ? e.book.address : ''].filter(Boolean).join('  ·  ').slice(0, 95), M + 12, y - 44, F, 8, GREY);
+      TR('Closing balance', W - M - 12, y - 14, F, 8, GREY); TR(drcr(st.close), W - M - 12, y - 32, FB, 14, OR);
+      TR(kind === 'client' ? (st.close > 0.5 ? 'Amount due to ' + (cfg.name || 'Firstbox') : st.close < -0.5 ? 'Advance with ' + (cfg.name || 'Firstbox') : 'Settled') : (st.close > 0.5 ? 'Amount payable by ' + (cfg.name || 'Firstbox') : st.close < -0.5 ? 'Advance paid' : 'Settled'), W - M - 12, y - 45, F, 8, GREY);
+      y -= 66;
+    }
+    head();
+  };
+  newPage(true);
+  const row = (cells, bold, shade) => {
+    const parts = pdfSafe(String(cells[1] || '')), lines = []; { let cur = ''; for (const w of parts.split(/\s+/)){ const nx = cur ? cur + ' ' + w : w; if (F.widthOfTextAtSize(nx, 8.5) <= cols[1][1] - 12 || !cur) cur = nx; else { lines.push(cur); cur = w; } } if (cur) lines.push(cur); }
+    const rh = 8 + Math.max(1, lines.length) * 11;
+    if (y - rh < FOOT + 10){ newPage(false); }
+    if (shade) page.drawRectangle({x: M, y: y - rh + 2, width: BW, height: rh, color: ROWA});
+    const f = bold ? FB : F;
+    T(cells[0], xs[0] + 6, y - 11, f, 8.5); lines.forEach((l, i) => T(l, xs[1] + 6, y - 11 - i * 11, f, 8.5)); T(fit(cells[2], f, 8.5, cols[2][1] - 8), xs[2] + 6, y - 11, f, 8.5);
+    [3, 4, 5].forEach(i => TR(cells[i], xs[i] + cols[i][1] - 6, y - 11, f, 8.5));
+    y -= rh; page.drawLine({start: {x: M, y: y + 2}, end: {x: W - M, y: y + 2}, thickness: 0.4, color: LINE});
+  };
+  const sign = kind === 'client' ? 1 : -1;
+  row([from ? fmtDate(from) : '', 'Opening balance', '', st.open * sign > 0 ? num(Math.abs(st.open)) : '', st.open * sign < 0 ? num(Math.abs(st.open)) : '', drcr(st.open)], true, true);
+  st.rows.forEach((r, i) => row([fmtDate(r.date), r.doc, r.no || '', r.dr ? num(r.dr) : '', r.cr ? num(r.cr) : '', drcr(r.bal)], false, i % 2 === 1));
+  row(['', 'Total for the period', '', num(st.dr), num(st.cr), ''], true, false);
+  row(['', 'Closing balance', '', '', '', drcr(st.close)], true, true);
+  if (y - 40 < FOOT) newPage(false);
+  y -= 14; T('All amounts in Rupees. ' + (kind === 'client' ? 'Dr = amount due from the client; Cr = advance with us.' : 'Cr = amount payable to the supplier; Dr = advance paid.') + ' Please report any difference within 7 days.', M, y, F, 7.5, GREY);
+  pages.forEach((pg, i) => { page = pg; page.drawLine({start: {x: M, y: 24}, end: {x: W - M, y: 24}, thickness: 0.5, color: LINE}); T(fit(e.name, F, 7.5, 300), M, 12, F, 7.5, GREY); TR('Page ' + (i + 1) + ' of ' + pages.length, W - M, 12, F, 7.5, GREY); });
+  return await doc.save();
+}
+async function downloadLedger(e, from, to, btn, say){
+  const label = btn.textContent; btn.disabled = true; btn.textContent = 'Making PDF…';
+  try {
+    const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+    if (!dl){ say('Downloading isn’t available in this view.'); return; }
+    let bytes; try { bytes = await buildLedgerPdf(e, from, to); } catch(er){ console.error(er); say('Couldn’t make the PDF. Try again.'); return; }
+    const name = ('Ledger ' + e.name + ' ' + (from ? fmtDate(from) : 'start') + ' to ' + fmtDate(to)).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
+    try { const res = await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; if (res && res.path) say('Saved to ' + res.path); setTimeout(() => btn.textContent = label, 2000); return; }
+    catch(er){ if (er && er.code === 'declined') return; say('The download didn’t work here. Try again.'); }
+  } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
+}
+let ledT = null;
+function ledSoon(){ if (S.view !== 'ledger' && S.view !== 'billhub') return; clearTimeout(ledT); ledT = setTimeout(() => { if (S.view === 'ledger' && !$('#view-ledger').contains(document.activeElement)) renderLedger(); }, 150); }
+
 // ---------- Home: big tiles for the main sections ----------
 const ICONS = {
   jobs:'<path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
@@ -5164,6 +5393,7 @@ const ICONS = {
   past:'<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8v-13"/><path d="M4.5 12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8"/>',
   samples:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/>',
   pos:'<path d="M2 6h12v10H2z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>',
+  ledger:'<path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z"/><path d="M5 19a2 2 0 0 1 2-2h12"/><path d="M9 7h6M9 11h6"/>',
   purch:'<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.2h11.8L22 7H6.2"/>',
   team:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.2c2.8.3 5 2.6 5 5.8"/>'
 };
@@ -5187,10 +5417,11 @@ const SIDE = [
   {key:'samples', n:'Samples', icon: () => ICONS.samples, view:'samples', hideFor:['sales']},
   {key:'orders', n:'Orders', icon: () => ICONS.orders, view:'orders', subs:[
     {n:'Running orders', view:'orders', on:() => S.view === 'orders'}, {n:'Client POs & dispatches', view:'pos', on:() => ['pos', 'order'].includes(S.view)}]},
-  {key:'bills', n:'Billing', icon: () => ICONS.bills, view:'bills', subs:[
-    {n:'Proforma invoices', ...billSub('proforma')}, {n:'Tax invoices', ...billSub('invoice')}, {n:'Delivery challans', ...billSub('challan')}, {n:'Payment receipts', ...billSub('payments')}, {n:'Reports', ...billSub('reports')}]},
-  {key:'purch', n:'Purchases', icon: () => ICONS.purch, view:'purch', subs:[
-    {n:'Purchase bills', ...purSub('bills')}, {n:'Payments made', ...purSub('pay')}, {n:'Suppliers & what we owe', ...purSub('sup')}, {n:'GSTR-2B check', ...purSub('2b')}]},
+  {key:'bills', n:'Billing', icon: () => ICONS.bills, view:'billhub', subs:[
+    {n:'Billing home', view:'billhub'},
+    {n:'Sale · Proforma invoices', ...billSub('proforma')}, {n:'Sale · Tax invoices', ...billSub('invoice')}, {n:'Sale · Delivery challans', ...billSub('challan')}, {n:'Sale · Payment receipts', ...billSub('payments')}, {n:'Sale · Reports', ...billSub('reports')},
+    {n:'Purchase · Bills', ...purSub('bills')}, {n:'Purchase · Payments made', ...purSub('pay')}, {n:'Purchase · Suppliers & dues', ...purSub('sup')}, {n:'Purchase · GSTR-2B check', ...purSub('2b')},
+    {n:'Ledger', view:'ledger'}]},
   {key:'stock', n:'Stock', icon: () => ICONS.stock, view:'stock'},
   {key:'db', n:'Database', icon: () => ICONS.past, view:'past', staffOnly:true},
   {key:'set', n:'Settings', icon: SIDE_ICONS.set, ownerOnly:true, subs:[
@@ -6543,8 +6774,7 @@ function renderHome(){
     tile('samples', 'samples', 'Samples', 'Samples to be made for clients; the team marks them ready'),
     tile('orders', 'orders', 'Orders', 'Running orders in the factory, by product'),
     tile('pos', 'pos', 'Client POs & dispatches', 'Client POs, parts, delivery requests and dispatches'),
-    tile('bills', 'bills', 'Billing', 'Proforma, tax invoice, delivery challan, payment receipts'),
-    tile('purch', 'purch', 'Purchases', 'Supplier bills, payments to suppliers, what we owe, GSTR-2B check'),
+    tile('bills', 'billhub', 'Billing', 'Sale, purchase and ledger'),
     tile('stock', 'stock', 'Stock', 'Materials in stock, what to buy for upcoming jobs'),
     own ? null : tile('past', 'past', 'Database', 'Boxes made before and their selling prices')));
   // Live running orders (Raj): updates by itself whenever an order or dispatch changes.
@@ -6713,7 +6943,7 @@ function rowDelete(what, onConfirm){
 // job cards, stock and the shared lists are open to people the page is shared with for editing.
 // Logins (Raj, Nov 2026). The owner and admins (role 'admin' in the database) have full control: the page treats an admin like the owner.
 const ROLES = {
-  jobcards:{n:'Accounts team', d:'Job cards, running orders, client POs & dispatches, billing (proforma, tax invoices, challans, payment receipts), purchases (supplier bills, payments to suppliers, GSTR-2B check) and stock: view, add and edit', views:['home','cards','card','orders','pos','order','bills','bill','pay','purch','purchase','stock']},
+  jobcards:{n:'Accounts team', d:'Job cards, running orders, client POs & dispatches, billing (sale: proforma, tax invoices, challans, payment receipts; purchase: supplier bills, payments to suppliers, GSTR-2B check; ledger) and stock: view, add and edit', views:['home','cards','card','orders','pos','order','billhub','bills','bill','pay','purch','purchase','ledger','stock']},
   sales:{n:'Sales team', d:'Sales & marketing (clients & leads, quotations) and samples: view, add and edit. Running orders and the Database (selling prices, no costs): view only', views:['home','crm','orders','past','samples']},
   manager:{n:'Manager', d:'View only: running orders, job cards, samples, Sales & marketing, stock and the Database. No cost calculator, client POs or billing', views:['home','orders','cards','card','samples','crm','stock','past'], ro:true},
   inventory:{n:'Stock team', d:'Stock: add materials, record purchases when they arrive, correct counts, see what to buy; see running orders; see samples and mark them ready', views:['home','stock','orders','samples']}
@@ -9554,7 +9784,7 @@ async function boot(){
         const m = new Map();
         for (const d of snap.docs){ const path = 'invoices/' + d.id; m.set(d.id, busy(path) && S.bills.has(d.id) ? S.bills.get(d.id) : {...d.data(), id:d.id}); }
         for (const [id, x] of S.bills) if (!m.has(id) && (busy('invoices/' + id) || NEWDOC.has(id))) m.set(id, x);
-        S.bills = m; if (!snap.metadata.fromCache) S.loaded.bills = true;
+        S.bills = m; if (!snap.metadata.fromCache) S.loaded.bills = true; ledSoon();
         if (S.view === 'bills' && !$('#view-bills').contains(document.activeElement)) renderBills();
         else if (S.view === 'bill'){
           const fresh = S.bills.get(S.billId);
@@ -9568,7 +9798,7 @@ async function boot(){
         const m = new Map();
         for (const d of snap.docs){ const path = 'payments/' + d.id; m.set(d.id, busy(path) && S.payments.has(d.id) ? S.payments.get(d.id) : {...d.data(), id:d.id}); }
         for (const [id, x] of S.payments) if (!m.has(id) && (busy('payments/' + id) || NEWDOC.has(id))) m.set(id, x);
-        S.payments = m; if (!snap.metadata.fromCache) S.loaded.payments = true;
+        S.payments = m; if (!snap.metadata.fromCache) S.loaded.payments = true; ledSoon();
         notifySoon();
         if (S.view === 'bills' && !$('#view-bills').contains(document.activeElement)) renderBills();
         else if (S.view === 'bill' && !$('#view-bill').contains(document.activeElement)) renderBill();
@@ -9599,7 +9829,7 @@ async function boot(){
     }
     // Purchases (Raj, Dec 2026): owner/admin + accounts team
     if (S.role === 'owner' || canView('purch')){
-      const purView = () => { if (S.view === 'purch' && !$('#view-purch').contains(document.activeElement)) renderPurch(); };
+      const purView = () => { ledSoon(); if (S.view === 'purch' && !$('#view-purch').contains(document.activeElement)) renderPurch(); };
       db.collection('purchases').onSnapshot(snap => {
         const m = new Map();
         for (const d of snap.docs){ const path = 'purchases/' + d.id; m.set(d.id, busy(path) && S.purchases.has(d.id) ? S.purchases.get(d.id) : {...d.data(), id:d.id}); }
