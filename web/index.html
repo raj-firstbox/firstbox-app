@@ -4437,7 +4437,7 @@ function paymentsList(box){
 // gst2b/<YYYY-MM>  {ym, at, by, file, gstin, rows:[{g, n, no, dt, val, tx, ig, cg, sg, cs, itc, rev, kind:'inv'|'amd'|'cn', prd}]}
 // Owner/admin and the accounts team (jobcards) use it. A purchase bill line picked from the stock list adds to stock when the bill is saved;
 // changing or deleting the bill corrects the stock (only the difference moves, like job cards).
-const PUR_GST = [0, 5, 12, 18, 28];
+const PUR_GST = [0, 5, 18];   // Raj: only 5 % and 18 % (None for suppliers without GST); an older line or a GSTR-2B entry with another rate keeps it
 const purGstOpts = cur => [...new Set([...PUR_GST, n0(cur)])].sort((a, c) => a - c).map(v => [String(v), v ? v + '%' : 'None']);
 const PUR_UNITS = ['KG','SHEETS','NOS','PCS','ROLL','REAM','BOX','PKT','MTR','LTR','JOB'];
 const upc = s => String(s || '').trim().toUpperCase();
@@ -4734,7 +4734,7 @@ function renderPurchase(){
         h('button',{type:'button', class:'inv-add', onclick:() => { p.items.push({...blankPurLine(), name:'Freight / transport', hsn:'9965', qty:1, unit:'JOB', gst:5}); touch(); drawItems(); }}, icon('plus'), ' Add freight / other charges')));
   };
   drawItems();
-  paper.append(h('section',{class:'inv-items'}, itemsBox, h('div',{class:'note', style:'margin-top:8px'}, 'Type the items exactly as on the supplier’s bill, so the total matches. GST % can be 0, 5, 12, 18 or 28 on each line.')));
+  paper.append(h('section',{class:'inv-items'}, itemsBox, h('div',{class:'note', style:'margin-top:8px'}, 'Type the items exactly as on the supplier’s bill, so the total matches. GST % on each line: 5 % or 18 % (None for a supplier without GST).')));
 
   // Payments (left) and totals (right)
   const sum = h('div',{class:'inv-tot'}), payBox = h('section',{class:'inv-party'});
@@ -4947,7 +4947,7 @@ function supDetail(s, e){
 }
 
 // ----- GSTR-2B check: upload the portal's GSTR-2B (JSON or Excel) for a month; the app matches it with the purchase bills -----
-const snapRate = r => PUR_GST.reduce((a, v) => Math.abs(v - r) < Math.abs(a - r) ? v : a, 0);
+const snapRate = r => [0, 5, 12, 18, 28].reduce((a, v) => Math.abs(v - r) < Math.abs(a - r) ? v : a, 0);
 const dmyToYmd = v => {
   if (v == null || v === '') return '';
   if (typeof v === 'number' && v > 20000 && v < 80000){ const d = new Date(Date.UTC(1899, 11, 30) + v * 864e5); return d.toISOString().slice(0, 10); }
