@@ -3486,8 +3486,7 @@ async function buildGstReportPdf(ym){
   if (R.round){ if (y < FOOT + 30) newPage(); T('Round-off on invoices: ' + num(R.round) + '   ·   Invoice value (incl. round-off): ' + num(R.value), M, y, FB, 9); y -= 16; }
   if (R.warn.length){ if (y < FOOT + 30) newPage(); T('Check: ' + R.warn.slice(0, 6).join('; ') + (R.warn.length > 6 ? ' and ' + (R.warn.length - 6) + ' more' : ''), M, y, F, 8, OR); }
   // Footers
-  const gen = 'Made in the Firstbox app on ' + new Date().toLocaleString('en-IN', {day:'2-digit', month:'short', year:'numeric', hour:'numeric', minute:'2-digit'});
-  pages.forEach((pg, i) => { page = pg; page.drawLine({start: {x: M, y: 22}, end: {x: W - M, y: 22}, thickness: 0.5, color: LINE}); T(gen, M, 10, F, 7.5, GREY); TR('Page ' + (i + 1) + ' of ' + pages.length, W - M, 10, F, 7.5, GREY); });
+  pages.forEach((pg, i) => { page = pg; page.drawLine({start: {x: M, y: 22}, end: {x: W - M, y: 22}, thickness: 0.5, color: LINE}); TR('Page ' + (i + 1) + ' of ' + pages.length, W - M, 10, F, 7.5, GREY); });
   return await doc.save();
 }
 async function downloadGstReport(ym, btn, say){
