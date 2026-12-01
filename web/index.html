@@ -2961,15 +2961,14 @@ function renderBill(){
       h('div',{class:'note', style:'margin-top:6px'}, from ? ['Made from ' + BILL_TYPE[from.type].toLowerCase() + ' ', h('button',{class:'linkbtn', onclick:() => go('bill', from.id)}, from.no), '. '] : to ? ['Turned into tax invoice ', h('button',{class:'linkbtn', onclick:() => go('bill', to.id)}, to.no), '. '] : '', 'Press Save to keep your changes.')),
     h('div',{class:'row'}, saveBtn(),
       pf ? h('button',{class:'btn', onclick:() => convertToInvoice(b)}, to ? 'Open tax invoice ' + to.no : 'Convert to Tax Invoice') : null,
-      b.gstOnly ? null : b.type === 'invoice' ? (b.challanId && S.bills.has(b.challanId) ? h('button',{class:'btn', onclick:() => go('bill', b.challanId)}, 'Open challan ' + S.bills.get(b.challanId).no) : h('button',{class:'btn', onclick:() => challanFromInvoice(b)}, 'Make delivery challan')) : null,
-      b.gstOnly ? null : b.type === 'invoice' || dc ? h('button',{class:'btn', id:'ewb-btn', onclick:() => { S.ewbOpen = S.ewbOpen === b.id ? null : b.id; drawEwb(); if (S.ewbOpen) ewbBox.scrollIntoView({block:'nearest'}); }}, (b.transport || {}).eway ? 'E-way bill ' + b.transport.eway : 'Generate e-way bill') : null,
-      !b.gstOnly && (b.type === 'invoice' || dc) ? h('button',{class:'btn', onclick:e => downloadBill(b, e.currentTarget, true)}, 'Get receiving copy') : null,
+      b.type === 'invoice' ? (b.challanId && S.bills.has(b.challanId) ? h('button',{class:'btn', onclick:() => go('bill', b.challanId)}, 'Open challan ' + S.bills.get(b.challanId).no) : h('button',{class:'btn', onclick:() => challanFromInvoice(b)}, 'Make delivery challan')) : null,
+      b.type === 'invoice' || dc ? h('button',{class:'btn', id:'ewb-btn', onclick:() => { S.ewbOpen = S.ewbOpen === b.id ? null : b.id; drawEwb(); if (S.ewbOpen) ewbBox.scrollIntoView({block:'nearest'}); }}, (b.transport || {}).eway ? 'E-way bill ' + b.transport.eway : 'Generate e-way bill') : null,
+      b.type === 'invoice' || dc ? h('button',{class:'btn', onclick:e => downloadBill(b, e.currentTarget, true)}, 'Get receiving copy') : null,
       h('button',{class:'btn', onclick:e => downloadBill(b, e.currentTarget)}, 'Download PDF'),
       h('button',{class:'btn', onclick:e => printBill(b, e.currentTarget)}, 'Print'),
-      !dc && !b.gstOnly ? h('button',{class:'btn', onclick:() => newPaymentFor(b)}, '+ Record payment') : null,
+      !dc ? h('button',{class:'btn', onclick:() => newPaymentFor(b)}, '+ Record payment') : null,
       own ? rowDelete(BILL_TYPE[b.type].toLowerCase(), async () => { await deleteBill(b); S.billTab = b.type; go('bills'); }) : null)));
   root.append(h('div',{id:'bill-alert'}));
-  if (b.gstOnly) root.append(h('div',{class:'banner', style:'background:var(--accent-soft);color:var(--fg)'}, 'Added from ' + (b.imported === 'refrens' ? 'Refrens' : 'the old billing software') + ' for the GST sales report (GSTR-1) only. It is not counted in client ledgers, money still to receive or profit & loss — those come from Tally.'));
   // E-way bill panel (tax invoices): what's missing, the file for the portal, then the number back.
   const ewbBox = h('div',{}), ewbMsg = h('div',{class:'note', role:'status', 'aria-live':'polite'}); root.append(ewbBox);
   let trBox = null;
@@ -3289,7 +3288,7 @@ function renderBill(){
   const refreshTotals = () => {
     { const c = billCalc(b), st = dc ? null : billPaid(b), q = b.items.reduce((a, it) => a + n0(it.qty), 0);
       topSum.replaceChildren(h('span',{class:'inv-sum-l'}, dc ? 'Total quantity' : 'Total (INR)'), h('span',{class:'inv-sum-v'}, dc ? fmtN(q, 3) : rs2(c.total)),
-        h('span',{class:'inv-sum-s'}, dc ? (b.items.length + (b.items.length === 1 ? ' item' : ' items')) : pf ? (st.got > 0 ? 'Advance ' + rs(st.got) + ' · balance ' + rs(Math.max(0, st.bal)) : 'No advance yet') : st.status === 'gst' ? 'GST report only' : st.status === 'paid' ? 'Fully paid' : st.got > 0 ? 'Balance due ' + rs(st.bal) : 'Not paid yet'),
+        h('span',{class:'inv-sum-s'}, dc ? (b.items.length + (b.items.length === 1 ? ' item' : ' items')) : pf ? (st.got > 0 ? 'Advance ' + rs(st.got) + ' · balance ' + rs(Math.max(0, st.bal)) : 'No advance yet') : st.status === 'paid' ? 'Fully paid' : st.got > 0 ? 'Balance due ' + rs(st.bal) : 'Not paid yet'),
         (b.client || {}).name ? h('span',{class:'inv-sum-c'}, b.client.name) : null); }
     if (dc){ const q = b.items.reduce((a, it) => a + n0(it.qty), 0); totBox.replaceChildren(h('div',{class:'row inv-tline big', style:'justify-content:space-between;border:0;padding:0'}, h('span',{}, 'Total quantity'), h('span',{}, fmtN(q, 3)))); return; }
     const c = billCalc(b), half = r => r2(r / 2);
@@ -3319,7 +3318,7 @@ function renderBill(){
       h('div',{class:'row', style:'gap:18px'}, bankRows.map(([k, v]) => h('span',{}, h('b',{}, k + ': '), v))))
       : h('div',{class:'note'}, own ? ['No bank account saved yet. ', h('button',{class:'linkbtn', onclick:() => go('billing')}, 'Add it in Billing details'), '.'] : 'No bank account saved yet.'));
   paper.append(h('div',{class:'inv-two'}, dc ? h('div',{}) : bank, totBox));
-  if (!dc && !b.gstOnly) paper.append(paymentsPanel(b));
+  if (!dc) paper.append(paymentsPanel(b));
 
   // Terms and conditions, payment terms / additional info: one line each
   paper.append(termsBox('Terms and Conditions', b.terms, v => { b.terms = v; touch(); }, 'Write a term'));
@@ -3589,12 +3588,12 @@ function reportsPanel(box){
 }
 // One-time import (Raj, Dec 2026): tax invoices made in the old billing software (Refrens), for the GST sales report only.
 // File = {source, invoices:[{no, num, date, client{name,address,state,pin,gstin,pan}, items[{name,hsn,desc,qty,unit,rate,gst}], roundOff, total}]} made by Claude from the invoice PDFs.
-// Saved as invoices/ref-<no> with gstOnly (not in ledgers, money to receive, receipts or P&L) and taxHalf (CGST and SGST each rounded, as Refrens did).
+// Raj: treated exactly like invoices made in the app (ledgers, receipts, P&L, everything). Saved as invoices/ref-<no> with taxHalf (CGST and SGST each rounded, as Refrens did).
 function oldInvoiceImport(){
   const card = h('div',{class:'card', style:'margin-top:16px;display:grid;gap:10px'}), out = h('div',{});
   const fileIn = h('input',{type:'file', accept:'.json,application/json', style:'max-width:100%'});
   card.append(h('h2',{style:'margin:0'}, 'Add invoices from the old billing software'),
-    h('div',{class:'note'}, 'One time only: choose the invoices file Claude made from your old PDFs. They are added as tax invoices for the GST sales report only — not in client ledgers, money still to receive or profit & loss (those come from Tally). Invoices already in the app are left as they are.'),
+    h('div',{class:'note'}, 'One time only: choose the invoices file Claude made from your old PDFs. They are added as normal tax invoices — in the GST report, client ledgers, money to receive and payments, like invoices made here. Clients with a GSTIN go into the client book. Invoices already in the app are left as they are.'),
     fileIn, out);
   fileIn.onchange = async () => {
     const f = fileIn.files && fileIn.files[0]; if (!f) return;
@@ -3608,7 +3607,7 @@ function oldInvoiceImport(){
       const b = {id, type:'invoice', no: String(x.no).trim(), num: n0(x.num) || n0(String(x.no).replace(/\D/g, '')), date: String(x.date).slice(0, 10),
         client: {name: String(x.client.name || '').trim(), address: x.client.address || '', state: x.client.state || '', pin: x.client.pin || '', gstin: String(x.client.gstin || '').toUpperCase(), pan: x.client.pan || '', email:'', phone:''},
         items: x.items.map(it => ({id: uid(), name: it.name || '', hsn: String(it.hsn || ''), size:'', desc: it.desc || '', qty: n0(it.qty), unit: it.unit || 'NOS', rate: n0(it.rate), gst: n0(it.gst)})),
-        roundOff: x.roundOff !== false, terms: billCfg().invTerms, payTerms:'', gstOnly: true, taxHalf: true, imported: src, importedAt: Date.now(), createdAt: Date.now(), by: S.myName || ''};
+        roundOff: x.roundOff !== false, terms: billCfg().invTerms, payTerms:'', taxHalf: true, imported: src, importedAt: Date.now(), createdAt: Date.now(), by: S.myName || ''};
       const t = billCalc(b).total, off = x.total != null && Math.abs(t - n0(x.total)) > 0.01;
       return {b, dup: have.has(normNo(b.no)) || S.bills.has(id), t, off, want: n0(x.total)};
     });
@@ -3619,6 +3618,8 @@ function oldInvoiceImport(){
       if (rows.some(r => r.off && !r.dup) && !go1.dataset.sure){ go1.dataset.sure = '1'; go1.textContent = 'Totals differ — tap again to add anyway'; return; }
       go1.disabled = true; let n = 0, bad = 0;
       for (const r of add){ go1.textContent = 'Adding… ' + (++n) + ' of ' + add.length; const doc = {...r.b, updatedAt: Date.now()}; S.bills.set(doc.id, doc); if (!(await flush('invoices/' + doc.id, () => doc))) bad++; }
+      try { const seen = new Set(), cls = add.map(r => r.b.client).filter(c => { const g = gstinInfo(c.gstin); if (!g || !g.ok || seen.has(c.gstin)) return false; seen.add(c.gstin); return true; });
+        go1.textContent = 'Saving clients…'; await importClients(cls); } catch(e){ console.error(e); }
       go1.textContent = '✓ Added';
       msg.replaceChildren(h('div',{class:'banner', style:'background:var(--accent-soft);color:var(--fg)'}, '✓ ' + (add.length - bad) + ' invoices added' + (bad ? ' (' + bad + ' could not be saved — choose the file again to retry)' : '') + '. Choose ' + months.map(monthName).join(', ') + ' above to see the GST sales report.'));
       if (months.length === 1){ S.repMonth = months[0]; setTimeout(renderBills, 1500); }
@@ -4213,11 +4214,10 @@ function paymentsFor(b){
   return [...S.payments.values()].filter(p => p.billId && ids.has(p.billId) && !p.cancelled).sort((a, c) => String(a.date || '').localeCompare(String(c.date || '')) || n0(a.createdAt) - n0(c.createdAt));
 }
 function billPaid(b, exceptId){
-  if (b && b.gstOnly) return {ps: [], got: 0, total: billCalc(b).total, bal: 0, status: 'gst'};
   const ps = paymentsFor(b).filter(p => p.id !== exceptId), got = r2(ps.reduce((a, p) => a + paySettled(p), 0)), total = billCalc(b).total, bal = r2(total - got);
   return {ps, got, total, bal, status: got <= 0 ? 'unpaid' : bal <= 0.5 ? 'paid' : 'part'};
 }
-const PAID_PILL = {unpaid:['Unpaid','Quoted'], part:['Part paid','Confirmed'], paid:['Paid','Completed'], gst:['Imported · GST report only','Draft']};
+const PAID_PILL = {unpaid:['Unpaid','Quoted'], part:['Part paid','Confirmed'], paid:['Paid','Completed']};
 const paidPill = (b, st) => b.type === 'proforma' ? (st.got > 0 ? h('span',{class:'pill Confirmed'}, 'Advance ' + rs(st.got)) : null) : h('span',{class:'pill ' + PAID_PILL[st.status][1]}, PAID_PILL[st.status][0]);
 function payFor(p){
   const b = p.billId && S.bills.get(p.billId);
@@ -4321,7 +4321,7 @@ function renderPay(){
     topSum));
   // Received from + what it is for
   const docs = () => { const c = normC(p.client.name), g = String(p.client.gstin || '').toUpperCase();
-    return [...S.bills.values()].filter(b => b.type !== 'challan' && !b.gstOnly && ((g && String((b.client || {}).gstin || '').toUpperCase() === g) || (c && normC((b.client || {}).name) === c)))
+    return [...S.bills.values()].filter(b => b.type !== 'challan' && ((g && String((b.client || {}).gstin || '').toUpperCase() === g) || (c && normC((b.client || {}).name) === c)))
       .sort((a, x) => String(x.date || '').localeCompare(String(a.date || ''))); };
   const forSel = h('select',{'aria-label':'Payment is for'});
   const fillFor = () => {
@@ -5402,7 +5402,7 @@ function ledParties(kind){
     if (book && !e.book) e.book = book; if (!e.name && name) e.name = name; return e; };
   if (kind === 'client'){
     for (const c of realClients()) get(c.name, c.gstin, c);
-    for (const b of S.bills.values()){ if (b.type !== 'invoice' || b.gstOnly || NEWDOC.has(b.id)) continue; const cl = b.client || {}; if (!String(cl.name || '').trim()) continue;
+    for (const b of S.bills.values()){ if (b.type !== 'invoice' || NEWDOC.has(b.id)) continue; const cl = b.client || {}; if (!String(cl.name || '').trim()) continue;
       const e = get(cl.name, cl.gstin); const t = billCalc(b).total; e.rows.push({date: b.date, at: n0(b.createdAt), doc: 'Tax invoice', no: b.no, dr: t, cr: 0, open: () => go('bill', b.id)}); }
     for (const p of S.payments.values()){ if (p.cancelled || NEWDOC.has(p.id)) continue; const cl = p.client || {}; if (!String(cl.name || '').trim() || !(n0(p.amount) > 0)) continue;
       const e = get(cl.name, cl.gstin); e.rows.push({date: p.date, at: n0(p.createdAt), doc: 'Payment received' + (p.mode ? ' · ' + p.mode : ''), no: p.no, dr: 0, cr: r2(n0(p.amount)), open: () => go('pay', p.id)});
@@ -5940,7 +5940,7 @@ function plFor(from, to){
   const inR = d => { d = String(d || '').slice(0, 10); return (!from || d >= from) && (!to || d <= to); };
   const P = {sales: 0, salesN: 0, purch: 0, purchN: 0, dexp: new Map(), iexp: new Map(), iinc: new Map()};
   const addTo = (m, k, v) => m.set(k, r2((m.get(k) || 0) + v));
-  for (const b of S.bills.values()){ if (b.type !== 'invoice' || b.gstOnly || NEWDOC.has(b.id) || !inR(b.date) || !String((b.client || {}).name || '').trim()) continue; P.sales = r2(P.sales + billCalc(b).amount); P.salesN++; }
+  for (const b of S.bills.values()){ if (b.type !== 'invoice' || NEWDOC.has(b.id) || !inR(b.date) || !String((b.client || {}).name || '').trim()) continue; P.sales = r2(P.sales + billCalc(b).amount); P.salesN++; }
   for (const p of S.purchases.values()){ if (NEWDOC.has(p.id) || !inR(p.date)) continue; const c = purCalc(p); P.purch = r2(P.purch + c.amount + (p.itc === false ? c.tax : 0)); P.purchN++; }
   for (const x of S.expenses.values()){ if (!inR(x.date)) continue; const a = S.accounts.get(x.head), c = expCalc(x), v = c.amt + (x.itc === false ? c.tax : 0);
     addTo(a && a.group === 'dexp' ? P.dexp : P.iexp, a ? a.name : 'Other expenses', v); }
