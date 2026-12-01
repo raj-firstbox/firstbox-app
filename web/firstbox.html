@@ -2787,7 +2787,7 @@ function renderBills(){
     optTab('invoice', 'Tax invoices', 'GST bills for goods sold'),
     optTab('challan', 'Delivery challans', 'Goods sent, no prices'),
     optTab('payments', 'Payment receipts', 'Advances and payments received'),
-    optTab('reports', 'Reports', 'GST 2B report for the month')));
+    optTab('reports', 'Reports', 'GST sales report (GSTR-1) for the month')));
   if (own && !cfg.gstin) root.append(h('div',{class:'banner'}, 'Fill in Firstbox’s GSTIN, address and bank details once in ', h('button',{class:'linkbtn', onclick:() => go('billing')}, '⚙ Billing details'), '. They print on every invoice.'));
   const box = h('div',{}); root.append(box);
   if (!S.db){ box.append(h('div',{class:'card empty'},'Saved data is not available here.')); return; }
@@ -3365,7 +3365,7 @@ async function downloadBill(b, btn, receiving){
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
 }
 
-// ----- Reports (Raj, Dec 2026): the monthly "GST 2B" report the accounts team used to make by hand in Excel -----
+// ----- Reports (Raj, Dec 2026): the monthly GST sales report (GSTR-1) the accounts team used to make by hand in Excel -----
 // Every tax invoice dated in the month, one line per HSN + GST rate on each invoice: taxable value by rate, quantity, tax and total;
 // split into Delhi-type invoices (CGST + SGST) and other-state invoices (IGST); then a summary by HSN and rate.
 const ymNow = () => today().slice(0, 7);
@@ -3401,7 +3401,7 @@ function gstReport(ym){
 async function buildGstReportPdf(ym){
   const R = gstReport(ym), cfg = billCfg();
   const {PDFDocument, StandardFonts, rgb} = await loadPdfLib();
-  const doc = await PDFDocument.create(); doc.setTitle('GST 2B report ' + monthName(ym)); doc.setAuthor(cfg.name || 'Firstbox');
+  const doc = await PDFDocument.create(); doc.setTitle('GST sales report (GSTR-1) ' + monthName(ym)); doc.setAuthor(cfg.name || 'Firstbox');
   const F = await doc.embedFont(StandardFonts.Helvetica), FB = await doc.embedFont(StandardFonts.HelveticaBold);
   const W = 841.89, H = 595.28, M = 26, BW = W - 2 * M, FOOT = 30;
   const OR = rgb(0.92, 0.38, 0.137), SOFT = rgb(0.992, 0.922, 0.875), ROWA = rgb(1, 0.973, 0.953), INK = rgb(0.1, 0.1, 0.12), GREY = rgb(0.42, 0.42, 0.45), WHITE = rgb(1, 1, 1), LINE = rgb(0.88, 0.85, 0.82);
@@ -3418,7 +3418,7 @@ async function buildGstReportPdf(ym){
     page.drawRectangle({x: 0, y: H - 6, width: W, height: 6, color: OR});
     let lx = M;
     if (logo){ const hh = 30, ww = Math.min(130, logo.width * hh / logo.height), h2 = ww * logo.height / logo.width; page.drawImage(logo, {x: M, y: H - 22 - h2, width: ww, height: h2}); lx = M + ww + 14; }
-    T('GST 2B Report', lx, H - 36, FB, 17, OR);
+    T('GST Sales Report (GSTR-1)', lx, H - 36, FB, 17, OR);
     T(monthName(ym) + '  ·  Tax invoices issued in the month', lx, H - 51, F, 9.5, GREY);
     const right = [cfg.name || 'Firstbox', cfg.gstin ? 'GSTIN ' + cfg.gstin : '', 'Powered by Vintage Offset'].filter(Boolean);
     right.forEach((t, i) => TR(t, W - M, H - 26 - i * 12, i ? F : FB, i ? 8.5 : 10, i ? GREY : INK));
@@ -3495,7 +3495,7 @@ async function downloadGstReport(ym, btn, say){
     const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
     if (!dl){ say('Downloading isn’t available in this view.'); return; }
     let bytes; try { bytes = await buildGstReportPdf(ym); } catch(e){ console.error(e); say('Couldn’t make the PDF. Check your internet connection and try again.'); return; }
-    try { const res = await dl.save({filename: 'GST 2B report ' + monthName(ym) + '.pdf', data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; if (res && res.path) say('Saved to ' + res.path); setTimeout(() => btn.textContent = label, 2500); }
+    try { const res = await dl.save({filename: 'GST sales report (GSTR-1) ' + monthName(ym) + '.pdf', data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; if (res && res.path) say('Saved to ' + res.path); setTimeout(() => btn.textContent = label, 2500); }
     catch(e){ if (e && e.code === 'declined') return; say('The download didn’t work here. Try again.'); }
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
 }
@@ -3505,11 +3505,11 @@ function reportsPanel(box){
   const R = gstReport(S.repMonth), num = v => new Intl.NumberFormat('en-IN', {maximumFractionDigits: 2}).format(r2(n0(v)));
   const msg = h('div',{});
   const say = t => msg.replaceChildren(h('div',{class:'banner'}, t));
-  const dlBtn = h('button',{class:'btn primary', onclick:e => downloadGstReport(S.repMonth, e.currentTarget, say)}, '⬇ Download GST 2B report (PDF)');
+  const dlBtn = h('button',{class:'btn primary', onclick:e => downloadGstReport(S.repMonth, e.currentTarget, say)}, '⬇ Download GST sales report (GSTR-1) PDF');
   const prBtn = h('button',{class:'btn', onclick:async e => { const b = e.currentTarget, l = b.textContent; b.disabled = true; b.textContent = 'Getting it ready…';
-    try { await printPdfBytes(await buildGstReportPdf(S.repMonth), 'GST 2B report ' + monthName(S.repMonth)); } catch(er){ console.error(er); say('Couldn’t open printing here. Use Download instead.'); } finally { b.disabled = false; b.textContent = l; } }}, 'Print');
+    try { await printPdfBytes(await buildGstReportPdf(S.repMonth), 'GST sales report (GSTR-1) ' + monthName(S.repMonth)); } catch(er){ console.error(er); say('Couldn’t open printing here. Use Download instead.'); } finally { b.disabled = false; b.textContent = l; } }}, 'Print');
   box.append(h('div',{class:'card'},
-    h('h2',{}, 'GST 2B report'),
+    h('h2',{}, 'GST sales report (GSTR-1)'),
     h('div',{class:'note', style:'margin-bottom:12px'}, 'Every tax invoice of the month, line by line by HSN/SAC and GST rate: taxable value at each rate, quantity, CGST + SGST (clients in ' + (GST_STATES[billCfg().state] || 'your state') + ') or IGST (other states) and totals, then a summary by HSN.'),
     h('div',{class:'row', style:'gap:12px;align-items:flex-end;flex-wrap:wrap'},
       fld('Month', h('input',{type:'month', value:S.repMonth, max: ymNow(), onchange:e => { if (e.target.value){ S.repMonth = e.target.value; renderBills(); } }})),
