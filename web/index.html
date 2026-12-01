@@ -3649,6 +3649,9 @@ async function buildBillPdf(b, opt){
   const ewb = !pf && b.transport && b.transport.on ? String(b.transport.eway || '').trim() : '';
   if (pos) { text('Place of Supply', M + 190, H - 90, F, 9, GREY); text(pos, M + 270, H - 90, FB, 9); }
   if (ewb) { text('E-Way Bill No', M + 190, H - 108, F, 9, GREY); text(ewb, M + 270, H - 108, FB, 9); }
+  // Raj (Dec 2026): with an e-way bill, the vehicle no. goes in the header under the date; no Transport Details box.
+  const veh = ewb ? String((b.transport || {}).vehicle || '').trim().toUpperCase() : '';
+  if (veh){ text('Vehicle No', M + 1, H - 126, F, 9, GREY); text(veh, M + 70, H - 126, FB, 9); }
   try {
     const src = ($('#logo') || {}).src || '';
     if (src.startsWith('data:image/')){
@@ -3662,7 +3665,7 @@ async function buildBillPdf(b, opt){
   } catch(e){}
 
   // Billed by / Billed to
-  let y = H - 124;
+  let y = H - 124 - (veh ? 16 : 0);
   const boxW = (BW - 10) / 2, pad = 14, lh = 12.5;
   const partyLines = (p, isUs) => {
     const L = [];
@@ -3688,7 +3691,7 @@ async function buildBillPdf(b, opt){
   });
   y -= boxH + 14;
   // Shipped To and Transport Details (tax invoices)
-  const sh = shipTo(b), tl = transportLines(b);
+  const sh = shipTo(b), tl = [];   // Raj (Dec 2026): Transport Details box no longer printed
   if (sh || tl.length){
     const shipL = sh ? partyLines({...sh, name: String(sh.name || '').toUpperCase(), pan: '', email: ''}, false) : [];
     const rows2 = Math.max(shipL.length, tl.length);
