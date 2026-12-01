@@ -1950,11 +1950,23 @@ function flattenParts(o){
   o.item = o.parts.map(p => p.name).filter(Boolean).join(', ');
 }
 const lineName = (o, v) => (o.parts && o.parts.length > 1) || !o.item || normC(v.name) === normC(o.item) ? v.name : o.item + ' – ' + v.name;
+// Raj (Dec 2026): a part's rate comes by itself from its linked job card → the costing it was made from → that costing's proforma invoice
+// (rate before GST), else the costing's quoted price per piece. A rate typed in Edit PO wins. Owner only (costings and rates are his).
+function autoPartRate(o, partId){
+  const p = partsOf(o).find(x => x.id === partId) || (partsOf(o).length === 1 ? partsOf(o)[0] : null); if (!p) return null;
+  for (const cid of p.cards || []){ const c = S.cards.get(cid), j = c && c.costingId && S.jobs.get(c.costingId); if (!j) continue;
+    const b = j.proformaId && S.bills.get(j.proformaId), line = b && (b.items || []).find(it => n0(it.rate) > 0);
+    if (line) return {rate: n0(line.rate), from: 'proforma ' + (b.no || '')};
+    if (n0(j.quotePrice) > 0) return {rate: n0(j.quotePrice), from: 'costing (quoted price)'}; }
+  return null;
+}
 function vRate(o, vid){
-  const r = S.poRates.get(o.id); if (!r) return null;
+  const r = S.poRates.get(o.id) || {};
   const v = (o.variants || []).find(x => x.id === vid), pr = v && v.part && r.parts ? r.parts[v.part] : null;
   // An older single rate applies only to the PO's original variants, not to parts added later.
-  return pr != null && pr !== '' ? n0(pr) : r.rate != null && r.rate !== '' && (!v || !v.part || v.part === 'p1') ? n0(r.rate) : null;
+  if (pr != null && pr !== '') return n0(pr);
+  if (r.rate != null && r.rate !== '' && (!v || !v.part || v.part === 'p1')) return n0(r.rate);
+  const a = autoPartRate(o, v && v.part ? v.part : 'p1'); return a ? a.rate : null;
 }
 function poValues(o, s){
   let rem = 0, dl = 0, known = false;
@@ -2086,7 +2098,7 @@ function renderPos(){
     kpi('Open POs', String(open.length), all.length + ' in total'),
     kpi('Pieces still to deliver', fmtN(open.reduce((a, r) => a + r.s.remaining, 0)), 'across open POs'),
     kpi('Dispatches this month', String(dispMonth), new Date().toLocaleDateString('en-IN',{month:'long'})),
-    own ? kpi('Value still to deliver', rs(valPending), 'remaining pcs × rates') : null));
+    own ? (n => kpi('Value still to deliver', rs(valPending), n ? n + (n === 1 ? ' open PO has' : ' open POs have') + ' no rate yet (not counted)' : 'remaining pcs × rates'))(open.filter(r => !poValues(r.o, r.s).known).length) : null));
   const search = h('input',{type:'search', placeholder:'Search client, PO no., item or variant', value:S.ordQ, style:'flex:1 1 240px'});
   const filt = h('nav',{class:'jump', 'aria-label':'Show', style:'position:static;padding:4px'}, [['open','Open'],['done','Completed'],['all','All']].map(([k, n]) =>
     h('button',{type:'button', class:'jctab', 'aria-current': S.ordFilter === k ? 'page' : 'false', onclick:() => { S.ordFilter = k; renderPos(); }}, n)));
@@ -2152,7 +2164,7 @@ function poForm(ex){
       box.replaceChildren(
         h('div',{class:'row', style:'align-items:flex-end;gap:10px'},
           fld('Part ' + (pi + 1), h('input',{value:p.name || '', placeholder:'e.g. Box, Foam, Sleeves, Manuals', oninput:e => p.name = e.target.value, style:'min-width:220px'})),
-          own ? fld('Rate per piece (₹)', numIn(rates[p.id], x => rates[p.id] = x, {placeholder:'Only you see this', style:'width:150px'})) : null,
+          own ? fld('Rate per piece (₹, before GST)', numIn(rates[p.id], x => rates[p.id] = x, {placeholder: (a => a ? rs2(a.rate) + ' from ' + a.from : 'Only you see this')(ex ? autoPartRate({...ex, parts: st.parts}, p.id) : autoPartRate({parts: [p]}, p.id)), style:'width:220px'})) : null,
           st.parts.length > 1 && !p.variants.some(v => n0(del[v.id]) > 0) ? h('button',{type:'button', class:'btn small danger', style:'margin-left:auto', onclick:() => { st.parts.splice(pi, 1); draw(); }}, 'Remove part') : null),
         h('div',{class:'tablebox'}, h('table',{},
           h('thead',{}, h('tr',{}, h('th',{},'Variant (colour, type, language…)'), h('th',{class:'n'},'Ordered (pcs)'), h('th',{class:'n'}, ex ? 'Delivered so far' : ''), h('th',{class:'act'}, h('span',{class:'sr'},'Remove')))), vt)),
@@ -2215,7 +2227,6 @@ function renderOrder(){
       h('h1',{style:'margin-top:6px'}, poTitle(o), ' ', poPill(poStatus(o, s))),
       h('div',{class:'note'}, [o.poDate ? 'PO date ' + fmtDate(o.poDate) : '', o.due ? 'deliver everything by ' + fmtDate(o.due) : '', o.notes].filter(Boolean).join(' · '))),
     h('div',{class:'row'},
-      h('button',{class:'btn', onclick:() => proformaFromPO(o)}, 'Make proforma'),
       h('button',{class:'btn', onclick:() => { S.ordEdit = !S.ordEdit; renderOrder(); }}, S.ordEdit ? 'Close edit' : 'Edit PO'),
       own ? rowDelete('this PO', async () => { await deleteOrder(o.id); go('pos'); }) : null)));
   if (S.ordEdit) root.append(poForm(o));
@@ -2226,7 +2237,7 @@ function renderOrder(){
     kpi('Ordered', fmtN(s.ordered) + ' pcs', (parts.length > 1 ? parts.length + ' parts · ' : '') + vs.length + (vs.length === 1 ? ' variant' : ' variants')),
     kpi('Delivered', fmtN(s.delivered) + ' pcs', Math.round(s.pct) + '% · ' + (o.dispatches || []).length + ((o.dispatches || []).length === 1 ? ' dispatch' : ' dispatches')),
     kpi('Remaining', fmtN(s.remaining) + ' pcs', s.status === 'done' ? 'Fully delivered' : 'still to deliver'),
-    own ? kpi('Value remaining', pv.known ? rs(pv.rem) : '—', pv.known ? 'Delivered ' + rs(pv.dl) : 'Add rates in Edit PO') : null));
+    own ? kpi('Value remaining', pv.known ? rs(pv.rem) : '—', pv.known ? 'Delivered ' + rs(pv.dl) : 'No rate: link the job card, or type it in Edit PO') : null));
 
   // Delivery requests first (what the client wants next, and by when), then part by part.
   root.append(requestsBox(o));
@@ -2234,11 +2245,11 @@ function renderOrder(){
   root.append(h('section',{class:'card', style:'display:grid;gap:14px;margin-bottom:14px'}, h('h2',{}, parts.length > 1 ? 'Parts in this PO' : 'Variants'),
     parts.map(p => {
       const pvs = vs.filter(v => v.part ? v.part === p.id : true), q = pvs.reduce((a, v) => a + n0(v.qty), 0), d = pvs.reduce((a, v) => a + Math.min(n0(v.qty), n0(s.del[v.id])), 0);
-      const prate = R.parts && R.parts[p.id] != null ? R.parts[p.id] : p.id === 'p1' ? R.rate : null;
+      const auto = autoPartRate(o, p.id), prate = R.parts && R.parts[p.id] != null ? R.parts[p.id] : p.id === 'p1' && R.rate != null ? R.rate : auto ? auto.rate : null;
       const vname = v => parts.length > 1 && v.name.startsWith(p.name + ' – ') ? v.name.slice(p.name.length + 3) : v.name;
       return h('div',{class:'popartview'},
         h('div',{class:'row', style:'justify-content:space-between;align-items:baseline'},
-          h('h3',{style:'margin:0'}, p.name, h('span',{class:'note', style:'font-weight:400'}, ' · ' + fmtN(q) + ' pcs' + (own && prate != null && prate !== '' ? ' · ' + rs2(n0(prate)) + ' / pc' : ''))),
+          h('h3',{style:'margin:0'}, p.name, h('span',{class:'note', style:'font-weight:400'}, ' · ' + fmtN(q) + ' pcs' + (own && prate != null && prate !== '' ? ' · ' + rs2(n0(prate)) + ' / pc' + (auto && auto.rate === n0(prate) && !(R.parts && R.parts[p.id] != null) ? ' (from ' + auto.from + ')' : '') : own ? ' · no rate yet' : ''))),
           h('span',{class:'note'}, q ? Math.round(d / q * 100) + '% delivered' : '')),
         (pvs.length > 8 ? (t => h('details',{}, h('summary',{}, pvs.length + ' variants · ' + fmtN(q - d) + ' pcs still to deliver · show all'), t)) : (t => t))(h('div',{class:'tablebox'}, h('table',{},
           h('thead',{}, h('tr',{}, h('th',{},'Variant'), h('th',{class:'n'},'Ordered'), h('th',{class:'n'},'Delivered'), h('th',{class:'n'},'Remaining'), h('th',{},'Progress'), h('th',{},''))),
