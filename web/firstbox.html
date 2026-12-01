@@ -366,6 +366,9 @@ input[type=date]{cursor:pointer}
 .packopt span{display:grid;gap:2px}
 @media (max-width:700px){.fabopts,.packopts{grid-template-columns:1fr}}
 .saletabs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.saletabs.five{grid-template-columns:repeat(5,1fr)}
+@media (max-width:1100px){.saletabs.five{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:860px){.saletabs.five{grid-template-columns:1fr 1fr}}
 .saletab{display:grid;gap:3px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font:inherit;color:var(--fg);cursor:pointer}
 .saletab b{font-size:16px}
 .saletab span{font-size:13px;color:var(--muted)}
@@ -2771,7 +2774,7 @@ function renderBills(){
     for (const p of [...S.payments.values()]) if (!NEWDOC.has(p.id) && blankName(p) && !(n0(p.amount) > 0) && !p.cancelled && !(p.log || []).length && n0(p.createdAt) < old && !busy('payments/' + p.id)){ S.payments.delete(p.id); removeDoc('payments/' + p.id); }
   }
   const root = $('#view-bills'); root.replaceChildren();
-  const own = isOwnerRole(), cfg = billCfg(), tab = ['proforma','invoice','challan','payments'].includes(S.billTab) ? S.billTab : 'proforma';
+  const own = isOwnerRole(), cfg = billCfg(), tab = ['proforma','invoice','challan','payments','reports'].includes(S.billTab) ? S.billTab : 'proforma';
   const mk = type => { const b = newBill(type); S.bills.set(b.id, b); NEWDOC.add(b.id); go('bill', b.id); pageSave('invoices/' + b.id, () => clone(S.bdraft || b)); };
   const NEW = {proforma:'+ Create proforma', invoice:'+ Create invoice', challan:'+ Create delivery challan', payments:'+ Record payment'};
   root.append(h('div',{class:'head'},
@@ -2779,15 +2782,17 @@ function renderBills(){
     NEW[tab] ? h('button',{class:'btn primary', onclick:() => tab === 'payments' ? newPaymentFor(null) : mk(tab)}, NEW[tab]) : null));
   root.append(saveFolderBar('Invoices') || '');
   const optTab = (k, n, d) => h('button',{type:'button', class:'saletab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.billTab = k; S.billQ = ''; renderBills(); }}, h('b',{}, n), h('span',{}, d));
-  root.append(h('nav',{class:'saletabs', 'aria-label':'Sales documents'},
+  root.append(h('nav',{class:'saletabs five', 'aria-label':'Sales documents'},
     optTab('proforma', 'Proforma invoices', 'Quotes to confirm an order'),
     optTab('invoice', 'Tax invoices', 'GST bills for goods sold'),
     optTab('challan', 'Delivery challans', 'Goods sent, no prices'),
-    optTab('payments', 'Payment receipts', 'Advances and payments received')));
+    optTab('payments', 'Payment receipts', 'Advances and payments received'),
+    optTab('reports', 'Reports', 'GST 2B report for the month')));
   if (own && !cfg.gstin) root.append(h('div',{class:'banner'}, 'Fill in Firstbox’s GSTIN, address and bank details once in ', h('button',{class:'linkbtn', onclick:() => go('billing')}, '⚙ Billing details'), '. They print on every invoice.'));
   const box = h('div',{}); root.append(box);
   if (!S.db){ box.append(h('div',{class:'card empty'},'Saved data is not available here.')); return; }
   if (!S.loaded.bills){ box.append(h('div',{class:'card empty'},'Loading invoices…')); return; }
+  if (tab === 'reports'){ reportsPanel(box); return; }
   box.append(periodBar());
   if (tab === 'payments'){ paymentsList(box); return; }
   if (tab === 'challan'){ challanList(box); return; }
@@ -3358,6 +3363,166 @@ async function downloadBill(b, btn, receiving){
     try { const res = await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; if (res && res.path) say('Saved to ' + res.path); setTimeout(() => btn.textContent = label, 2000); return; }
     catch(e){ if (e && e.code === 'declined') return; say('The download didn’t work here. Try again.'); }
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
+}
+
+// ----- Reports (Raj, Dec 2026): the monthly "GST 2B" report the accounts team used to make by hand in Excel -----
+// Every tax invoice dated in the month, one line per HSN + GST rate on each invoice: taxable value by rate, quantity, tax and total;
+// split into Delhi-type invoices (CGST + SGST) and other-state invoices (IGST); then a summary by HSN and rate.
+const ymNow = () => today().slice(0, 7);
+const monthName = ym => { const [y, m] = String(ym || '').split('-').map(Number); return y && m ? new Date(y, m - 1, 1).toLocaleDateString('en-IN', {month:'long', year:'numeric'}) : ''; };
+function gstReport(ym){
+  const bills = [...S.bills.values()].filter(b => b.type === 'invoice' && String(b.date || '').slice(0, 7) === ym && String((b.client || {}).name || '').trim())
+    .sort((a, c) => (n0(a.num) - n0(c.num)) || String(a.no).localeCompare(String(c.no), undefined, {numeric:true}) || String(a.date).localeCompare(String(c.date)));
+  const rates = new Set([18, 5]), intra = [], inter = [], hsn = new Map(), warn = [];
+  let round = 0, value = 0;
+  for (const b of bills){
+    const c = billCalc(b), groups = new Map();
+    round = r2(round + c.round); value = r2(value + c.total);
+    for (const r of c.rows){
+      if (!String(r.it.name || '').trim() && !r.amt) continue;
+      const code = String(r.it.hsn || '').replace(/\s+/g, '') || '—', rate = n0(r.it.gst), k = code + '|' + rate;
+      rates.add(rate);
+      if (code === '—') warn.push((b.no || '') + ': a line has no HSN/SAC');
+      const g = groups.get(k) || {hsn: code, rate, amt: 0, qty: 0, tax: 0}; g.amt = r2(g.amt + r.amt); g.qty += n0(r.it.qty); g.tax = r2(g.tax + r.tax); groups.set(k, g);
+    }
+    const lines = [...groups.values()].map(g => ({...g, cgst: c.inter ? 0 : r2(g.tax / 2), sgst: c.inter ? 0 : r2(g.tax - r2(g.tax / 2)), igst: c.inter ? g.tax : 0, total: r2(g.amt + g.tax)}));
+    if (!lines.length) continue;
+    (c.inter ? inter : intra).push({b, lines});
+    for (const l of lines){ const k = l.hsn + '|' + l.rate, x = hsn.get(k) || {hsn: l.hsn, rate: l.rate, amt: 0, qty: 0, cgst: 0, sgst: 0, igst: 0, total: 0};
+      for (const f of ['amt','qty','cgst','sgst','igst','total']) x[f] = r2(x[f] + l[f]); hsn.set(k, x); }
+  }
+  const sum = (arr, f) => r2(arr.reduce((a, x) => a + x.lines.reduce((s2, l) => s2 + n0(l[f]), 0), 0));
+  const sumR = (arr, rate) => r2(arr.reduce((a, x) => a + x.lines.filter(l => l.rate === rate).reduce((s2, l) => s2 + l.amt, 0), 0));
+  const tot = arr => ({amt: sum(arr, 'amt'), qty: sum(arr, 'qty'), cgst: sum(arr, 'cgst'), sgst: sum(arr, 'sgst'), igst: sum(arr, 'igst'), total: sum(arr, 'total')});
+  const hsnRows = [...hsn.values()].sort((a, c) => (c.amt - a.amt));
+  const all = [...intra, ...inter], T = tot(all);
+  return {ym, bills, intra, inter, rates: [...rates].sort((a, c) => c - a), sumR, tIntra: tot(intra), tInter: tot(inter), T, hsnRows, round, value, warn: [...new Set(warn)]};
+}
+async function buildGstReportPdf(ym){
+  const R = gstReport(ym), cfg = billCfg();
+  const {PDFDocument, StandardFonts, rgb} = await loadPdfLib();
+  const doc = await PDFDocument.create(); doc.setTitle('GST 2B report ' + monthName(ym)); doc.setAuthor(cfg.name || 'Firstbox');
+  const F = await doc.embedFont(StandardFonts.Helvetica), FB = await doc.embedFont(StandardFonts.HelveticaBold);
+  const W = 841.89, H = 595.28, M = 26, BW = W - 2 * M, FOOT = 30;
+  const OR = rgb(0.92, 0.38, 0.137), SOFT = rgb(0.992, 0.922, 0.875), ROWA = rgb(1, 0.973, 0.953), INK = rgb(0.1, 0.1, 0.12), GREY = rgb(0.42, 0.42, 0.45), WHITE = rgb(1, 1, 1), LINE = rgb(0.88, 0.85, 0.82);
+  const num = v => { v = r2(n0(v)); return new Intl.NumberFormat('en-IN', Number.isInteger(v) ? {maximumFractionDigits: 0} : {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(v); };
+  const tax = v => r2(n0(v)) ? num(v) : '–';
+  const pages = []; let page, y;
+  let logo = null;
+  try { const src = ($('#logo') || {}).src || ''; if (src.startsWith('data:image/')){ const bytes = Uint8Array.from(atob(src.split(',')[1]), ch => ch.charCodeAt(0)); logo = /^data:image\/png/.test(src) ? await doc.embedPng(bytes) : await doc.embedJpg(bytes); } } catch(e){}
+  const T = (t, x, yy, f, s, c) => page.drawText(pdfSafe(String(t == null ? '' : t)), {x, y: yy, size: s, font: f, color: c || INK});
+  const TR = (t, xr, yy, f, s, c) => { t = pdfSafe(String(t == null ? '' : t)); page.drawText(t, {x: xr - f.widthOfTextAtSize(t, s), y: yy, size: s, font: f, color: c || INK}); };
+  const fit = (t, f, s, w) => { t = pdfSafe(String(t || '')); if (f.widthOfTextAtSize(t, s) <= w) return t; while (t.length > 1 && f.widthOfTextAtSize(t + '…'.replace('…', '...'), s) > w) t = t.slice(0, -1); return t + '...'; };
+  const newPage = () => {
+    page = doc.addPage([W, H]); pages.push(page);
+    page.drawRectangle({x: 0, y: H - 6, width: W, height: 6, color: OR});
+    let lx = M;
+    if (logo){ const hh = 30, ww = Math.min(130, logo.width * hh / logo.height), h2 = ww * logo.height / logo.width; page.drawImage(logo, {x: M, y: H - 22 - h2, width: ww, height: h2}); lx = M + ww + 14; }
+    T('GST 2B Report', lx, H - 36, FB, 17, OR);
+    T(monthName(ym) + '  ·  Tax invoices issued in the month', lx, H - 51, F, 9.5, GREY);
+    const right = [cfg.name || 'Firstbox', cfg.gstin ? 'GSTIN ' + cfg.gstin : '', 'Powered by Vintage Offset'].filter(Boolean);
+    right.forEach((t, i) => TR(t, W - M, H - 26 - i * 12, i ? F : FB, i ? 8.5 : 10, i ? GREY : INK));
+    page.drawLine({start: {x: M, y: H - 66}, end: {x: W - M, y: H - 66}, thickness: 0.8, color: LINE});
+    y = H - 80;
+  };
+  newPage();
+  // Totals at a glance
+  const kp = [['Tax invoices', String(R.bills.length)], ['Taxable value', num(R.T.amt)], ['CGST', num(R.T.cgst)], ['SGST', num(R.T.sgst)], ['IGST', num(R.T.igst)],
+    ['Total GST', num(r2(R.T.cgst + R.T.sgst + R.T.igst))], ['Invoice value', num(R.value)]];
+  const kw = (BW - 6 * 8) / 7;
+  kp.forEach(([l, v], i) => { const x = M + i * (kw + 8); page.drawRectangle({x, y: y - 40, width: kw, height: 44, color: i === 6 ? OR : SOFT});
+    T(l, x + 10, y - 10, F, 8, i === 6 ? WHITE : GREY); T(v, x + 10, y - 30, FB, 13, i === 6 ? WHITE : INK); });
+  y -= 58;
+  T('All amounts in Rupees. Taxable value = quantity x rate before GST, grouped by HSN/SAC and GST rate on each invoice.' + (R.round ? ' Round-off on invoices: ' + num(R.round) + ' (in the invoice value only).' : ''), M, y, F, 7.5, GREY);
+  y -= 16;
+  // Table engine
+  const table = (title, sub, cols, groups, totalRow) => {
+    const head = () => {
+      if (y - 40 < FOOT + 20) newPage();
+      T(title, M, y - 2, FB, 11.5, INK); if (sub) T(sub, M + FB.widthOfTextAtSize(title, 11.5) + 10, y - 2, F, 8.5, GREY);
+      y -= 12;
+      page.drawRectangle({x: M, y: y - 18, width: BW, height: 18, color: OR});
+      let x = M; cols.forEach(c => { if (c.r) TR(c.n, x + c.w - 5, y - 12.5, FB, 7.5, WHITE); else T(c.n, x + 5, y - 12.5, FB, 7.5, WHITE); x += c.w; });
+      y -= 18;
+    };
+    // A short table (like the summary) starts on a new page rather than leaving one row behind.
+    const need = 30 + groups.reduce((a, g) => a + g.rows.length * 15, 0) + 30;
+    if (need < H - 120 && y - need < FOOT) newPage();
+    head();
+    if (!groups.length){ T('No invoices in this part for ' + monthName(ym) + '.', M + 5, y - 13, F, 8.5, GREY); y -= 22; return; }
+    const RH = 15;
+    groups.forEach((g, gi) => {
+      if (y - g.rows.length * RH < FOOT + (gi === groups.length - 1 ? 22 : 4)){ newPage(); T(title + ' (continued)', M, y - 2, FB, 10, GREY); y -= 12; 
+        page.drawRectangle({x: M, y: y - 18, width: BW, height: 18, color: OR}); let x = M; cols.forEach(c => { if (c.r) TR(c.n, x + c.w - 5, y - 12.5, FB, 7.5, WHITE); else T(c.n, x + 5, y - 12.5, FB, 7.5, WHITE); x += c.w; }); y -= 18; }
+      if (gi % 2) page.drawRectangle({x: M, y: y - g.rows.length * RH, width: BW, height: g.rows.length * RH, color: ROWA});
+      g.rows.forEach(row => { let x = M; cols.forEach((c, ci) => { const v = row[ci]; if (v !== '' && v != null){ const f = c.b ? FB : F, sz = c.s || 8; const t = fit(v, f, sz, c.w - 8); if (c.r) TR(t, x + c.w - 5, y - 10.5, f, sz, c.g ? GREY : INK); else T(t, x + 5, y - 10.5, f, sz, c.g ? GREY : INK); } x += c.w; }); y -= RH; });
+      page.drawLine({start: {x: M, y}, end: {x: W - M, y}, thickness: 0.4, color: LINE});
+    });
+    page.drawRectangle({x: M, y: y - 18, width: BW, height: 18, color: SOFT});
+    let x = M; cols.forEach((c, ci) => { const v = totalRow[ci]; if (v !== '' && v != null){ if (c.r) TR(v, x + c.w - 5, y - 12.5, FB, 8.5); else T(v, x + 5, y - 12.5, FB, 8.5); } x += c.w; });
+    y -= 30;
+  };
+  const rateCols = R.rates.map(r => ({n: 'Taxable ' + (r ? r + '%' : 'Nil'), w: 66, r: true, rate: r}));
+  const fixedW = (cols) => cols.reduce((a, c) => a + c.w, 0);
+  const mkCols = kind => {
+    const tail = kind === 'intra' ? [{n:'Qty', w: 54, r: true}, {n:'CGST', w: 64, r: true}, {n:'SGST', w: 64, r: true}, {n:'Total', w: 76, r: true, b: true}]
+      : [{n:'Qty', w: 54, r: true}, {n:'IGST', w: 72, r: true}, {n:'Total', w: 80, r: true, b: true}];
+    const fixed = [{n:'Bill No.', w: 58, b: true}, {n:'Date', w: 52}, {n:'HSN/SAC', w: 52}], cols = [...fixed.slice(0, 2), {n:'Client · GSTIN', w: 0}, fixed[2], ...rateCols, ...tail];
+    cols[2].w = BW - fixedW(cols);
+    return cols;
+  };
+  const dshort = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN', {day:'2-digit', month:'short'}) : '';
+  const groupsOf = (arr, kind) => arr.map(({b, lines}) => ({rows: lines.map((l, i) => [i ? '' : (b.no || ''), i ? '' : dshort(b.date), i ? '' : [((b.client || {}).name || ''), (b.client || {}).gstin || 'No GSTIN (B2C)'].join(' · '),
+    l.hsn, ...R.rates.map(r => l.rate === r ? num(l.amt) : ''), num(l.qty), ...(kind === 'intra' ? [tax(l.cgst), tax(l.sgst)] : [tax(l.igst)]), num(l.total)])}));
+  const totRow = (arr, t, kind) => ['Total', '', arr.length + (arr.length === 1 ? ' invoice' : ' invoices'), '', ...R.rates.map(r => num(R.sumR(arr, r))), num(t.qty), ...(kind === 'intra' ? [num(t.cgst), num(t.sgst)] : [num(t.igst)]), num(t.total)];
+  const home = GST_STATES[cfg.state] || 'same state';
+  table('1. Within ' + home + ' — CGST + SGST', 'Invoices to clients in ' + home, mkCols('intra'), groupsOf(R.intra, 'intra'), totRow(R.intra, R.tIntra, 'intra'));
+  table('2. Other states — IGST', 'Invoices to clients outside ' + home, mkCols('inter'), groupsOf(R.inter, 'inter'), totRow(R.inter, R.tInter, 'inter'));
+  // Summary by HSN and rate
+  const sc = [{n:'HSN/SAC', w: 110, b: true}, {n:'GST rate', w: 70, r: true}, {n:'Taxable value', w: 110, r: true}, {n:'Qty', w: 80, r: true}, {n:'CGST', w: 90, r: true}, {n:'SGST', w: 90, r: true}, {n:'IGST', w: 90, r: true}, {n:'Total', w: 0, r: true, b: true}];
+  sc[7].w = BW - fixedW(sc);
+  table('3. Summary by HSN/SAC and GST rate', '', sc, R.hsnRows.map(x => ({rows: [[x.hsn, (x.rate ? x.rate + '%' : 'Nil'), num(x.amt), num(x.qty), tax(x.cgst), tax(x.sgst), tax(x.igst), num(x.total)]]})),
+    ['Total', '', num(R.T.amt), num(R.T.qty), num(R.T.cgst), num(R.T.sgst), num(R.T.igst), num(R.T.total)]);
+  if (R.round){ if (y < FOOT + 30) newPage(); T('Round-off on invoices: ' + num(R.round) + '   ·   Invoice value (incl. round-off): ' + num(R.value), M, y, FB, 9); y -= 16; }
+  if (R.warn.length){ if (y < FOOT + 30) newPage(); T('Check: ' + R.warn.slice(0, 6).join('; ') + (R.warn.length > 6 ? ' and ' + (R.warn.length - 6) + ' more' : ''), M, y, F, 8, OR); }
+  // Footers
+  const gen = 'Made in the Firstbox app on ' + new Date().toLocaleString('en-IN', {day:'2-digit', month:'short', year:'numeric', hour:'numeric', minute:'2-digit'});
+  pages.forEach((pg, i) => { page = pg; page.drawLine({start: {x: M, y: 22}, end: {x: W - M, y: 22}, thickness: 0.5, color: LINE}); T(gen, M, 10, F, 7.5, GREY); TR('Page ' + (i + 1) + ' of ' + pages.length, W - M, 10, F, 7.5, GREY); });
+  return await doc.save();
+}
+async function downloadGstReport(ym, btn, say){
+  const label = btn.textContent; btn.disabled = true; btn.textContent = 'Making PDF…';
+  try {
+    const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+    if (!dl){ say('Downloading isn’t available in this view.'); return; }
+    let bytes; try { bytes = await buildGstReportPdf(ym); } catch(e){ console.error(e); say('Couldn’t make the PDF. Check your internet connection and try again.'); return; }
+    try { const res = await dl.save({filename: 'GST 2B report ' + monthName(ym) + '.pdf', data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; if (res && res.path) say('Saved to ' + res.path); setTimeout(() => btn.textContent = label, 2500); }
+    catch(e){ if (e && e.code === 'declined') return; say('The download didn’t work here. Try again.'); }
+  } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
+}
+function reportsPanel(box){
+  const def = (() => { const d = new Date(); if (d.getDate() <= 10){ d.setDate(1); d.setMonth(d.getMonth() - 1); } return ymd(d).slice(0, 7); })();
+  S.repMonth = S.repMonth || def;
+  const R = gstReport(S.repMonth), num = v => new Intl.NumberFormat('en-IN', {maximumFractionDigits: 2}).format(r2(n0(v)));
+  const msg = h('div',{});
+  const say = t => msg.replaceChildren(h('div',{class:'banner'}, t));
+  const dlBtn = h('button',{class:'btn primary', onclick:e => downloadGstReport(S.repMonth, e.currentTarget, say)}, '⬇ Download GST 2B report (PDF)');
+  const prBtn = h('button',{class:'btn', onclick:async e => { const b = e.currentTarget, l = b.textContent; b.disabled = true; b.textContent = 'Getting it ready…';
+    try { await printPdfBytes(await buildGstReportPdf(S.repMonth), 'GST 2B report ' + monthName(S.repMonth)); } catch(er){ console.error(er); say('Couldn’t open printing here. Use Download instead.'); } finally { b.disabled = false; b.textContent = l; } }}, 'Print');
+  box.append(h('div',{class:'card'},
+    h('h2',{}, 'GST 2B report'),
+    h('div',{class:'note', style:'margin-bottom:12px'}, 'Every tax invoice of the month, line by line by HSN/SAC and GST rate: taxable value at each rate, quantity, CGST + SGST (clients in ' + (GST_STATES[billCfg().state] || 'your state') + ') or IGST (other states) and totals, then a summary by HSN.'),
+    h('div',{class:'row', style:'gap:12px;align-items:flex-end;flex-wrap:wrap'},
+      fld('Month', h('input',{type:'month', value:S.repMonth, max: ymNow(), onchange:e => { if (e.target.value){ S.repMonth = e.target.value; renderBills(); } }})),
+      dlBtn, prBtn),
+    msg,
+    h('div',{class:'kpis', style:'margin-top:14px'},
+      kpi('Tax invoices', String(R.bills.length), monthName(S.repMonth)),
+      kpi('Taxable value', rs(R.T.amt), R.rates.filter(r => R.sumR([...R.intra, ...R.inter], r)).map(r => (r ? r + '%' : 'Nil') + ': ' + rs(R.sumR([...R.intra, ...R.inter], r))).join(' · ') || '—'),
+      kpi('GST', rs(r2(R.T.cgst + R.T.sgst + R.T.igst)), 'CGST ' + rs(R.T.cgst) + ' · SGST ' + rs(R.T.sgst) + ' · IGST ' + rs(R.T.igst)),
+      kpi('Invoice value', rs(R.value), R.intra.length + ' in-state · ' + R.inter.length + ' other states')),
+    R.warn.length ? h('div',{class:'warnline', style:'margin-top:8px'}, 'Check before filing: ' + R.warn.join('; ') + '.') : null,
+    !R.bills.length ? h('div',{class:'note', style:'margin-top:8px'}, 'No tax invoices dated in ' + monthName(S.repMonth) + ' yet.') : null));
 }
 
 // ----- Print (Raj): the same PDF, turned into page pictures (pdf.js) and sent to the printer from a hidden frame -----
@@ -4271,7 +4436,7 @@ const SIDE = [
   {key:'orders', n:'Orders', icon: () => ICONS.orders, view:'orders', subs:[
     {n:'Running orders', view:'orders', on:() => S.view === 'orders'}, {n:'Client POs & dispatches', view:'pos', on:() => ['pos', 'order'].includes(S.view)}]},
   {key:'bills', n:'Billing', icon: () => ICONS.bills, view:'bills', subs:[
-    {n:'Proforma invoices', ...billSub('proforma')}, {n:'Tax invoices', ...billSub('invoice')}, {n:'Delivery challans', ...billSub('challan')}, {n:'Payment receipts', ...billSub('payments')}]},
+    {n:'Proforma invoices', ...billSub('proforma')}, {n:'Tax invoices', ...billSub('invoice')}, {n:'Delivery challans', ...billSub('challan')}, {n:'Payment receipts', ...billSub('payments')}, {n:'Reports', ...billSub('reports')}]},
   {key:'stock', n:'Stock', icon: () => ICONS.stock, view:'stock'},
   {key:'db', n:'Database', icon: () => ICONS.past, view:'past', staffOnly:true},
   {key:'set', n:'Settings', icon: SIDE_ICONS.set, ownerOnly:true, subs:[
