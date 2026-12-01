@@ -67,7 +67,8 @@ end $$;
 
 -- 6. Rules (Nov 2026).
 --    Owner + admin: everything. Costings, rates, price history, settings and PO rates stay with them only.
---    Accounts team (role jobcards): job cards, running orders + client POs (orders), billing (invoices, clients, billItems, payments), stock — read and write.
+--    Accounts team (role jobcards): job cards, running orders + client POs (orders), billing (invoices, clients, billItems, payments),
+--    purchases (suppliers, purchases, supPayments, gst2b — Dec 2026), stock — read and write.
 --    Sales team: Sales & marketing (leads), samples (+ photos) — read and write; running orders, job cards (to group them), Database without costs — read only.
 --    Manager: read only — job cards, samples, Sales & marketing, running orders, stock, Database without costs. No costings, client POs pages or billing.
 --    Stock team (role inventory): stock — read and write; job cards, running orders, samples — read; can mark samples ready.
@@ -92,27 +93,27 @@ drop policy if exists docs_update on public.docs;
 drop policy if exists docs_delete on public.docs;
 create policy docs_read on public.docs for select to authenticated using (
   public.is_admin()
-  or (public.my_role() = 'jobcards'  and col in ('jobcards','stock','stockLog','shared','orders','invoices','clients','billItems','payments','podPics'))
+  or (public.my_role() = 'jobcards'  and col in ('jobcards','stock','stockLog','shared','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'))
   or (public.my_role() = 'sales'     and col in ('leads','samples','samplePics','orders','jobcards','pastwork','priceBook','shared'))
   or (public.my_role() = 'manager'   and col in ('jobcards','stock','stockLog','shared','orders','samples','samplePics','leads','pastwork','priceBook'))
   or (public.my_role() = 'inventory' and col in ('jobcards','stock','stockLog','shared','orders','samples','samplePics'))
 );
 create policy docs_insert on public.docs for insert to authenticated with check (
   public.is_admin()
-  or (public.my_role() = 'jobcards'  and col in ('jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics'))
+  or (public.my_role() = 'jobcards'  and col in ('jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'))
   or (public.my_role() = 'sales'     and col in ('leads','samples','samplePics'))
   or (public.my_role() = 'inventory' and col in ('stock','stockLog','samples'))   -- (saving is insert-or-update)
 );
 create policy docs_update on public.docs for update to authenticated
   using (
     public.is_admin()
-    or (public.my_role() = 'jobcards'  and col in ('jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics'))
+    or (public.my_role() = 'jobcards'  and col in ('jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'))
     or (public.my_role() = 'sales'     and col in ('leads','samples','samplePics'))
     or (public.my_role() = 'inventory' and col in ('stock','stockLog','samples'))   -- stock team can mark a sample ready
   )
   with check (
     public.is_admin()
-    or (public.my_role() = 'jobcards'  and col in ('jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics'))
+    or (public.my_role() = 'jobcards'  and col in ('jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'))
     or (public.my_role() = 'sales'     and col in ('leads','samples','samplePics'))
     or (public.my_role() = 'inventory' and col in ('stock','stockLog','samples'))
   );
