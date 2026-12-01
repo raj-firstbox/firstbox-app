@@ -2996,7 +2996,7 @@ function renderBill(){
         S.ewbApi.test ? h('div',{class:'warnline'}, 'Test mode is on: this only checks the details, nothing is filed. Switch it off in ⚙ Billing details for real e-way bills.') : null,
         S.ewbConfirm === b.id
           ? [h('div',{}, 'This files an e-way bill with the GST system for ' + (dc ? 'challan ' : 'invoice '), h('b',{}, b.no || ''), ', ', h('b',{}, rs2(c.total)), ', to ', h('b',{}, (b.client || {}).name || ''), sh ? ' (shipped to ' + (sh.name || sh.address || 'another address') + ')' : '', ', ',
-              (tr.mode || 'Road') === 'Road' ? (ewbVehicle(tr.vehicle) ? 'vehicle ' + ewbVehicle(tr.vehicle) : 'transporter ' + String(tr.id || '').toUpperCase()) : tr.mode, ', ' + n0(tr.distance) + ' km.'),
+              (tr.mode || 'Road') === 'Road' ? (ewbVehicle(tr.vehicle) ? 'vehicle ' + ewbVehicle(tr.vehicle) : 'transporter ' + String(tr.id || '').toUpperCase()) : tr.mode, '. The distance is worked out from the PIN codes.'),
              h('div',{class:'row'}, h('button',{class:'btn primary', onclick:e => generate(e.currentTarget)}, 'Yes, generate e-way bill'), h('button',{class:'btn', onclick:() => { S.ewbConfirm = null; drawEwb(); }}, 'Not now'))]
           : h('div',{class:'row'}, h('button',{class:'btn primary', onclick:() => { S.ewbConfirm = b.id; drawEwb(); }}, S.ewbApi.test ? 'Test e-way bill' : 'Generate e-way bill now'))),
         h('details',{}, h('summary',{class:'note', style:'cursor:pointer'}, 'Or make it yourself on the portal'), h('div',{class:'inv-pbox', style:'margin-top:8px'}, ...manual().slice(0, -2))),
@@ -3730,7 +3730,6 @@ function ewbProblems(b){
     if (dc && !(r.amt > 0)) out.push('Value per unit for ' + nm + ' (in this panel)'); });
   if (!tr.on) out.push('Transport details (tick “Add transport details”)');
   else {
-    if (!(n0(tr.distance) >= 1 && n0(tr.distance) <= 4000)) out.push('Distance in km (Transport details)');
     if ((tr.mode || 'Road') === 'Road'){ if (!ewbVehicle(tr.vehicle) && !String(tr.id || '').trim()) out.push('Vehicle no. or transporter ID (Transport details)'); }
     else if (!trDocNo(tr)) out.push('Document no. for ' + tr.mode + ' (Transport details)');
   }
@@ -3755,7 +3754,8 @@ function ewbBill(b){
     toAddr1: to.a1, toAddr2: to.a2, toPlace: to.place, toPincode: ewbPin((sh || cl).pin), toStateCode: ewbState(cl), actToStateCode: ewbState(sh || cl),
     totalValue: taxable, cgstValue: inter ? 0 : cg, sgstValue: inter ? 0 : r2(tax - cg), igstValue: inter ? tax : 0, cessValue: 0,
     cessNonAdvolValue: 0, otherValue: other, totInvValue: calc.total,
-    transMode: mode, transDistance: Math.round(n0(tr.distance)), transporterId: String(tr.id || '').trim().toUpperCase(), transporterName: ewbTxt(tr.name, '@#/,&. -', 100),
+    transMode: mode, transDistance: 0,   // Raj (Dec 2026): no distance box — 0 lets the e-way bill system work it out from the two PIN codes
+    transporterId: String(tr.id || '').trim().toUpperCase(), transporterName: ewbTxt(tr.name, '@#/,&. -', 100),
     transDocNo: ewbTxt(trDocNo(tr), '/. -', 15), transDocDate: trDocNo(tr) ? ewbDate(b.date) : '',   // doc date = invoice date (Raj)
     itemList: goods.map((r, i) => ({itemNo: i + 1, productName: '', productDesc: ewbTxt(r.it.name, '/. -&,', 100), hsnCode: +String(r.it.hsn).trim(),
       qtyUnit: EWB_UQC[String(r.it.unit || '').toUpperCase()] || 'OTH', quantity: n0(r.it.qty), taxableAmount: r.amt,
@@ -3812,8 +3812,7 @@ function transportCard(b, touch){
           fld('Transporter ID', inp('id', 'GSTIN / TRANSIN', {style:'text-transform:uppercase'})),
           fld('Mode', sel(TRANSPORT_MODES.map(m => [m, m]), tr.mode || 'Road', {onchange:e => { tr.mode = e.target.value; touch(); draw(); }})),
           fld('Vehicle no.', inp('vehicle', 'e.g. DL01AB1234', {style:'text-transform:uppercase'})),
-          (tr.mode || 'Road') === 'Road' ? null : fld({Rail:'Railway receipt no.', Air:'Airway bill no.', Ship:'Bill of lading no.'}[tr.mode] || 'Document no.', inp('docNo', 'Needed for e-way bill')),
-          fld('Distance (km)', inp('distance', 'Needed for e-way bill', {inputmode:'numeric'}))),
+          (tr.mode || 'Road') === 'Road' ? null : fld({Rail:'Railway receipt no.', Air:'Airway bill no.', Ship:'Bill of lading no.'}[tr.mode] || 'Document no.', inp('docNo', 'Needed for e-way bill'))),
         h('div',{class:'note'}, ((tr.mode || 'Road') === 'Road' ? '' : 'Document date is the invoice date. ') + (tr.eway ? 'E-way bill no. ' + tr.eway + ' (added by the Generate e-way bill button).' : 'The e-way bill no. is added by the Generate e-way bill button.')),
         note));
       idNote();
@@ -3831,7 +3830,7 @@ function shipTo(b){
 function transportLines(b){
   const tr = b.transport || {}; if (b.type === 'proforma' || !tr.on) return [];
   return [['Transporter', tr.name], ['Transporter ID', String(tr.id || '').toUpperCase()], ['Mode', tr.mode], ['Vehicle No', String(tr.vehicle || '').toUpperCase()],
-    [{Rail:'RR No', Air:'AWB No', Ship:'B/L No'}[tr.mode] || 'Doc No', trDocNo(tr)], ['Doc Date', trDocNo(tr) ? billDate(b.date) : ''], ['E-Way Bill No', tr.eway], ['Distance', tr.distance ? tr.distance + ' km' : '']].filter(r => String(r[1] || '').trim());
+    [{Rail:'RR No', Air:'AWB No', Ship:'B/L No'}[tr.mode] || 'Doc No', trDocNo(tr)], ['Doc Date', trDocNo(tr) ? billDate(b.date) : ''], ['E-Way Bill No', tr.eway]].filter(r => String(r[1] || '').trim());
 }
 
 function challanList(box){
