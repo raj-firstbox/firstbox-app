@@ -1105,15 +1105,26 @@ function makeRestore(view, id){
 const NEWDOC = new Set();
 const billReady = b => !!b && !!String((b.client || {}).name || '').trim() && (b.items || []).some(it => String(it.name || '').trim());
 const payReady = p => !!p && !!String((p.client || {}).name || '').trim() && n0(p.amount) > 0;
+// Raj (Dec 2026): no two bills of the same kind (or two receipts) may share a number.
+const normNo = x => String(x || '').trim().toUpperCase().replace(/\s+/g, '');
+const sameNoBill = b => { const k = normNo(b && b.no); return k ? [...S.bills.values()].find(x => x.id !== b.id && x.type === b.type && normNo(x.no) === k) || null : null; };
+const sameNoPay = p => { const k = normNo(p && p.no); return k ? [...S.payments.values()].find(x => x.id !== p.id && normNo(x.no) === k) || null : null; };
+function dupNoMsg(x, isPay){
+  const d = isPay ? sameNoPay(x) : sameNoBill(x); if (!d) return '';
+  const kind = isPay ? 'Payment receipt' : (BILL_TYPE[x.type] || 'Bill');
+  return kind + ' ' + String(x.no).trim() + ' already exists' + ([((d.client || {}).name || ''), d.date ? billDate(d.date) : ''].filter(Boolean).length ? ' (' + [((d.client || {}).name || ''), d.date ? billDate(d.date) : ''].filter(Boolean).join(', ') + ')' : '') + '. Use another number.';
+}
 function docMissing(){
   if (S.view === 'bill' && S.bdraft){ const b = S.bdraft, m = [];
     if (!String((b.client || {}).name || '').trim()) m.push(b.type === 'challan' ? 'choose the consignee (client)' : 'choose a client');
     if (!(b.items || []).some(it => String(it.name || '').trim())) m.push('add at least one item');
-    return m.length ? 'To save this ' + (BILL_TYPE[b.type] || 'bill').toLowerCase() + ', ' + m.join(' and ') + '.' : ''; }
+    if (!String(b.no || '').trim()) m.push('enter its number');
+    return m.length ? 'To save this ' + (BILL_TYPE[b.type] || 'bill').toLowerCase() + ', ' + m.join(' and ') + '.' : dupNoMsg(b, false); }
   if (S.view === 'pay' && S.paydraft){ const p = S.paydraft, m = [];
     if (!String((p.client || {}).name || '').trim()) m.push('choose the client');
     if (!(n0(p.amount) > 0)) m.push('enter the amount received');
-    return m.length ? 'To save this payment receipt, ' + m.join(' and ') + '.' : ''; }
+    if (!String(p.no || '').trim()) m.push('enter the receipt number');
+    return m.length ? 'To save this payment receipt, ' + m.join(' and ') + '.' : dupNoMsg(p, true); }
   return '';
 }
 function saveBlocked(msg){
@@ -3061,6 +3072,10 @@ function renderBill(){
   const paper = h('div',{class:'inv'}); root.append(paper);
 
   // Title, number, date and logo
+  // Raj (Dec 2026): warn as soon as the number typed is already used by another bill of this kind.
+  const noWarnEl = h('div',{class:'warnline', role:'alert', style:'grid-column:1/-1;margin:0'});
+  const noWarn = () => { const t = dupNoMsg(b, false); noWarnEl.textContent = t; noWarnEl.hidden = !t; };
+  noWarn();
   // Top right: a live summary (total, payment status) instead of the logo.
   const topSum = h('div',{class:'inv-sum', 'aria-live':'polite'});
   paper.append(h('div',{class:'inv-top'},
@@ -3068,7 +3083,8 @@ function renderBill(){
       h('div',{class:'inv-title'}, BILL_TITLE[b.type]),
       h('div',{class:'inv-meta'},
         h('label',{for:'bill-no-in'}, (pf ? 'Proforma Invoice No' : dc ? 'Challan No' : 'Invoice No'), h('span',{class:'req'},'*')),
-        h('input',{id:'bill-no-in', value:b.no || '', oninput:e => { b.no = e.target.value.trim(); const m = /(\d+)$/.exec(b.no); b.num = m ? +m[1] : null; touch(); }}),
+        h('input',{id:'bill-no-in', value:b.no || '', oninput:e => { b.no = e.target.value.trim(); const m = /(\d+)$/.exec(b.no); b.num = m ? +m[1] : null; touch(); noWarn(); }}),
+        noWarnEl,
         h('label',{for:'bill-date-in'}, (pf ? 'Proforma Invoice Date' : dc ? 'Challan Date' : 'Invoice Date'), h('span',{class:'req'},'*')),
         h('input',{id:'bill-date-in', type:'date', value:String(b.date || '').slice(0, 10), onchange:e => { b.date = e.target.value; touch(); }}),
         // Raj: the e-way bill number shows on the invoice itself (as on the PDF), once there is one.
@@ -4031,10 +4047,13 @@ function renderPay(){
   if (p.cancelled) root.append(h('div',{class:'banner', style:'background:var(--bad-soft);color:var(--bad)'}, 'CANCELLED on ' + fmtWhen(p.cancelled.at) + (p.cancelled.by ? ' by ' + p.cancelled.by : '') + ' · Reason: ' + (p.cancelled.reason || '—') + '. This receipt no longer counts as received. It stays here as a record.'));
   const paper = h('div',{class:'inv'}); root.append(paper);
   const topSum = h('div',{class:'inv-sum', 'aria-live':'polite'});
+  const payNoEl = h('div',{class:'warnline', role:'alert', style:'grid-column:1/-1;margin:0'});
+  const payNoWarn = () => { const t = dupNoMsg(p, true); payNoEl.textContent = t; payNoEl.hidden = !t; };
+  payNoWarn();
   paper.append(h('div',{class:'inv-top'},
     h('div',{}, h('div',{class:'inv-title'}, 'Payment Receipt'),
       h('div',{class:'inv-meta'},
-        h('label',{for:'pay-no'}, 'Receipt No', h('span',{class:'req'},'*')), h('input',{id:'pay-no', value:p.no || '', oninput:e => { p.no = e.target.value.trim(); touch(); }}),
+        h('label',{for:'pay-no'}, 'Receipt No', h('span',{class:'req'},'*')), h('input',{id:'pay-no', value:p.no || '', oninput:e => { p.no = e.target.value.trim(); touch(); payNoWarn(); }}), payNoEl,
         h('label',{for:'pay-date'}, 'Payment Date', h('span',{class:'req'},'*')), h('input',{id:'pay-date', type:'date', value:String(p.date || '').slice(0, 10), onchange:e => { p.date = e.target.value; touch(); }}))),
     topSum));
   // Received from + what it is for
