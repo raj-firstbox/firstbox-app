@@ -4458,7 +4458,7 @@ function purCalc(p){
   const inter = purInter(p), half = r2(tax / 2);
   return {rows, amount, taxes, tax, inter, igst: inter ? tax : 0, cgst: inter ? 0 : half, sgst: inter ? 0 : r2(tax - half), round, total: r2(raw + round)};
 }
-const purDue = p => { if (p.due) return p.due; if (!p.date) return ''; const s = supOf(p), d = new Date(p.date + 'T00:00:00'); d.setDate(d.getDate() + (s && s.credit != null && s.credit !== '' ? n0(s.credit) : 30)); return ymd(d); };
+const purDue = () => '';   // Raj (Dec 2026): no pay-by date on purchase bills
 const paySettle = x => r2(n0(x.amount) + n0(x.tds));
 const purReady = p => !!p && !!String((p.sup || {}).name || '').trim() && (p.items || []).some(it => String(it.name || '').trim() && n0(it.qty) * n0(it.rate) > 0);
 const billKey = no => upc(no).replace(/[^A-Z0-9]/g, '').replace(/(^|[A-Z])0+(?=\d)/g, '$1');
@@ -4541,9 +4541,9 @@ function payables(){
     for (const b of e.bills){ if (credit <= 0) break; if (b.bal > 0){ const u = Math.min(credit, b.bal); b.bal = r2(b.bal - u); credit = r2(credit - u); } }
     e.credit = credit; e.owe = r2(e.bills.reduce((a, b) => a + Math.max(0, b.bal), 0));
     e.b30 = 0; e.b60 = 0; e.b60p = 0; e.overdue = 0;
-    for (const b of e.bills){ if (b.bal <= 0.5) continue; const age = days(b.p.date); b.age = age; b.late = !!b.due && b.due < t;
+    for (const b of e.bills){ if (b.bal <= 0.5) continue; const age = days(b.p.date); b.age = age; b.late = false;
       if (age <= 30) e.b30 = r2(e.b30 + b.bal); else if (age <= 60) e.b60 = r2(e.b60 + b.bal); else e.b60p = r2(e.b60p + b.bal);
-      if (b.late) e.overdue = r2(e.overdue + b.bal); }
+    }
   }
   const byBill = new Map(); for (const e of map.values()) for (const b of e.bills) byBill.set(b.p.id, b);
   return {list: [...map.values()], byBill};
@@ -4551,7 +4551,6 @@ function payables(){
 function purPill(b){
   if (!b) return '—';
   if (b.bal <= 0.5) return h('span',{class:'pill Completed'}, 'Paid');
-  if (b.late) return h('span',{class:'pill Lost'}, 'Overdue');
   return b.bal < b.total - 0.5 ? h('span',{class:'pill Confirmed'}, 'Part paid') : h('span',{class:'pill Quoted'}, 'To pay');
 }
 // Item names used on earlier purchase bills (this supplier first) fill HSN, unit, rate and GST % again.
@@ -4580,7 +4579,7 @@ function renderPurch(){
     NEW[tab] ? h('button',{class:'btn primary', onclick: NEW[tab][1]}, NEW[tab][0]) : null));
   const optTab = (k, n, d) => h('button',{type:'button', class:'saletab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.purTab = k; S.purQ = ''; S.spEdit = null; S.supOpen = null; renderPurch(); }}, h('b',{}, n), h('span',{}, d));
   root.append(h('nav',{class:'saletabs', 'aria-label':'Purchases'},
-    optTab('bills', 'Purchase bills', 'Supplier bills; stock goes up by itself'),
+    optTab('bills', 'Purchase bills', 'Bills from your suppliers'),
     optTab('pay', 'Payments made', 'Money paid to suppliers'),
     optTab('sup', 'Suppliers & what we owe', 'Supplier book, dues by age'),
     optTab('2b', 'GSTR-2B check', 'Match the portal’s 2B with your bills')));
@@ -4601,7 +4600,7 @@ function purBillsTab(box){
     kpi('Purchases (incl. GST)', rs(all.reduce((a, r) => a + r.c.total, 0)), all.length + (all.length === 1 ? ' bill · ' : ' bills · ') + periodLabel()),
     kpi('GST paid on purchases', rs(all.filter(r => r.p.itc !== false).reduce((a, r) => a + r.c.tax, 0)), 'input tax credit to claim · ' + periodLabel()),
     kpi('To pay suppliers', rs(owe), (n => n + (n === 1 ? ' supplier' : ' suppliers') + ' · all bills')(L.list.filter(e => e.owe > 0.5).length), owe > 0.5 ? '' : 'pos'),
-    kpi('Overdue', rs(late), 'past the pay-by date', late > 0.5 ? 'neg' : 'pos')));
+    kpi('Suppliers', String(S.suppliers.size), 'in the supplier book')));
   const search = h('input',{type:'search', placeholder:'Search bill no., supplier, GSTIN or item', value: S.purQ || '', style:'flex:1 1 240px'}), tbox = h('div',{class:'tablebox'});
   box.append(h('div',{class:'row', style:'margin-bottom:10px'}, search), tbox);
   const draw = () => {
@@ -4619,7 +4618,7 @@ function purBillsTab(box){
           h('td',{}, fmtDate(p.date)),
           h('td',{}, h('div',{class:'jobno'}, (p.sup || {}).name || '—'), h('div',{class:'sub'}, (p.items || []).map(i => i.name).filter(Boolean).join(', '))),
           h('td',{class:'n'}, rs2(c.amount)), h('td',{class:'n'}, rs2(c.tax)), h('td',{class:'n'}, h('b',{}, rs2(c.total))),
-          h('td',{}, purPill(b), b && b.bal > 0.5 && b.bal < b.total - 0.5 ? h('div',{class:'sub'}, 'Balance ' + rs(b.bal)) : b && b.bal > 0.5 && b.due ? h('div',{class:'sub'}, 'Pay by ' + fmtDate(b.due)) : null),
+          h('td',{}, purPill(b), b && b.bal > 0.5 && b.bal < b.total - 0.5 ? h('div',{class:'sub'}, 'Balance ' + rs(b.bal)) : null),
           h('td',{}, gst2bPill(p, s2)),
           own ? h('td',{class:'act'}, rowDelete('purchase bill ' + (p.no || ''), async () => { await deletePurchase(p); renderPurch(); })) : null); }))));
   };
@@ -4636,7 +4635,7 @@ function renderPurchase(){
   const isNew = NEWDOC.has(p.id);
   const touch = () => { p.updatedAt = Date.now(); S.purchases.set(p.id, p); pageSave('purchases/' + p.id, () => clone(p)); refresh(); };
   root.append(h('div',{class:'head'},
-    h('div',{}, h('button',{class:'linkbtn', onclick: back}, '← All purchase bills'), h('div',{class:'note', style:'margin-top:6px'}, 'Press Save to keep your changes. Stock goes up when the bill is saved.')),
+    h('div',{}, h('button',{class:'linkbtn', onclick: back}, '← All purchase bills'), h('div',{class:'note', style:'margin-top:6px'}, 'Press Save to keep your changes.')),
     h('div',{class:'row'}, saveBtn(),
       own && !isNew ? h('button',{class:'btn danger', onclick:async e => { const bt = e.currentTarget; if (!bt.dataset.sure){ bt.dataset.sure = '1'; bt.textContent = 'Tap again to delete'; setTimeout(() => { bt.dataset.sure = ''; bt.textContent = 'Delete bill'; }, 4000); return; }
         ED.q.clear(); await deletePurchase(S.purchases.get(p.id) || p); S.pdraft = null; back(); }}, 'Delete bill') : null)));
@@ -4645,16 +4644,13 @@ function renderPurchase(){
   const topSum = h('div',{class:'inv-sum', 'aria-live':'polite'});
   const noWarn = h('div',{class:'warnline', role:'alert', style:'grid-column:1/-1;margin:0'});
   const checkNo = () => { const d = sameNoPur(p); noWarn.textContent = d ? 'This bill number from this supplier is already entered (' + fmtDate(d.date) + ').' : ''; noWarn.hidden = !d; };
-  const dueIn = h('input',{id:'pur-due', type:'date', value: p.due || '', placeholder: purDue(p), onchange:e => { p.due = e.target.value; touch(); }});
-  const dueNote = h('span',{class:'note', style:'grid-column:2'});
-  const drawDue = () => { dueNote.textContent = p.due ? '' : purDue(p) ? 'Usually ' + fmtDate(purDue(p)) + ' (supplier’s credit days)' : ''; };
+  const drawDue = () => {};
   paper.append(h('div',{class:'inv-top'},
     h('div',{}, h('div',{class:'inv-title'}, 'Purchase Bill'),
       h('div',{class:'inv-meta'},
         h('label',{for:'pur-no'}, 'Supplier’s bill no.', h('span',{class:'req'}, '*')), h('input',{id:'pur-no', value: p.no || '', placeholder:'As printed on their bill', oninput:e => { p.no = e.target.value.trim(); touch(); checkNo(); }}), noWarn,
         h('label',{for:'pur-date'}, 'Bill date', h('span',{class:'req'}, '*')), h('input',{id:'pur-date', type:'date', value: String(p.date || '').slice(0, 10), onchange:e => { p.date = e.target.value; touch(); drawDue(); }}),
-        h('label',{for:'pur-recv'}, 'Goods received on'), h('input',{id:'pur-recv', type:'date', value: p.recv || '', onchange:e => { p.recv = e.target.value; touch(); }}),
-        h('label',{for:'pur-due'}, 'Pay by'), dueIn, dueNote)),
+        h('label',{for:'pur-recv'}, 'Goods received on'), h('input',{id:'pur-recv', type:'date', value: p.recv || '', onchange:e => { p.recv = e.target.value; touch(); }}))),
     topSum));
   checkNo(); drawDue();
 
@@ -4664,7 +4660,7 @@ function renderPurchase(){
     const sp = p.sup, kids = [h('h2',{}, 'Supplier ', h('span',{}, '(Billed by)'))];
     if (!S.supForm) kids.push(comboPick({placeholder: sp.name ? 'Change supplier' : 'Select a supplier', label:'Select a supplier',
       options: supList().map(s => ({value: s.id, label: s.name, sub: [s.gstin, GST_STATES[s.state]].filter(Boolean).join(' · '), find: s.address})),
-      onPick: id => { const s = S.suppliers.get(id); if (!s) return; p.supId = s.id; p.sup = {name: s.name, gstin: s.gstin || '', state: s.state || '', address: s.address || '', phone: s.phone || ''}; touch(); drawParty(); drawDue(); dueIn.placeholder = purDue(p); drawItems(); },
+      onPick: id => { const s = S.suppliers.get(id); if (!s) return; p.supId = s.id; p.sup = {name: s.name, gstin: s.gstin || '', state: s.state || '', address: s.address || '', phone: s.phone || ''}; touch(); drawParty(); drawItems(); },
       onAdd: () => { p.supId = ''; p.sup = {name: '', gstin: '', state: '', address: '', phone: ''}; S.supForm = true; drawParty(); }, addLabel: 'Add New Supplier'}));
     if (S.supForm) kids.push(supInlineForm(p, () => { touch(); drawItems(); }, () => { S.supForm = false; drawParty(); drawDue(); }));
     else if (sp.name){ const s = supOf(p);
@@ -4673,7 +4669,7 @@ function renderPurchase(){
         sp.address || sp.state ? h('div',{}, [sp.address, GST_STATES[sp.state]].filter(Boolean).join(', ')) : null,
         h('div',{class:'inv-kv'}, sp.gstin ? [h('span',{class:'note'}, 'GSTIN'), h('span',{}, upc(sp.gstin))] : [h('span',{class:'note'}, 'GSTIN'), h('span',{class:'note'}, 'Not registered (no GST credit)')],
           sp.phone ? [h('span',{class:'note'}, 'Phone'), h('span',{}, sp.phone)] : null,
-          s && s.credit != null && s.credit !== '' ? [h('span',{class:'note'}, 'Credit'), h('span',{}, n0(s.credit) + ' days')] : null),
+          null),
         s ? null : h('div',{class:'note'}, 'New supplier: saved in the supplier book when you save this bill.')));
     }
     party.replaceChildren(...kids);
@@ -4699,17 +4695,19 @@ function renderPurchase(){
       const set = (k, v) => { it[k] = v; upd(); touch(); };
       const stockBox = h('div',{class:'row', style:'gap:10px;align-items:flex-end;flex-wrap:wrap'});
       const drawStock = () => { const sItem = it.stockId && S.stock.get(it.stockId);
+        // Raj (Dec 2026): adding to stock is optional while the team starts step by step — hidden until asked for on a line.
+        if (!it.stockId && !it._stockOpen){ stockBox.replaceChildren(linkBtn('plus', 'Add to stock (optional)', () => { it._stockOpen = true; drawStock(); })); return; }
         const pick = stockSel(it.stockId, {'aria-label':'Stock item for line ' + (i + 1), onchange:e => { it.stockId = e.target.value; const s = S.stock.get(it.stockId);
           if (s){ if (!String(it.name || '').trim()){ it.name = stockLabel(s); nameIn.value = it.name; } if (!it.unitTouched && s.unit){ const u = upc(s.unit); it.unit = u; unitSel.replaceChildren(...[...new Set([...PUR_UNITS, u])].map(x => h('option',{value:x}, x))); unitSel.value = u; } }
-          touch(); drawStock(); }});
+          if (!it.stockId) it._stockOpen = false; touch(); drawStock(); }});
         stockBox.replaceChildren(fld('Add to stock', pick),
           sItem ? fld('Adds to stock (' + (sItem.unit || '') + ')', numIn(it.stockQty, v => { it.stockQty = v; touch(); }, {placeholder: it.qty != null ? String(it.qty) : 'same as quantity', style:'max-width:170px'})) : null,
-          sItem ? h('div',{class:'note', style:'align-self:center;max-width:340px'}, 'In stock now: ' + fmtN(sItem.qty, 2) + ' ' + (sItem.unit || '') + '. If you bought by weight (kg) but stock is counted in ' + (sItem.unit || 'sheets') + ', type the ' + (sItem.unit || 'sheets') + ' here.') : h('div',{class:'note', style:'align-self:center'}, 'Pick the material if it is in your stock list; stock goes up when you save.')); };
+          sItem ? h('div',{class:'note', style:'align-self:center;max-width:340px'}, 'In stock now: ' + fmtN(sItem.qty, 2) + ' ' + (sItem.unit || '') + '. If you bought by weight (kg) but stock is counted in ' + (sItem.unit || 'sheets') + ', type the ' + (sItem.unit || 'sheets') + ' here.') : h('div',{class:'note', style:'align-self:center'}, 'Optional: pick the material if it is in your stock list and stock goes up when you save. Leave it on “Not in stock list” to skip.')); };
       drawStock();
       const nameIn = h('input',{value: it.name || '', placeholder:'Item name', list: listId, 'aria-label':'Item ' + (i + 1) + ' name', oninput:e => set('name', e.target.value),
         onchange:e => { const x = lastPurLine(e.target.value, p.supId, p.id); if (!x) return;
           const before = stable(it);
-          if (x.hsn && !it.hsn) it.hsn = x.hsn; if (x.unit && !it.unitTouched) it.unit = x.unit; if (x.rate != null && x.rate !== '' && (it.rate == null || it.rate === '')) it.rate = n0(x.rate); if (x.gst != null && !it.gstTouched) it.gst = n0(x.gst); if (x.stockId && !it.stockId && S.stock.has(x.stockId)) it.stockId = x.stockId;
+          if (x.hsn && !it.hsn) it.hsn = x.hsn; if (x.unit && !it.unitTouched) it.unit = x.unit; if (x.rate != null && x.rate !== '' && (it.rate == null || it.rate === '')) it.rate = n0(x.rate); if (x.gst != null && !it.gstTouched) it.gst = n0(x.gst);
           if (stable(it) === before) return;
           touch(); const at = document.activeElement, ai = at && at.getAttribute('aria-label'); drawItems();
           if (ai){ const rowEl = itemsBox.querySelectorAll('.inv-row')[i], el = rowEl && rowEl.querySelector('[aria-label="' + ai + '"]'); if (el) el.focus(); } }});
@@ -4891,7 +4889,7 @@ function supEditor(s, done){
     fld('Address', f.address),
     h('div',{class:'grid'}, fld('State', f.state), fld('PIN code', inp('pin', '', {inputmode:'numeric'})), fld('PAN', inp('pan', 'Fills from GSTIN')),
       fld('Contact person', inp('contact', 'Optional')), fld('Phone', inp('phone', 'Optional', {type:'tel'})), fld('Email', inp('email', 'Optional', {type:'email'})),
-      fld('Credit (days to pay)', numIn(d.credit, v => d.credit = v, {placeholder:'e.g. 30'}))),
+      ),
     fld('Notes', h('textarea',{rows:'2', placeholder:'What you buy from them, rates agreed…', oninput:e => { d.notes = e.target.value; }}, d.notes || '')),
     note, h('div',{class:'row'}, save, h('button',{type:'button', class:'btn', onclick:() => done(null)}, 'Cancel')));
 }
@@ -4900,7 +4898,6 @@ function suppliersTab(box){
   const owe = L.list.reduce((a, e) => a + e.owe, 0), late = L.list.reduce((a, e) => a + e.overdue, 0);
   box.append(h('div',{class:'kpis'},
     kpi('What we owe', rs(owe), (n => n + (n === 1 ? ' supplier' : ' suppliers') + ' to pay')(L.list.filter(e => e.owe > 0.5).length), owe > 0.5 ? '' : 'pos'),
-    kpi('Overdue', rs(late), 'past the pay-by date', late > 0.5 ? 'neg' : 'pos'),
     kpi('0–30 days', rs(L.list.reduce((a, e) => a + e.b30, 0)), 'bills up to a month old'),
     kpi('Older than 30 days', rs(L.list.reduce((a, e) => a + e.b60 + e.b60p, 0)), rs(L.list.reduce((a, e) => a + e.b60p, 0)) + ' older than 60 days')));
   if (S.supOpen === 'new') box.append(supEditor(null, () => { S.supOpen = null; renderPurch(); }));
@@ -4920,15 +4917,14 @@ function suppliersTab(box){
     const tb = h('tbody',{});
     for (const {s, e} of list){ const k = s ? s.id : e.key, open = S.supOpen === k, nm = (s || e.sup).name || '—';
       tb.append(h('tr',{tabindex:'0', onclick:() => { S.supOpen = open ? null : k; draw(); }, onkeydown:ev => { if (ev.key === 'Enter'){ S.supOpen = open ? null : k; draw(); } }},
-        h('td',{}, h('div',{class:'jobno'}, nm), h('div',{class:'sub'}, [(s || e.sup).gstin, s && s.phone, s && s.credit != null && s.credit !== '' ? n0(s.credit) + ' days credit' : ''].filter(Boolean).join(' · ') || (s ? '' : 'Not in the supplier book'))),
+        h('td',{}, h('div',{class:'jobno'}, nm), h('div',{class:'sub'}, [(s || e.sup).gstin, s && s.phone].filter(Boolean).join(' · ') || (s ? '' : 'Not in the supplier book'))),
         h('td',{class:'n'}, e ? String(e.bills.length) : '—'),
         h('td',{class:'n'}, e && e.owe > 0.5 ? h('b',{}, rs(e.owe)) : e && e.credit > 0.5 ? h('span',{class:'sub'}, 'Advance ' + rs(e.credit)) : '—'),
         h('td',{class:'n'}, e && e.b30 > 0.5 ? rs(e.b30) : '—'), h('td',{class:'n'}, e && e.b60 > 0.5 ? rs(e.b60) : '—'), h('td',{class:'n ' + (e && e.b60p > 0.5 ? 'neg' : '')}, e && e.b60p > 0.5 ? rs(e.b60p) : '—'),
-        h('td',{class:'n ' + (e && e.overdue > 0.5 ? 'neg' : '')}, e && e.overdue > 0.5 ? rs(e.overdue) : '—'),
         own ? h('td',{class:'act', onclick:ev => ev.stopPropagation()}, s && !(e && (e.bills.length || e.pays.length)) ? rowDelete('supplier ' + s.name, async () => { S.suppliers.delete(s.id); await removeDoc('suppliers/' + s.id); renderPurch(); }) : null) : null));
-      if (open) tb.append(h('tr',{class:'detailrow'}, h('td',{colspan: own ? '8' : '7', style:'white-space:normal'}, supDetail(s, e))));
+      if (open) tb.append(h('tr',{class:'detailrow'}, h('td',{colspan: own ? '7' : '6', style:'white-space:normal'}, supDetail(s, e))));
     }
-    tbox.append(h('table',{class:'jobs'}, h('thead',{}, h('tr',{}, h('th',{}, 'Supplier'), h('th',{class:'n'}, 'Bills'), h('th',{class:'n'}, 'We owe'), h('th',{class:'n'}, '0–30 days'), h('th',{class:'n'}, '31–60 days'), h('th',{class:'n'}, '60+ days'), h('th',{class:'n'}, 'Overdue'), own ? h('th',{class:'act'}, h('span',{class:'sr'}, 'Delete')) : null)), tb),
+    tbox.append(h('table',{class:'jobs'}, h('thead',{}, h('tr',{}, h('th',{}, 'Supplier'), h('th',{class:'n'}, 'Bills'), h('th',{class:'n'}, 'We owe'), h('th',{class:'n'}, '0–30 days'), h('th',{class:'n'}, '31–60 days'), h('th',{class:'n'}, '60+ days'), own ? h('th',{class:'act'}, h('span',{class:'sr'}, 'Delete')) : null)), tb),
       h('div',{class:'note', style:'margin-top:8px'}, 'Days are counted from the bill date. Payments not against a bill (advances) settle the oldest bills first.'));
   };
   search.addEventListener('input', ev => { S.purQ = ev.target.value; draw(); });
@@ -4942,10 +4938,9 @@ function supDetail(s, e){
     h('button',{class:'btn primary', onclick:() => { S.purTab = 'pay'; S.spEdit = 'new'; S.spPre = {supId: s ? s.id : '', sup: sp}; S.purQ = ''; renderPurch(); }}, '+ Record payment'),
     h('button',{class:'btn', onclick:() => openNewPurchase({supId: s ? s.id : '', sup: s ? {name: s.name, gstin: s.gstin || '', state: s.state || '', address: s.address || '', phone: s.phone || ''} : {...(e.sup || {}), state: '', address: '', phone: ''}})}, '+ Enter a bill from them')));
   if (open.length) wrap.append(h('div',{class:'tablebox'}, h('table',{},
-    h('thead',{}, h('tr',{}, h('th',{}, 'Bill no.'), h('th',{}, 'Date'), h('th',{}, 'Pay by'), h('th',{class:'n'}, 'Total'), h('th',{class:'n'}, 'To pay'), h('th',{}))),
+    h('thead',{}, h('tr',{}, h('th',{}, 'Bill no.'), h('th',{}, 'Date'), h('th',{class:'n'}, 'Total'), h('th',{class:'n'}, 'To pay'), h('th',{}))),
     h('tbody',{}, open.map(b => h('tr',{},
-      h('td',{}, h('button',{class:'linkbtn jcno', onclick:() => go('purchase', b.p.id)}, b.p.no || '—')), h('td',{}, fmtDate(b.p.date) + ' · ' + b.age + ' days'), h('td',{class: b.late ? 'neg' : ''}, b.due ? fmtDate(b.due) : '—'),
-      h('td',{class:'n'}, rs2(b.total)), h('td',{class:'n'}, h('b',{}, rs2(b.bal))), h('td',{}, purPill(b))))))));
+      h('td',{}, h('button',{class:'linkbtn jcno', onclick:() => go('purchase', b.p.id)}, b.p.no || '—')), h('td',{}, fmtDate(b.p.date) + ' · ' + b.age + ' days'), h('td',{class:'n'}, rs2(b.total)), h('td',{class:'n'}, h('b',{}, rs2(b.bal))), h('td',{}, purPill(b))))))));
   else wrap.append(h('div',{class:'note'}, e && e.bills.length ? 'Nothing to pay: every bill from this supplier is paid.' : 'No bills from this supplier yet.'));
   if (s) wrap.append(h('details',{}, h('summary',{}, 'Edit supplier details'), supEditor(s, () => { S.supOpen = null; renderPurch(); })));
   return wrap;
@@ -8993,7 +8988,7 @@ function renderStock(){
         h('td',{class:'n'}, b.qty != null && n0(b.qty) ? fmtN(b.qty, 2) + ' ' + (b.unit || '') : '—'),
         h('td',{style:'white-space:normal'}, h('span',{class:lvl(b.level)}, b.soft ? 'Low' : 'Buy now'), ' ', b.why),
         h('td',{}, b.itemId ? h('button',{class:'btn small', onclick:() => { S.stockSub = 'list'; S.stockOpen = b.itemId; renderStock(); }}, 'Add purchase') : b.card ? (canView('card') ? h('button',{class:'btn small', onclick:() => { S.cardTab = 'mat'; S.issue = null; go('card', b.card); }}, 'Open ' + b.card) : b.card) : '')))))),
-      h('div',{class:'note', style:'margin-top:8px'},(canView('purch') ? 'When material arrives, enter the supplier’s bill in Purchases and pick the material on its line: stock goes up by itself. Or open the material in the Stock list and add a “Stock in” entry. ' : 'When material arrives, open it in the Stock list and add a “Stock in” entry. ') + 'Items not in the stock list need adding there first, then picking on the job card’s Materials & stock tab.'));
+      h('div',{class:'note', style:'margin-top:8px'},(canView('purch') ? 'When material arrives, open it in the Stock list and add a “Stock in” entry, or pick the material on its line in the supplier’s bill in Purchases (optional): stock then goes up when the bill is saved. ' : 'When material arrives, open it in the Stock list and add a “Stock in” entry. ') + 'Items not in the stock list need adding there first, then picking on the job card’s Materials & stock tab.'));
     return;
   }
   if (sub === 'jobs'){
