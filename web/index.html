@@ -643,6 +643,10 @@ body.has-side .side{display:flex}
 .sidesubs{display:grid;gap:2px;margin:0 0 4px}
 .sidei.grp[aria-expanded="true"] .grpb{display:none}
 .sidei.sub{min-height:38px;padding:7px 12px 7px 46px;font-size:14.5px;color:var(--fg)}
+.sidei.sub.grp2{font-weight:600;justify-content:space-between}
+.sidei.sub.grp2.has-on{color:var(--accent)}
+.sidei.sub.grp2[aria-expanded="true"] .schev svg{transform:rotate(180deg)}
+.sidei.sub.sub2{padding-left:64px;font-size:14px;min-height:34px}
 .sidefoot{margin-top:auto;display:grid;gap:6px;justify-items:start;padding:10px 12px 0;border-top:1px solid var(--line)}
 .sidefoot .savestate{font-size:12px}
 .sideshade{display:none}
@@ -5933,10 +5937,10 @@ const SIDE = [
     {n:'Running orders', view:'orders', on:() => S.view === 'orders'}, {n:'Client POs & dispatches', view:'pos', on:() => ['pos', 'order'].includes(S.view)}]},
   {key:'bills', n:'Billing', icon: () => ICONS.bills, view:'billhub', subs:[
     {n:'Billing home', view:'billhub'},
-    {n:'Sale · Proforma invoices', ...billSub('proforma')}, {n:'Sale · Tax invoices', ...billSub('invoice')}, {n:'Sale · Delivery challans', ...billSub('challan')}, {n:'Sale · Payment receipts', ...billSub('payments')}, {n:'Sale · Reports', ...billSub('reports')},
-    {n:'Purchase · Bills', ...purSub('bills')}, {n:'Purchase · Payments made', ...purSub('pay')}, {n:'Purchase · Suppliers & dues', ...purSub('sup')}, {n:'Purchase · GSTR-2B check', ...purSub('2b')},
+    {key:'b-sale', n:'Sale', subs:[{n:'Proforma invoices', ...billSub('proforma')}, {n:'Tax invoices', ...billSub('invoice')}, {n:'Delivery challans', ...billSub('challan')}, {n:'Payment receipts', ...billSub('payments')}, {n:'Reports', ...billSub('reports')}]},
+    {key:'b-pur', n:'Purchase', subs:[{n:'Bills', ...purSub('bills')}, {n:'Payments made', ...purSub('pay')}, {n:'Suppliers & dues', ...purSub('sup')}, {n:'GSTR-2B check', ...purSub('2b')}]},
     {n:'Ledger', view:'ledger'},
-    {n:'Accounts · Bank & cash', ...acctSub('bank')}, {n:'Accounts · Expenses', ...acctSub('exp')}, {n:'Accounts · Journal entries', ...acctSub('jv')}, {n:'Accounts · List of accounts', ...acctSub('coa')}, {n:'Accounts · Profit & loss', ...acctSub('pl')}]},
+    {key:'b-acct', n:'Accounts', when: () => acctOK(), subs:[{n:'Bank & cash', ...acctSub('bank')}, {n:'Expenses', ...acctSub('exp')}, {n:'Journal entries', ...acctSub('jv')}, {n:'List of accounts', ...acctSub('coa')}, {n:'Profit & loss', ...acctSub('pl')}]}]},
   {key:'stock', n:'Stock', icon: () => ICONS.stock, view:'stock'},
   {key:'db', n:'Database', icon: () => ICONS.past, view:'past', staffOnly:true},
   {key:'set', n:'Settings', icon: SIDE_ICONS.set, ownerOnly:true, subs:[
@@ -5959,18 +5963,23 @@ function renderSide(){
   const list = h('nav',{class:'sidenav', 'aria-label':'Main menu'});
   for (const it of SIDE){
     if (!shows(it)) continue;
-    const subs = (it.subs || []).filter(shows);
+    const subs = (it.subs || []).filter(x => x.subs ? (!x.when || x.when()) && x.subs.some(shows) : shows(x));
     const icon = typeof it.icon === 'function' ? it.icon() : it.icon;
     if (!subs.length || (subs.length === 1 && it.view)){
       const one = subs[0] || it;
       list.append(h('button',{type:'button', class:'sidei', title: it.n, 'aria-current': isOn(one) ? 'page' : 'false', onclick:() => sideGo(one)}, sideSvg(icon), h('span',{class:'sidet'}, it.n)));
       continue;
     }
-    const anyOn = subs.some(isOn), open = S.sideOpen[it.key] ?? anyOn;
+    const onAny = x => x.subs ? x.subs.some(isOn) : isOn(x);
+    const anyOn = subs.some(onAny), open = S.sideOpen[it.key] ?? anyOn;
     const badge = subs.reduce((a, s) => a + (s.badge ? n0(s.badge()) : 0), 0);
     list.append(h('button',{type:'button', class:'sidei grp' + (anyOn ? ' has-on' : ''), title: it.n, 'aria-expanded': String(!!open), onclick:() => { S.sideOpen[it.key] = !open; renderSide(); }},
       sideSvg(icon), h('span',{class:'sidet'}, it.n), badge ? h('span',{class:'tabbadge grpb'}, String(badge)) : null, sideSvg(SIDE_ICONS.chev, 'schev')));
     if (open) list.append(h('div',{class:'sidesubs'}, subs.map(sb => { const b = sb.badge ? n0(sb.badge()) : 0;
+      if (sb.subs){ const kids = sb.subs.filter(shows), on2 = kids.some(isOn), op2 = S.sideOpen[sb.key] ?? on2;
+        return h('div',{class:'sidesub2'},
+          h('button',{type:'button', class:'sidei sub grp2' + (on2 ? ' has-on' : ''), 'aria-expanded': String(!!op2), onclick:() => { S.sideOpen[sb.key] = !op2; renderSide(); }}, h('span',{class:'sidet'}, sb.n), sideSvg(SIDE_ICONS.chev, 'schev')),
+          op2 ? h('div',{class:'sidesubs'}, kids.map(k => h('button',{type:'button', class:'sidei sub sub2', 'aria-current': isOn(k) ? 'page' : 'false', onclick:() => sideGo(k)}, h('span',{class:'sidet'}, k.n)))) : null); }
       return h('button',{type:'button', class:'sidei sub', 'aria-current': isOn(sb) ? 'page' : 'false', onclick:() => sideGo(sb)}, h('span',{class:'sidet'}, sb.n), b ? h('span',{class:'tabbadge'}, String(b)) : null); })));
   }
   const foot = h('div',{class:'sidefoot'});
