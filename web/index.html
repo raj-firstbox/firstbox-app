@@ -3805,27 +3805,18 @@ async function downloadEwb(b, say){
 function transportCard(b, touch){
   b.transport = b.transport || {on:false, mode:'Road'};
   const tr = b.transport, box = h('section',{class:'inv-party'});
-  let saveT = null;
-  const remember = () => { clearTimeout(saveT); saveT = setTimeout(() => {
-    const name = String(tr.name || '').trim(); if (!name) return;
-    const id = 't-' + (String(tr.id || '').trim().toUpperCase() || normC(name).replace(/[^a-z0-9]+/g, '-')).slice(0, 60);
-    const ex = S.clients.get(id), doc = {kind:'transporter', name, transId: String(tr.id || '').trim().toUpperCase(), updatedAt: Date.now()};
-    if (ex && ex.name === doc.name && ex.transId === doc.transId) return;
-    S.clients.set(id, {...doc, id}); flush('clients/' + id, () => doc); }, 1200); };
+  // Raj (Dec 2026): transporters are typed fresh on every invoice — nothing is saved or offered from a list.
   const draw = () => {
     const kids = [h('div',{class:'row', style:'justify-content:space-between'}, h('h2',{}, 'Transport Details'),
       h('label',{class:'row', style:'gap:8px'}, h('input',{type:'checkbox', checked: tr.on ? true : null, onchange:e => { tr.on = e.target.checked; touch(); draw(); }}), 'Add transport details'))];
     if (tr.on){
       const f = {};
-      const inp = (k, ph, extra) => (f[k] = h('input',{value: tr[k] ?? '', placeholder: ph || '', ...(extra || {}), oninput:e => { tr[k] = e.target.value; touch(); if (k === 'name' || k === 'id') remember(); if (k === 'id') idNote(); }}));
+      const inp = (k, ph, extra) => (f[k] = h('input',{value: tr[k] ?? '', placeholder: ph || '', ...(extra || {}), oninput:e => { tr[k] = e.target.value; touch(); if (k === 'id') idNote(); }}));
       const note = h('div',{class:'note'});
       const idNote = () => { const v = String(tr.id || '').trim().toUpperCase(); const g = gstinInfo(v);
         note.className = 'note' + (v && !(g && g.ok) && !/^[0-9A-Z]{15}$/.test(v) ? ' warnline' : '');
         note.textContent = !v ? 'Transporter ID is the 15-character GSTIN or TRANSIN of the transporter, as used on the e-way bill.' : g && g.ok ? '✓ Valid transporter GSTIN · ' + g.state : /^[0-9A-Z]{15}$/.test(v) ? 'Transporter ID noted (TRANSIN).' : 'A transporter ID has 15 letters and numbers.'; };
-      const ts = transporters();
-      const pick = ts.length ? sel([['', 'Pick a saved transporter'], ...ts.map(t => [t.id, t.name + (t.transId ? ' · ' + t.transId : '')])], '', {'aria-label':'Pick a saved transporter', onchange:e => {
-        const t = S.clients.get(e.target.value); if (!t) return; tr.name = t.name; tr.id = t.transId || ''; touch(); draw(); }}) : null;
-      kids.push(pick, h('div',{class:'inv-pbox', style:'gap:10px'},
+      kids.push(h('div',{class:'inv-pbox', style:'gap:10px'},
         h('div',{class:'grid'},
           fld('Transporter name', inp('name', 'e.g. VRL Logistics'), 'wide'),
           fld('Transporter ID', inp('id', 'GSTIN / TRANSIN', {style:'text-transform:uppercase'})),
@@ -8681,6 +8672,8 @@ async function boot(){
         for (const d of snap.docs){ const path = 'clients/' + d.id; m.set(d.id, busy(path) && S.clients.has(d.id) ? S.clients.get(d.id) : {...d.data(), id:d.id}); }
         for (const [id, x] of S.clients) if (!m.has(id) && busy('clients/' + id)) m.set(id, x);
         S.clients = m;
+        // Raj (Dec 2026): no saved transporters any more — the owner's app clears the old list.
+        if (!snap.metadata.fromCache && isOwnerRole()) for (const t of transporters()){ S.clients.delete(t.id); removeDoc('clients/' + t.id); }
         if (S.view === 'clients' && !S.clientOpen && !S.clientBusy && !$('#view-clients').contains(document.activeElement)) renderClients();
       }, () => {});
     }
