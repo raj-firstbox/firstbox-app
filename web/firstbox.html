@@ -5906,12 +5906,43 @@ async function takeBackup(btn, say){
   } catch(e){ if (e && e.code === 'declined') return; console.error(e); say('Couldn’t make the backup: ' + (e && e.message ? e.message : 'try again') + '.'); }
   finally { btn.disabled = false; btn.textContent = label; }
 }
+// Automatic daily backup (Raj, Dec 2026): the owner's desktop app saves one backup a day into Documents/Firstbox Backups on that computer.
+// Checked a little after the app opens and then every hour, so a computer left on overnight backs up the next day too.
+const autoBkOK = () => acctOK() && !!(window.firstboxDesktop && window.firstboxDesktop.saveBackup) && !!window.firstboxSafety;
+let autoBkBusy = false;
+async function autoBackup(force){
+  if (!autoBkOK() || autoBkBusy) return;
+  const d = window.firstboxDesktop, name = 'Firstbox backup ' + today() + '.json';
+  if (!force) try { const info = await d.backupInfo(); if (info && info.last === name) return; } catch(e){}
+  autoBkBusy = true;
+  try {
+    const rows = await window.firstboxSafety.backup();
+    const file = {app: 'Firstbox', made: new Date().toISOString(), by: S.myName || '', auto: true, count: rows.length, docs: rows};
+    await d.saveBackup(name, new TextEncoder().encode(JSON.stringify(file)));
+    try { localStorage.setItem(BK_KEY, String(Date.now())); } catch(e){}
+    S.autoBkErr = '';
+  } catch(e){ console.error('auto backup', e); S.autoBkErr = e && e.message ? e.message : 'unknown error'; }
+  finally { autoBkBusy = false; if (S.view === 'safety') renderSafety(); }
+}
+setTimeout(function tick(){ autoBackup(); setTimeout(tick, 60 * 60000); }, 45000);
+function autoBkCard(){
+  const d = window.firstboxDesktop, box = h('section',{class:'card', style:'display:grid;gap:8px;margin-bottom:16px'}, h('h2',{style:'margin:0'}, 'Automatic daily backup'));
+  if (!d){ box.append(h('div',{}, 'Works in the Firstbox app on your computer (not in a browser or phone): it saves a backup there every day by itself.')); return box; }
+  if (!d.saveBackup){ box.append(h('div',{class:'banner'}, 'Update the Firstbox app on this computer (download the new version) to switch on automatic daily backups.')); return box; }
+  const line = h('div',{class:'note'}, 'Checking…');
+  box.append(h('div',{}, '✓ On. Every day this computer saves a full backup by itself into ', h('b',{}, 'Documents › Firstbox Backups'), '. The last 60 days are kept, plus the first backup of every month for ever. The app needs to be open (signed in as you) once a day.'),
+    line, S.autoBkErr ? h('div',{class:'warnline'}, 'The last automatic backup didn’t work: ' + S.autoBkErr + '. It tries again every hour.') :'',
+    h('div',{class:'row'}, h('button',{class:'btn', onclick:() => d.openBackups()}, 'Open Backups folder'), h('button',{class:'btn', onclick:async e => { const bt = e.currentTarget; bt.disabled = true; bt.textContent = 'Backing up…'; await autoBackup(true); renderSafety(); }}, 'Back up now')));
+  d.backupInfo().then(i => { line.textContent = i && i.count ? i.count + (i.count === 1 ? ' backup' : ' backups') + ' on this computer · latest: ' + i.last.replace('Firstbox backup ', '').replace('.json', '') + (i.lastAt ? ' (' + fmtWhen(i.lastAt) + ')' : '') + ' · ' + i.folder : 'No backup on this computer yet — the first one is made in a minute.'; }).catch(() => { line.textContent = ''; });
+  return box;
+}
 function renderSafety(){
   const root = $('#view-safety'); root.replaceChildren();
   const msg = h('div',{}), say = t => msg.replaceChildren(t ? h('div',{class:'banner', style:'background:var(--accent-soft);color:var(--fg)'}, t) : '');
   const lb = lastBackup();
   root.append(h('div',{class:'head'}, h('div',{}, h('h1',{}, 'Backups & history'), h('div',{class:'note'}, 'Keep a copy of everything, and put back anything changed or deleted by mistake. Only you can see this page.'))));
   const bk = h('button',{class:'btn primary', onclick:e => takeBackup(e.currentTarget, say)}, '⬇ Download full backup');
+  root.append(autoBkCard());
   root.append(h('section',{class:'card', style:'display:grid;gap:10px;margin-bottom:16px'},
     h('h2',{style:'margin:0'}, '1. Full backup'),
     h('div',{}, 'One file with every record in the app: bills, receipts, job cards, costings, clients, purchases, stock, accounts, settings. Take one every week and keep it outside this computer (Google Drive, pen drive).'),

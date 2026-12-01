@@ -50,6 +50,33 @@ ipcMain.handle('firstbox:get-save-folder', (event) => isTrusted(event.senderFram
 ipcMain.handle('firstbox:choose-save-folder', (event) => isTrusted(event.senderFrame && event.senderFrame.url) ? saveFolderInfo() : null);
 ipcMain.handle('firstbox:reset-save-folder', (event) => isTrusted(event.senderFrame && event.senderFrame.url) ? saveFolderInfo() : null);
 
+// ---- Automatic daily backups (Raj, Dec 2026): the owner's app writes one backup a day into Documents/Firstbox Backups ----
+// Kept: every day of the last 60 days, and the first backup of every month for ever.
+const backupsFolder = () => { const dir = path.join(app.getPath('documents'), 'Firstbox Backups'); try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {} return dir; };
+const BK_RE = /^Firstbox backup (\d{4})-(\d{2})-(\d{2})\.json$/;
+function backupList() { try { return fs.readdirSync(backupsFolder()).filter(f => BK_RE.test(f)).sort(); } catch (e) { return []; } }
+function pruneBackups() {
+  const files = backupList(), cutoff = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10), months = new Map();
+  for (const f of files) { const m = BK_RE.exec(f), ym = m[1] + '-' + m[2]; if (!months.has(ym)) months.set(ym, f); }   // files are sorted, so the first one seen is the month's first
+  const firstOfMonth = new Set(months.values());
+  for (const f of files) { const m = BK_RE.exec(f), day = m[1] + '-' + m[2] + '-' + m[3]; if (day < cutoff && !firstOfMonth.has(f)) { try { fs.unlinkSync(path.join(backupsFolder(), f)); } catch (e) {} } }
+}
+ipcMain.handle('firstbox:save-backup', async (event, name, bytes) => {
+  if (!isTrusted(event.senderFrame && event.senderFrame.url)) throw new Error('Not allowed');
+  const file = safeName(name); if (!BK_RE.test(file)) throw new Error('Not a backup file name');
+  const full = path.join(backupsFolder(), file), tmp = full + '.part';
+  fs.writeFileSync(tmp, Buffer.from(bytes)); fs.renameSync(tmp, full);
+  pruneBackups();
+  return full;
+});
+ipcMain.handle('firstbox:backup-info', (event) => {
+  if (!isTrusted(event.senderFrame && event.senderFrame.url)) return null;
+  const files = backupList(), last = files[files.length - 1];
+  let at = 0; try { if (last) at = fs.statSync(path.join(backupsFolder(), last)).mtimeMs; } catch (e) {}
+  return { folder: backupsFolder(), count: files.length, last: last || '', lastAt: at };
+});
+ipcMain.handle('firstbox:open-backups', (event) => { if (isTrusted(event.senderFrame && event.senderFrame.url)) return shell.openPath(backupsFolder()); });
+
 async function onlineReachable() {
   if (!ONLINE_URL) return false;
   try {
@@ -101,6 +128,7 @@ function buildMenu() {
     ...(isMac ? [{ role: 'appMenu' }] : []),
     { label: 'File', submenu: [
       { label: 'Open Downloads folder', click: () => shell.openPath(downloadsFolder()) },
+      { label: 'Open Backups folder', click: () => shell.openPath(backupsFolder()) },
       { label: 'PDFs are saved in Downloads', enabled: false },
       { type: 'separator' },
       isMac ? { role: 'close' } : { role: 'quit' }
