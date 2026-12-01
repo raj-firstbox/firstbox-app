@@ -4541,6 +4541,10 @@ function payables(){
     const direct = r2([...S.supPays.values()].filter(x => x.billId === p.id).reduce((a, x) => a + paySettle(x), 0));
     e.billed = r2(e.billed + total); e.bills.push({p, total, paid: direct, bal: r2(total - direct), due: purDue(p)}); }
   for (const x of S.supPays.values()){ const e = get(keyOf(x.supId, x.sup), x.sup); e.paid = r2(e.paid + paySettle(x)); e.pays.push(x); if (!(x.billId && S.purchases.has(x.billId))) e.onAcc = r2(e.onAcc + paySettle(x)); }
+  // Opening balance from before the app (e.g. imported from Tally): Cr = owed to the supplier (like an old bill), Dr = advance paid.
+  for (const sp of S.suppliers.values()){ const o = sp.opening; if (!o || !n0(o.amt)) continue; const e = get(sp.id, sp);
+    if (o.side === 'dr') e.onAcc = r2(e.onAcc + n0(o.amt));
+    else { e.billed = r2(e.billed + n0(o.amt)); e.bills.push({p: {id: 'open:' + sp.id, no: 'Opening balance', date: o.date || booksFrom()}, opening: true, total: n0(o.amt), paid: 0, bal: n0(o.amt), due: ''}); } }
   const t = today(), days = d => d ? Math.floor((new Date(t + 'T00:00:00') - new Date(d + 'T00:00:00')) / 864e5) : 0;
   for (const e of map.values()){
     e.bills.sort((a, b) => String(a.p.date || '').localeCompare(String(b.p.date || '')) || n0(a.p.createdAt) - n0(b.p.createdAt));
@@ -4552,7 +4556,7 @@ function payables(){
       if (age <= 30) e.b30 = r2(e.b30 + b.bal); else if (age <= 60) e.b60 = r2(e.b60 + b.bal); else e.b60p = r2(e.b60p + b.bal);
     }
   }
-  const byBill = new Map(); for (const e of map.values()) for (const b of e.bills) byBill.set(b.p.id, b);
+  const byBill = new Map(); for (const e of map.values()) for (const b of e.bills) if (!b.opening) byBill.set(b.p.id, b);
   return {list: [...map.values()], byBill};
 }
 function purPill(b){
@@ -4811,7 +4815,7 @@ function supPayForm(pre, done){
     const s = S.suppliers.get(e.target.value); x.supId = s ? s.id : ''; x.sup = s ? {name: s.name, gstin: s.gstin || ''} : {name: '', gstin: ''}; x.billId = ''; fillBills(); }});
   if (pre && pre.billId) supSel.disabled = true;
   const billSel = h('select',{'aria-label':'Payment against', onchange:e => { x.billId = e.target.value; const b = L.byBill.get(x.billId); if (b && (x.amount == null || x.amount === '') && b.bal > 0){ x.amount = b.bal; amtIn.value = b.bal; } }});
-  const fillBills = () => { const bs = openBills().filter(b => b.bal > 0.5 || b.p.id === x.billId);
+  const fillBills = () => { const bs = openBills().filter(b => !b.opening && (b.bal > 0.5 || b.p.id === x.billId));
     billSel.replaceChildren(h('option',{value:''}, 'Advance / on account (no bill)'), ...bs.map(b => h('option',{value: b.p.id}, 'Bill ' + (b.p.no || '') + ' · ' + fmtDate(b.p.date) + ' · total ' + rs(b.total) + ' · to pay ' + rs(Math.max(0, b.bal)))));
     billSel.value = x.billId || ''; };
   fillBills();
@@ -4902,6 +4906,117 @@ function supEditor(s, done){
     fld('Notes', h('textarea',{rows:'2', placeholder:'What you buy from them, rates agreed…', oninput:e => { d.notes = e.target.value; }}, d.notes || '')),
     note, h('div',{class:'row'}, save, h('button',{type:'button', class:'btn', onclick:() => done(null)}, 'Cancel')));
 }
+// ----- Import suppliers from Tally (Raj, Dec 2026): Excel (.xlsx), CSV or Tally XML of the Sundry Creditors ledgers -----
+// Columns are found by their names (Name / Particulars, GSTIN, Address…, State, Pincode, PAN, Phone / Mobile, E-mail, Contact person,
+// Opening / Closing balance with Dr/Cr, or Debit + Credit columns, Group / Under). Only rows under Sundry Creditors are kept when a group column is there.
+const stateCode = name => { const n = normC(name).replace(/&/g, 'and'); if (!n) return ''; if (/^\d{2}$/.test(n)) return n;
+  const hit = Object.entries(GST_STATES).find(([k, v]) => normC(v).replace(/&/g, 'and') === n || n.includes(normC(v))); return hit ? hit[0] : ''; };
+function balParse(v, drV, crV){
+  const amt = x => n0(String(x == null ? '' : x).replace(/[^0-9.\-]/g, ''));
+  if (drV != null || crV != null){ const d = amt(drV), c = amt(crV); if (d && !c) return {amt: Math.abs(d), side: 'dr'}; if (c && !d) return {amt: Math.abs(c), side: 'cr'}; if (d && c) return d > c ? {amt: r2(d - c), side: 'dr'} : {amt: r2(c - d), side: 'cr'}; }
+  const t = String(v == null ? '' : v).trim(); if (!t) return null; const a = amt(t); if (!a) return null;
+  if (/\bdr\b|\bdebit\b/i.test(t)) return {amt: Math.abs(a), side: 'dr'};
+  if (/\bcr\b|\bcredit\b/i.test(t)) return {amt: Math.abs(a), side: 'cr'};
+  return {amt: Math.abs(a), side: 'cr', guessed: true};   // a creditor's balance is normally Cr (we owe them)
+}
+function suppliersFromGrid(g){
+  const txt = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase();
+  let hr = -1;
+  for (let i = 0; i < Math.min(g.length, 25); i++){ const row = (g[i] || []).map(txt);
+    if (row.some(c => /^(name|particulars|ledger( name)?|party( name)?|supplier( name)?|name of (the )?(ledger|party))$/.test(c)) && row.some(c => /gstin|gst no|address|state|pin|phone|mobile|balance|debit|credit|group|under/.test(c))){ hr = i; break; } }
+  if (hr < 0) return {error: 'Couldn’t find the column headings (a “Name” or “Particulars” column next to GSTIN / Address / Balance). Send me the file and I’ll set it up.'};
+  const names = (g[hr] || []).map(txt), col = re => names.findIndex(n => re.test(n)), cols = re => names.map((n, i) => re.test(n) ? i : -1).filter(i => i >= 0);
+  const C = {name: col(/^(name|particulars|ledger( name)?|party( name)?|supplier( name)?|name of (the )?(ledger|party))$/), gstin: col(/gstin|gst no|gst number|gst reg/), addr: cols(/address/), state: names.findIndex(n => /state/.test(n) && !/code/.test(n)),
+    stcode: names.findIndex(n => /state code/.test(n)), pin: col(/pin|postal/), pan: col(/\bpan\b|income tax/), phone: col(/phone|mobile|contact no|telephone/), email: col(/e-?mail/), contact: col(/contact person|contact name/),
+    close: col(/closing/), open: col(/opening/), bal: names.findIndex(n => /balance/.test(n) && !/opening|closing/.test(n)), dr: col(/^(debit|dr\.?)$/), cr: col(/^(credit|cr\.?)$/), group: col(/^(group|under|parent|group name)$/)};
+  if (C.name < 0) return {error: 'No “Name” column found.'};
+  const out = []; let skipped = 0;
+  const hasGroup = C.group >= 0 && g.slice(hr + 1).some(r => /creditor/i.test(String((r || [])[C.group] || '')));
+  for (const r of g.slice(hr + 1)){
+    const name = cleanTxt((r || [])[C.name]); if (!name || /^(total|grand total)$/i.test(name)) continue;
+    if (hasGroup && !/creditor/i.test(String(r[C.group] || ''))){ skipped++; continue; }
+    const v = i => i >= 0 ? cleanTxt(r[i]) : '';
+    const gst = upc(v(C.gstin)).replace(/\s/g, ''), gi = gstinInfo(gst);
+    const bal = C.dr >= 0 || C.cr >= 0 ? balParse(null, C.dr >= 0 ? r[C.dr] : null, C.cr >= 0 ? r[C.cr] : null) : balParse(C.close >= 0 ? r[C.close] : C.bal >= 0 ? r[C.bal] : C.open >= 0 ? r[C.open] : '');
+    out.push({name, gstin: gi && gi.ok ? gst : '', badGstin: gst && !(gi && gi.ok) ? gst : '', address: C.addr.map(i => cleanTxt(r[i])).filter(Boolean).join(', '),
+      state: (gi && gi.ok ? gi.code : '') || stateCode(v(C.stcode)) || stateCode(v(C.state)), pin: v(C.pin).replace(/\D/g, '').slice(0, 6), pan: upc(v(C.pan)) || (gi && gi.ok ? gi.pan : ''),
+      phone: v(C.phone), email: v(C.email), contact: v(C.contact), bal});
+  }
+  return {list: out, skipped};
+}
+function suppliersFromXml(text){
+  const d = new DOMParser().parseFromString(text, 'application/xml');
+  if (d.getElementsByTagName('parsererror').length) return {error: 'This XML file couldn’t be read.'};
+  const all = (el, tag) => [...el.getElementsByTagName(tag)], one = (el, tag) => { const x = all(el, tag)[0]; return x ? x.textContent.trim() : ''; };
+  const leds = all(d, 'LEDGER'); if (!leds.length) return {error: 'No ledgers found in this XML. Export the Sundry Creditors ledgers (masters) from Tally.'};
+  const out = []; let skipped = 0;
+  for (const l of leds){
+    const parent = one(l, 'PARENT'); if (parent && !/creditor/i.test(parent)){ skipped++; continue; }
+    const name = cleanTxt(l.getAttribute('NAME') || one(l, 'NAME')); if (!name) continue;
+    const gst = upc(one(l, 'PARTYGSTIN') || one(l, 'GSTIN')).replace(/\s/g, ''), gi = gstinInfo(gst);
+    const ob = one(l, 'OPENINGBALANCE'), cb = one(l, 'CLOSINGBALANCE'), raw = cb || ob, num = n0(String(raw).replace(/[^0-9.\-]/g, ''));
+    out.push({name, gstin: gi && gi.ok ? gst : '', badGstin: gst && !(gi && gi.ok) ? gst : '', address: all(l, 'ADDRESS').map(a => cleanTxt(a.textContent)).filter(Boolean).join(', '),
+      state: (gi && gi.ok ? gi.code : '') || stateCode(one(l, 'LEDSTATENAME') || one(l, 'STATENAME')), pin: one(l, 'PINCODE').replace(/\D/g, '').slice(0, 6), pan: upc(one(l, 'INCOMETAXNUMBER')) || (gi && gi.ok ? gi.pan : ''),
+      phone: one(l, 'LEDGERMOBILE') || one(l, 'LEDGERPHONE'), email: one(l, 'EMAIL'), contact: one(l, 'LEDGERCONTACT'),
+      bal: num ? {amt: Math.abs(num), side: num < 0 ? 'dr' : 'cr'} : null});   // Tally XML: debit amounts are negative
+  }
+  return {list: out, skipped};
+}
+async function readSupplierFile(file){
+  const buf = await file.arrayBuffer(), u8 = new Uint8Array(buf.slice(0, 4)), name = file.name.toLowerCase();
+  if (u8[0] === 0xD0 && u8[1] === 0xCF) return {error: 'This is an old-style Excel file (.xls). Open it in Excel and “Save As” Excel Workbook (.xlsx), then import that.'};
+  if (u8[0] === 0x50 && u8[1] === 0x4b){ const z = await unzipFile(buf); if (!z.names.includes('xl/workbook.xml')) return {error: 'This .zip isn’t an Excel file.'};
+    const wb = await xlsxSheets(z); let best = null;
+    for (const sh of wb.list){ const g = await wb.grid(sh.path), res = suppliersFromGrid(g); if (!res.error && (!best || res.list.length > best.list.length)) best = res; }
+    return best || suppliersFromGrid(await wb.grid(wb.list[0].path)); }
+  let text = new TextDecoder('utf-8').decode(buf); if (text.includes('\u0000')) text = new TextDecoder('utf-16le').decode(buf);
+  if (/^\s*</.test(text.replace(/^﻿/, '')) || name.endsWith('.xml')) return suppliersFromXml(text.replace(/^﻿/, ''));
+  return suppliersFromGrid(parseCsv(text));
+}
+function supImportPanel(box, done){
+  const wrap = h('div',{class:'card', style:'display:grid;gap:10px;margin-bottom:14px'});
+  const file = h('input',{type:'file', accept:'.xlsx,.csv,.xml,text/csv,application/xml', hidden:true, onchange:async e => {
+    const fl = e.target.files[0]; e.target.value = ''; if (!fl) return;
+    out.replaceChildren(h('div',{class:'note'}, 'Reading “' + fl.name + '”…'));
+    let res; try { res = await readSupplierFile(fl); } catch(er){ console.error(er); res = {error: 'This file couldn’t be read: ' + (er && er.message ? er.message : 'unknown problem') + '.'}; }
+    if (res.error){ out.replaceChildren(h('div',{class:'banner err'}, res.error)); return; }
+    // merge repeated names / GSTINs inside the file
+    const m = new Map(); for (const s of res.list){ const k = s.gstin || 'n:' + normC(s.name); if (!m.has(k)) m.set(k, s); } const list = [...m.values()];
+    const exist = list.filter(s => supMatch(s.name, s.gstin)).length, withBal = list.filter(s => s.bal && s.bal.amt), bad = list.filter(s => s.badGstin);
+    let setBal = true, asOn = today();
+    const go2 = h('button',{class:'btn primary'}, 'Import ' + list.length + ' suppliers');
+    go2.onclick = async () => { go2.disabled = true; const st = h('div',{class:'note'}, 'Importing… keep this page open.'); out.append(st);
+      let added = 0, updated = 0;
+      for (let i = 0; i < list.length; i++){ const s = list[i], ex = supMatch(s.name, s.gstin);
+        const fields = {name: s.name, gstin: s.gstin, state: s.state, address: s.address, pin: s.pin, pan: s.pan, phone: s.phone, email: s.email, contact: s.contact};
+        const opening = setBal && s.bal && s.bal.amt ? {amt: s.bal.amt, side: s.bal.side, date: asOn} : null;
+        let id, doc;
+        if (ex){ id = ex.id; doc = {...ex}; delete doc.id; for (const [k, v] of Object.entries(fields)) if (v && !doc[k]) doc[k] = v; if (opening) doc.opening = opening; doc.updatedAt = Date.now(); updated++; }
+        else { id = s.gstin || 's-' + uid(); doc = {...fields, notes: '', opening, createdAt: Date.now(), by: S.myName || '', source: 'tally'}; added++; }
+        S.suppliers.set(id, {...doc, id}); await flush('suppliers/' + id, () => doc);
+        if (i % 10 === 0) st.textContent = 'Importing… ' + (i + 1) + ' of ' + list.length + ' · keep this page open.'; }
+      S.supMsg = '✓ Import done: ' + added + ' new suppliers' + (updated ? ', ' + updated + ' already in the book (empty details filled' + (setBal ? ', opening balance set' : '') + ')' : '') + '.';
+      done(); };
+    const tb = h('tbody',{}, list.slice(0, 25).map(s => h('tr',{}, h('td',{}, h('div',{class:'jobno'}, s.name), s.address ? h('div',{class:'sub'}, s.address.slice(0, 80)) : null),
+      h('td',{}, s.gstin || (s.badGstin ? h('span',{class:'warnline'}, s.badGstin + ' (wrong)') : '—')), h('td',{}, GST_STATES[s.state] || '—'), h('td',{}, s.phone || '—'),
+      h('td',{class:'n'}, s.bal && s.bal.amt ? rs2(s.bal.amt) + ' ' + (s.bal.side === 'dr' ? 'Dr' : 'Cr') : '—'))));
+    out.replaceChildren(...[
+      h('b',{}, 'Ready to import “' + fl.name + '”'),
+      h('div',{}, list.length + ' suppliers found' + (res.skipped ? ' (' + res.skipped + ' rows of other groups left out)' : '') + ' · ' + list.filter(s => s.gstin).length + ' with GSTIN · ' + withBal.length + ' with a balance (' + rs(withBal.reduce((a, s) => a + (s.bal.side === 'cr' ? s.bal.amt : -s.bal.amt), 0)) + ' we owe in all).'),
+      exist ? h('div',{class:'note'}, exist + ' are already in the supplier book: only their empty details are filled in, nothing else is overwritten.') : null,
+      bad.length ? h('div',{class:'note warnline'}, bad.length + ' GSTINs look wrong (typing mistake in Tally); those suppliers are imported without GSTIN — correct them later.') : null,
+      withBal.length ? h('label',{class:'row', style:'gap:8px;flex-wrap:wrap'}, h('input',{type:'checkbox', checked:true, onchange:e => { setBal = e.target.checked; }}), 'Use the balances as each supplier’s opening balance in the ledger, as on',
+        h('input',{type:'date', value: asOn, onchange:e => { asOn = e.target.value; }})) : null,
+      h('div',{class:'tablebox'}, h('table',{class:'jobs'}, h('thead',{}, h('tr',{}, h('th',{}, 'Supplier'), h('th',{}, 'GSTIN'), h('th',{}, 'State'), h('th',{}, 'Phone'), h('th',{class:'n'}, 'Balance'))), tb)),
+      list.length > 25 ? h('div',{class:'note'}, 'Showing the first 25 of ' + list.length + '.') : null,
+      h('div',{class:'row'}, go2, h('button',{class:'btn', onclick:() => done(true)}, 'Cancel'))].filter(Boolean));
+  }});
+  const out = h('div',{style:'display:grid;gap:10px'});
+  wrap.append(h('h2',{style:'margin:0'}, 'Import suppliers from Tally'),
+    h('div',{class:'note'}, 'In Tally: the list of Sundry Creditors with their address, GSTIN, phone and closing balance → Export (Alt+E) → Excel (.xlsx). CSV or Tally XML also work. Nothing is saved until you press Import after checking the preview.'),
+    h('div',{class:'row'}, h('button',{class:'btn primary', onclick:() => file.click()}, 'Choose the Tally file'), file, h('button',{class:'btn', onclick:() => done(true)}, 'Close')), out);
+  box.append(wrap);
+}
 function suppliersTab(box){
   const own = isOwnerRole(), L = payables(), byKey = new Map(L.list.map(e => [e.key, e]));
   const owe = L.list.reduce((a, e) => a + e.owe, 0), late = L.list.reduce((a, e) => a + e.overdue, 0);
@@ -4910,10 +5025,12 @@ function suppliersTab(box){
     kpi('0–30 days', rs(L.list.reduce((a, e) => a + e.b30, 0)), 'bills up to a month old'),
     kpi('Older than 30 days', rs(L.list.reduce((a, e) => a + e.b60 + e.b60p, 0)), rs(L.list.reduce((a, e) => a + e.b60p, 0)) + ' older than 60 days')));
   if (S.supOpen === 'new') box.append(supEditor(null, () => { S.supOpen = null; renderPurch(); }));
+  if (S.supMsg) box.append(h('div',{class:'banner', style:'background:var(--accent-soft);color:var(--fg);margin-bottom:10px'}, S.supMsg));
+  if (S.supImp) supImportPanel(box, () => { S.supImp = false; renderPurch(); });
   const search = h('input',{type:'search', placeholder:'Search supplier, GSTIN or city', value: S.purQ || '', style:'flex:1 1 240px'});
   const onlyOwe = h('label',{class:'row', style:'gap:6px'}, h('input',{type:'checkbox', checked: S.supOwe ? true : null, onchange:e => { S.supOwe = e.target.checked; draw(); }}), 'Only suppliers we owe');
   const tbox = h('div',{class:'tablebox'});
-  box.append(h('div',{class:'row', style:'margin-bottom:10px;align-items:center'}, search, onlyOwe), tbox);
+  box.append(h('div',{class:'row', style:'margin-bottom:10px;align-items:center'}, search, onlyOwe, h('button',{class:'btn', onclick:() => { S.supImp = true; S.supMsg = ''; renderPurch(); }}, 'Import from Tally')), tbox);
   const draw = () => {
     tbox.replaceChildren();
     // the supplier book + anyone on a bill or payment who isn't in the book yet
@@ -4927,7 +5044,7 @@ function suppliersTab(box){
     for (const {s, e} of list){ const k = s ? s.id : e.key, open = S.supOpen === k, nm = (s || e.sup).name || '—';
       tb.append(h('tr',{tabindex:'0', onclick:() => { S.supOpen = open ? null : k; draw(); }, onkeydown:ev => { if (ev.key === 'Enter'){ S.supOpen = open ? null : k; draw(); } }},
         h('td',{}, h('div',{class:'jobno'}, nm), h('div',{class:'sub'}, [(s || e.sup).gstin, s && s.phone].filter(Boolean).join(' · ') || (s ? '' : 'Not in the supplier book'))),
-        h('td',{class:'n'}, e ? String(e.bills.length) : '—'),
+        h('td',{class:'n'}, e ? String(e.bills.filter(b => !b.opening).length) : '—'),
         h('td',{class:'n'}, e && e.owe > 0.5 ? h('b',{}, rs(e.owe)) : e && e.credit > 0.5 ? h('span',{class:'sub'}, 'Advance ' + rs(e.credit)) : '—'),
         h('td',{class:'n'}, e && e.b30 > 0.5 ? rs(e.b30) : '—'), h('td',{class:'n'}, e && e.b60 > 0.5 ? rs(e.b60) : '—'), h('td',{class:'n ' + (e && e.b60p > 0.5 ? 'neg' : '')}, e && e.b60p > 0.5 ? rs(e.b60p) : '—'),
         own ? h('td',{class:'act', onclick:ev => ev.stopPropagation()}, s && !(e && (e.bills.length || e.pays.length)) ? rowDelete('supplier ' + s.name, async () => { S.suppliers.delete(s.id); await removeDoc('suppliers/' + s.id); renderPurch(); }) : null) : null));
@@ -4949,7 +5066,7 @@ function supDetail(s, e){
   if (open.length) wrap.append(h('div',{class:'tablebox'}, h('table',{},
     h('thead',{}, h('tr',{}, h('th',{}, 'Bill no.'), h('th',{}, 'Date'), h('th',{class:'n'}, 'Total'), h('th',{class:'n'}, 'To pay'), h('th',{}))),
     h('tbody',{}, open.map(b => h('tr',{},
-      h('td',{}, h('button',{class:'linkbtn jcno', onclick:() => go('purchase', b.p.id)}, b.p.no || '—')), h('td',{}, fmtDate(b.p.date) + ' · ' + b.age + ' days'), h('td',{class:'n'}, rs2(b.total)), h('td',{class:'n'}, h('b',{}, rs2(b.bal))), h('td',{}, purPill(b))))))));
+      h('td',{}, b.opening ? h('b',{}, 'Opening balance') : h('button',{class:'linkbtn jcno', onclick:() => go('purchase', b.p.id)}, b.p.no || '—')), h('td',{}, fmtDate(b.p.date) + ' · ' + b.age + ' days'), h('td',{class:'n'}, rs2(b.total)), h('td',{class:'n'}, h('b',{}, rs2(b.bal))), h('td',{}, purPill(b))))))));
   else wrap.append(h('div',{class:'note'}, e && e.bills.length ? 'Nothing to pay: every bill from this supplier is paid.' : 'No bills from this supplier yet.'));
   if (s) wrap.append(h('details',{}, h('summary',{}, 'Edit supplier details'), supEditor(s, () => { S.supOpen = null; renderPurch(); })));
   return wrap;
@@ -6030,7 +6147,7 @@ const SIDE = [
   {key:'stock', n:'Stock', icon: () => ICONS.stock, view:'stock'},
   {key:'db', n:'Database', icon: () => ICONS.past, view:'past', staffOnly:true},
   {key:'set', n:'Settings', icon: SIDE_ICONS.set, ownerOnly:true, subs:[
-    {n:'Rate list', view:'rates'}, {n:'Price history', view:'history'}, {n:'Database', view:'past'}, {n:'Billing details', view:'billing'}, {n:'Clients', view:'clients'}, {n:'Saved items', view:'items'}, {n:'Team & access', view:'team'}, {n:'Backups & history', view:'safety', when: () => acctOK()}]}
+    {n:'Rate list', view:'rates'}, {n:'Price history', view:'history'}, {n:'Database', view:'past'}, {n:'Billing details', view:'billing'}, {n:'Clients', view:'clients'}, {n:'Suppliers', ...purSub('sup')}, {n:'Saved items', view:'items'}, {n:'Team & access', view:'team'}, {n:'Backups & history', view:'safety', when: () => acctOK()}]}
 ];
 S.sideOpen = S.sideOpen || {};
 function sideGo(it){
@@ -7453,6 +7570,7 @@ function renderHome(){
     tile('past', 'past', 'Database', 'Boxes made before and their selling prices', '', false, true),
     tile('billing', 'billing', 'Billing details', 'GSTIN, address, bank and invoice numbers', '', false, true),
     tile('clients', 'clients', 'Clients', 'Every client billed, with GSTIN and addresses', '', false, true),
+    h('button',{type:'button', class:'htile small', onclick:() => { S.purTab = 'sup'; S.supOpen = null; go('purch'); }}, icon('purch'), h('span',{class:'htext'}, h('span',{class:'htitle'}, 'Suppliers'), h('span',{class:'hdesc'}, 'Supplier book, import from Tally, what we owe'))),
     tile('items', 'items', 'Saved items', 'Items used on bills, filled in when picked again', '', false, true),
     tile('team', 'team', 'Team & access', 'Logins and roles for your team', S.team.size ? S.team.size + (S.team.size === 1 ? ' person' : ' people') : '', false, true),
     acctOK() ? tile('safety', 'safety', 'Backups & history', 'Full backup file; put back anything changed or deleted', '', false, true) : null));
