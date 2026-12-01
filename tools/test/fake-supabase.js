@@ -12,9 +12,9 @@
   const authCbs = [];
   const role = () => { const d = load(); const m = session && d.members.find(x => x.user_id === session.user.id); return m ? m.role : ''; };
   const isAdm = () => ['owner','admin'].includes(role());
-  const READ = {jobcards:['jobcards','stock','stockLog','shared','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b','accounts','expenses','journals'], sales:['leads','samples','samplePics','orders','jobcards','pastwork','priceBook','shared'],
+  const READ = {jobcards:['jobcards','stock','stockLog','shared','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'], sales:['leads','samples','samplePics','orders','jobcards','pastwork','priceBook','shared'],
     manager:['jobcards','stock','stockLog','shared','orders','samples','samplePics','leads','pastwork','priceBook'], inventory:['jobcards','stock','stockLog','shared','orders','samples','samplePics']};
-  const WRITE = {jobcards:['jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b','accounts','expenses','journals'], sales:['leads','samples','samplePics'], inventory:['stock','stockLog','samples','samplePics']};
+  const WRITE = {jobcards:['jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'], sales:['leads','samples','samplePics'], inventory:['stock','stockLog','samples','samplePics']};
   const canRead = (r) => isAdm() || (READ[role()] || []).includes(r.col);
   const canWrite = (col) => isAdm() || (WRITE[role()] || []).includes(col);
   function q(table){
@@ -30,19 +30,22 @@
       then(res, rej){ return Promise.resolve().then(run).then(res, rej); }
     };
     function run(){
-      const d = load(); const rows = d[table];
+      const d = load(); if (table === 'docs_history'){ d.docs_history = d.docs_history || []; } const rows = d[table] || [];
       const match = r => st.filters.every(([k, v]) => r[k] === v);
       if (st.op === 'select'){
         let out = rows.filter(match);
         if (table === 'docs') out = out.filter(canRead);
         if (table === 'members') out = out.filter(r => isAdm() || (session && r.user_id === session.user.id));
+        if (table === 'docs_history'){ if (role() !== 'owner') out = []; out = out.slice().sort((a, b) => b.hid - a.hid); }
         if (st.range) out = out.slice(st.range[0], st.range[1] + 1);
         return {data: st.single ? (out[0] || null) : out, error: null};
       }
       if (table === 'docs' && !canWrite(st.op === 'upsert' ? st.row.col : (st.filters.find(f => f[0] === 'col') || [])[1])) return {data:null, error:{message:'new row violates row-level security policy'}};
-      if (st.op === 'upsert'){ const i = rows.findIndex(r => r.col === st.row.col && r.id === st.row.id); const ev = i < 0 ? 'INSERT' : 'UPDATE'; if (i < 0) rows.push(st.row); else rows[i] = st.row; save(d); notify(table, {eventType: ev, new: st.row, old: {}}); return {data:null, error:null}; }
+      const keep = (r, op) => { if (table !== 'docs' || ['samplePics','podPics'].includes(r.col)) return; d.docs_history = d.docs_history || []; const m = d.members.find(x => session && x.user_id === session.user.id); d.docs_history.push({hid: d.docs_history.length + 1, col: r.col, id: r.id, data: JSON.parse(JSON.stringify(r.data)), op, changed_at: new Date().toISOString(), by_name: m ? (m.name || m.email) : ''}); };
+      if (st.op === 'upsert'){ { const old = rows.find(r => r.col === st.row.col && r.id === st.row.id); if (old && JSON.stringify(old.data) !== JSON.stringify(st.row.data)) keep(old, 'update'); }
+        const i = rows.findIndex(r => r.col === st.row.col && r.id === st.row.id); const ev = i < 0 ? 'INSERT' : 'UPDATE'; if (i < 0) rows.push(st.row); else rows[i] = st.row; save(d); notify(table, {eventType: ev, new: st.row, old: {}}); return {data:null, error:null}; }
       if (st.op === 'update'){ if (table === 'members' && !isAdm()) return {data:null, error:null}; rows.filter(match).forEach(r => { Object.assign(r, st.row); notify(table, {eventType:'UPDATE', new:r, old:{}}); }); save(d); return {data:null, error:null}; }
-      if (st.op === 'delete'){ const gone = rows.filter(match); d[table] = rows.filter(r => !match(r)); save(d); gone.forEach(r => notify(table, {eventType:'DELETE', new:{}, old:{col:r.col, id:r.id}})); return {data:null, error:null}; }
+      if (st.op === 'delete'){ const gone = rows.filter(match); gone.forEach(r => keep(r, 'delete')); d[table] = rows.filter(r => !match(r)); save(d); gone.forEach(r => notify(table, {eventType:'DELETE', new:{}, old:{col:r.col, id:r.id}})); return {data:null, error:null}; }
     }
     return api;
   }
@@ -89,6 +92,8 @@
           if (name === 'ewb_pdf') return {data:{success:true, ewaybill_no:args.p_no, content_type:'application/pdf', pdf_base64: btoa('%PDF-1.4\n% fake e-way bill ' + args.p_no + '\n%%EOF'), test_mode:test, http_status:200}, error:null};
           if (name === 'ewb_cancel') return {data:{success:true, ewaybill_no:args.p_no, cancel_date:'25/11/2026', test_mode:test, http_status:200}, error:null};
           return {data:{success:true, ewaybill_no: test ? 'TEST-351000000123' : '351000000123', ewaybill_date:'25/11/2026 03:10:00 PM', valid_upto:'02/12/2026 11:59:00 PM', doc_no:args.p_payload.docNo, already_existed:false, test_mode:test, http_status:200}, error:null}; }
+        if (name === 'restore_doc'){ if (role() !== 'owner') return {error:{message:'Only the owner can restore'}}; const h = (d.docs_history || []).find(x => x.hid === args.p_hid); if (!h) return {error:{message:'That version no longer exists'}};
+          const i = d.docs.findIndex(r => r.col === h.col && r.id === h.id); const row = {col: h.col, id: h.id, data: h.data}; if (i < 0) d.docs.push(row); else d.docs[i] = row; save(d); notify('docs', {eventType: i < 0 ? 'INSERT' : 'UPDATE', new: row, old: {}}); return {data:null, error:null}; }
         if (name === 'set_member_password'){ if (!isAdm()) return {error:{message:'no'}}; const us = d.users.find(x => x.id === args.p_user); us.password = args.p_password; save(d); return {data:null, error:null}; }
         if (name === 'delete_member'){ if (!isAdm()) return {error:{message:'no'}}; d.users = d.users.filter(x => x.id !== args.p_user); d.members = d.members.filter(x => x.user_id !== args.p_user); save(d); notify('members', {eventType:'DELETE', new:{}, old:{}}); return {data:null, error:null}; } const m = d.members.find(x => session && x.user_id === session.user.id); if (m && ['removed','pending'].includes(m.role)){ m.role = 'pending'; if (args.p_name) m.name = args.p_name; save(d); notify('members', {eventType:'UPDATE', new:m, old:{}}); } return {data:null, error:null}; },
       channel(){ const ch = { on(kind, opt, fn){ handlers.push({table: opt.table, fn}); return ch; }, subscribe(cb){ setTimeout(() => cb('SUBSCRIBED'), 5); return ch; } }; return ch; }

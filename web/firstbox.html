@@ -763,6 +763,7 @@ body.has-side .side{display:flex}
   <section id="view-billhub" hidden></section>
   <section id="view-ledger" hidden></section>
   <section id="view-acct" hidden></section>
+  <section id="view-safety" hidden></section>
   <section id="view-purchase" hidden></section>
   <section id="view-bill" hidden></section>
   <section id="view-billing" hidden></section>
@@ -1580,6 +1581,7 @@ function nextJobNo(prefix){
 const hashFor = (view, id) => view === 'job' ? '#job-' + id : view === 'card' ? '#card-' + id : view === 'order' ? '#order-' + id : view === 'bill' ? '#bill-' + id : view === 'pay' ? '#pay-' + id : view === 'purchase' ? '#purchase-' + id : '#' + view;
 function go(view, id, force){
   if (view === 'acct' && !acctOK()) view = 'billhub';
+  if (view === 'safety' && !acctOK()) view = homeView();
   if (S.role && S.role !== 'owner' && ROLES[S.role] && !canView(view)){ view = homeView(); id = null; }
   const same = view === S.view && (id ?? null) === curId(), leavingId = curId(), leavingView = S.view;
   // A new bill / receipt that still has no client or item: leave without asking, it is dropped below.
@@ -1611,7 +1613,7 @@ function fromHash(){
   else if (hsh.startsWith('bill-')) go('bill', hsh.slice(5));
   else if (hsh.startsWith('pay-')) go('pay', hsh.slice(4));
   else if (hsh.startsWith('purchase-')) go('purchase', hsh.slice(9));
-  else go(['home','jobs','rates','history','cards','stock','team','past','orders','pos','samples','crm','bills','billing','clients','items','purch','billhub','ledger','acct'].includes(hsh) ? hsh : homeView());
+  else go(['home','jobs','rates','history','cards','stock','team','past','orders','pos','samples','crm','bills','billing','clients','items','purch','billhub','ledger','acct','safety'].includes(hsh) ? hsh : homeView());
 }
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { closeSettings(); go(b.dataset.go); }));
 // Settings menu (top-left gear): Rate list and Price history.
@@ -1632,7 +1634,7 @@ function render(){
   renderSide();
   const ready = S.role === 'owner' || !!ROLES[S.role];
   $('#view-access').hidden = ready;
-  if (!ready){ ['home','past','jobs','job','rates','history','cards','stock','card','team','orders','order','pos','samples','crm','bills','bill','billing','clients','items','pay','purch','purchase','billhub','ledger','acct'].forEach(v => $('#view-' + v).hidden = true); renderAccess(); return; }
+  if (!ready){ ['home','past','jobs','job','rates','history','cards','stock','card','team','orders','order','pos','samples','crm','bills','bill','billing','clients','items','pay','purch','purchase','billhub','ledger','acct','safety'].forEach(v => $('#view-' + v).hidden = true); renderAccess(); return; }
   $('#view-team').hidden = S.view !== 'team';
   $('#tab-team').setAttribute('aria-current', S.view === 'team' ? 'page' : 'false');
   $('#view-home').hidden = S.view !== 'home';
@@ -1659,6 +1661,7 @@ function render(){
   $('#view-billhub').hidden = S.view !== 'billhub';
   $('#view-ledger').hidden = S.view !== 'ledger';
   $('#view-acct').hidden = S.view !== 'acct';
+  $('#view-safety').hidden = S.view !== 'safety';
   $('#view-purchase').hidden = S.view !== 'purchase';
   $('#view-billing').hidden = S.view !== 'billing';
   $('#view-clients').hidden = S.view !== 'clients';
@@ -1698,6 +1701,7 @@ function render(){
   else if (S.view === 'billhub') renderBillHub();
   else if (S.view === 'ledger') renderLedger();
   else if (S.view === 'acct') renderAcct();
+  else if (S.view === 'safety') renderSafety();
   else if (S.view === 'purchase') renderPurchase();
   else if (S.view === 'billing') renderBilling();
   else if (S.view === 'clients') renderClients();
@@ -5877,6 +5881,71 @@ async function downloadPl(from, to, btn, say){
 let acctT = null;
 function acctSoon(){ if (S.view !== 'acct' || S.expEdit || S.jvEdit || S.accEdit) return; clearTimeout(acctT); acctT = setTimeout(() => { if (S.view === 'acct' && !$('#view-acct').contains(document.activeElement)) renderAcct(); }, 150); }
 
+// ---------- Backups & history (Raj, Dec 2026; owner only): full backup file + every earlier version kept by supabase/safety.sql ----------
+const COL_NAMES = {invoices:'Bill', payments:'Payment receipt', jobcards:'Job card', jobs:'Costing', leads:'Client / lead', orders:'Client PO', stock:'Stock item', stockLog:'Stock entry',
+  purchases:'Purchase bill', supPayments:'Payment to supplier', suppliers:'Supplier', clients:'Client book', expenses:'Expense', journals:'Journal entry', accounts:'Account',
+  samples:'Sample', rates:'Rate', rateHistory:'Price history', pastwork:'Database entry', priceBook:'Price book', billItems:'Saved item', shared:'Settings', config:'Settings',
+  gst2b:'GSTR-2B', poRates:'PO rate'};
+const BK_KEY = 'fb-last-backup';
+const lastBackup = () => { try { return n0(localStorage.getItem(BK_KEY)); } catch(e){ return 0; } };
+const docLabel = (col, id, d) => { d = d || {};
+  if (col === 'invoices') return (BILL_TYPE[d.type] || 'Bill') + ' ' + (d.no || '') + ((d.client || {}).name ? ' · ' + d.client.name : '');
+  return [d.no || d.jobNo || d.name || d.label || (d.client && d.client.name) || (typeof d.client === 'string' ? d.client : '') || d.description || d.narration || id,
+    d.no && (d.client || {}).name ? d.client.name : d.no && (d.sup || {}).name ? d.sup.name : ''].filter(Boolean).join(' · '); };
+async function takeBackup(btn, say){
+  const S2 = window.firstboxSafety; if (!S2){ say('Backups work in the Firstbox app (not in this preview).'); return; }
+  const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; if (!dl){ say('Downloading isn’t available here.'); return; }
+  const label = btn.textContent; btn.disabled = true;
+  try {
+    const rows = await S2.backup(n => { btn.textContent = 'Reading… ' + n; });
+    const file = {app: 'Firstbox', made: new Date().toISOString(), by: S.myName || '', count: rows.length, docs: rows};
+    const name = 'Firstbox backup ' + today() + '.json';
+    const res = await dl.save({filename: name, data: new Blob([JSON.stringify(file)], {type: 'application/json'})});
+    try { localStorage.setItem(BK_KEY, String(Date.now())); } catch(e){}
+    say('✓ Backup saved: ' + rows.length + ' records in “' + name + '”' + (res && res.path ? ' (' + res.path + ')' : ' (your Downloads folder)') + '. Copy it to Google Drive or a pen drive.');
+  } catch(e){ if (e && e.code === 'declined') return; console.error(e); say('Couldn’t make the backup: ' + (e && e.message ? e.message : 'try again') + '.'); }
+  finally { btn.disabled = false; btn.textContent = label; }
+}
+function renderSafety(){
+  const root = $('#view-safety'); root.replaceChildren();
+  const msg = h('div',{}), say = t => msg.replaceChildren(t ? h('div',{class:'banner', style:'background:var(--accent-soft);color:var(--fg)'}, t) : '');
+  const lb = lastBackup();
+  root.append(h('div',{class:'head'}, h('div',{}, h('h1',{}, 'Backups & history'), h('div',{class:'note'}, 'Keep a copy of everything, and put back anything changed or deleted by mistake. Only you can see this page.'))));
+  const bk = h('button',{class:'btn primary', onclick:e => takeBackup(e.currentTarget, say)}, '⬇ Download full backup');
+  root.append(h('section',{class:'card', style:'display:grid;gap:10px;margin-bottom:16px'},
+    h('h2',{style:'margin:0'}, '1. Full backup'),
+    h('div',{}, 'One file with every record in the app: bills, receipts, job cards, costings, clients, purchases, stock, accounts, settings. Take one every week and keep it outside this computer (Google Drive, pen drive).'),
+    h('div',{class:'note'}, lb ? 'Last backup from this computer: ' + fmtWhen(lb) + (Date.now() - lb > 7 * 864e5 ? ' — more than a week ago.' : '.') : 'No backup taken from this computer yet.'),
+    h('div',{class:'row'}, bk), msg));
+  const hist = h('section',{class:'card', style:'display:grid;gap:10px'}, h('h2',{style:'margin:0'}, '2. Changes and deletions'),
+    h('div',{}, 'The earlier version of anything changed or deleted is kept. Find it below and press “Put this back” to restore that version (what is there now is kept in the history too).'));
+  root.append(hist);
+  const box = h('div',{}, h('div',{class:'note'}, 'Loading…')); hist.append(box);
+  const S2 = window.firstboxSafety;
+  if (!S2){ box.replaceChildren(h('div',{class:'note'}, 'History works in the Firstbox app (not in this preview).')); return; }
+  S2.history(500).then(rows => {
+    const q = h('input',{type:'search', placeholder:'Search bill no., client, job card…', value: S.safeQ || '', style:'flex:1 1 240px'});
+    const onlyDel = h('label',{class:'row', style:'gap:6px'}, h('input',{type:'checkbox', checked: S.safeDel ? true : null, onchange:e => { S.safeDel = e.target.checked; draw(); }}), 'Only deleted');
+    const tbox = h('div',{class:'tablebox'});
+    box.replaceChildren(h('div',{class:'row', style:'align-items:center;margin-bottom:8px'}, q, onlyDel), tbox);
+    const draw = () => {
+      const qq = normC(S.safeQ), list = rows.filter(r => (!S.safeDel || r.op === 'delete') && (!qq || normC((COL_NAMES[r.col] || r.col) + ' ' + docLabel(r.col, r.id, r.data) + ' ' + (r.by_name || '')).includes(qq)));
+      if (!list.length){ tbox.replaceChildren(h('div',{class:'empty'}, rows.length ? 'Nothing matches.' : 'Nothing changed or deleted yet since the safety net was switched on.')); return; }
+      tbox.replaceChildren(h('table',{class:'jobs'}, h('thead',{}, h('tr',{}, h('th',{}, 'When'), h('th',{}, 'What'), h('th',{}, 'Done'), h('th',{}, 'By'), h('th',{}))),
+        h('tbody',{}, list.slice(0, 200).map(r => { const b = h('button',{class:'btn small', onclick:async e => { const bt = e.currentTarget;
+            if (!bt.dataset.sure){ bt.dataset.sure = '1'; bt.textContent = 'Tap again to put back'; setTimeout(() => { bt.dataset.sure = ''; bt.textContent = 'Put this back'; }, 4000); return; }
+            bt.disabled = true; bt.textContent = 'Putting back…';
+            try { await S2.restore(r.hid); bt.textContent = '✓ Put back'; say('✓ ' + (COL_NAMES[r.col] || r.col) + ' “' + docLabel(r.col, r.id, r.data) + '” is back as it was on ' + fmtWhen(Date.parse(r.changed_at)) + '.'); }
+            catch(er){ bt.disabled = false; bt.textContent = 'Put this back'; say('Couldn’t put it back: ' + (er && er.message ? er.message : 'try again') + '.'); } }}, 'Put this back');
+          return h('tr',{}, h('td',{}, fmtWhen(Date.parse(r.changed_at))), h('td',{style:'white-space:normal'}, h('div',{class:'jobno'}, docLabel(r.col, r.id, r.data)), h('div',{class:'sub'}, COL_NAMES[r.col] || r.col)),
+            h('td',{}, r.op === 'delete' ? h('span',{class:'pill Lost'}, 'Deleted') : h('span',{class:'pill Quoted'}, 'Changed')), h('td',{}, r.by_name || '—'), h('td',{}, b)); }))),
+        list.length > 200 ? h('div',{class:'note', style:'margin-top:6px'}, 'Showing the latest 200. Search to find older ones.') : '');
+    };
+    q.addEventListener('input', e => { S.safeQ = e.target.value; draw(); });
+    draw();
+  }).catch(e => { console.error(e); box.replaceChildren(h('div',{class:'banner'}, 'The change history isn’t switched on yet. Run supabase/safety.sql once in Supabase › SQL Editor.')); });
+}
+
 // ---------- Home: big tiles for the main sections ----------
 const ICONS = {
   jobs:'<path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
@@ -5894,6 +5963,7 @@ const ICONS = {
   past:'<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8v-13"/><path d="M4.5 12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8"/>',
   samples:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/>',
   pos:'<path d="M2 6h12v10H2z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>',
+  safety:'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
   acct:'<path d="M3 21h18"/><path d="M4 10h16"/><path d="M12 3l8 5H4z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8"/>',
   ledger:'<path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z"/><path d="M5 19a2 2 0 0 1 2-2h12"/><path d="M9 7h6M9 11h6"/>',
   purch:'<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.2h11.8L22 7H6.2"/>',
@@ -5929,7 +5999,7 @@ const SIDE = [
   {key:'stock', n:'Stock', icon: () => ICONS.stock, view:'stock'},
   {key:'db', n:'Database', icon: () => ICONS.past, view:'past', staffOnly:true},
   {key:'set', n:'Settings', icon: SIDE_ICONS.set, ownerOnly:true, subs:[
-    {n:'Rate list', view:'rates'}, {n:'Price history', view:'history'}, {n:'Database', view:'past'}, {n:'Billing details', view:'billing'}, {n:'Clients', view:'clients'}, {n:'Saved items', view:'items'}, {n:'Team & access', view:'team'}]}
+    {n:'Rate list', view:'rates'}, {n:'Price history', view:'history'}, {n:'Database', view:'past'}, {n:'Billing details', view:'billing'}, {n:'Clients', view:'clients'}, {n:'Saved items', view:'items'}, {n:'Team & access', view:'team'}, {n:'Backups & history', view:'safety', when: () => acctOK()}]}
 ];
 S.sideOpen = S.sideOpen || {};
 function sideGo(it){
@@ -7343,6 +7413,8 @@ function renderHome(){
       followRows(due.slice(0, 8), true));
   }
   if (!own) return;   // settings are for Raj (and admins) only
+  if (acctOK() && Date.now() - lastBackup() > 7 * 864e5) root.append(h('div',{class:'banner', style:'margin-top:22px'}, lastBackup() ? 'Your last backup was more than a week ago. ' : 'No backup taken yet from this computer. ',
+    h('button',{class:'linkbtn', onclick:() => go('safety')}, 'Take a backup now'), ' — it takes a few seconds.'));
   root.append(h('h2',{class:'hsub', style:'margin-top:26px'}, 'Settings'));
   root.append(h('div',{class:'hgrid set'},
     tile('rates', 'rates', 'Rate list', 'Paper, board, lamination, printing and other rates', S.loaded.rates ? S.rates.size + ' rates' : loading, false, true),
@@ -7351,7 +7423,8 @@ function renderHome(){
     tile('billing', 'billing', 'Billing details', 'GSTIN, address, bank and invoice numbers', '', false, true),
     tile('clients', 'clients', 'Clients', 'Every client billed, with GSTIN and addresses', '', false, true),
     tile('items', 'items', 'Saved items', 'Items used on bills, filled in when picked again', '', false, true),
-    tile('team', 'team', 'Team & access', 'Logins and roles for your team', S.team.size ? S.team.size + (S.team.size === 1 ? ' person' : ' people') : '', false, true)));
+    tile('team', 'team', 'Team & access', 'Logins and roles for your team', S.team.size ? S.team.size + (S.team.size === 1 ? ' person' : ' people') : '', false, true),
+    acctOK() ? tile('safety', 'safety', 'Backups & history', 'Full backup file; put back anything changed or deleted', '', false, true) : null));
 }
 
 function renderJobs(){
@@ -10241,7 +10314,7 @@ async function boot(){
   const user = window.claude.use ? await window.claude.use('user') : null;
   S.user = user;
   const owner = user ? await user.isOwner() : false;
-  if (user && user.me) user.me().then(m => { S.myName = String((m && m.name) || '').trim().split(/[\s,–-]+/)[0] || ''; S.trueOwner = window.FIRSTBOX_CLOUD ? (m && m.role) === 'owner' : owner; homeSoon(); if (S.trueOwner && location.hash === '#acct' && S.view !== 'acct') go('acct'); else if (S.view === 'billhub') render(); else renderSide(); }).catch(() => {});
+  if (user && user.me) user.me().then(m => { S.myName = String((m && m.name) || '').trim().split(/[\s,–-]+/)[0] || ''; S.trueOwner = window.FIRSTBOX_CLOUD ? (m && m.role) === 'owner' : owner; homeSoon(); if (S.trueOwner && ['#acct', '#safety'].includes(location.hash) && S.view !== location.hash.slice(1)) go(location.hash.slice(1)); else if (S.view === 'billhub') render(); else renderSide(); }).catch(() => {});
   db.doc('shared/billing').onSnapshot(s => {
     if (busy('shared/billing')) return;
     S.billing = s.exists ? (s.data() || {}) : null;

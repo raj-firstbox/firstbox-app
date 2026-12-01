@@ -93,27 +93,27 @@ drop policy if exists docs_update on public.docs;
 drop policy if exists docs_delete on public.docs;
 create policy docs_read on public.docs for select to authenticated using (
   public.is_admin()
-  or (public.my_role() = 'jobcards'  and col in ('jobcards','stock','stockLog','shared','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b','accounts','expenses','journals'))
+  or (public.my_role() = 'jobcards'  and col in ('jobcards','stock','stockLog','shared','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'))
   or (public.my_role() = 'sales'     and col in ('leads','samples','samplePics','orders','jobcards','pastwork','priceBook','shared'))
   or (public.my_role() = 'manager'   and col in ('jobcards','stock','stockLog','shared','orders','samples','samplePics','leads','pastwork','priceBook'))
   or (public.my_role() = 'inventory' and col in ('jobcards','stock','stockLog','shared','orders','samples','samplePics'))
 );
 create policy docs_insert on public.docs for insert to authenticated with check (
   public.is_admin()
-  or (public.my_role() = 'jobcards'  and col in ('jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b','accounts','expenses','journals'))
+  or (public.my_role() = 'jobcards'  and col in ('jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'))
   or (public.my_role() = 'sales'     and col in ('leads','samples','samplePics'))
   or (public.my_role() = 'inventory' and col in ('stock','stockLog','samples'))   -- (saving is insert-or-update)
 );
 create policy docs_update on public.docs for update to authenticated
   using (
     public.is_admin()
-    or (public.my_role() = 'jobcards'  and col in ('jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b','accounts','expenses','journals'))
+    or (public.my_role() = 'jobcards'  and col in ('jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'))
     or (public.my_role() = 'sales'     and col in ('leads','samples','samplePics'))
     or (public.my_role() = 'inventory' and col in ('stock','stockLog','samples'))   -- stock team can mark a sample ready
   )
   with check (
     public.is_admin()
-    or (public.my_role() = 'jobcards'  and col in ('jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b','accounts','expenses','journals'))
+    or (public.my_role() = 'jobcards'  and col in ('jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'))
     or (public.my_role() = 'sales'     and col in ('leads','samples','samplePics'))
     or (public.my_role() = 'inventory' and col in ('stock','stockLog','samples'))
   );

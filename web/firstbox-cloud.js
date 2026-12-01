@@ -317,6 +317,28 @@
   });
 
   // Client details from a GSTIN, through the database (the service key never reaches the browser). See supabase/gst-lookup.sql.
+  // Safety net (Raj, Dec 2026): full backup of every document, and the change history kept by supabase/safety.sql (owner only).
+  window.firstboxSafety = Object.freeze({
+    async backup(onProgress) {
+      const out = [];
+      for (let i = 0; ; i += 1000) {
+        const { data, error } = await sb.from('docs').select('col,id,data,updated_at').order('col').order('id').range(i, i + 999);
+        if (error) rpcErr(error);
+        out.push(...(data || [])); if (onProgress) onProgress(out.length);
+        if (!data || data.length < 1000) break;
+      }
+      return out;
+    },
+    async history(limit) {
+      const { data, error } = await sb.from('docs_history').select('hid,col,id,data,op,changed_at,by_name').order('hid', { ascending: false }).range(0, (limit || 300) - 1);
+      if (error) throw error;
+      return data || [];
+    },
+    async restore(hid) {
+      const { error } = await sb.rpc('restore_doc', { p_hid: hid });
+      if (error) rpcErr(error);
+    }
+  });
   window.firstboxGst = Object.freeze({
     async lookup(gstin) {
       const { data, error } = await sb.rpc('gst_lookup', { p_gstin: gstin });
