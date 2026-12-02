@@ -401,7 +401,7 @@ select.sp-open{border-color:var(--brand);box-shadow:0 0 0 3px var(--accent-soft)
 .chip button{border:0;background:none;color:inherit;font-size:14px;cursor:pointer;padding:0 4px}
 .cardhits{display:flex;flex-wrap:wrap;gap:6px}
 .rungroup{margin-top:16px}
-@media (min-width:641px){.rungroup table.runtable{table-layout:fixed;width:100%}.rungroup table.runtable td{white-space:normal!important;min-width:0!important}.rungroup .runtable th:nth-child(1){width:12%}.rungroup .runtable td:nth-child(1){white-space:nowrap!important}.rungroup .runtable th:nth-child(2){width:8%}.rungroup .runtable th:nth-child(3){width:14%}.rungroup .runtable th:nth-child(4){width:7%}.rungroup .runtable th:nth-child(5){width:21%}.rungroup .runtable th:nth-child(6){width:15%}.rungroup .runtable th:nth-child(7){width:14%}.rungroup .runtable th:nth-child(8){width:9%}}
+@media (min-width:641px){.rungroup table.runtable{table-layout:fixed;width:100%}.rungroup table.runtable td{white-space:normal!important;min-width:0!important}.rungroup .runtable th:nth-child(1){width:12%}.rungroup .runtable td:nth-child(1){white-space:nowrap!important}.rungroup .runtable th:nth-child(2){width:9%}.rungroup .runtable th:nth-child(3){width:18%}.rungroup .runtable th:nth-child(4){width:14%}.rungroup .runtable td:nth-child(4){overflow-wrap:anywhere}.rungroup .runtable th:nth-child(5){width:22%}.rungroup .runtable th:nth-child(6){width:15%}.rungroup .runtable th:nth-child(7){width:10%}}
 .rungroup h3{margin:0 0 8px;font-size:16px}
 .rungroup h3 .sub{font-weight:400;font-size:13px}
 .smpqs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;margin-bottom:14px}
@@ -2112,20 +2112,18 @@ function runningByGroup(rows){
 function runningTable(rows, limit){
   const canOpen = canView('order'), list = limit ? rows.slice(0, limit) : rows;
   return h('div',{class:'tablebox'}, h('table',{class:'jobs runtable'},
-    h('thead',{}, h('tr',{}, h('th',{},'Order date'), h('th',{},'Running'), h('th',{},'Client'), h('th',{},'PO no.'), h('th',{},'What’s in it'), h('th',{},'Delivered'), h('th',{},'Next delivery'), h('th',{},'Job cards'))),
+    h('thead',{}, h('tr',{}, h('th',{},'Order date'), h('th',{},'Running'), h('th',{},'Client'), h('th',{},'PO no.'), h('th',{},'What’s in it'), h('th',{},'Delivered'), h('th',{},'Job cards'))),
     h('tbody',{}, list.map(r => {
       const {o, s} = r, parts = r.parts || partsOf(o), pct = r.parts ? r.pct : s.pct, left = r.parts ? r.remaining : s.remaining;
-      const age = o.poDate ? -daysTo(o.poDate) : null, nx = openReqs(o)[0], due = nx ? nx.needBy : o.due, dd = daysTo(due), cards = [...new Set(parts.flatMap(p => p.cards || []))];
+      const age = o.poDate ? -daysTo(o.poDate) : null, cards = [...new Set(parts.flatMap(p => p.cards || []))];
       return h('tr',{tabindex: canOpen ? '0' : null, style: canOpen ? '' : 'cursor:default', onclick:() => { if (canOpen) go('order', o.id); }, onkeydown:e => { if (canOpen && e.key === 'Enter') go('order', o.id); }},
         h('td',{}, fmtDate(o.poDate) || '—'),
         h('td',{}, age == null ? '—' : h('span',{class: age > 30 ? 'neg' : ''}, age + (age === 1 ? ' day' : ' days'))),
         h('td',{}, h('div',{class:'jobno'}, o.client || '(no client)')),
-        h('td',{}, o.poNo || '—'),
+        h('td',{style:'white-space:normal;overflow-wrap:anywhere;max-width:170px'}, o.poNo || '—'),
         h('td',{style:'white-space:normal;min-width:180px'}, parts.map(p => p.name + (p.variants.length > 1 ? ' (' + p.variants.length + ')' : '')).join(', '),
           r.others ? h('div',{class:'sub'}, '+ ' + r.others + ' other part' + (r.others === 1 ? '' : 's') + ' in this PO') : null),
         h('td',{}, progBar(pct, false), h('div',{class:'sub'}, Math.round(pct) + '% · ' + fmtN(left) + ' pcs left')),
-        h('td',{style:'white-space:normal;min-width:170px'}, nx ? [nx.urgent ? h('span',{class:'urgtag'}, 'URGENT') : null, ' ', reqText(o, nx)] : h('span',{class:'muted'}, 'Whole PO'),
-          h('div',{class:'sub' + (dd != null && dd < 0 ? ' neg' : '')}, due ? (dd < 0 ? 'late by ' + (-dd) + ' day' + (dd === -1 ? '' : 's') + ' · ' : 'by ') + fmtDate(due) : 'no date')),
         h('td',{style:'white-space:normal;min-width:90px'}, cards.length ? cards.join(', ') : h('span',{class:'muted'}, '—')));
     }))));
 }
