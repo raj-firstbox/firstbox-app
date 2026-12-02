@@ -8022,7 +8022,7 @@ function renderJobs(){
     for (const j of rows){
       const f = jobFigures(j);
       tb.append(h('tr',{onclick:() => go('job', j.id), tabindex:'0', onkeydown:e => { if (e.key === 'Enter') go('job', j.id); }},
-        h('td',{}, h('div',{class:'jobno'}, j.client || '(no client name)', j.example ? h('span',{class:'chip'},'example') : null), h('div',{class:'sub'}, j.date ? new Date(j.date+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}) : '')),
+        h('td',{}, h('div',{class:'jobno'}, j.client || '(no client name)', j.example ? h('span',{class:'chip'},'example') : null, j.kitId ? h('span',{class:'chip'}, 'Set · item ' + (kitMembers(j).findIndex(x => x.id === j.id) + 1) + ' of ' + kitMembers(j).length) : null), h('div',{class:'sub'}, j.date ? new Date(j.date+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}) : '')),
         h('td',{}, h('div',{}, BOX[j.boxType] || '—'), h('div',{class:'sub'}, j.description || '')),
         h('td',{class:'n'}, fmtN(n0(j.qty))),
         h('td',{class:'n'}, rs2(f.costPc)),
@@ -8542,7 +8542,7 @@ function renderJob(){
   const dup = () => {
     const id = uid();
     const c = clone(j); c.id = id; c.status = 'Estimate'; c.date = today();
-    c.soldPrice = null; c.soldQty = null; delete c.example; c.createdAt = c.updatedAt = Date.now();
+    c.soldPrice = null; c.soldQty = null; delete c.example; delete c.kitId; delete c.kitOrder; delete c.proformaId; delete c.proformaNo; delete c.jobCardId; c.createdAt = c.updatedAt = Date.now();
     c.lines.forEach(l => l.actual = null);
     S.jobs.set(id, c); flush('jobs/' + id, () => clone(c)); go('job', id);
   };
@@ -8569,6 +8569,7 @@ function renderJob(){
         h('div',{class:'note'}, (BOX[j.boxType] || 'Custom') + ' · amounts before GST')),
       h('div',{class:'row'}, saveBtn(), jobCardButton(j), proformaButton(j), ratesToggle(), refreshBtn, h('button',{class:'btn', onclick:dup},'Duplicate'), delBtn)),
     h('div',{id:'jc-make'}),
+    kitBar(j),
     j.example ? h('div',{class:'banner'},'This is an example job with example rates. Edit it or delete it once you have added your own.') : ''
   );
 
@@ -9131,9 +9132,106 @@ function costingDesc(j){
   const ins = lines.filter(l => l.insert && l.insType).map(l => [INSERTS[l.insType] || 'Insert', l.insType === 'foam' ? l.foamMat : '', l.foamThick ? fmtN(n0(l.foamThick)) + ' mm' : '', l.insColour, l.cover && l.cover !== 'none' ? l.cover + ' covering' + (l.coverColour ? ' (' + l.coverColour + ')' : '') : ''].filter(Boolean).join(', '));
   return [(RIGID.has(j.boxType) ? 'Dimension (tray size): ' : 'Dimension: ') + (sizeText(j).replace(/\s+/g, ' ') || '—'), 'Printing: ' + (pr.length ? pr.join('; ') : prints.length ? '—' : 'None'), 'Lamination: ' + (lam || '—'), 'Inserts: ' + (ins.length ? ins.join('; ') : 'None')].join('\n');
 }
+// ----- Sets (Raj, Dec 2026): one order with several products — e.g. a rigid box, a corrugated box, a thank-you card and stickers.
+// Each item is its own costing (its own calculators, quoted price per item) linked by `kitId` / `kitOrder`; the costing page shows
+// the set's items as tabs with a summary. One proforma for the set (a line per item). Job cards: one number for the set, each item
+// its own card "CO-110-1", "CO-110-2" (`kitNo`, `kitI`), shown together, with one PDF for the whole set (master sheets, then each team).
+const kitMembers = j => !j || !j.kitId ? (j ? [j] : []) : [...new Map([...S.jobs.values(), ...(S.draft ? [S.draft] : [])].map(x => [x.id, S.draft && S.draft.id === x.id ? S.draft : x])).values()]
+  .filter(x => x.kitId === j.kitId).sort((a, b) => n0(a.kitOrder) - n0(b.kitOrder) || n0(a.createdAt) - n0(b.createdAt));
+const kitItemName = x => (x.description || '').trim() || BOX[x.boxType] || 'Item';
+const kitPricePc = x => x.quotePrice != null && x.quotePrice !== '' ? n0(x.quotePrice) : r2(computeJob(x).suggested || 0);
+function kitAddItem(j, boxType){
+  if (!S.db) return;
+  if (!j.kitId){ j.kitId = j.id; j.kitOrder = 1; touch(); }
+  const mem = kitMembers(j), id = uid();
+  const job = {id, boxType, client: j.client || '', description: '', size:'', qty: null, date: j.date || today(), status: j.status || 'Estimate', overheadPct: ohFor(boxType), marginPct: S.settings.marginPct,
+    quotePrice:null, soldPrice:null, soldQty:null, notes:'', lines: linesFromTemplate(boxType), kitId: j.kitId, kitOrder: Math.max(0, ...mem.map(x => n0(x.kitOrder))) + 1,
+    createdAt: Date.now(), updatedAt: Date.now(), ...(BOX_STYLES[boxType] ? {boxStyle: null, boxStyleNote: ''} : {})};
+  S.jobs.set(id, job); flush('jobs/' + id, () => clone(job));
+  saveAll().then(() => go('job', id, true));
+}
+function kitBar(j){
+  const mem = kitMembers(j), inSet = mem.length > 1 || !!j.kitId;
+  const addBox = h('div',{});
+  const addBtn = h('button',{class:'btn', onclick:() => {
+    if (addBox.firstChild){ addBox.replaceChildren(); return; }
+    let bt = 'corrugated'; const pick = sel(boxOptions(), bt, {'aria-label':'Product of the new item', onchange:e => { bt = e.target.value; }});
+    addBox.replaceChildren(h('div',{class:'row', style:'align-items:flex-end;margin-top:8px'}, fld('What is the next item?', pick),
+      h('button',{class:'btn primary', onclick:() => kitAddItem(j, bt)}, 'Add this item'), h('span',{class:'note'}, 'Same client; it gets its own calculators and price.')));
+  }}, inSet ? '+ Add item to this set' : '+ Add another product to this order (make it a set)');
+  if (!inSet) return h('div',{class:'row', style:'margin:-4px 0 12px;align-items:flex-start;flex-direction:column;gap:0'}, addBtn, addBox);
+  const tot = mem.reduce((a, x) => a + kitPricePc(x) * n0(x.qty), 0), cost = mem.reduce((a, x) => a + n0(computeJob(x).total), 0);
+  return h('section',{class:'card', style:'margin-bottom:16px;display:grid;gap:10px'},
+    h('div',{class:'row', style:'justify-content:space-between;align-items:baseline'}, h('h2',{style:'margin:0'}, 'Set of ' + mem.length + ' items for ' + (j.client || 'this client')),
+      h('span',{class:'note'}, 'Each item has its own calculators and its own price per piece.')),
+    h('nav',{class:'saletabs', 'aria-label':'Items in this set', style:'grid-template-columns:repeat(auto-fill,minmax(180px,1fr));margin:0'}, mem.map((x, i) => h('button',{class:'saletab' + (x.id === j.id ? ' on' : ''), 'aria-current': x.id === j.id ? 'page' : null,
+      onclick:() => { if (x.id !== j.id) go('job', x.id); }}, h('b',{}, (i + 1) + '. ' + (BOX[x.boxType] || 'Item')), h('span',{}, x.description || (n0(x.qty) ? fmtN(n0(x.qty)) + ' pcs' : 'no description yet'))))),
+    h('div',{class:'tablebox'}, h('table',{class:'jobs'}, h('thead',{}, h('tr',{}, h('th',{}, '#'), h('th',{}, 'Item'), h('th',{class:'n'}, 'Qty'), h('th',{class:'n'}, 'Cost / pc'), h('th',{class:'n'}, 'Price / pc'), h('th',{class:'n'}, 'Amount'))),
+      h('tbody',{}, mem.map((x, i) => { const c = computeJob(x), q = x.quotePrice != null && x.quotePrice !== '';
+        return h('tr',{style: x.id === j.id ? 'background:var(--sunk)' : '', onclick:() => { if (x.id !== j.id) go('job', x.id); }}, h('td',{}, String(i + 1)), h('td',{}, h('div',{class:'jobno'}, kitItemName(x)), h('div',{class:'sub'}, BOX[x.boxType] || '')),
+          h('td',{class:'n'}, fmtN(n0(x.qty))), h('td',{class:'n'}, rs2(c.perPc)), h('td',{class:'n'}, rs2(kitPricePc(x)), q ? '' : h('div',{class:'sub'}, 'suggested')), h('td',{class:'n'}, rs(kitPricePc(x) * n0(x.qty)))); }),
+        h('tr',{}, h('td',{}), h('td',{}, h('b',{}, 'Whole set')), h('td',{}), h('td',{class:'n'}, h('div',{class:'sub'}, 'total cost'), rs(cost)), h('td',{}), h('td',{class:'n'}, h('b',{}, rs(tot))))))),
+    h('div',{}, addBtn, addBox));
+}
+// Proforma for a set: one line per item at its own price.
+function kitProforma(j){ const mem = kitMembers(j); return mem.length > 1 ? mem.map(x => x.proformaId && S.bills.get(x.proformaId)).find(Boolean) || null : null; }
+// Job cards for a set: one number, one card per item.
+const kitCards = c => !c || !c.kitNo ? [] : [...S.cards.values()].map(x => S.cdraft && S.cdraft.id === x.id ? S.cdraft : x).filter(x => x.kitNo === c.kitNo).sort((a, b) => n0(a.kitI) - n0(b.kitI));
+async function createKitCards(series, j){
+  await saveAll(); if (!S.db) return;
+  const mem = kitMembers(j), have = mem.map(x => x.jobCardId && S.cards.get(x.jobCardId)).filter(Boolean), base = have.find(c => c.kitNo);
+  let kitNo, num, ser, next;
+  if (base){ kitNo = base.kitNo; num = base.num; ser = base.series; next = Math.max(...kitCards(base).map(c => n0(c.kitI))) + 1; }
+  else { ser = series; num = nextCardNum(ser); kitNo = ser + '-' + num; next = 1; }
+  let first = null;
+  for (const x of mem){
+    if (x.jobCardId && S.cards.get(x.jobCardId)) continue;
+    const c = blankCard(ser, {...specFromCosting(x), costingId: x.id}); c.num = num; c.id = kitNo + '-' + next; c.kitNo = kitNo; c.kitI = next++;
+    S.cards.set(c.id, c); await flush('jobcards/' + c.id, () => clone(c)); syncCardStock(c, 'Job card created');
+    const xx = S.jobs.get(x.id) || x; xx.jobCardId = c.id; S.jobs.set(xx.id, xx); if (S.draft && S.draft.id === x.id){ S.draft.jobCardId = c.id; S.draft.updatedAt = Date.now(); }
+    const snap = clone(S.draft && S.draft.id === x.id ? S.draft : xx); await flush('jobs/' + x.id, () => snap);
+    first = first || c;
+  }
+  S.cardTab = 'master'; go('card', (first || have[0]).id);
+}
+function kitCardBar(c){
+  const all = kitCards(c); if (all.length < 1 || !c.kitNo) return null;
+  return h('section',{class:'card noprint', style:'margin-bottom:16px;display:grid;gap:10px'},
+    h('div',{class:'row', style:'justify-content:space-between;align-items:center'}, h('div',{}, h('h2',{style:'margin:0'}, 'Job card ' + c.kitNo + ' · set of ' + all.length + ' items'), h('div',{class:'note'}, 'Each item has its own sheets. The whole-set PDF has every master sheet first, then each team’s sheets for all items together.')),
+      h('button',{class:'btn primary', onclick:e => downloadKitPdf(all, e.currentTarget)}, '⬇ Whole set — all sheets (PDF)')),
+    h('nav',{class:'saletabs', 'aria-label':'Items in this job card', style:'grid-template-columns:repeat(auto-fill,minmax(180px,1fr));margin:0'}, all.map(x => h('button',{class:'saletab' + (x.id === c.id ? ' on' : ''), 'aria-current': x.id === c.id ? 'page' : null,
+      onclick:() => { if (x.id !== c.id) go('card', x.id); }}, h('b',{}, 'Item ' + x.kitI + ' · ' + (BOX[x.boxType] || '')), h('span',{}, x.description || (n0(x.qty) ? fmtN(n0(x.qty)) + ' pcs' : x.id))))));
+}
+async function downloadKitPdf(cards, btn){
+  const label = btn.textContent; btn.disabled = true; btn.textContent = 'Making PDF…';
+  try {
+    await saveAll();
+    const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+    if (!dl){ alertBox('Downloading isn’t available in this view.'); return; }
+    const {PDFDocument} = await loadPdfLib(), out = await PDFDocument.create();
+    const add = async (c, tab) => { const src = await PDFDocument.load(await buildPdf(c, [tab])); (await out.copyPages(src, src.getPageIndices())).forEach(pg => out.addPage(pg)); };
+    for (const c of cards) await add(c, 'master');
+    for (const t of TEAMS) for (const c of cards) if (teamsFor(c).some(x => x.k === t.k)) await add(c, t.k);
+    out.setTitle('Job card ' + cards[0].kitNo + ' – ' + (cards[0].client || '')); out.setAuthor('Firstbox');
+    const bytes = await out.save();
+    const name = (cards[0].kitNo + ' ' + (cards[0].client || '') + ' - Whole set').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
+    try { const res = await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; setTimeout(() => btn.textContent = label, 2500); }
+    catch(e){ if (e && e.code === 'declined') return; alertBox('The download didn’t work here.'); }
+  } catch(e){ console.error(e); alertBox('Couldn’t make the PDF. Check your internet connection and try again.'); }
+  finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
+}
 async function proformaFromCosting(j){
-  const ex = j.proformaId && S.bills.get(j.proformaId);
+  const ex = (j.proformaId && S.bills.get(j.proformaId)) || kitProforma(j);
   if (ex){ await saveAll(); go('bill', ex.id); return; }
+  const mem = kitMembers(j);
+  if (mem.length > 1){
+    const c = billCfg(), cl = clientFor(j.client || '');
+    const b = newBill('proforma', {client: cl, costingId: j.id, kitId: j.kitId, items: mem.map(x => ({id: uid(), name: kitItemName(x), hsn: c.hsn, size: '', desc: costingDesc(x), qty: n0(x.qty) || null, unit: c.unit, rate: kitPricePc(x) || null, gst: n0(c.gst)}))});
+    saveBill(b);
+    for (const x of mem){ if (S.draft && x.id === S.draft.id){ S.draft.proformaId = b.id; S.draft.proformaNo = b.no; touch(); continue; }
+      const xx = S.jobs.get(x.id) || x; xx.proformaId = b.id; xx.proformaNo = b.no; xx.updatedAt = Date.now(); S.jobs.set(xx.id, xx); const snap = clone(xx); flush('jobs/' + xx.id, () => snap); }
+    await saveAll(); go('bill', b.id); return;
+  }
   const c = billCfg(), cl = clientFor(j.client || ''), calc = computeJob(j);
   const price = j.quotePrice != null && j.quotePrice !== '' ? n0(j.quotePrice) : r2(calc.suggested || 0);
   const desc = costingDesc(j);
@@ -9144,13 +9242,26 @@ async function proformaFromCosting(j){
   go('bill', b.id);
 }
 function proformaButton(j){
-  const ex = j.proformaId && S.bills.get(j.proformaId);
+  const ex = (j.proformaId && S.bills.get(j.proformaId)) || kitProforma(j), n = kitMembers(j).length;
+  if (!ex && n > 1) return h('button',{class:'btn', title:'One proforma invoice with a line for each item of the set, at each item’s price', onclick:() => proformaFromCosting(j)}, 'Make proforma for the set (' + n + ' items)');
   return h('button',{class:'btn', title: ex ? 'Open the proforma invoice made from this costing' : 'Make a proforma invoice for this client from this costing (quoted price per piece)', onclick:() => proformaFromCosting(j)},
     ex ? 'Open proforma ' + ex.no : 'Make proforma invoice');
 }
 function jobCardButton(j){
   const c = j.jobCardId && S.cards.get(j.jobCardId);
   if (c) return h('button',{class:'btn', onclick:() => go('card', c.id)}, 'Open job card ' + c.id);
+  const mem = kitMembers(j);
+  if (mem.length > 1){ const base = mem.map(x => x.jobCardId && S.cards.get(x.jobCardId)).find(x => x && x.kitNo);
+    return h('button',{class:'btn', onclick:() => {
+      const box = $('#jc-make'); if (!box) return;
+      if (base){ createKitCards(base.series, j); return; }
+      if (box.firstChild){ box.replaceChildren(); return; }
+      box.replaceChildren(h('div',{class:'newjob', style:'margin-bottom:16px'},
+        h('h2',{},'Create the job card for the whole set'),
+        h('div',{class:'note'},'One job card number for the set; each of the ' + mem.length + ' items gets its own sheets (Item 1, Item 2 …), copied from its costing. Prices are not copied.'),
+        seriesPicker(series => createKitCards(series, S.draft), 'Create job card for ' + mem.length + ' items')));
+    }}, base ? 'Add this item to job card ' + base.kitNo : 'Create job card for the set');
+  }
   return h('button',{class:'btn', onclick:() => {
     const box = $('#jc-make'); if (!box) return;
     if (box.firstChild){ box.replaceChildren(); return; }
@@ -10142,7 +10253,7 @@ function renderCard(){
         isRepeat(c) ? ['Repeat of ', c.repeatOf && S.cards.has(c.repeatOf) ? h('button',{class:'linkbtn', onclick:() => go('card', c.repeatOf)}, c.repeatOf) : (c.repeatOf || 'an earlier job'), '. '] : '',
         c.repeats && c.repeats.length ? ['Repeated as ', ...c.repeats.flatMap((id, i) => [i ? ', ' : '', S.cards.has(id) ? h('button',{class:'linkbtn', onclick:() => go('card', id)}, id) : id]), '.'] : '') : null,
       S.repeatNew === c.id ? h('div',{class:'banner'}, 'New repeat job card made from ' + c.repeatOf + '. Check the quantity, sheets to print and delivery date, choose below what is reused and what is new, then press Save.') : null,
-      copyBox, h('div',{id:'jc-alert'}), S.addOrder === c.id ? addToOrderPanel(c) : null,
+      kitCardBar(c) || '', copyBox, h('div',{id:'jc-alert'}), S.addOrder === c.id ? addToOrderPanel(c) : null,
       h('nav',{class:'jump', 'aria-label':'Job card sheets', style:'margin-bottom:14px'}, tabs.map(([k, n]) => h('button',{type:'button', class:'jctab', 'aria-current': k === tab ? 'page' : 'false', onclick:() => { S.cardTab = k; if (k === 'mat') S.issue = null; renderCard(); }}, n)))),
     tab === 'mat' ? h('div',{class:'noprint'}, cardStockPanel(c)) : '',
     tab === 'edit' ? h('div',{class:'noprint'}, missingFor(c).length ? h('div',{class:'banner'}, 'Still missing: ' + missingFor(c).join(' · ') + '.') : '', editor()) : '',
