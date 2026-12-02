@@ -2998,6 +2998,19 @@ function renderBills(){
 }
 // Settings › Clients and Settings › Saved items (Raj: owner/admin only, not under Billing).
 // ----- Clients + their opening balances from Tally (Raj, Dec 2026): the same one-file List of Accounts export; Sundry Debtors only -----
+// Tidy a company name so "M/s ABC Packaging Pvt. Ltd." and "ABC PACKAGING PRIVATE LIMITED" compare equal (Raj, Dec 2026: Tally names → client book).
+const CO_WORDS = new Set(['m/s','ms','messrs','the','pvt','private','ltd','limited','llp','co','company','corp','corporation','inc','opc','and']);
+const coNorm = s => String(s || '').toLowerCase().replace(/\b([a-z])\.(?=[a-z]\.)/g, '$1').replace(/\b([a-z])\.(?=\s|$)/g, '$1').replace(/&/g, ' and ').replace(/\(.*?\)/g, ' ').replace(/m\/s\.?/g, ' ').replace(/[^a-z0-9]+/g, ' ').split(' ').filter(w => w && !CO_WORDS.has(w));
+function bestClientFor(name, book){
+  const a = coNorm(name), ak = a.join(''); if (!a.length) return null; let best = null;
+  for (const c of book){ const b = coNorm(c.name), bk = b.join(''); if (!b.length) continue;
+    let score;
+    if (ak === bk) score = 1;
+    else { const A = new Set(a), B = new Set(b), inter = [...A].filter(w => B.has(w) || [...B].some(x => x.length > 3 && w.length > 3 && (x.startsWith(w) || w.startsWith(x)))).length;
+      score = inter / Math.max(A.size, B.size); if (ak.length > 5 && (bk.includes(ak) || ak.includes(bk))) score = Math.max(score, 0.75); }
+    if (!best || score > best.score) best = {c, score}; }
+  return best;
+}
 function cliTallyPanel(done){
   const wrap = h('div',{class:'card', style:'display:grid;gap:10px;margin-bottom:14px'}), out = h('div',{style:'display:grid;gap:10px'});
   const file = h('input',{type:'file', accept:'.xlsx,.csv,.xml,text/csv,application/xml', hidden:true, onchange:async e => {
@@ -3006,41 +3019,60 @@ function cliTallyPanel(done){
     let res; try { res = await readSupplierFile(fl, 'cli'); } catch(er){ console.error(er); res = {error: 'This file couldn’t be read: ' + (er && er.message ? er.message : 'unknown problem') + '.'}; }
     if (res.error){ out.replaceChildren(h('div',{class:'banner err'}, res.error.replace(/supplier/gi, 'client'))); return; }
     const m = new Map(); for (const c of res.list){ const k = c.gstin || 'n:' + normC(c.name); if (!m.has(k)) m.set(k, c); }
-    const all = [...m.values()], list = all.filter(c => c.gstin), left = all.filter(c => !c.gstin);   // Raj: clients are saved only with a valid GSTIN
-    const leftBal = left.filter(c => c.bal && c.bal.amt), withBal = list.filter(c => c.bal && c.bal.amt), exist = list.filter(c => clientMatch(c.name, c.gstin)).length;
-    const owed = arr => arr.reduce((a, c) => a + (c.bal.side === 'dr' ? c.bal.amt : -c.bal.amt), 0);
+    const all = [...m.values()], book = realClients().filter(c => gstinInfo(c.gstin) && gstinInfo(c.gstin).ok).sort((x, y) => String(x.name).localeCompare(String(y.name)));
+    // Raj: Tally has no GSTIN for clients — link each Tally name to the client in the client book (which has the GSTIN).
+    // Same name after tidying (Pvt Ltd / Private Limited / LLP / M/s / & / dots…) = linked; close names are suggested to check; the rest can be picked by hand.
+    const rows = all.map(c => {
+      if (c.gstin){ const ex = clientMatch(c.name, c.gstin); return {c, pick: ex ? ex.id : 'new', how: ex ? 'gst' : 'new'}; }
+      const best = bestClientFor(c.name, book); return {c, pick: best && best.score >= 0.999 ? best.c.id : best && best.score >= 0.6 ? best.c.id : '', how: best && best.score >= 0.999 ? 'auto' : best && best.score >= 0.6 ? 'check' : 'none', sug: best && best.score >= 0.6 ? best.c : null};
+    });
+    const order = {check: 0, none: 1, auto: 2, gst: 3, new: 4}; rows.sort((x, y) => order[x.how] - order[y.how] || String(x.c.name).localeCompare(String(y.c.name)));
+    const owed = arr => arr.reduce((a, r) => a + (r.c.bal && r.c.bal.amt ? (r.c.bal.side === 'dr' ? r.c.bal.amt : -r.c.bal.amt) : 0), 0);
     let setBal = true, asOn = today();
-    const go2 = h('button',{class:'btn primary', disabled: list.length ? null : true}, 'Import ' + list.length + (list.length === 1 ? ' client' : ' clients'));
+    const sum = h('div',{}), go2 = h('button',{class:'btn primary'});
+    const redo = () => {
+      const use = rows.filter(r => r.pick), skip = rows.filter(r => !r.pick);
+      const dupIds = new Set(); const seen = new Map(); for (const r of use) if (r.pick !== 'new'){ if (seen.has(r.pick)) dupIds.add(r.pick); seen.set(r.pick, 1); }
+      sum.replaceChildren(h('div',{}, all.length + ' clients (Sundry Debtors) in the file' + (res.skipped ? ' — ' + res.skipped + ' other ledger' + (res.skipped === 1 ? '' : 's') + ' left out' : '') + '. ',
+          h('b',{}, use.length + ' linked to your client book'), ' (' + rs(owed(use)) + ' owed to us)' + (skip.length ? ' · ' + skip.length + ' not linked, left out (' + rs(owed(skip)) + ')' : '') + '.'),
+        rows.some(r => r.how === 'check') ? h('div',{class:'note'}, 'Names marked “Check” are close but not the same — make sure the right client is picked, or choose “Leave out”.') : '',
+        dupIds.size ? h('div',{class:'note warnline'}, 'Two Tally names are linked to the same client — their balances are added together. Change one if that’s wrong.') : '');
+      go2.textContent = 'Import ' + use.length + (use.length === 1 ? ' client' : ' clients'); go2.disabled = use.length ? null : true;
+    };
+    const optsFor = r => [h('option',{value:''}, '— Leave out —'), r.how === 'new' ? h('option',{value:'new'}, 'Add as a new client (' + r.c.gstin + ')') : null,
+      ...book.map(b => h('option',{value: b.id}, b.name + ' · ' + b.gstin))].filter(Boolean);
+    const tag = r => r.how === 'check' ? h('span',{class:'pill Quoted'}, 'Check') : r.how === 'none' ? h('span',{class:'pill'}, 'No match') : r.how === 'auto' ? h('span',{class:'pill Completed'}, 'Same name') : h('span',{class:'pill Completed'}, r.how === 'gst' ? 'Same GSTIN' : 'New');
+    const tb = h('tbody',{}, rows.map(r => { const sel = h('select',{'aria-label':'Client book entry for ' + r.c.name, style:'width:100%;max-width:420px', onchange:e => { r.pick = e.target.value; redo(); }}, optsFor(r)); sel.value = r.pick;
+      return h('tr',{}, h('td',{style:'white-space:normal'}, h('div',{class:'jobno'}, r.c.name)), h('td',{class:'n'}, r.c.bal && r.c.bal.amt ? rs2(r.c.bal.amt) + ' ' + (r.c.bal.side === 'dr' ? 'Dr' : 'Cr') : '—'),
+        h('td',{style:'min-width:260px'}, sel), h('td',{}, tag(r))); }));
     go2.onclick = async () => { go2.disabled = true; const st = h('div',{class:'note'}, 'Importing… keep this page open.'); out.append(st);
-      let added = 0, updated = 0; S.clientBusy = true;
+      const use = rows.filter(r => r.pick); let added = 0, updated = 0; S.clientBusy = true;
+      // balances of Tally names linked to the same client add up
+      const tot = new Map(); for (const r of use){ const k = r.pick === 'new' ? 'new:' + r.c.gstin : r.pick, v = r.c.bal && r.c.bal.amt ? (r.c.bal.side === 'dr' ? 1 : -1) * r.c.bal.amt : 0; tot.set(k, r2((tot.get(k) || 0) + v)); }
+      const done1 = new Set();
       try {
-        for (let i = 0; i < list.length; i++){ const c = list[i], ex = clientMatch(c.name, c.gstin);
-          const fields = {name: c.name, gstin: c.gstin, state: c.state, address: c.address, pin: c.pin, pan: c.pan, phone: c.phone, email: c.email};
-          const opening = setBal && c.bal && c.bal.amt ? {amt: c.bal.amt, side: c.bal.side, date: asOn} : null;
-          let id, doc;
-          if (ex){ id = ex.id; doc = {...ex}; delete doc.id; for (const [k, v] of Object.entries(fields)) if (v && !doc[k]) doc[k] = v; if (opening) doc.opening = opening; doc.updatedAt = Date.now(); updated++; }
-          else { id = c.gstin; doc = {...fields, ships: [], tag: '', notes: '', opening, createdAt: Date.now(), updatedAt: Date.now(), source: 'tally'}; added++; }
+        for (let i = 0; i < use.length; i++){ const r = use[i], c = r.c, k = r.pick === 'new' ? 'new:' + c.gstin : r.pick; if (done1.has(k)) continue; done1.add(k);
+          const v = tot.get(k) || 0, opening = setBal && Math.abs(v) >= 0.01 ? {amt: Math.abs(v), side: v > 0 ? 'dr' : 'cr', date: asOn} : null;
+          const fields = {address: c.address, pin: c.pin, pan: c.pan, phone: c.phone, email: c.email, state: c.state};
+          let id, doc; const ex = r.pick !== 'new' ? S.clients.get(r.pick) : null;
+          if (ex){ id = ex.id; doc = {...ex}; delete doc.id; for (const [f, x] of Object.entries(fields)) if (x && !doc[f]) doc[f] = x; if (setBal) doc.opening = opening; if (normC(c.name) !== normC(ex.name)) doc.tallyName = c.name; doc.updatedAt = Date.now(); updated++; }
+          else { id = c.gstin; doc = {name: c.name, gstin: c.gstin, ...fields, ships: [], tag: '', notes: '', opening, createdAt: Date.now(), updatedAt: Date.now(), source: 'tally'}; added++; }
           S.clients.set(id, {...doc, id}); await flush('clients/' + id, () => doc);
-          if (i % 10 === 0) st.textContent = 'Importing… ' + (i + 1) + ' of ' + list.length + ' · keep this page open.'; }
+          if (i % 10 === 0) st.textContent = 'Importing… ' + (i + 1) + ' of ' + use.length + ' · keep this page open.'; }
       } finally { S.clientBusy = false; }
-      S.clientMsg = '✓ Import done: ' + added + ' new client' + (added === 1 ? '' : 's') + ', ' + updated + ' already in the book (empty details filled' + (setBal ? ', opening balance set as on ' + fmtDate(asOn) : '') + ').'; S.clientMsgAt = Date.now();
+      S.clientMsg = '✓ Import done: ' + updated + ' client' + (updated === 1 ? '' : 's') + ' in your book updated' + (added ? ', ' + added + ' new' : '') + (setBal ? ' — opening balances set as on ' + fmtDate(asOn) : '') + '.'; S.clientMsgAt = Date.now();
       done(); };
-    const tb = h('tbody',{}, list.slice(0, 25).map(c => h('tr',{}, h('td',{}, h('div',{class:'jobno'}, c.name), c.address ? h('div',{class:'sub'}, c.address.slice(0, 80)) : null),
-      h('td',{}, c.gstin), h('td',{}, GST_STATES[c.state] || '—'), h('td',{class:'n'}, c.bal && c.bal.amt ? rs2(c.bal.amt) + ' ' + (c.bal.side === 'dr' ? 'Dr' : 'Cr') : '—'))));
     out.replaceChildren(...[
-      h('b',{}, 'Ready to import “' + fl.name + '”'),
-      h('div',{}, all.length + ' clients (Sundry Debtors) found' + (res.skipped ? ' — ' + res.skipped + ' other ledger' + (res.skipped === 1 ? '' : 's') + ' left out' : '') + ' · ' + list.length + ' with a GSTIN will be added · ' + withBal.length + ' with a balance (' + rs(owed(withBal)) + ' owed to us in all).'),
-      exist ? h('div',{class:'note'}, exist + ' are already in the client book: only their empty details are filled in' + (withBal.length ? ' and the opening balance is set' : '') + '.') : null,
-      left.length ? h('div',{class:'banner', style:'background:#FFF7E6;color:var(--fg)'}, left.length + ' clients have no GSTIN (or a wrong one) and are left out — the client book only keeps clients with a GSTIN' + (leftBal.length ? '. ' + leftBal.length + ' of them have a balance of ' + rs(owed(leftBal)) + ' in all: ' + leftBal.slice(0, 8).map(c => c.name + ' ' + rs(c.bal.amt) + ' ' + (c.bal.side === 'dr' ? 'Dr' : 'Cr')).join(', ') + (leftBal.length > 8 ? ', …' : '') : '') + '.') : null,
-      withBal.length ? h('div',{style:'display:grid;gap:6px'}, h('label',{class:'row', style:'gap:8px;flex-wrap:wrap'}, h('input',{type:'checkbox', checked:true, onchange:e => { setBal = e.target.checked; }}), 'Use the balances as each client’s opening balance in the ledger, as on',
+      h('b',{}, 'Ready to import “' + fl.name + '”'), sum,
+      h('div',{style:'display:grid;gap:6px'}, h('label',{class:'row', style:'gap:8px;flex-wrap:wrap'}, h('input',{type:'checkbox', checked:true, onchange:e => { setBal = e.target.checked; }}), 'Use the balances as each client’s opening balance in the ledger, as on',
           h('input',{type:'date', value: asOn, onchange:e => { asOn = e.target.value; }})),
-        h('div',{class:'note'}, 'Pick the date Tally’s balances are up to (the last day of the period open in Tally). Tax invoices and payments in this app dated on or before that day are already inside the balance, so the ledger doesn’t count them again.')) : null,
-      h('div',{class:'tablebox'}, h('table',{class:'jobs'}, h('thead',{}, h('tr',{}, h('th',{}, 'Client'), h('th',{}, 'GSTIN'), h('th',{}, 'State'), h('th',{class:'n'}, 'Balance'))), tb)),
-      list.length > 25 ? h('div',{class:'note'}, 'Showing the first 25 of ' + list.length + '.') : null,
+        h('div',{class:'note'}, 'Pick the date Tally’s balances are up to (the last day of the period open in Tally). Tax invoices and payments in this app dated on or before that day are already inside the balance, so the ledger doesn’t count them again.')),
+      h('div',{class:'tablebox'}, h('table',{class:'jobs'}, h('thead',{}, h('tr',{}, h('th',{}, 'Name in Tally'), h('th',{class:'n'}, 'Balance'), h('th',{}, 'Client in your book (with GSTIN)'), h('th',{}))), tb)),
       h('div',{class:'row'}, go2, h('button',{class:'btn', onclick:() => done(true)}, 'Cancel'))].filter(Boolean));
+    redo();
   }});
   wrap.append(h('h2',{style:'margin:0'}, 'Import clients and their balances from Tally'),
-    h('div',{class:'note'}, 'Use the same file as for suppliers — Tally.ERP 9: Gateway of Tally › Display › List of Accounts › Alt+E › Backspace: Format = XML (Data Interchange), Type of Masters = All Masters (or Ledgers), Export Closing Balances as Opening = Yes › Enter. Only the Sundry Debtors (and their sub-groups) are taken. An Excel (.xlsx) or CSV list of debtors also works. Nothing is saved until you press Import.'),
+    h('div',{class:'note'}, 'Use the same file as for suppliers — Tally.ERP 9: Gateway of Tally › Display › List of Accounts › Alt+E › Backspace: Format = XML (Data Interchange), Type of Masters = All Masters (or Ledgers), Export Closing Balances as Opening = Yes › Enter. Only the Sundry Debtors (and their sub-groups) are taken. Tally doesn’t need GSTINs: each Tally name is linked to the same client in your client book (which has the GSTIN) — you can check and change every link before importing. An Excel (.xlsx) or CSV list of debtors also works. Nothing is saved until you press Import.'),
     h('div',{class:'row'}, h('button',{class:'btn primary', onclick:() => file.click()}, 'Choose the Tally file'), file, h('button',{class:'btn', onclick:() => done(true)}, 'Close')), out);
   return wrap;
 }
