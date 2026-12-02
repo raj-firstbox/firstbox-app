@@ -6827,8 +6827,8 @@ function smpSpec(s){
   const out = [];
   if (smpProd(s) === 'rigid' && s.board) out.push(s.board + ' mm board');
   if (smpProd(s) === 'mono' && (s.paper || s.gsm)) out.push([s.gsm ? fmtN(s.gsm) + ' GSM' : '', optName(SMP_PAPERS, s.paper)].filter(Boolean).join(' '));
+  if (smpVars(s).length > 1) out.push(smpVars(s).length + ' designs');
   if (n0(s.qty)) out.push(fmtN(s.qty) + ' sample' + (n0(s.qty) === 1 ? '' : 's'));
-  if (smpVars(s).length) out.push(smpVars(s).length + ' variant' + (smpVars(s).length === 1 ? '' : 's'));
   out.push(smpPrinted(s) ? 'Printed' : 'Not printed');
   s = fixCoat({...s});
   if (coatName(s.lam)) out.push(coatName(s.lam));
@@ -6954,16 +6954,24 @@ function sampleForm(ex){
       parts.push(q('7', 'Paper GSM', numIn(st.gsm, x => st.gsm = x, {placeholder:'Type the GSM, e.g. 350'})));
       parts.push(q('8', 'Printing file', artQ(), true));
       parts.push(lamQ('9'), fxQ('10'));
-      parts.push(q('11', 'Number of samples', numIn(st.qty, x => st.qty = x, {placeholder:'e.g. 2'})));
+      // Number of designs (Raj): 1 → number of samples; 2 or more → one line per design: name + number of samples.
       if (!Array.isArray(st.vars)) st.vars = [];
-      if (st.hasVars === 'yes' && !st.vars.length) st.vars.push({id: uid(), name:'', qty:null});
-      parts.push(q('12', 'Any variants?', h('div',{}, choice([['yes','Yes'], ['no','No']], st.hasVars, v => st.hasVars = v),
-        st.hasVars === 'yes' ? h('div',{style:'margin-top:8px;display:grid;gap:6px'},
-          ...st.vars.map((v, i) => h('div',{class:'row', style:'gap:6px;flex-wrap:nowrap'},
-            h('input',{value:v.name || '', placeholder:'Variant ' + (i + 1) + ' (e.g. Rose, 50 ml)', style:'flex:1;min-width:0', oninput:e => v.name = e.target.value}),
-            h('div',{style:'width:120px;flex:none'}, numIn(v.qty, x => v.qty = x, {placeholder:'Samples'})),
-            st.vars.length > 1 ? h('button',{type:'button', class:'btn small', title:'Remove this variant', onclick:() => { st.vars.splice(i, 1); draw(); }}, '✕') : null)),
-          h('div',{}, h('button',{type:'button', class:'linkbtn', onclick:() => { st.vars.push({id: uid(), name:'', qty:null}); draw(); }}, '+ Another variant'))) : null), true));
+      if (!n0(st.designs)) st.designs = st.hasVars === 'yes' && st.vars.length > 1 ? st.vars.length : (st.hasVars === 'yes' || n0(st.qty) ? 1 : null);
+      const desBox = h('div',{style:'margin-top:8px'});
+      const drawDes = () => {
+        const n = Math.min(50, Math.max(0, Math.floor(n0(st.designs))));
+        if (n >= 2){ while (st.vars.length < n) st.vars.push({id: uid(), name:'', qty:null}); }
+        desBox.replaceChildren(!n ? '' : n === 1
+          ? h('div',{}, h('div',{class:'sub', style:'margin-bottom:6px'}, 'Number of samples'), h('div',{style:'max-width:240px'}, numIn(st.qty, x => st.qty = x, {placeholder:'e.g. 2'})))
+          : h('div',{style:'display:grid;gap:6px'},
+              h('div',{class:'sub', style:'display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:6px;max-width:none'}, h('span',{}, 'Sample name'), h('span',{}, 'No. of samples')),
+              ...st.vars.slice(0, n).map((v, i) => h('div',{style:'display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:6px'},
+                h('input',{value:v.name || '', placeholder:'Design ' + (i + 1) + ' (e.g. Face cream)', style:'min-width:0', oninput:e => v.name = e.target.value}),
+                numIn(v.qty, x => v.qty = x, {placeholder:'Samples'})))));
+      };
+      drawDes();
+      parts.push(q('11', 'Number of designs', h('div',{},
+        h('div',{style:'max-width:240px'}, numIn(st.designs, x => { st.designs = x; drawDes(); }, {placeholder:'e.g. 1', min:'1', step:'1'})), desBox), true));
     } else if (st.prod === 'rigid'){
       parts.push(q('5', 'Type of box', sel([['', 'Choose…'], ...[...RIGID].map(k => [k, BOX[k].replace('Rigid box – ', '')])], st.boxType || '', {onchange:e => st.boxType = e.target.value})));
       parts.push(sizeQ('6'));
@@ -6989,8 +6997,8 @@ function sampleForm(ex){
         const miss = !st.client ? 'Enter the client name.' : !st.make ? (st.prod === 'rigid' ? 'Choose Basic or Die made.' : 'Choose Basic, Die made or Laser cut.') : !st.prod ? 'Choose Mono carton or Rigid box.'
           : st.prod === 'rigid' && !st.boxType ? 'Choose the type of box.' : '';
         if (miss){ alert0(wrap, miss); return; }
-        if (st.prod === 'mono'){ st.boxType = 'mono'; delete st.print; delete st.insert; delete st.hasInsert; delete st.board; delete st.laser; if (st.hasVars !== 'yes') st.vars = []; else st.vars = st.vars.filter(v => v.name || v.qty); }
-        else { delete st.gsm; delete st.paper; delete st.qty; delete st.hasVars; delete st.vars; delete st.laser; if (st.print !== 'yes'){ delete st.artGot; delete st.artNote; } }
+        if (st.prod === 'mono'){ st.boxType = 'mono'; delete st.print; delete st.insert; delete st.hasInsert; delete st.board; delete st.laser; const nd = Math.floor(n0(st.designs)); if (nd >= 2){ st.vars = st.vars.slice(0, nd); st.hasVars = 'yes'; st.qty = st.vars.reduce((a, v) => a + n0(v.qty), 0) || null; } else { st.vars = []; st.hasVars = 'no'; st.designs = nd || null; } }
+        else { delete st.gsm; delete st.paper; delete st.qty; delete st.designs; delete st.hasVars; delete st.vars; delete st.laser; if (st.print !== 'yes'){ delete st.artGot; delete st.artNote; } }
         if (st.sizeBy === 'product'){ st.l = st.w = st.h = null; }
         const s = ex ? {...ex, ...st} : {...st, id: nextSampleNo(), status:'todo', by: S.myName || '', createdAt: Date.now()};
         // Photos only go with "according to product received"; save new ones, remove the ones taken out.
@@ -7025,8 +7033,10 @@ function smpFactList(s){
     add('Special effects', [fxShow(s.fx), s.fxNote].filter(Boolean).join(' · '));
     if (smpProd(s) === 'rigid') add('Inserts', noneOr(s.hasInsert, s.insert) || 'None');
     if (smpProd(s) === 'mono'){
-      add('Number of samples', n0(s.qty) ? fmtN(s.qty) : '');
-      add('Variants', s.hasVars === 'no' ? 'No' : smpVars(s).map(v => (v.name || 'Variant') + (n0(v.qty) ? ' – ' + fmtN(v.qty) + ' sample' + (n0(v.qty) === 1 ? '' : 's') : '')).join(', '));
+      const ds = smpVars(s);
+      if (ds.length) add('Designs', ds.length + ': ' + ds.map((v, i) => (v.name || 'Design ' + (i + 1)) + (n0(v.qty) ? ' – ' + fmtN(v.qty) + ' sample' + (n0(v.qty) === 1 ? '' : 's') : '')).join(', '));
+      else if (n0(s.designs) === 1) add('Number of designs', '1');
+      add(ds.length ? 'Total samples' : 'Number of samples', n0(s.qty) ? fmtN(s.qty) : '');
     }
   }
   return rows;
