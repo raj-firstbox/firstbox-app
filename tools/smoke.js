@@ -3,7 +3,7 @@ const { _electron: electron } = require('playwright-core');
 const path = require('path'), fs = require('fs');
 (async () => {
   const exe = process.platform === 'darwin'
-    ? path.join('dist', 'mac-arm64', 'Firstbox.app', 'Contents', 'MacOS', 'Firstbox')
+    ? path.join('dist', process.arch === 'arm64' ? 'mac-arm64' : 'mac', 'Firstbox.app', 'Contents', 'MacOS', 'Firstbox')
     : path.join('dist', 'win-unpacked', 'Firstbox.exe');
   if (!fs.existsSync(exe)) throw new Error('App not found at ' + exe);
   const app = await electron.launch({ executablePath: exe, timeout: 60000 });
