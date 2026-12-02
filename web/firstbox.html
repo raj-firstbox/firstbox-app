@@ -2806,6 +2806,10 @@ function clientsList(box){
   box.append(h('div',{class:'note', style:'margin-bottom:10px'}, 'Clients are added only from a bill: when a client’s GSTIN is fetched on a proforma, tax invoice or challan, the client is saved here, so the GSTIN, address and state fill in by themselves next time. Clients without a GSTIN are not saved. Tap a client to correct details or add delivery addresses.'),
     h('div',{class:'row', style:'margin-bottom:10px'}, search,
       h('button',{class:'btn', onclick:() => file.click()}, 'Import from CSV'), file,
+      tallyImported().length ? h('button',{class:'btn', onclick:async e => { const bt = e.currentTarget, n = tallyImported().length;
+        if (!bt.dataset.sure){ bt.dataset.sure = '1'; bt.textContent = 'Tap again to undo (' + n + ' client' + (n === 1 ? '' : 's') + ')'; setTimeout(() => { if (bt.isConnected){ bt.dataset.sure = ''; bt.textContent = 'Undo Tally import'; } }, 5000); return; }
+        bt.disabled = true; bt.textContent = 'Undoing…';
+        await undoTallyImport(t => { S.clientMsg = t; S.clientMsgAt = Date.now(); }); renderClients(); }}, 'Undo Tally import') : null,
       h('button',{class:'btn', onclick:() => { imp.replaceChildren(cliTallyPanel(() => { imp.replaceChildren(S.clientMsg && Date.now() - S.clientMsgAt < 120000 ? h('div',{class:'banner', style:'background:var(--accent-soft);color:var(--fg)'}, S.clientMsg) : ''); draw(); })); }}, 'Import from Tally')),
     imp, tbox);
   if (S.clientMsg && Date.now() - S.clientMsgAt < 120000) imp.append(h('div',{class:'banner', style:'background:var(--accent-soft);color:var(--fg)'}, S.clientMsg));   // stays through the refreshes the import causes
@@ -2992,6 +2996,30 @@ function bestClientFor(name, book){
     if (!best || score > best.score) best = {c, score}; }
   return best;
 }
+// Undo the Tally client import (Raj, Dec 2026): put each client back as it was before. Imports from now on keep `tallyImp`
+// {at, prev:{opening, tallyName, filled[]}} / {isNew}; the first import (before this existed) is recognised by an opening
+// balance or Tally name saved today — for those the opening balance and Tally name are removed (filled-in address boxes stay).
+function tallyImported(){
+  const t0 = new Date(today() + 'T00:00:00').getTime();
+  return realClients().filter(c => c.tallyImp || (n0(c.updatedAt) >= t0 && (c.tallyName || (c.opening && n0(c.opening.amt) && c.opening.date))));
+}
+async function undoTallyImport(say){
+  const list = tallyImported(); let n = 0, del = 0;
+  S.clientBusy = true;
+  try {
+    for (const c of list){
+      const id = c.id, doc = {...c}; delete doc.id;
+      if (c.tallyImp && c.tallyImp.isNew){ S.clients.delete(id); await removeDoc('clients/' + id); del++; continue; }
+      const prev = c.tallyImp ? c.tallyImp.prev || {} : {opening: null, tallyName: '', filled: []};
+      if (prev.opening) doc.opening = prev.opening; else delete doc.opening;
+      if (prev.tallyName) doc.tallyName = prev.tallyName; else delete doc.tallyName;
+      for (const f of prev.filled || []) doc[f] = '';
+      delete doc.tallyImp; doc.updatedAt = Date.now();
+      S.clients.set(id, {...doc, id}); await flush('clients/' + id, () => doc); n++;
+    }
+  } finally { S.clientBusy = false; }
+  say('✓ Tally import undone: ' + n + ' client' + (n === 1 ? '' : 's') + ' put back as before' + (del ? ', ' + del + ' added by the import removed' : '') + '. You can import again whenever you’re ready.');
+}
 function cliTallyPanel(done){
   const wrap = h('div',{class:'card', style:'display:grid;gap:10px;margin-bottom:14px'}), out = h('div',{style:'display:grid;gap:10px'});
   const file = h('input',{type:'file', accept:'.xlsx,.csv,.xml,text/csv,application/xml', hidden:true, onchange:async e => {
@@ -3027,7 +3055,7 @@ function cliTallyPanel(done){
       return h('tr',{}, h('td',{style:'white-space:normal'}, h('div',{class:'jobno'}, r.c.name)), h('td',{class:'n'}, r.c.bal && r.c.bal.amt ? rs2(r.c.bal.amt) + ' ' + (r.c.bal.side === 'dr' ? 'Dr' : 'Cr') : '—'),
         h('td',{style:'min-width:260px'}, sel), h('td',{}, tag(r))); }));
     go2.onclick = async () => { go2.disabled = true; const st = h('div',{class:'note'}, 'Importing… keep this page open.'); out.append(st);
-      const use = rows.filter(r => r.pick); let added = 0, updated = 0; S.clientBusy = true;
+      const use = rows.filter(r => r.pick); let added = 0, updated = 0; S.clientBusy = true; const impAt = Date.now();
       // balances of Tally names linked to the same client add up
       const tot = new Map(); for (const r of use){ const k = r.pick === 'new' ? 'new:' + r.c.gstin : r.pick, v = r.c.bal && r.c.bal.amt ? (r.c.bal.side === 'dr' ? 1 : -1) * r.c.bal.amt : 0; tot.set(k, r2((tot.get(k) || 0) + v)); }
       const done1 = new Set();
@@ -3036,8 +3064,11 @@ function cliTallyPanel(done){
           const v = tot.get(k) || 0, opening = setBal && Math.abs(v) >= 0.01 ? {amt: Math.abs(v), side: v > 0 ? 'dr' : 'cr', date: asOn} : null;
           const fields = {address: c.address, pin: c.pin, pan: c.pan, phone: c.phone, email: c.email, state: c.state};
           let id, doc; const ex = r.pick !== 'new' ? S.clients.get(r.pick) : null;
-          if (ex){ id = ex.id; doc = {...ex}; delete doc.id; for (const [f, x] of Object.entries(fields)) if (x && !doc[f]) doc[f] = x; if (setBal) doc.opening = opening; if (normC(c.name) !== normC(ex.name)) doc.tallyName = c.name; doc.updatedAt = Date.now(); updated++; }
-          else { id = c.gstin; doc = {name: c.name, gstin: c.gstin, ...fields, ships: [], tag: '', notes: '', opening, createdAt: Date.now(), updatedAt: Date.now(), source: 'tally'}; added++; }
+          if (ex){ id = ex.id; doc = {...ex}; delete doc.id; const prev = {opening: ex.opening || null, tallyName: ex.tallyName || '', filled: []};
+            for (const [f, x] of Object.entries(fields)) if (x && !doc[f]){ doc[f] = x; prev.filled.push(f); }
+            if (setBal) doc.opening = opening; if (normC(c.name) !== normC(ex.name)) doc.tallyName = c.name;
+            doc.tallyImp = {at: impAt, prev: ex.tallyImp ? ex.tallyImp.prev : prev}; doc.updatedAt = Date.now(); updated++; }
+          else { id = c.gstin; doc = {name: c.name, gstin: c.gstin, ...fields, ships: [], tag: '', notes: '', opening, createdAt: Date.now(), updatedAt: Date.now(), source: 'tally', tallyImp: {at: impAt, isNew: true}}; added++; }
           S.clients.set(id, {...doc, id}); await flush('clients/' + id, () => doc);
           if (i % 10 === 0) st.textContent = 'Importing… ' + (i + 1) + ' of ' + use.length + ' · keep this page open.'; }
       } finally { S.clientBusy = false; }
