@@ -6780,8 +6780,23 @@ setInterval(() => { if (S.role) notesRun(); }, 5 * 60000);   // the follow-ups o
 // Older samples may also carry item / kind / details / needBy / urgent — still shown. Owner + job cards add/edit; every login can mark ready; owner deletes.
 const SMP_MAKE = {basic:'Basic', die:'Die made'};
 // Coating (Raj: lamination, varnish and hybrid are all coatings, so one choice) and special effects (foiling, spot UV, embossing, debossing).
-const SMP_LAM = [['none','No coating'], ['gloss','Gloss lamination'], ['matte','Matte lamination'], ['soft','Soft touch lamination'], ['anti','Anti-scratch lamination'], ['varnish','Varnish'], ['hybrid','Hybrid']];
+const SMP_LAM = [['none','None'], ['gloss','Gloss lamination'], ['matte','Matte lamination'], ['soft','Soft touch lamination'], ['anti','Anti-scratch lamination'], ['varnish','Varnish'], ['hybrid','Hybrid']];
 const SMP_FX = [['foil','Foiling'], ['spotuv','Spot UV'], ['emboss','Embossing'], ['deboss','Debossing']];
+// Special effects can be answered "None" (Raj): stored as fx ['none'], never together with an effect.
+const fxList = fx => (fx || []).filter(k => k !== 'none').map(k => (SMP_FX.find(x => x[0] === k) || [k, k])[1]);
+const fxShow = fx => (fx || []).includes('none') ? 'None' : fxList(fx).join(', ');
+function fxBoxes(get, set, after){
+  const box = h('div',{class:'smpfx'});
+  const sync = () => box.querySelectorAll('input').forEach(i => { i.checked = get().includes(i.value); });
+  box.append(...[['none','None'], ...SMP_FX].map(([k, lab]) => h('label',{}, h('input',{type:'checkbox', value:k, checked: get().includes(k), onchange:e => {
+    const cur = get().filter(x => x !== 'none');
+    set(k === 'none' ? (e.target.checked ? ['none'] : []) : e.target.checked ? [...new Set([...cur, k])] : cur.filter(x => x !== k));
+    sync(); if (after) after();
+  }}), ' ' + lab)));
+  return box;
+}
+// Inserts / accessories answered None or Yes + details (Raj). Older entries: text = yes, empty = not answered.
+const noneOr = (flag, text) => flag === 'no' ? 'None' : text || '';
 // Older samples / quotes saved "Hybrid" as a special effect: read it as the coating instead.
 function fixCoat(o){
   if (!o) return o;
@@ -6809,7 +6824,7 @@ function smpSpec(s){
   out.push(smpPrinted(s) ? 'Printed' : 'Not printed');
   s = fixCoat({...s});
   if (coatName(s.lam)) out.push(coatName(s.lam));
-  const fx = (s.fx || []).map(k => (SMP_FX.find(x => x[0] === k) || [k, k])[1]); if (fx.length) out.push(fx.join(', '));
+  const fx = fxList(s.fx); if (fx.length) out.push(fx.join(', '));
   if (smpProd(s) === 'mono' && s.make === 'basic' && s.laser) out.push(s.laser === 'yes' ? 'Laser cut' : 'No laser cut');
   if (s.insert) out.push('Insert');
   if ((s.picIds || []).length) out.push('📷 Photo');
@@ -6919,7 +6934,7 @@ function sampleForm(ex){
     h('input',{value:st.artNote || '', placeholder:'File name or where it is (e.g. WhatsApp from client, Drive folder)', style:'margin-top:8px;width:100%', oninput:e => st.artNote = e.target.value}));
   const lamQ = n => q(n, 'Coating', sel(SMP_LAM, st.lam || 'none', {onchange:e => st.lam = e.target.value}));
   const fxQ = n => q(n, 'Special effects (if any)', h('div',{},
-    h('div',{class:'smpfx'}, SMP_FX.map(([k, lab]) => h('label',{}, h('input',{type:'checkbox', checked: st.fx.includes(k), onchange:e => { st.fx = e.target.checked ? [...new Set([...st.fx, k])] : st.fx.filter(x => x !== k); }}), ' ' + lab))),
+    fxBoxes(() => st.fx, v => st.fx = v),
     h('input',{value:st.fxNote || '', placeholder:'e.g. gold foil on logo, spot UV on name', style:'margin-top:8px;width:100%', oninput:e => st.fxNote = e.target.value})), true);
   function draw(){
     const parts = [];
@@ -6938,7 +6953,9 @@ function sampleForm(ex){
       parts.push(q('7', 'Board thickness', sel([['', 'Choose…'], ...THICK.map(t => [t, t + ' mm'])], st.board ? String(st.board) : '', {onchange:e => st.board = e.target.value})));
       parts.push(q('8', 'Printing', h('div',{}, yesNo(st.print, v => st.print = v), st.print === 'yes' ? artQ() : null), true));
       parts.push(lamQ('9'), fxQ('10'));
-      parts.push(q('11', 'Inserts', h('input',{value:st.insert || '', placeholder:'e.g. EVA foam, 3 cavities, black velvet covering (leave empty if none)', style:'width:100%', oninput:e => st.insert = e.target.value}), true));
+      const insY = st.hasInsert || (st.insert ? 'yes' : '');
+      parts.push(q('11', 'Inserts', h('div',{}, choice([['no','None'], ['yes','Yes']], insY, v => { st.hasInsert = v; if (v === 'no') st.insert = ''; }),
+        insY === 'yes' ? h('input',{value:st.insert || '', placeholder:'e.g. EVA foam, 3 cavities, black velvet covering', style:'margin-top:8px;width:100%', oninput:e => st.insert = e.target.value}) : null), true));
     }
     if (st.prod) parts.push(q('✎', 'Notes for the team', h('textarea',{rows:3, placeholder:'Anything else the team should know', style:'width:100%', oninput:e => st.notes = e.target.value}, st.notes || ''), true));
     body.replaceChildren(h('div',{class:'smpqs'}, parts));
@@ -6955,7 +6972,7 @@ function sampleForm(ex){
         const miss = !st.client ? 'Enter the client name.' : !st.make ? 'Choose Basic or Die made.' : !st.prod ? 'Choose Mono carton or Rigid box.'
           : st.prod === 'rigid' && !st.boxType ? 'Choose the type of box.' : '';
         if (miss){ alert0(wrap, miss); return; }
-        if (st.prod === 'mono'){ st.boxType = 'mono'; delete st.print; delete st.insert; delete st.board; if (st.make !== 'basic') delete st.laser; }
+        if (st.prod === 'mono'){ st.boxType = 'mono'; delete st.print; delete st.insert; delete st.hasInsert; delete st.board; if (st.make !== 'basic') delete st.laser; }
         else { delete st.gsm; delete st.laser; if (st.print !== 'yes'){ delete st.artGot; delete st.artNote; } }
         if (st.sizeBy === 'product'){ st.l = st.w = st.h = null; }
         const s = ex ? {...ex, ...st} : {...st, id: nextSampleNo(), status:'todo', by: S.myName || '', createdAt: Date.now()};
@@ -6987,10 +7004,10 @@ function smpFactList(s){
     if (smpProd(s) === 'rigid') add('Printing', yn(s.print));
     if (smpPrinted(s)) add(smpProd(s) === 'mono' ? 'Printing file' : 'Artwork', [s.artGot === 'yes' ? 'Received' : s.artGot === 'no' ? 'Not received yet' : '', s.artNote].filter(Boolean).join(' · '));
     s = fixCoat({...s});
-    add('Coating', coatName(s.lam) || 'No coating');
-    add('Special effects', [(s.fx || []).map(k => (SMP_FX.find(x => x[0] === k) || [k, k])[1]).join(', '), s.fxNote].filter(Boolean).join(' · '));
+    add('Coating', coatName(s.lam) || 'None');
+    add('Special effects', [fxShow(s.fx), s.fxNote].filter(Boolean).join(' · '));
     if (smpProd(s) === 'mono') add('Laser cut', s.make === 'die' ? 'No (die made)' : yn(s.laser));
-    if (smpProd(s) === 'rigid') add('Inserts', s.insert || 'None');
+    if (smpProd(s) === 'rigid') add('Inserts', noneOr(s.hasInsert, s.insert) || 'None');
   }
   return rows;
 }
@@ -7376,10 +7393,10 @@ function itemSpec(it){
   const pr = corr && it.outPrint !== 'yes' && it.inPrint !== 'yes' ? [] : (it.prints || []).filter(p => p.print);
   if (pr.length > 1) pr.forEach((p, i) => add('Printing option ' + (i + 1), printName(p))); else add('Printing', pr[0] ? printName(pr[0]) : '');
   const c = fixCoat({lam: it.lam, fx: [...(it.fx || [])]});
-  add('Coating', it.lam ? coatName(c.lam) : '');
-  add('Special effects', [(c.fx || []).map(k => (SMP_FX.find(x => x[0] === k) || [k, k])[1]).join(', '), it.fxNote].filter(Boolean).join(' – '));
-  add('Insert', it.insert);
-  if (it.product === 'mdf') add('Accessories', it.acc);
+  add('Coating', it.lam ? coatName(c.lam) || 'None' : '');
+  add('Special effects', [fxShow(c.fx), it.fxNote].filter(Boolean).join(' – '));
+  add('Insert', noneOr(it.hasInsert, it.insert));
+  if (it.product === 'mdf') add('Accessories', noneOr(it.hasAcc, it.acc));
   if (it.hasVars === 'yes') add('Variants', (it.vars || []).filter(v => v.name || v.qty).map(v => (v.name || 'Variant') + (v.qty ? ' – ' + fmtN(v.qty) + ' pcs' : '')).join(', '));
   add('Other', it.extras);
   return lines;
@@ -7539,10 +7556,12 @@ function quoteForm(){
         Q('Printing', prints, true)]),
         Q('Coating', sel([['', 'Choose…'], ...SMP_LAM], it.lam || '', {onchange:e => { it.lam = e.target.value; refresh(); }})),
         Q('Special effects (if any)', h('div',{},
-          h('div',{class:'smpfx'}, SMP_FX.map(([key, lab]) => h('label',{}, h('input',{type:'checkbox', checked: (it.fx || []).includes(key), onchange:e => { it.fx = e.target.checked ? [...new Set([...(it.fx || []), key])] : it.fx.filter(x => x !== key); refresh(); }}), ' ' + lab))),
+          fxBoxes(() => it.fx || [], v => it.fx = v, refresh),
           h('input',{value:it.fxNote || '', placeholder:'e.g. gold foil on logo', style:'margin-top:8px;width:100%', oninput:e => { it.fxNote = e.target.value; refresh(); }})), true),
-        Q('Inserts', txt(it.insert, 'e.g. EVA foam, 1 cavity (empty if none)', v => it.insert = v)),
-        it.product === 'mdf' ? Q('Accessories', txt(it.acc, 'e.g. handle (black rope), 2 magnets, ribbon', v => it.acc = v)) : null,
+        Q('Inserts', h('div',{}, choice([['no','None'], ['yes','Yes']], it.hasInsert || (it.insert ? 'yes' : ''), v => { it.hasInsert = v; if (v === 'no') it.insert = ''; }),
+          (it.hasInsert || (it.insert ? 'yes' : '')) === 'yes' ? h('div',{style:'margin-top:8px'}, txt(it.insert, 'e.g. EVA foam, 1 cavity', v => it.insert = v)) : null), true),
+        it.product === 'mdf' ? Q('Accessories', h('div',{}, choice([['no','None'], ['yes','Yes']], it.hasAcc || (it.acc ? 'yes' : ''), v => { it.hasAcc = v; if (v === 'no') it.acc = ''; }),
+          (it.hasAcc || (it.acc ? 'yes' : '')) === 'yes' ? h('div',{style:'margin-top:8px'}, txt(it.acc, 'e.g. handle (black rope), 2 magnets, ribbon', v => it.acc = v)) : null), true) : null,
         Q('Any variants?', h('div',{}, choice([['no','No'], ['yes','Yes']], it.hasVars, v => it.hasVars = v), vars), true),
         Q('Other details (optional)', txt(it.extras, 'e.g. magnetic closure, ribbon pull, window', v => it.extras = v), true)]; })()),
       own ? h('div',{class:'fld', style:'margin-top:12px'}, h('span',{class:'fl'}, mode === 'edit' ? 'Price given (per piece)' : 'Price per piece'), priceGrid(it, true)) : null,
@@ -7741,7 +7760,7 @@ function proformaFromQuote(l, q){
   const items = [];
   for (const it of quoteItems(q)){
     const base = [it.product === 'mono' ? optName(MONO_STYLES, it.style) : '', it.product === 'corrugated' ? [optName(CORR_SHAPES, it.style), it.ply ? it.ply + ' ply' : '', it.outPrint === 'yes' ? 'printed outside' + (it.outPaper ? ' (' + optName(CORR_PAPERS, it.outPaper) + ')' : '') : '', it.inPrint === 'yes' ? 'printed inside' + (it.inPaper ? ' (' + optName(CORR_PAPERS, it.inPaper) + ')' : '') : ''].filter(Boolean).join(', ') : '', qRigidLike(it.product) && it.board ? it.board + ' mm board' : '', it.product === 'mono' && (it.paperType || it.gsm) ? [optName(MONO_PAPERS, it.paperType), it.gsm ? it.gsm + ' GSM' : ''].filter(Boolean).join(' ') : it.paper,
-      it.lam ? coatName(fixCoat({lam: it.lam, fx: []}).lam) : '', (it.fx || []).map(k => (SMP_FX.find(x => x[0] === k) || [k, k])[1]).join(', ')].filter(Boolean);
+      it.lam ? coatName(fixCoat({lam: it.lam, fx: []}).lam) : '', fxList(it.fx).join(', ')].filter(Boolean);
     for (const r of it.rows.filter(r => r.qty)) for (const p of it.prints)
       items.push({id: uid(), name: qProdName(it.product), hsn: c.hsn, size: '',
         desc: [[it.l, it.w, it.h].some(v => v != null && v !== '') ? (RIGID.has(it.product) ? 'Dimensions (tray size): ' : 'Dimensions: ') + qSizeIn(it, it.unit === 'in' ? 'in' : 'mm') : '', [printName(p), ...base].filter(Boolean).join(' · ')].filter(Boolean).join('\n'), qty: n0(r.qty), unit: c.unit, rate: qClient(it, p, r), gst: n0(c.gst)});
