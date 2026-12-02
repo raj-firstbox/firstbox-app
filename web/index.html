@@ -3589,18 +3589,97 @@ function reportsPanel(box){
 // One-time import (Raj, Dec 2026): tax invoices made in the old billing software (Refrens), for the GST sales report only.
 // File = {source, invoices:[{no, num, date, client{name,address,state,pin,gstin,pan}, items[{name,hsn,desc,qty,unit,rate,gst}], roundOff, total}]} made by Claude from the invoice PDFs.
 // Raj: treated exactly like invoices made in the app (ledgers, receipts, P&L, everything). Saved as invoices/ref-<no> with taxHalf (CGST and SGST each rounded, as Refrens did).
+// Read one Refrens tax invoice PDF (text, not scanned) into {no, num, date, client, items, roundOff, total, taxable}.
+async function refrensFromPdf(bytes){
+  const L = await loadPdfJs(), doc = await L.getDocument({data: bytes}).promise, raw = [];
+  for (let i = 1; i <= doc.numPages; i++){ const pg = await doc.getPage(i), tc = await pg.getTextContent();
+    for (const t of tc.items) if (t.str && t.str.trim()) raw.push({p: i, x: t.transform[4], y: t.transform[5], w: t.width, s: t.str}); }
+  const seen = new Set(), its = raw.filter(t => { const k = t.p + '|' + Math.round(t.x) + '|' + Math.round(t.y) + '|' + t.s; if (seen.has(k)) return false; seen.add(k); return true; });
+  // lines: same page, y within 2 pt; top to bottom
+  its.sort((a, b) => a.p - b.p || b.y - a.y || a.x - b.x);
+  const lines = [];
+  for (const t of its){ const ln = lines.find(l => l.p === t.p && Math.abs(l.y - t.y) <= 2); if (ln) ln.its.push(t); else lines.push({p: t.p, y: t.y, its: [t]}); }
+  lines.forEach(l => l.its.sort((a, b) => a.x - b.x));
+  lines.sort((a, b) => a.p - b.p || b.y - a.y);
+  const join = arr => arr.reduce((o, t, i) => { if (!i) return t.s; const pv = arr[i - 1], gap = t.x - (pv.x + pv.w); return o + (gap < 1.2 ? '' : gap < 8 ? ' ' : '   ') + t.s; }, '');
+  const txt = l => join(l.its), all = lines.map(txt).join('\n');
+  const MON = {Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
+  const num = s => { s = String(s || '').replace(/[₹,\s]/g, ''); const neg = /^\(.*\)$/.test(s); s = s.replace(/[()]/g, ''); return (neg ? -1 : 1) * (parseFloat(s) || 0); };
+  const m1 = all.match(/Invoice No\s+(\S+)/), m2 = all.match(/Invoice Date\s+([A-Z][a-z]{2})[a-z]* (\d{1,2}), (\d{4})/);
+  if (!m1 || !m2) throw new Error('not a Refrens tax invoice');
+  const no = m1[1], date = m2[3] + '-' + String(MON[m2[1]]).padStart(2, '0') + '-' + String(m2[2]).padStart(2, '0');
+  // Billed To: the column under its heading, down to Shipped From / Transport / the item table
+  const hd = its.find(t => /^Billed To/.test(t.s)); if (!hd) throw new Error('no Billed To');
+  const itemHd = lines.find(l => l.p === hd.p && l.its.some(t => t.s === 'Item') && l.its.some(t => /Quantity/.test(t.s)));
+  const stop = lines.find(l => l.p === hd.p && l.y < hd.y && l.its.some(t => t.x >= hd.x - 3 && /Shipped (From|To)|Transport Details/.test(t.s)));
+  const bottom = Math.max(stop ? stop.y : -1, itemHd ? itemHd.y : -1);
+  const right = lines.filter(l => l.p === hd.p && l.y < hd.y - 2 && l.y > bottom + 2).map(l => join(l.its.filter(t => t.x >= hd.x - 3))).filter(Boolean);
+  const byName = Object.fromEntries(Object.entries(GST_STATES).map(([k, v]) => [v.toLowerCase(), k]));
+  const client = {name: right[0] || '', address:'', state:'', pin:'', gstin:'', pan:''}, addr = [];
+  for (const r of right.slice(1)){
+    let m;
+    if ((m = r.match(/^GSTIN\s*:\s*(\S+)/))) client.gstin = m[1].toUpperCase();
+    else if ((m = r.match(/^PAN\s*:\s*(\S+)/))) client.pan = m[1].toUpperCase();
+    else if (/^(Email|Phone)\b/.test(r)) continue;
+    else if ((m = r.match(/^(.+?)\s*,\s*India(?:\s*-\s*(\d{6}))?$/))){ client.state = byName[m[1].trim().toLowerCase()] || ''; client.pin = m[2] || ''; }
+    else addr.push(r);
+  }
+  client.address = addr.join(' ').replace(/\s+,/g, ',').replace(/,,+/g, ',').replace(/\s+/g, ' ').trim().replace(/,$/, '');
+  if (!client.state && /^\d{2}/.test(client.gstin)) client.state = client.gstin.slice(0, 2);
+  // items: rows are the lines with "N." at the far left; the left column holds names (blocks touching a row) and descriptions (blocks below)
+  if (!itemHd) throw new Error('no item table');
+  const qx = itemHd.its.find(t => /Quantity/.test(t.s)).x, nameX = itemHd.its.find(t => t.s === 'Item').x;
+  const hsnHd = itemHd.its.find(t => /^HSN\/SAC$/.test(t.s.trim())), cut = hsnHd ? hsnHd.x - 15 : qx - 20;   // older layout: HSN/SAC has its own column
+  const end = lines.find(l => l.p === itemHd.p && l.y < itemHd.y && /^Total \(in words\)/.test(txt(l)));
+  const body = lines.filter(l => l.p === itemHd.p && l.y < itemHd.y - 16 && (!end || l.y > end.y));
+  const hsnEnd = hsnHd ? hsnHd.x + hsnHd.w + 15 : 0;
+  const rows = body.filter(l => /^\d+\.$/.test(l.its[0].s) && l.its[0].x < nameX - 5).map(l => ({y: l.y,
+    hsn: hsnHd ? join(l.its.filter(t => t.x >= cut && t.x < hsnEnd)).replace(/\D/g, '') : '',
+    right: join(l.its.filter(t => t.x >= (hsnHd ? hsnEnd : qx - 40) && !(t.x < nameX))) }));
+  const left = body.map(l => ({y: l.y, s: join(l.its.filter(t => t.x >= nameX - 3 && t.x < cut))})).filter(l => l.s);
+  const blocks = []; for (const l of left){ const b = blocks[blocks.length - 1]; if (b && b.bot - l.y <= 16) { b.ls.push(l.s); b.bot = l.y; } else blocks.push({top: l.y, bot: l.y, ls: [l.s]}); }
+  const items = rows.map(r => ({r, name: '', desc: []}));
+  for (const b of blocks){
+    const own = items.find(it => it.r.y <= b.top + 3 && it.r.y >= b.bot - 3);
+    if (own) own.name = b.ls.join(' ');
+    else { const prev = items.filter(it => it.r.y > b.top).pop(); if (prev) prev.desc.push(...b.ls); }
+  }
+  const out = items.map(({r, name, desc}) => {
+    // right part: qty, [unit], ₹rate, gst%, ₹amount, ...taxes, ₹total
+    const rr = r.right.replace(/^\s*\d+\.\s*/, '').replace(/₹\s+/g, '₹');
+    const qty = num((rr.match(/^\s*([\d,]+(?:\.\d+)?)/) || [])[1]);
+    const unit = (rr.match(/^\s*[\d,.]+\s+([A-Za-z]{2,6})\b/) || [])[1] || 'NOS';
+    const rup = rr.match(/₹[\d,]+(?:\.\d+)?/g) || [], gst = num((rr.match(/([\d.]+)\s*%/) || [])[1]);
+    const hm = name.match(/\(HSN\/SAC:\s*(\d+)\)/);
+    return {name: name.replace(/\s*\(HSN\/SAC:\s*\d+\)/, '').replace(/\s+/g, ' ').trim(), hsn: hm ? hm[1] : r.hsn || '', desc: desc.join('\n'), qty, unit: unit.toUpperCase(), rate: num(rup[0]), gst};
+  });
+  const am = all.match(/\bAmount\s+(₹\s*[\d,]+(?:\.\d+)?)\s*$/m), rm = all.match(/Round (?:off|Up|Down)\s+(\(?₹\s*[\d,.]+\)?)/i), tm = all.match(/Total \(INR\)\s+(₹\s*[\d,]+(?:\.\d+)?)/);
+  const round = rm ? num(rm[1]) : 0, total = tm ? num(tm[1]) : null;
+  return {no, num: n0(String(no).replace(/\D/g, '')), date, client, items: out, roundOff: !(Math.abs(round) < 0.004 && total != null && Math.abs(total - Math.round(total)) > 0.004), total, taxable: am ? num(am[1]) : null};
+}
 function oldInvoiceImport(){
   const card = h('div',{class:'card', style:'margin-top:16px;display:grid;gap:10px'}), out = h('div',{});
-  const fileIn = h('input',{type:'file', accept:'.json,application/json', style:'max-width:100%'});
+  const fileIn = h('input',{type:'file', multiple:true, accept:'.pdf,application/pdf,.json,application/json', style:'max-width:100%'});
   card.append(h('h2',{style:'margin:0'}, 'Add invoices from the old billing software'),
-    h('div',{class:'note'}, 'One time only: choose the invoices file Claude made from your old PDFs. They are added as normal tax invoices — in the GST report, client ledgers, money to receive and payments, like invoices made here. Clients with a GSTIN go into the client book. Invoices already in the app are left as they are.'),
+    h('div',{class:'note'}, 'Choose the tax invoice PDFs from Refrens — select many at once (⌘ + click, or ⌘ + A for all in a folder) — or the .json file Claude made. They are added as normal tax invoices — in the GST report, client ledgers, money to receive and payments, like invoices made here. Clients with a GSTIN go into the client book. Invoices already in the app are left as they are.'),
     fileIn, out);
   fileIn.onchange = async () => {
-    const f = fileIn.files && fileIn.files[0]; if (!f) return;
-    let data; try { data = JSON.parse(await f.text()); } catch(e){ out.replaceChildren(h('div',{class:'banner'}, 'This file can’t be read. Choose the .json file Claude sent.')); return; }
-    const list = Array.isArray(data && data.invoices) ? data.invoices.filter(x => x && x.no && x.date && x.client && x.client.name && Array.isArray(x.items)) : [];
-    if (!list.length){ out.replaceChildren(h('div',{class:'banner'}, 'No invoices found in this file.')); return; }
-    const src = String(data.source || '').toLowerCase() === 'refrens' ? 'refrens' : 'old';
+    const files = [...(fileIn.files || [])]; if (!files.length) return;
+    const found = [], failed = []; let src = 'refrens';
+    out.replaceChildren(h('div',{class:'note'}, 'Reading ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '…'));
+    for (const f of files){
+      try {
+        if (/\.json$/i.test(f.name) || f.type === 'application/json'){ const data = JSON.parse(await f.text());
+          if (String(data.source || '').toLowerCase() !== 'refrens') src = 'old';
+          for (const x of (Array.isArray(data && data.invoices) ? data.invoices : [])) found.push(x); }
+        else found.push(await refrensFromPdf(new Uint8Array(await f.arrayBuffer())));
+      } catch(e){ console.error(f.name, e); failed.push(f.name); }
+    }
+    fileIn.value = '';   // so choosing the same files again works
+    const byNo = new Map(); for (const x of found) if (x && x.no && x.date && x.client && x.client.name && Array.isArray(x.items) && x.items.length) byNo.set(normNo(x.no), x);
+    const list = [...byNo.values()].sort((a, b) => (a.date || '').localeCompare(b.date || '') || n0(a.num) - n0(b.num));
+    const failNote = failed.length ? h('div',{class:'banner'}, 'Couldn’t read ' + failed.length + ' file' + (failed.length === 1 ? '' : 's') + ' (not a Refrens tax invoice PDF?): ' + failed.join(', ')) : '';
+    if (!list.length){ out.replaceChildren(failNote || h('div',{class:'banner'}, 'No invoices found in these files.')); return; }
     const have = new Set([...S.bills.values()].filter(b => b.type === 'invoice').map(b => normNo(b.no)));
     const rows = list.map(x => {
       const id = 'ref-' + String(x.no).replace(/[^A-Za-z0-9-]/g, '');
@@ -3628,8 +3707,8 @@ function oldInvoiceImport(){
       msg.replaceChildren(h('div',{class:'banner', style:'background:var(--accent-soft);color:var(--fg)'}, '✓ ' + (add.length - bad) + ' invoices added' + (bad ? ' (' + bad + ' could not be saved — choose the file again to retry)' : '') + '. They are dated ' + months.map(monthName).join(', ') + ', so the Tax invoices list shows them when that month is chosen.'),
         h('div',{class:'row', style:'margin-top:8px'}, seeBtn()));
     };
-    out.replaceChildren(
-      h('div',{class:'kpis'}, kpi('In the file', String(rows.length), [...new Set(rows.map(r => r.b.date.slice(0, 7)))].sort().map(monthName).join(', ')),
+    out.replaceChildren(failNote,
+      h('div',{class:'kpis'}, kpi('Invoices read', String(rows.length), [...new Set(rows.map(r => r.b.date.slice(0, 7)))].sort().map(monthName).join(', ')),
         kpi('New', String(add.length), rs(add.reduce((a, r) => a + r.t, 0)) + ' incl. GST'),
         kpi('Already in the app', String(rows.length - add.length), 'left as they are')),
       h('div',{class:'tablebox'}, h('table',{class:'jobs'}, h('thead',{}, h('tr',{}, h('th',{}, 'Invoice no.'), h('th',{}, 'Date'), h('th',{}, 'Client'), h('th',{class:'n'}, 'Total'), h('th',{}))),
