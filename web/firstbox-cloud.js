@@ -289,6 +289,19 @@
         const where = await desktop.saveFile(filename, bytes);
         return { status: 'saved', path: where };
       }
+      // Phones (Raj, Dec 2026): a plain download only gives a link there, so hand the file to the phone's share
+      // sheet instead — "Save to Files" / Downloads, WhatsApp, Print… If the phone says the tap is too old
+      // (the PDF took a moment to make), show a "PDF ready" card whose button opens the share sheet.
+      if (onPhone()) {
+        const type = blob.type || (/\.pdf$/i.test(filename) ? 'application/pdf' : /\.json$/i.test(filename) ? 'application/json' : 'application/octet-stream');
+        const file = new File([blob], filename, { type });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try { await navigator.share({ files: [file], title: filename }); return { status: 'saved' }; }
+          catch (e) { if (e && e.name === 'AbortError') return { status: 'saved' }; }
+          return readyCard(file);
+        }
+        return readyCard(file, true);
+      }
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = filename;
       document.body.append(a); a.click(); a.remove();
@@ -296,6 +309,37 @@
       return { status: 'saved' };
     }
   });
+  function onPhone() {
+    try { return matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches; } catch (e) { return false; }
+  }
+  function readyCard(file, noShare) {
+    return new Promise(done => {
+      const old = document.getElementById('fbc-ready'); if (old) old.remove();
+      const url = URL.createObjectURL(file);
+      const wrap = document.createElement('div'); wrap.id = 'fbc-ready';
+      wrap.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(31,26,22,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px';
+      const card = document.createElement('div');
+      card.style.cssText = 'background:#fff;border-radius:16px;padding:20px;width:100%;max-width:420px;box-shadow:0 12px 32px rgba(0,0,0,.2);font:15px/1.4 system-ui,-apple-system,sans-serif;color:#1F1A16;display:grid;gap:12px';
+      const t = document.createElement('div'); t.style.cssText = 'font-weight:700;font-size:17px'; t.textContent = 'Your PDF is ready';
+      const n = document.createElement('div'); n.style.cssText = 'color:#6B6058;font-size:13.5px;overflow-wrap:anywhere'; n.textContent = file.name;
+      const btn = (label, primary) => { const b = document.createElement(primary ? 'button' : 'a'); b.textContent = label;
+        b.style.cssText = 'display:block;text-align:center;text-decoration:none;border-radius:10px;padding:13px;font:inherit;font-weight:600;cursor:pointer;' +
+          (primary ? 'background:#EB6123;color:#fff;border:0' : 'background:#fff;color:#1F1A16;border:1px solid #EEE2DA'); return b; };
+      const close = () => { wrap.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
+      const parts = [t, n];
+      if (!noShare) { const sh = btn('Save or share PDF', true);
+        sh.onclick = async () => { try { await navigator.share({ files: [file], title: file.name }); close(); } catch (e) { if (e && e.name === 'AbortError') return; open.click(); } };
+        parts.push(sh); }
+      const open = btn(noShare ? 'Open PDF' : 'Open PDF instead', noShare); open.href = url; open.target = '_blank'; open.rel = 'noopener';
+      if (noShare) open.setAttribute('download', file.name);
+      const x = btn('Close'); x.removeAttribute('href'); x.onclick = close;
+      parts.push(open, x);
+      card.append(...parts); wrap.append(card);
+      wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
+      document.body.append(wrap);
+      done({ status: 'saved' });   // the page carries on; the card stays until closed
+    });
+  }
 
   // Owner tools for Team & access (the database refuses them for anyone else).
   const rpcErr = error => { throw err('invalid_argument', String(error.message || error).replace(/^.*?exception:?\s*/i, '')); };

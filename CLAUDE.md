@@ -36,7 +36,7 @@ explain changes in plain words, never ask him to run commands, and test before p
 ## Where things are
 - `web/firstbox.html` — **the whole page** (UI + logic, plain JS, no framework). Edit this file for almost every change.
   It is the same page that first ran inside Claude as an artifact, and still runs there unchanged.
-- `web/firstbox-cloud.js` — makes the page work outside Claude: provides `window.claude.use('db' | 'user' | 'downloads')`
+- `web/firstbox-cloud.js` — makes the page work outside Claude: provides `window.claude.use('db' | 'user' | 'downloads')` (downloads on phones — touch only, Raj Dec 2026: hands the file to the phone's share sheet with `navigator.share({files})` → Save to Files / WhatsApp / Print; if the tap has expired (PDF took a moment) or sharing files isn't supported, a "Your PDF is ready" card `readyCard` with Save or share PDF / Open PDF / Close)
   on top of Supabase, plus the sign-in screen. Collections `team` and `requests` are mapped onto the `members` table.
 - `web/index.html` — generated from `web/firstbox.html` by `python3 tools/make-index.py` (adds the script tags). Regenerate after editing; CI also regenerates it.
 - `web/config.js` — Supabase project URL and publishable key (public by design; access is enforced by the database rules).
