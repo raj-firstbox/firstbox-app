@@ -2063,7 +2063,7 @@ function renderRunning(root){
   const canAdd = canView('order');
   root.append(h('div',{class:'head'},
     h('div',{}, h('h1',{},'Orders'), h('div',{class:'note'},'Running orders: every client order not yet fully delivered. Oldest order first, so you know the priority.')),
-    canAdd ? h('button',{class:'btn primary', onclick:() => { S.ordNew = true; go('pos'); }}, '+ New PO') : null));
+    canAdd ? h('button',{class:'btn primary', onclick:() => { S.ordNew = true; S.ordCopy = null; go('pos'); }}, '+ New PO') : null));
   if (!S.db){ root.append(h('div',{class:'card empty'},'Saved data is not available here.')); return; }
   if (!S.loaded.orders){ root.append(h('div',{class:'card empty'},'Loading orders…')); return; }
   const rows = runningRows(), groups = runningByGroup(rows), todo = S.loaded.samples ? smpTodo() : [];
@@ -2084,8 +2084,8 @@ function renderPos(){
   const own = isOwnerRole();
   root.append(h('div',{class:'head'},
     h('div',{}, h('h1',{},'Client POs & dispatches'), h('div',{class:'note'},'Client POs with their parts and variants. Add delivery requests when the client asks, and record each dispatch.')),
-    h('button',{class:'btn primary', onclick:() => { S.ordNew = !S.ordNew; renderPos(); }}, S.ordNew ? 'Close' : '+ New PO')));
-  if (S.ordNew) root.append(poForm(null));
+    h('button',{class:'btn primary', onclick:() => { S.ordNew = !S.ordNew; S.ordCopy = null; renderPos(); }}, S.ordNew ? 'Close' : '+ New PO')));
+  if (S.ordNew) root.append(poForm(null, S.ordCopy ? S.orders.get(S.ordCopy) : null));
   const box = h('div',{}); root.append(box);
   if (!S.db){ box.append(h('div',{class:'card empty'},'Saved data is not available here.')); return; }
   if (!S.loaded.orders){ box.append(h('div',{class:'card empty'},'Loading orders…')); return; }
@@ -2129,13 +2129,20 @@ function renderPos(){
 async function deleteOrder(id){ S.orders.delete(id); S.poRates.delete(id); await removeDoc('orders/' + id); if (isOwnerRole()) await removeDoc('poRates/' + id); }
 
 // New PO / edit PO.
-function poForm(ex){
+// copy (Raj, Dec 2026: "Duplicate PO"): a new PO with the same client, parts, variants, quantities and rates;
+// new PO no. / dates, nothing delivered, no delivery requests, no job cards linked (a repeat order gets its own job card).
+function poForm(ex, copy){
   const own = isOwnerRole();
-  const st = ex ? clone(ex) : {client:'', poNo:'', poDate:today(), due:'', notes:'', dispatches:[]};
+  const st = ex ? clone(ex) : {client: copy ? copy.client || '' : '', poNo:'', poDate:today(), due:'', notes: copy ? copy.notes || '' : '', dispatches:[]};
   st.parts = clone(partsOf(st)); if (!ex) st.parts = [{id:uid(), name:'', variants:[{id:uid(), name:'', qty:null}], cards:[]}];
+  const rates = {}, cR = copy ? (S.poRates.get(copy.id) || {}) : {};
+  if (copy && !ex) st.parts = partsOf(copy).map(p => { const id = uid();
+    const r = cR.parts && cR.parts[p.id] != null ? cR.parts[p.id] : p.id === 'p1' ? (cR.rate ?? null) : null, a = r == null || r === '' ? (own ? autoPartRate(copy, p.id) : null) : null;
+    rates[id] = r != null && r !== '' ? n0(r) : a ? n0(a.rate) : null;
+    return {id, name: p.name || '', cards: [], variants: (p.variants || []).map(v => ({id: uid(), name: v.name || '', qty: n0(v.qty) || null}))}; });
   st.parts.forEach(p => { p.cards = p.cards || []; });
-  const R = ex ? (S.poRates.get(ex.id) || {}) : {}, rates = {};
-  st.parts.forEach(p => { const r = R.parts && R.parts[p.id] != null ? R.parts[p.id] : p.id === 'p1' ? (R.rate ?? null) : null; rates[p.id] = r == null || r === '' ? null : n0(r); });
+  const R = ex ? (S.poRates.get(ex.id) || {}) : {};
+  if (!copy || ex) st.parts.forEach(p => { const r = R.parts && R.parts[p.id] != null ? R.parts[p.id] : p.id === 'p1' ? (R.rate ?? null) : null; rates[p.id] = r == null || r === '' ? null : n0(r); });
   const del = poStats(ex || {variants:[]}).del;
   const wrap = h('div',{class:'newjob'});
   const listId = 'po-clients';
@@ -2177,7 +2184,8 @@ function poForm(ex){
     draw1(); return box;
   };
   const draw = () => {
-    wrap.replaceChildren(h('h2',{}, ex ? 'Edit PO' : 'New PO'),
+    wrap.replaceChildren(h('h2',{}, ex ? 'Edit PO' : copy ? 'New PO — copy of ' + poTitle(copy) : 'New PO'),
+      copy && !ex ? h('div',{class:'note'}, 'Same client, parts, variants, quantities and rates. Type the new PO no. and dates, change anything that’s different, then Create PO. Nothing is delivered on it yet and no job card is linked.') : null,
       h('datalist',{id:listId}, knownClients().map(c => h('option',{value:c}))),
       h('div',{class:'grid'},
         fld('Client', h('input',{value:st.client || '', list:listId, placeholder:'e.g. Bombay Musk', oninput:e => st.client = e.target.value})),
@@ -2208,10 +2216,10 @@ function poForm(ex){
           if (own){ const pr = {}; o.parts.forEach(p => { if (rates[p.id] != null) pr[p.id] = rates[p.id]; });
             if (!Object.keys(pr).length){ if (S.poRates.has(o.id)){ S.poRates.delete(o.id); removeDoc('poRates/' + o.id); } }
             else { const doc = {parts: pr}; S.poRates.set(o.id, doc); flush('poRates/' + o.id, () => doc); } }
-          S.ordNew = false; S.ordEdit = false;
+          S.ordNew = false; S.ordEdit = false; S.ordCopy = null;
           if (ex) renderOrder(); else go('order', o.id);
         }}, ex ? 'Save changes' : 'Create PO'),
-        h('button',{class:'btn', onclick:() => { S.ordNew = false; S.ordEdit = false; if (ex) renderOrder(); else renderPos(); }}, 'Cancel')));
+        h('button',{class:'btn', onclick:() => { S.ordNew = false; S.ordEdit = false; S.ordCopy = null; if (ex) renderOrder(); else renderPos(); }}, 'Cancel')));
   };
   draw();
   return wrap;
@@ -2228,6 +2236,7 @@ function renderOrder(){
       h('div',{class:'note'}, [o.poDate ? 'PO date ' + fmtDate(o.poDate) : '', o.due ? 'deliver everything by ' + fmtDate(o.due) : '', o.notes].filter(Boolean).join(' · '))),
     h('div',{class:'row'},
       h('button',{class:'btn', onclick:() => { S.ordEdit = !S.ordEdit; renderOrder(); }}, S.ordEdit ? 'Close edit' : 'Edit PO'),
+      h('button',{class:'btn', onclick:() => { S.ordEdit = false; S.ordNew = true; S.ordCopy = o.id; go('pos'); window.scrollTo(0, 0); }}, 'Duplicate PO'),
       own ? rowDelete('this PO', async () => { await deleteOrder(o.id); go('pos'); }) : null)));
   if (S.ordEdit) root.append(poForm(o));
   const olds = olderOpen(o), newer = newerOf(o).filter(x => poStats(x).status !== 'done');
