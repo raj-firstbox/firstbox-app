@@ -3593,6 +3593,10 @@ function oldInvoiceImport(){
       return {b, dup: have.has(normNo(b.no)) || S.bills.has(id), t, off, want: n0(x.total)};
     });
     const add = rows.filter(r => !r.dup), months = [...new Set(add.map(r => r.b.date.slice(0, 7)))].sort();
+    const allMonths = [...new Set(rows.map(r => r.b.date.slice(0, 7)))].sort();
+    const seeBtn = () => h('button',{class:'btn', onclick:() => { const a = allMonths[0], z = allMonths[allMonths.length - 1];
+        S.billTab = 'invoice'; S.billPeriod = 'custom'; S.billFrom = a + '-01'; S.billTo = ymd(new Date(+z.slice(0, 4), +z.slice(5, 7), 0)); renderBills(); window.scrollTo(0, 0); }},
+      'See them in Tax invoices →');
     const go1 = h('button',{class:'btn primary', disabled: add.length ? null : true}, add.length ? 'Add ' + add.length + ' invoice' + (add.length === 1 ? '' : 's') : 'Nothing new to add');
     const msg = h('div',{});
     go1.onclick = async () => {
@@ -3602,8 +3606,8 @@ function oldInvoiceImport(){
       try { const seen = new Set(), cls = add.map(r => r.b.client).filter(c => { const g = gstinInfo(c.gstin); if (!g || !g.ok || seen.has(c.gstin)) return false; seen.add(c.gstin); return true; });
         go1.textContent = 'Saving clients…'; await importClients(cls); } catch(e){ console.error(e); }
       go1.textContent = '✓ Added';
-      msg.replaceChildren(h('div',{class:'banner', style:'background:var(--accent-soft);color:var(--fg)'}, '✓ ' + (add.length - bad) + ' invoices added' + (bad ? ' (' + bad + ' could not be saved — choose the file again to retry)' : '') + '. Choose ' + months.map(monthName).join(', ') + ' above to see the GST sales report.'));
-      if (months.length === 1){ S.repMonth = months[0]; setTimeout(renderBills, 1500); }
+      msg.replaceChildren(h('div',{class:'banner', style:'background:var(--accent-soft);color:var(--fg)'}, '✓ ' + (add.length - bad) + ' invoices added' + (bad ? ' (' + bad + ' could not be saved — choose the file again to retry)' : '') + '. They are dated ' + months.map(monthName).join(', ') + ', so the Tax invoices list shows them when that month is chosen.'),
+        h('div',{class:'row', style:'margin-top:8px'}, seeBtn()));
     };
     out.replaceChildren(
       h('div',{class:'kpis'}, kpi('In the file', String(rows.length), [...new Set(rows.map(r => r.b.date.slice(0, 7)))].sort().map(monthName).join(', ')),
@@ -3614,7 +3618,7 @@ function oldInvoiceImport(){
           h('td',{}, h('div',{class:'jobno'}, r.b.client.name), h('div',{class:'sub'}, [r.b.client.gstin, GST_STATES[r.b.client.state]].filter(Boolean).join(' · '))),
           h('td',{class:'n'}, rs2(r.t), r.off ? h('div',{class:'warnline'}, 'PDF says ' + rs2(r.want)) : ''),
           h('td',{}, r.dup ? h('span',{class:'pill'}, 'Already in the app') : h('span',{class:'pill Confirmed'}, 'New'))))))),
-      h('div',{class:'row'}, go1), msg);
+      h('div',{class:'row'}, go1, rows.length > add.length ? seeBtn() : null), msg);
   };
   return card;
 }
