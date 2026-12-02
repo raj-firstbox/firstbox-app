@@ -6778,7 +6778,9 @@ setInterval(() => { if (S.role) notesRun(); }, 5 * 60000);   // the follow-ups o
 //   print ('yes'|'no', rigid only; mono is always printed), artGot ('yes'|'no'), artNote, lam, fx [foil/spotuv/emboss/deboss/hybrid], fxNote,
 //   laser ('yes'|'no', mono + basic only), insert (rigid, text), notes, status ('todo'|'ready'), readyBy, readyAt, by, createdAt, updatedAt}.
 // Older samples may also carry item / kind / details / needBy / urgent — still shown. Owner + job cards add/edit; every login can mark ready; owner deletes.
-const SMP_MAKE = {basic:'Basic', die:'Die made'};
+const SMP_MAKE = {basic:'Basic', die:'Die made', laser:'Laser cut'};   // Laser cut = mono cartons only (Raj)
+// Older mono samples: Basic + "Laser cut: yes" = Laser cut.
+const smpMake = s => s.make === 'basic' && s.laser === 'yes' ? 'laser' : s.make;
 // Coating (Raj: lamination, varnish and hybrid are all coatings, so one choice) and special effects (foiling, spot UV, embossing, debossing).
 const SMP_LAM = [['gloss','Gloss lamination'], ['matte','Matte lamination'], ['soft','Soft touch lamination'], ['anti','Anti-scratch lamination'], ['varnish','Varnish'], ['hybrid','Hybrid'], ['none','None']];   // None always last (Raj)
 const SMP_FX = [['foil','Foiling'], ['spotuv','Spot UV'], ['emboss','Embossing'], ['deboss','Debossing']];
@@ -6813,7 +6815,7 @@ const smpOrder = (a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || String(a.d
 const smpTodo = () => [...S.samples.values()].filter(s => s.status !== 'ready').sort(smpOrder);
 const smpSize = s => s.sizeBy === 'product' ? 'As per product received'
   : [s.l, s.w, s.h].some(v => v != null && v !== '') ? [s.l, s.w, s.h].map(v => v == null || v === '' ? '?' : fmtN(v, 1)).join(' × ') + (s.unit === 'in' ? ' inch' : ' mm') : '';
-const smpWhat = s => [BOX[s.boxType] || (s.prod === 'mono' ? BOX.mono : ''), s.make ? SMP_MAKE[s.make] : '', s.item || ''].filter(Boolean).join(' · ');
+const smpWhat = s => [BOX[s.boxType] || (s.prod === 'mono' ? BOX.mono : ''), s.make ? SMP_MAKE[smpMake(s)] : '', s.item || ''].filter(Boolean).join(' · ');
 const smpPrinted = s => smpProd(s) === 'mono' || s.print === 'yes';
 // One line of what the team has to do, for the list.
 function smpSpec(s){
@@ -6825,7 +6827,6 @@ function smpSpec(s){
   s = fixCoat({...s});
   if (coatName(s.lam)) out.push(coatName(s.lam));
   const fx = fxList(s.fx); if (fx.length) out.push(fx.join(', '));
-  if (smpProd(s) === 'mono' && s.make === 'basic' && s.laser) out.push(s.laser === 'yes' ? 'Laser cut' : 'No laser cut');
   if (s.insert) out.push('Insert');
   if ((s.picIds || []).length) out.push('📷 Photo');
   return out.join(' · ');
@@ -6898,6 +6899,7 @@ function sampleForm(ex){
     board:'', gsm:null, print:'', artGot:'', artNote:'', lam:'', fx:[], fxNote:'', laser:'', insert:'', notes:'', ...(S.smpPrefill || {})};
   S.smpPrefill = null;
   if (!st.prod) st.prod = smpProd(st);
+  st.make = smpMake(st); delete st.laser;
   if (!st.unit) st.unit = 'mm'; if (!st.sizeBy) st.sizeBy = 'input'; if (!Array.isArray(st.fx)) st.fx = []; fixCoat(st);
   const wrap = h('div',{class:'newjob'}), listId = 'smp-clients', body = h('div',{});
   const keepPics = [...(st.picIds || [])], newPics = [];
@@ -6938,15 +6940,13 @@ function sampleForm(ex){
     h('input',{value:st.fxNote || '', placeholder:'e.g. gold foil on logo, spot UV on name', style:'margin-top:8px;width:100%', oninput:e => st.fxNote = e.target.value})), true);
   function draw(){
     const parts = [];
-    parts.push(q('3', 'Sample', choice(Object.entries(SMP_MAKE), st.make, v => st.make = v)));
-    parts.push(q('4', 'Product', choice([['mono','Mono carton'], ['rigid','Rigid box']], st.prod, v => { st.prod = v; st.boxType = v === 'mono' ? 'mono' : (RIGID.has(st.boxType) ? st.boxType : ''); })));
+    parts.push(q('3', 'Sample', choice(Object.entries(SMP_MAKE).filter(([k]) => k !== 'laser' || st.prod !== 'rigid'), st.make, v => st.make = v)));
+    parts.push(q('4', 'Product', choice([['mono','Mono carton'], ['rigid','Rigid box']], st.prod, v => { st.prod = v; if (v === 'rigid' && st.make === 'laser') st.make = ''; st.boxType = v === 'mono' ? 'mono' : (RIGID.has(st.boxType) ? st.boxType : ''); })));
     if (st.prod === 'mono'){
       parts.push(sizeQ('5'));
       parts.push(q('6', 'Paper GSM', numIn(st.gsm, x => st.gsm = x, {placeholder:'e.g. 350'})));
       parts.push(q('7', 'Printing file', artQ(), true));
       parts.push(lamQ('8'), fxQ('9'));
-      if (st.make === 'basic') parts.push(q('10', 'Laser cut', yesNo(st.laser, v => st.laser = v)));
-      else if (st.make === 'die') parts.push(h('div',{class:'note'}, 'Die made: a cutting die will be made for this sample, so no laser cut.'));
     } else if (st.prod === 'rigid'){
       parts.push(q('5', 'Type of box', sel([['', 'Choose…'], ...[...RIGID].map(k => [k, BOX[k].replace('Rigid box – ', '')])], st.boxType || '', {onchange:e => st.boxType = e.target.value})));
       parts.push(sizeQ('6'));
@@ -6969,10 +6969,10 @@ function sampleForm(ex){
     h('div',{class:'row', style:'margin-top:14px'},
       h('button',{class:'btn primary', onclick:() => {
         st.client = String(st.client || '').trim();
-        const miss = !st.client ? 'Enter the client name.' : !st.make ? 'Choose Basic or Die made.' : !st.prod ? 'Choose Mono carton or Rigid box.'
+        const miss = !st.client ? 'Enter the client name.' : !st.make ? (st.prod === 'rigid' ? 'Choose Basic or Die made.' : 'Choose Basic, Die made or Laser cut.') : !st.prod ? 'Choose Mono carton or Rigid box.'
           : st.prod === 'rigid' && !st.boxType ? 'Choose the type of box.' : '';
         if (miss){ alert0(wrap, miss); return; }
-        if (st.prod === 'mono'){ st.boxType = 'mono'; delete st.print; delete st.insert; delete st.hasInsert; delete st.board; if (st.make !== 'basic') delete st.laser; }
+        if (st.prod === 'mono'){ st.boxType = 'mono'; delete st.print; delete st.insert; delete st.hasInsert; delete st.board; delete st.laser; }
         else { delete st.gsm; delete st.laser; if (st.print !== 'yes'){ delete st.artGot; delete st.artNote; } }
         if (st.sizeBy === 'product'){ st.l = st.w = st.h = null; }
         const s = ex ? {...ex, ...st} : {...st, id: nextSampleNo(), status:'todo', by: S.myName || '', createdAt: Date.now()};
@@ -6995,7 +6995,7 @@ function smpFactList(s){
   const add = (k, v) => { if (v != null && v !== '') rows.push([k, String(v)]); };
   const yn = v => v === 'yes' ? 'Yes' : v === 'no' ? 'No' : '';
   if (s.make || s.prod){
-    add('Sample', SMP_MAKE[s.make]); add('Product', smpProd(s) === 'mono' ? 'Mono carton' : BOX[s.boxType]);
+    add('Sample', SMP_MAKE[smpMake(s)]); add('Product', smpProd(s) === 'mono' ? 'Mono carton' : BOX[s.boxType]);
     add(smpProd(s) === 'rigid' ? 'Tray size' : 'Dimension', smpSize(s));
     if ((s.picIds || []).length) rows.push(['photo', '']);
     else if (s.picsDeleted) add('Photo of the product', (s.picsDeleted === 1 ? 'Photo' : s.picsDeleted + ' photos') + ' deleted when the sample was marked ready');
@@ -7006,7 +7006,6 @@ function smpFactList(s){
     s = fixCoat({...s});
     add('Coating', coatName(s.lam) || 'None');
     add('Special effects', [fxShow(s.fx), s.fxNote].filter(Boolean).join(' · '));
-    if (smpProd(s) === 'mono') add('Laser cut', s.make === 'die' ? 'No (die made)' : yn(s.laser));
     if (smpProd(s) === 'rigid') add('Inserts', noneOr(s.hasInsert, s.insert) || 'None');
   }
   return rows;
