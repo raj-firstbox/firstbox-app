@@ -5195,17 +5195,23 @@ function suppliersFromGrid(g){
   return {list: out, skipped};
 }
 function suppliersFromXml(text){
+  // Tally (ERP 9 too) writes control characters like &#4; that XML does not allow — drop them first
+  text = text.replace(/&#(?:x0*(?:[0-8bcef]|1[0-9a-f])|0*(?:[0-8]|1[124-9]|2[0-9]|3[01]));/gi, '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
   const d = new DOMParser().parseFromString(text, 'application/xml');
   if (d.getElementsByTagName('parsererror').length) return {error: 'This XML file couldn’t be read.'};
   const all = (el, tag) => [...el.getElementsByTagName(tag)], one = (el, tag) => { const x = all(el, tag)[0]; return x ? x.textContent.trim() : ''; };
-  const leds = all(d, 'LEDGER'); if (!leds.length) return {error: 'No ledgers found in this XML. Export the Sundry Creditors ledgers (masters) from Tally.'};
+  const leds = all(d, 'LEDGER'); if (!leds.length) return {error: 'No ledgers found in this XML. In Tally: Display › List of Accounts › E: Export, Format XML, Type of Masters: All Masters (or Ledgers).'};
+  // a full "List of Accounts" export has every ledger (clients, banks, expenses…) and the groups: keep only ledgers
+  // under Sundry Creditors, also through sub-groups (e.g. "Creditors – Paper" under Sundry Creditors)
+  const gp = new Map(all(d, 'GROUP').map(g => [String(g.getAttribute('NAME') || one(g, 'NAME')).trim().toLowerCase(), one(g, 'PARENT').trim().toLowerCase()]));
+  const isCred = p => { for (let i = 0, x = String(p || '').trim().toLowerCase(); x && i < 20; i++, x = gp.get(x) || ''){ if (/sundry creditors|creditor/.test(x)) return true; } return false; };
   const out = []; let skipped = 0;
   for (const l of leds){
-    const parent = one(l, 'PARENT'); if (parent && !/creditor/i.test(parent)){ skipped++; continue; }
+    const parent = one(l, 'PARENT'); if (parent && !isCred(parent)){ skipped++; continue; }
     const name = cleanTxt(l.getAttribute('NAME') || one(l, 'NAME')); if (!name) continue;
     const gst = upc(one(l, 'PARTYGSTIN') || one(l, 'GSTIN')).replace(/\s/g, ''), gi = gstinInfo(gst);
     const ob = one(l, 'OPENINGBALANCE'), cb = one(l, 'CLOSINGBALANCE'), raw = cb || ob, num = n0(String(raw).replace(/[^0-9.\-]/g, ''));
-    out.push({name, gstin: gi && gi.ok ? gst : '', badGstin: gst && !(gi && gi.ok) ? gst : '', address: all(l, 'ADDRESS').map(a => cleanTxt(a.textContent)).filter(Boolean).join(', '),
+    out.push({name, gstin: gi && gi.ok ? gst : '', badGstin: gst && !(gi && gi.ok) ? gst : '', address: [...new Set(all(l, 'ADDRESS').map(a => cleanTxt(a.textContent)).filter(Boolean))].join(', '),
       state: (gi && gi.ok ? gi.code : '') || stateCode(one(l, 'LEDSTATENAME') || one(l, 'STATENAME')), pin: one(l, 'PINCODE').replace(/\D/g, '').slice(0, 6), pan: upc(one(l, 'INCOMETAXNUMBER')) || (gi && gi.ok ? gi.pan : ''),
       phone: one(l, 'LEDGERMOBILE') || one(l, 'LEDGERPHONE'), email: one(l, 'EMAIL'), contact: one(l, 'LEDGERCONTACT'),
       bal: num ? {amt: Math.abs(num), side: num < 0 ? 'dr' : 'cr'} : null});   // Tally XML: debit amounts are negative
@@ -5263,7 +5269,7 @@ function supImportPanel(box, done){
   }});
   const out = h('div',{style:'display:grid;gap:10px'});
   wrap.append(h('h2',{style:'margin:0'}, 'Import suppliers from Tally'),
-    h('div',{class:'note'}, 'In Tally: the list of Sundry Creditors with their address, GSTIN, phone and closing balance → Export (Alt+E) → Excel (.xlsx). CSV or Tally XML also work. Nothing is saved until you press Import after checking the preview.'),
+    h('div',{class:'note'}, h('b',{}, 'All suppliers in one file (Tally.ERP 9): '), 'Gateway of Tally › Display › List of Accounts › E: Export (Alt+E) › Backspace to change the options: Format = XML (Data Interchange), Type of Masters = All Masters (or Ledgers), Export Closing Balances as Opening = Yes › Enter. Choose that one XML file here — only the Sundry Creditors are taken (sub-groups too); clients, banks and expenses in the file are left out. An Excel (.xlsx) or CSV list of the suppliers also works. Nothing is saved until you press Import after checking the preview.'),
     h('div',{class:'row'}, h('button',{class:'btn primary', onclick:() => file.click()}, 'Choose the Tally file'), file, h('button',{class:'btn', onclick:() => done(true)}, 'Close')), out);
   box.append(wrap);
 }
