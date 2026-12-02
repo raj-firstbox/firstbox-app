@@ -6761,7 +6761,7 @@ setInterval(() => { if (S.role) notesRun(); }, 5 * 60000);   // the follow-ups o
 // Older samples may also carry item / kind / details / needBy / urgent — still shown. Owner + job cards add/edit; every login can mark ready; owner deletes.
 const SMP_MAKE = {basic:'Basic', die:'Die made'};
 // Coating (Raj: lamination, varnish and hybrid are all coatings, so one choice) and special effects (foiling, spot UV, embossing, debossing).
-const SMP_LAM = [['none','None'], ['gloss','Gloss lamination'], ['matte','Matte lamination'], ['soft','Soft touch lamination'], ['anti','Anti-scratch lamination'], ['varnish','Varnish'], ['hybrid','Hybrid']];
+const SMP_LAM = [['gloss','Gloss lamination'], ['matte','Matte lamination'], ['soft','Soft touch lamination'], ['anti','Anti-scratch lamination'], ['varnish','Varnish'], ['hybrid','Hybrid'], ['none','None']];   // None always last (Raj)
 const SMP_FX = [['foil','Foiling'], ['spotuv','Spot UV'], ['emboss','Embossing'], ['deboss','Debossing']];
 // Special effects can be answered "None" (Raj): stored as fx ['none'], never together with an effect.
 const fxList = fx => (fx || []).filter(k => k !== 'none').map(k => (SMP_FX.find(x => x[0] === k) || [k, k])[1]);
@@ -6769,7 +6769,7 @@ const fxShow = fx => (fx || []).includes('none') ? 'None' : fxList(fx).join(', '
 function fxBoxes(get, set, after){
   const box = h('div',{class:'smpfx'});
   const sync = () => box.querySelectorAll('input').forEach(i => { i.checked = get().includes(i.value); });
-  box.append(...[['none','None'], ...SMP_FX].map(([k, lab]) => h('label',{}, h('input',{type:'checkbox', value:k, checked: get().includes(k), onchange:e => {
+  box.append(...[...SMP_FX, ['none','None']].map(([k, lab]) => h('label',{}, h('input',{type:'checkbox', value:k, checked: get().includes(k), onchange:e => {
     const cur = get().filter(x => x !== 'none');
     set(k === 'none' ? (e.target.checked ? ['none'] : []) : e.target.checked ? [...new Set([...cur, k])] : cur.filter(x => x !== k));
     sync(); if (after) after();
@@ -6935,7 +6935,7 @@ function sampleForm(ex){
       parts.push(q('8', 'Printing', h('div',{}, yesNo(st.print, v => st.print = v), st.print === 'yes' ? artQ() : null), true));
       parts.push(lamQ('9'), fxQ('10'));
       const insY = st.hasInsert || (st.insert ? 'yes' : '');
-      parts.push(q('11', 'Inserts', h('div',{}, choice([['no','None'], ['yes','Yes']], insY, v => { st.hasInsert = v; if (v === 'no') st.insert = ''; }),
+      parts.push(q('11', 'Inserts', h('div',{}, choice([['yes','Yes'], ['no','None']], insY, v => { st.hasInsert = v; if (v === 'no') st.insert = ''; }),
         insY === 'yes' ? h('input',{value:st.insert || '', placeholder:'e.g. EVA foam, 3 cavities, black velvet covering', style:'margin-top:8px;width:100%', oninput:e => st.insert = e.target.value}) : null), true));
     }
     if (st.prod) parts.push(q('✎', 'Notes for the team', h('textarea',{rows:3, placeholder:'Anything else the team should know', style:'width:100%', oninput:e => st.notes = e.target.value}, st.notes || ''), true));
@@ -7539,9 +7539,9 @@ function quoteForm(){
         Q('Special effects (if any)', h('div',{},
           fxBoxes(() => it.fx || [], v => it.fx = v, refresh),
           h('input',{value:it.fxNote || '', placeholder:'e.g. gold foil on logo', style:'margin-top:8px;width:100%', oninput:e => { it.fxNote = e.target.value; refresh(); }})), true),
-        Q('Inserts', h('div',{}, choice([['no','None'], ['yes','Yes']], it.hasInsert || (it.insert ? 'yes' : ''), v => { it.hasInsert = v; if (v === 'no') it.insert = ''; }),
+        Q('Inserts', h('div',{}, choice([['yes','Yes'], ['no','None']], it.hasInsert || (it.insert ? 'yes' : ''), v => { it.hasInsert = v; if (v === 'no') it.insert = ''; }),
           (it.hasInsert || (it.insert ? 'yes' : '')) === 'yes' ? h('div',{style:'margin-top:8px'}, txt(it.insert, 'e.g. EVA foam, 1 cavity', v => it.insert = v)) : null), true),
-        it.product === 'mdf' ? Q('Accessories', h('div',{}, choice([['no','None'], ['yes','Yes']], it.hasAcc || (it.acc ? 'yes' : ''), v => { it.hasAcc = v; if (v === 'no') it.acc = ''; }),
+        it.product === 'mdf' ? Q('Accessories', h('div',{}, choice([['yes','Yes'], ['no','None']], it.hasAcc || (it.acc ? 'yes' : ''), v => { it.hasAcc = v; if (v === 'no') it.acc = ''; }),
           (it.hasAcc || (it.acc ? 'yes' : '')) === 'yes' ? h('div',{style:'margin-top:8px'}, txt(it.acc, 'e.g. handle (black rope), 2 magnets, ribbon', v => it.acc = v)) : null), true) : null,
         Q('Any variants?', h('div',{}, choice([['no','No'], ['yes','Yes']], it.hasVars, v => it.hasVars = v), vars), true),
         Q('Other details (optional)', txt(it.extras, 'e.g. magnetic closure, ribbon pull, window', v => it.extras = v), true)]; })()),
@@ -8828,7 +8828,7 @@ function renderLinesInner(){
         f.push(fld('Material', sel([['','Choose…'], ...FOAMS.map(m => [m, m])], l.foamMat || '', {onchange:e => setMat(e.target.value)})),
           fld('Thickness (mm)', numIn(l.foamThick, v => upd('foamThick', v))),
           fld('Colour', sel([['','—'],['Black','Black'],['White','White']], l.insColour || '', {onchange:e => upd('insColour', e.target.value || null)})),
-          fld('Covering', sel([['none','None'],['paper','Paper'],['velvet','Velvet']], l.cover || 'none', {onchange:e => { upd('cover', e.target.value); renderLines(); }})),
+          fld('Covering', sel([['paper','Paper'],['velvet','Velvet'],['none','None']], l.cover || 'none', {onchange:e => { upd('cover', e.target.value); renderLines(); }})),
           l.cover && l.cover !== 'none' ? fld('Covering colour', h('input',{value:l.coverColour || '', style:'width:120px', oninput:e => upd('coverColour', e.target.value)})) : null);
         if (n0(j.h) && n0(l.foamThick) > n0(j.h)) f.push(h('div',{class:'note warnline', style:'flex-basis:100%'}, 'Foam thickness is more than the box height H (' + fmtN(n0(j.h)) + ' mm).'));
       } else if (isIns && (l.insType === 'cavity' || l.insType === 'kappa')){
@@ -10091,7 +10091,7 @@ function cardCalcSections(c, secNo, redraw){
   if (P.includes('finish')){
     const cur = /^none$/i.test(c.coat || '') ? 'None' : (coatNames(c.coat).find(x => normS(x) === normS(c.coat)) || '');
     const lam = /lamination/i.test(c.coat || '') && c.sheets.length;
-    out.push(part('finish', 'Coating', [box('', fld('Coating', sel([['', 'Choose coating…'], ['None', 'None (no coating)'], ...coatNames(c.coat).map(x => [x, x])], cur, {onchange:e => { c.coat = e.target.value; T(); redraw(); }}), 'name coatpick'), null, null,
+    out.push(part('finish', 'Coating', [box('', fld('Coating', sel([['', 'Choose coating…'], ...coatNames(c.coat).map(x => [x, x]), ['None', 'None (no coating)']], cur, {onchange:e => { c.coat = e.target.value; T(); redraw(); }}), 'name coatpick'), null, null,
       lam ? [h('div',{class:'pastels'}, h('b',{}, 'Lamination size'), h('div',{class:'note'}, 'Size actually laminated on each printed sheet (the roll can be narrower than the sheet). Leave empty for the full sheet size.'),
         ...c.sheets.map((s, i) => h('div',{class:'row', style:'gap:8px;align-items:flex-end'},
           h('span',{style:'min-width:140px;align-self:center'}, (/^printed (sheet|item) \d+$/i.test(s.name || '') ? 'Printed item ' + (i + 1) : s.name) , h('span',{class:'note'}, ' (sheet ' + (n0(s.L) && n0(s.W) ? fmtN(n0(s.L), 2) + ' × ' + fmtN(n0(s.W), 2) + ' in' : 'size not set') + ')')),
@@ -10133,7 +10133,7 @@ function cardCalcSections(c, secNo, redraw){
         fld('Material', sel([['','Choose…'], ...FOAMS.map(m => [m, m])], n.material || '', {onchange:e => upd(n, 'material', e.target.value)})),
         numF('Thickness (mm)', n, 'thick'),
         fld('Colour', sel([['','—'],['Black','Black'],['White','White'], ...(n.colour && !/^(black|white)$/i.test(n.colour) ? [[n.colour, n.colour]] : [])], n.colour || '', {onchange:e => upd(n, 'colour', e.target.value)})),
-        fld('Covering', sel([['','None'],['paper','Paper'],['velvet','Velvet']], n.cover || '', {onchange:e => { n.cover = e.target.value; T(); redraw(); }})),
+        fld('Covering', sel([['paper','Paper'],['velvet','Velvet'],['','None']], n.cover || '', {onchange:e => { n.cover = e.target.value; T(); redraw(); }})),
         n.cover ? txtF('Covering colour', n, 'coverColour', '', 120) : null,
         n0(c.h) && n0(n.thick) > n0(c.h) ? h('div',{class:'note warnline', style:'flex-basis:100%'}, 'Foam thickness is more than the box height H (' + fmtN(n0(c.h)) + ' mm).') : null]
       : n.type ? [txtF(n.type === 'cavity' ? 'Cavity colour' : 'Tray colour', n, 'colour', '', 140)] : [])),
