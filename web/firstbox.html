@@ -7555,7 +7555,7 @@ function quoteForm(){
               h('div',{class:'qrow', style:'margin-top:8px;max-width:240px'}, numIn(it.gsm, x => { it.gsm = x; refresh(); }, {placeholder:'GSM', 'aria-label':'Paper GSM'}), h('span',{class:'sub'}, 'GSM'))), true)
           : Q('Paper', txt(it.paper, 'e.g. 350 GSM SBS', v => it.paper = v)),
         Q('Printing', prints, true)]),
-        Q('Coating', sel([['', 'Choose…'], ...SMP_LAM], it.lam || '', {onchange:e => { it.lam = e.target.value; refresh(); }})),
+        Q('Coating', sel([['', 'Choose…'], ...(it.lam && it.lam !== 'none' && !coatNames().includes(it.lam) ? [[it.lam, coatName(it.lam)]] : []), ...coatNames().map(x => [x, x]), ['none', 'None']], it.lam || '', {onchange:e => { it.lam = e.target.value; refresh(); }})),
         Q('Special effects (if any)', h('div',{},
           fxBoxes(() => it.fx || [], v => it.fx = v, refresh),
           h('input',{value:it.fxNote || '', placeholder:'e.g. gold foil on logo', style:'margin-top:8px;width:100%', oninput:e => { it.fxNote = e.target.value; refresh(); }})), true),
