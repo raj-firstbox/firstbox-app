@@ -2824,7 +2824,8 @@ function clientsList(box){
   }});
   box.append(h('div',{class:'note', style:'margin-bottom:10px'}, 'Clients are added only from a bill: when a client’s GSTIN is fetched on a proforma, tax invoice or challan, the client is saved here, so the GSTIN, address and state fill in by themselves next time. Clients without a GSTIN are not saved. Tap a client to correct details or add delivery addresses.'),
     h('div',{class:'row', style:'margin-bottom:10px'}, search,
-      h('button',{class:'btn', onclick:() => file.click()}, 'Import from CSV'), file),
+      h('button',{class:'btn', onclick:() => file.click()}, 'Import from CSV'), file,
+      h('button',{class:'btn', onclick:() => { imp.replaceChildren(cliTallyPanel(() => { imp.replaceChildren(S.clientMsg && Date.now() - S.clientMsgAt < 120000 ? h('div',{class:'banner', style:'background:var(--accent-soft);color:var(--fg)'}, S.clientMsg) : ''); draw(); })); }}, 'Import from Tally')),
     imp, tbox);
   if (S.clientMsg && Date.now() - S.clientMsgAt < 120000) imp.append(h('div',{class:'banner', style:'background:var(--accent-soft);color:var(--fg)'}, S.clientMsg));   // stays through the refreshes the import causes
   let shown = 50;
@@ -2996,6 +2997,53 @@ function renderBills(){
   draw();
 }
 // Settings › Clients and Settings › Saved items (Raj: owner/admin only, not under Billing).
+// ----- Clients + their opening balances from Tally (Raj, Dec 2026): the same one-file List of Accounts export; Sundry Debtors only -----
+function cliTallyPanel(done){
+  const wrap = h('div',{class:'card', style:'display:grid;gap:10px;margin-bottom:14px'}), out = h('div',{style:'display:grid;gap:10px'});
+  const file = h('input',{type:'file', accept:'.xlsx,.csv,.xml,text/csv,application/xml', hidden:true, onchange:async e => {
+    const fl = e.target.files[0]; e.target.value = ''; if (!fl) return;
+    out.replaceChildren(h('div',{class:'note'}, 'Reading “' + fl.name + '”…'));
+    let res; try { res = await readSupplierFile(fl, 'cli'); } catch(er){ console.error(er); res = {error: 'This file couldn’t be read: ' + (er && er.message ? er.message : 'unknown problem') + '.'}; }
+    if (res.error){ out.replaceChildren(h('div',{class:'banner err'}, res.error.replace(/supplier/gi, 'client'))); return; }
+    const m = new Map(); for (const c of res.list){ const k = c.gstin || 'n:' + normC(c.name); if (!m.has(k)) m.set(k, c); }
+    const all = [...m.values()], list = all.filter(c => c.gstin), left = all.filter(c => !c.gstin);   // Raj: clients are saved only with a valid GSTIN
+    const leftBal = left.filter(c => c.bal && c.bal.amt), withBal = list.filter(c => c.bal && c.bal.amt), exist = list.filter(c => clientMatch(c.name, c.gstin)).length;
+    const owed = arr => arr.reduce((a, c) => a + (c.bal.side === 'dr' ? c.bal.amt : -c.bal.amt), 0);
+    let setBal = true, asOn = today();
+    const go2 = h('button',{class:'btn primary', disabled: list.length ? null : true}, 'Import ' + list.length + (list.length === 1 ? ' client' : ' clients'));
+    go2.onclick = async () => { go2.disabled = true; const st = h('div',{class:'note'}, 'Importing… keep this page open.'); out.append(st);
+      let added = 0, updated = 0; S.clientBusy = true;
+      try {
+        for (let i = 0; i < list.length; i++){ const c = list[i], ex = clientMatch(c.name, c.gstin);
+          const fields = {name: c.name, gstin: c.gstin, state: c.state, address: c.address, pin: c.pin, pan: c.pan, phone: c.phone, email: c.email};
+          const opening = setBal && c.bal && c.bal.amt ? {amt: c.bal.amt, side: c.bal.side, date: asOn} : null;
+          let id, doc;
+          if (ex){ id = ex.id; doc = {...ex}; delete doc.id; for (const [k, v] of Object.entries(fields)) if (v && !doc[k]) doc[k] = v; if (opening) doc.opening = opening; doc.updatedAt = Date.now(); updated++; }
+          else { id = c.gstin; doc = {...fields, ships: [], tag: '', notes: '', opening, createdAt: Date.now(), updatedAt: Date.now(), source: 'tally'}; added++; }
+          S.clients.set(id, {...doc, id}); await flush('clients/' + id, () => doc);
+          if (i % 10 === 0) st.textContent = 'Importing… ' + (i + 1) + ' of ' + list.length + ' · keep this page open.'; }
+      } finally { S.clientBusy = false; }
+      S.clientMsg = '✓ Import done: ' + added + ' new client' + (added === 1 ? '' : 's') + ', ' + updated + ' already in the book (empty details filled' + (setBal ? ', opening balance set as on ' + fmtDate(asOn) : '') + ').'; S.clientMsgAt = Date.now();
+      done(); };
+    const tb = h('tbody',{}, list.slice(0, 25).map(c => h('tr',{}, h('td',{}, h('div',{class:'jobno'}, c.name), c.address ? h('div',{class:'sub'}, c.address.slice(0, 80)) : null),
+      h('td',{}, c.gstin), h('td',{}, GST_STATES[c.state] || '—'), h('td',{class:'n'}, c.bal && c.bal.amt ? rs2(c.bal.amt) + ' ' + (c.bal.side === 'dr' ? 'Dr' : 'Cr') : '—'))));
+    out.replaceChildren(...[
+      h('b',{}, 'Ready to import “' + fl.name + '”'),
+      h('div',{}, all.length + ' clients (Sundry Debtors) found' + (res.skipped ? ' — ' + res.skipped + ' other ledger' + (res.skipped === 1 ? '' : 's') + ' left out' : '') + ' · ' + list.length + ' with a GSTIN will be added · ' + withBal.length + ' with a balance (' + rs(owed(withBal)) + ' owed to us in all).'),
+      exist ? h('div',{class:'note'}, exist + ' are already in the client book: only their empty details are filled in' + (withBal.length ? ' and the opening balance is set' : '') + '.') : null,
+      left.length ? h('div',{class:'banner', style:'background:#FFF7E6;color:var(--fg)'}, left.length + ' clients have no GSTIN (or a wrong one) and are left out — the client book only keeps clients with a GSTIN' + (leftBal.length ? '. ' + leftBal.length + ' of them have a balance of ' + rs(owed(leftBal)) + ' in all: ' + leftBal.slice(0, 8).map(c => c.name + ' ' + rs(c.bal.amt) + ' ' + (c.bal.side === 'dr' ? 'Dr' : 'Cr')).join(', ') + (leftBal.length > 8 ? ', …' : '') : '') + '.') : null,
+      withBal.length ? h('div',{style:'display:grid;gap:6px'}, h('label',{class:'row', style:'gap:8px;flex-wrap:wrap'}, h('input',{type:'checkbox', checked:true, onchange:e => { setBal = e.target.checked; }}), 'Use the balances as each client’s opening balance in the ledger, as on',
+          h('input',{type:'date', value: asOn, onchange:e => { asOn = e.target.value; }})),
+        h('div',{class:'note'}, 'Pick the date Tally’s balances are up to (the last day of the period open in Tally). Tax invoices and payments in this app dated on or before that day are already inside the balance, so the ledger doesn’t count them again.')) : null,
+      h('div',{class:'tablebox'}, h('table',{class:'jobs'}, h('thead',{}, h('tr',{}, h('th',{}, 'Client'), h('th',{}, 'GSTIN'), h('th',{}, 'State'), h('th',{class:'n'}, 'Balance'))), tb)),
+      list.length > 25 ? h('div',{class:'note'}, 'Showing the first 25 of ' + list.length + '.') : null,
+      h('div',{class:'row'}, go2, h('button',{class:'btn', onclick:() => done(true)}, 'Cancel'))].filter(Boolean));
+  }});
+  wrap.append(h('h2',{style:'margin:0'}, 'Import clients and their balances from Tally'),
+    h('div',{class:'note'}, 'Use the same file as for suppliers — Tally.ERP 9: Gateway of Tally › Display › List of Accounts › Alt+E › Backspace: Format = XML (Data Interchange), Type of Masters = All Masters (or Ledgers), Export Closing Balances as Opening = Yes › Enter. Only the Sundry Debtors (and their sub-groups) are taken. An Excel (.xlsx) or CSV list of debtors also works. Nothing is saved until you press Import.'),
+    h('div',{class:'row'}, h('button',{class:'btn primary', onclick:() => file.click()}, 'Choose the Tally file'), file, h('button',{class:'btn', onclick:() => done(true)}, 'Close')), out);
+  return wrap;
+}
 function renderClients(){
   const root = $('#view-clients'); root.replaceChildren();
   root.append(h('div',{class:'head'}, h('div',{}, h('h1',{}, 'Clients'), h('div',{class:'note'}, 'Settings · the client book used on every bill'))));
@@ -4806,10 +4854,11 @@ function payables(){
   const map = new Map();
   const keyOf = (supId, sp) => { const s = (supId && S.suppliers.get(supId)) || supMatch((sp || {}).name, (sp || {}).gstin); return s ? s.id : 'n:' + (upc((sp || {}).gstin) || normC((sp || {}).name)); };
   const get = (k, sp) => { if (!map.has(k)) map.set(k, {key: k, sup: S.suppliers.get(k) || sp || {}, bills: [], pays: [], onAcc: 0, billed: 0, paid: 0}); return map.get(k); };
-  for (const p of S.purchases.values()){ if (NEWDOC.has(p.id)) continue; const e = get(keyOf(p.supId, p.sup), p.sup); const total = purCalc(p).total;
+  const cutOf = k => { const o = (S.suppliers.get(k) || {}).opening; return o && n0(o.amt) && o.date ? o.date : ''; };   // bills up to the opening-balance date are inside that balance
+  for (const p of S.purchases.values()){ if (NEWDOC.has(p.id)) continue; const k0 = keyOf(p.supId, p.sup), c0 = cutOf(k0); if (c0 && p.date && p.date <= c0) continue; const e = get(k0, p.sup); const total = purCalc(p).total;
     const direct = r2([...S.supPays.values()].filter(x => x.billId === p.id).reduce((a, x) => a + paySettle(x), 0));
     e.billed = r2(e.billed + total); e.bills.push({p, total, paid: direct, bal: r2(total - direct), due: purDue(p)}); }
-  for (const x of S.supPays.values()){ const e = get(keyOf(x.supId, x.sup), x.sup); e.paid = r2(e.paid + paySettle(x)); e.pays.push(x); if (!(x.billId && S.purchases.has(x.billId))) e.onAcc = r2(e.onAcc + paySettle(x)); }
+  for (const x of S.supPays.values()){ const k1 = keyOf(x.supId, x.sup), c1 = cutOf(k1); if (c1 && x.date && x.date <= c1) continue; const e = get(k1, x.sup); e.paid = r2(e.paid + paySettle(x)); e.pays.push(x); if (!(x.billId && S.purchases.has(x.billId))) e.onAcc = r2(e.onAcc + paySettle(x)); }
   // Opening balance from before the app (e.g. imported from Tally): Cr = owed to the supplier (like an old bill), Dr = advance paid.
   for (const sp of S.suppliers.values()){ const o = sp.opening; if (!o || !n0(o.amt)) continue; const e = get(sp.id, sp);
     if (o.side === 'dr') e.onAcc = r2(e.onAcc + n0(o.amt));
@@ -5188,22 +5237,23 @@ function balParse(v, drV, crV){
   if (/\bcr\b|\bcredit\b/i.test(t)) return {amt: Math.abs(a), side: 'cr'};
   return {amt: Math.abs(a), side: 'cr', guessed: true};   // a creditor's balance is normally Cr (we owe them)
 }
-function suppliersFromGrid(g){
+function suppliersFromGrid(g, who){
+  const grpRe = who === 'cli' ? /debtor/i : /creditor/i;
   const txt = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase();
   let hr = -1;
   for (let i = 0; i < Math.min(g.length, 25); i++){ const row = (g[i] || []).map(txt);
-    if (row.some(c => /^(name|particulars|ledger( name)?|party( name)?|supplier( name)?|name of (the )?(ledger|party))$/.test(c)) && row.some(c => /gstin|gst no|address|state|pin|phone|mobile|balance|debit|credit|group|under/.test(c))){ hr = i; break; } }
+    if (row.some(c => /^(name|particulars|ledger( name)?|party( name)?|supplier( name)?|customer( name)?|client( name)?|name of (the )?(ledger|party))$/.test(c)) && row.some(c => /gstin|gst no|address|state|pin|phone|mobile|balance|debit|credit|group|under/.test(c))){ hr = i; break; } }
   if (hr < 0) return {error: 'Couldn’t find the column headings (a “Name” or “Particulars” column next to GSTIN / Address / Balance). Send me the file and I’ll set it up.'};
   const names = (g[hr] || []).map(txt), col = re => names.findIndex(n => re.test(n)), cols = re => names.map((n, i) => re.test(n) ? i : -1).filter(i => i >= 0);
-  const C = {name: col(/^(name|particulars|ledger( name)?|party( name)?|supplier( name)?|name of (the )?(ledger|party))$/), gstin: col(/gstin|gst no|gst number|gst reg/), addr: cols(/address/), state: names.findIndex(n => /state/.test(n) && !/code/.test(n)),
+  const C = {name: col(/^(name|particulars|ledger( name)?|party( name)?|supplier( name)?|customer( name)?|client( name)?|name of (the )?(ledger|party))$/), gstin: col(/gstin|gst no|gst number|gst reg/), addr: cols(/address/), state: names.findIndex(n => /state/.test(n) && !/code/.test(n)),
     stcode: names.findIndex(n => /state code/.test(n)), pin: col(/pin|postal/), pan: col(/\bpan\b|income tax/), phone: col(/phone|mobile|contact no|telephone/), email: col(/e-?mail/), contact: col(/contact person|contact name/),
     close: col(/closing/), open: col(/opening/), bal: names.findIndex(n => /balance/.test(n) && !/opening|closing/.test(n)), dr: col(/^(debit|dr\.?)$/), cr: col(/^(credit|cr\.?)$/), group: col(/^(group|under|parent|group name)$/)};
   if (C.name < 0) return {error: 'No “Name” column found.'};
   const out = []; let skipped = 0;
-  const hasGroup = C.group >= 0 && g.slice(hr + 1).some(r => /creditor/i.test(String((r || [])[C.group] || '')));
+  const hasGroup = C.group >= 0 && g.slice(hr + 1).some(r => grpRe.test(String((r || [])[C.group] || '')));
   for (const r of g.slice(hr + 1)){
     const name = cleanTxt((r || [])[C.name]); if (!name || /^(total|grand total)$/i.test(name)) continue;
-    if (hasGroup && !/creditor/i.test(String(r[C.group] || ''))){ skipped++; continue; }
+    if (hasGroup && !grpRe.test(String(r[C.group] || ''))){ skipped++; continue; }
     const v = i => i >= 0 ? cleanTxt(r[i]) : '';
     const gst = upc(v(C.gstin)).replace(/\s/g, ''), gi = gstinInfo(gst);
     const bal = C.dr >= 0 || C.cr >= 0 ? balParse(null, C.dr >= 0 ? r[C.dr] : null, C.cr >= 0 ? r[C.cr] : null) : balParse(C.close >= 0 ? r[C.close] : C.bal >= 0 ? r[C.bal] : C.open >= 0 ? r[C.open] : '');
@@ -5213,7 +5263,7 @@ function suppliersFromGrid(g){
   }
   return {list: out, skipped};
 }
-function suppliersFromXml(text){
+function suppliersFromXml(text, who){
   // Tally (ERP 9 too) writes control characters like &#4; that XML does not allow — drop them first
   text = text.replace(/&#(?:x0*(?:[0-8bcef]|1[0-9a-f])|0*(?:[0-8]|1[124-9]|2[0-9]|3[01]));/gi, '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
   const d = new DOMParser().parseFromString(text, 'application/xml');
@@ -5223,7 +5273,7 @@ function suppliersFromXml(text){
   // a full "List of Accounts" export has every ledger (clients, banks, expenses…) and the groups: keep only ledgers
   // under Sundry Creditors, also through sub-groups (e.g. "Creditors – Paper" under Sundry Creditors)
   const gp = new Map(all(d, 'GROUP').map(g => [String(g.getAttribute('NAME') || one(g, 'NAME')).trim().toLowerCase(), one(g, 'PARENT').trim().toLowerCase()]));
-  const isCred = p => { for (let i = 0, x = String(p || '').trim().toLowerCase(); x && i < 20; i++, x = gp.get(x) || ''){ if (/sundry creditors|creditor/.test(x)) return true; } return false; };
+  const isCred = p => { for (let i = 0, x = String(p || '').trim().toLowerCase(); x && i < 20; i++, x = gp.get(x) || ''){ if ((who === 'cli' ? /debtor/ : /creditor/).test(x)) return true; } return false; };
   const out = []; let skipped = 0;
   for (const l of leds){
     const parent = one(l, 'PARENT'); if (parent && !isCred(parent)){ skipped++; continue; }
@@ -5237,16 +5287,16 @@ function suppliersFromXml(text){
   }
   return {list: out, skipped};
 }
-async function readSupplierFile(file){
+async function readSupplierFile(file, who){
   const buf = await file.arrayBuffer(), u8 = new Uint8Array(buf.slice(0, 4)), name = file.name.toLowerCase();
   if (u8[0] === 0xD0 && u8[1] === 0xCF) return {error: 'This is an old-style Excel file (.xls). Open it in Excel and “Save As” Excel Workbook (.xlsx), then import that.'};
   if (u8[0] === 0x50 && u8[1] === 0x4b){ const z = await unzipFile(buf); if (!z.names.includes('xl/workbook.xml')) return {error: 'This .zip isn’t an Excel file.'};
     const wb = await xlsxSheets(z); let best = null;
-    for (const sh of wb.list){ const g = await wb.grid(sh.path), res = suppliersFromGrid(g); if (!res.error && (!best || res.list.length > best.list.length)) best = res; }
-    return best || suppliersFromGrid(await wb.grid(wb.list[0].path)); }
+    for (const sh of wb.list){ const g = await wb.grid(sh.path), res = suppliersFromGrid(g, who); if (!res.error && (!best || res.list.length > best.list.length)) best = res; }
+    return best || suppliersFromGrid(await wb.grid(wb.list[0].path), who); }
   let text = new TextDecoder('utf-8').decode(buf); if (text.includes('\u0000')) text = new TextDecoder('utf-16le').decode(buf);
-  if (/^\s*</.test(text.replace(/^﻿/, '')) || name.endsWith('.xml')) return suppliersFromXml(text.replace(/^﻿/, ''));
-  return suppliersFromGrid(parseCsv(text));
+  if (/^\s*</.test(text.replace(/^﻿/, '')) || name.endsWith('.xml')) return suppliersFromXml(text.replace(/^﻿/, ''), who);
+  return suppliersFromGrid(parseCsv(text), who);
 }
 function supImportPanel(box, done){
   const wrap = h('div',{class:'card', style:'display:grid;gap:10px;margin-bottom:14px'});
@@ -5282,6 +5332,7 @@ function supImportPanel(box, done){
       bad.length ? h('div',{class:'note warnline'}, bad.length + ' GSTINs look wrong (typing mistake in Tally); those suppliers are imported without GSTIN — correct them later.') : null,
       withBal.length ? h('label',{class:'row', style:'gap:8px;flex-wrap:wrap'}, h('input',{type:'checkbox', checked:true, onchange:e => { setBal = e.target.checked; }}), 'Use the balances as each supplier’s opening balance in the ledger, as on',
         h('input',{type:'date', value: asOn, onchange:e => { asOn = e.target.value; }})) : null,
+      withBal.length ? h('div',{class:'note'}, 'Pick the date Tally’s balances are up to (the last day of the period open in Tally). Purchase bills and payments in this app dated on or before that day are already inside the balance, so they aren’t counted again.') : null,
       h('div',{class:'tablebox'}, h('table',{class:'jobs'}, h('thead',{}, h('tr',{}, h('th',{}, 'Supplier'), h('th',{}, 'GSTIN'), h('th',{}, 'State'), h('th',{}, 'Phone'), h('th',{class:'n'}, 'Balance'))), tb)),
       list.length > 25 ? h('div',{class:'note'}, 'Showing the first 25 of ' + list.length + '.') : null,
       h('div',{class:'row'}, go2, h('button',{class:'btn', onclick:() => done(true)}, 'Cancel'))].filter(Boolean));
@@ -5615,6 +5666,8 @@ function ledParties(kind){
       if (n0(x.tds)) e.rows.push({date: x.date, at: n0(x.createdAt) + 1, doc: 'TDS deducted', no: x.ref || '', dr: r2(n0(x.tds)), cr: 0}); }
   }
   for (const e of m.values()){
+    // opening balance as on a date (e.g. from Tally) already includes every bill / payment up to that date
+    { const cut = ((e.book || {}).opening || {}).date; if (cut && n0((e.book.opening || {}).amt)) e.rows = e.rows.filter(r => !r.date || String(r.date) > cut); }
     // a GSTIN-less name that matches a party with GSTIN joins it
     e.rows.sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || a.at - b.at);
     const o = (e.book || {}).opening, sign = kind === 'client' ? 1 : -1;   // client: + = they owe us; supplier: + = we owe them
