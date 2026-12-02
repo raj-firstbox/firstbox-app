@@ -6806,7 +6806,9 @@ function fixCoat(o){
   if (fx.includes('hybrid')){ o.fx = fx.filter(k => k !== 'hybrid'); if (!o.lam || o.lam === 'none') o.lam = 'hybrid'; }
   return o;
 }
-const coatName = k => k && k !== 'none' ? (SMP_LAM.find(x => x[0] === k) || [k, k])[1] : '';
+// Sample form's lamination list (Raj, Dec 2026): Gloss, Matte, Velvet, Anti-scratch, Metallized, then None.
+const SMP_LAM_S = [['gloss','Gloss lamination'], ['matte','Matte lamination'], ['velvet','Velvet lamination'], ['anti','Anti-scratch lamination'], ['metal','Metallized lamination'], ['none','None']];
+const coatName = k => k && k !== 'none' ? ([...SMP_LAM, ...SMP_LAM_S].find(x => x[0] === k) || [k, k])[1] : '';
 const SMP_PAPERS = [['sbs','SBS'], ['duplex','Duplex'], ['kraft','Kraft'], ['imported','Imported paper']];   // mono samples (Raj)
 const smpVars = s => s.hasVars === 'yes' ? (s.vars || []).filter(v => v.name || v.qty) : [];
 const SMP_KIND = {plain:'Plain dummy (no printing)', printed:'Printed sample'};   // older samples
@@ -6938,7 +6940,7 @@ function sampleForm(ex){
   const artQ = () => h('div',{class:'smpsub'},
     h('div',{class:'smpql'}, 'Artwork received?'), yesNo(st.artGot, v => st.artGot = v),
     h('input',{value:st.artNote || '', placeholder:'File name or where it is (e.g. WhatsApp from client, Drive folder)', style:'margin-top:8px;width:100%', oninput:e => st.artNote = e.target.value}));
-  const lamQ = n => q(n, 'Coating', sel(SMP_LAM, st.lam || 'none', {onchange:e => st.lam = e.target.value}));
+  const lamQ = n => q(n, 'Lamination', sel(st.lam && !SMP_LAM_S.some(x => x[0] === st.lam) ? [[st.lam, coatName(st.lam)], ...SMP_LAM_S] : SMP_LAM_S, st.lam || 'none', {onchange:e => st.lam = e.target.value}));
   const fxQ = n => q(n, 'Special effects (if any)', h('div',{},
     fxBoxes(() => st.fx, v => st.fx = v),
     h('input',{value:st.fxNote || '', placeholder:'e.g. gold foil on logo, spot UV on name', style:'margin-top:8px;width:100%', oninput:e => st.fxNote = e.target.value})), true);
@@ -7019,7 +7021,7 @@ function smpFactList(s){
     if (smpProd(s) === 'rigid') add('Printing', yn(s.print));
     if (smpPrinted(s)) add(smpProd(s) === 'mono' ? 'Printing file' : 'Artwork', [s.artGot === 'yes' ? 'Received' : s.artGot === 'no' ? 'Not received yet' : '', s.artNote].filter(Boolean).join(' · '));
     s = fixCoat({...s});
-    add('Coating', coatName(s.lam) || 'None');
+    add('Lamination', coatName(s.lam) || 'None');
     add('Special effects', [fxShow(s.fx), s.fxNote].filter(Boolean).join(' · '));
     if (smpProd(s) === 'rigid') add('Inserts', noneOr(s.hasInsert, s.insert) || 'None');
     if (smpProd(s) === 'mono'){
