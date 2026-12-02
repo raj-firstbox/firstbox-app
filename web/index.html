@@ -2825,10 +2825,11 @@ function clientsList(box){
   box.append(h('div',{class:'note', style:'margin-bottom:10px'}, 'Clients are added only from a bill: when a client’s GSTIN is fetched on a proforma, tax invoice or challan, the client is saved here, so the GSTIN, address and state fill in by themselves next time. Clients without a GSTIN are not saved. Tap a client to correct details or add delivery addresses.'),
     h('div',{class:'row', style:'margin-bottom:10px'}, search,
       h('button',{class:'btn', onclick:() => file.click()}, 'Import from CSV'), file,
-      tallyImported().length ? h('button',{class:'btn', onclick:async e => { const bt = e.currentTarget, n = tallyImported().length;
+      h('button',{class:'btn', onclick:async e => { const bt = e.currentTarget, n = tallyImported().length;
+        if (!n){ S.clientMsg = 'Nothing from a Tally import was found to undo — no client in the book has an opening balance or Tally name from an import.'; S.clientMsgAt = Date.now(); renderClients(); return; }
         if (!bt.dataset.sure){ bt.dataset.sure = '1'; bt.textContent = 'Tap again to undo (' + n + ' client' + (n === 1 ? '' : 's') + ')'; setTimeout(() => { if (bt.isConnected){ bt.dataset.sure = ''; bt.textContent = 'Undo Tally import'; } }, 5000); return; }
         bt.disabled = true; bt.textContent = 'Undoing…';
-        await undoTallyImport(t => { S.clientMsg = t; S.clientMsgAt = Date.now(); }); renderClients(); }}, 'Undo Tally import') : null,
+        await undoTallyImport(t => { S.clientMsg = t; S.clientMsgAt = Date.now(); }); renderClients(); }}, 'Undo Tally import'),
       h('button',{class:'btn', onclick:() => { imp.replaceChildren(cliTallyPanel(() => { imp.replaceChildren(S.clientMsg && Date.now() - S.clientMsgAt < 120000 ? h('div',{class:'banner', style:'background:var(--accent-soft);color:var(--fg)'}, S.clientMsg) : ''); draw(); })); }}, 'Import from Tally')),
     imp, tbox);
   if (S.clientMsg && Date.now() - S.clientMsgAt < 120000) imp.append(h('div',{class:'banner', style:'background:var(--accent-soft);color:var(--fg)'}, S.clientMsg));   // stays through the refreshes the import causes
@@ -3019,8 +3020,8 @@ function bestClientFor(name, book){
 // {at, prev:{opening, tallyName, filled[]}} / {isNew}; the first import (before this existed) is recognised by an opening
 // balance or Tally name saved today — for those the opening balance and Tally name are removed (filled-in address boxes stay).
 function tallyImported(){
-  const t0 = new Date(today() + 'T00:00:00').getTime();
-  return realClients().filter(c => c.tallyImp || (n0(c.updatedAt) >= t0 && (c.tallyName || (c.opening && n0(c.opening.amt) && c.opening.date))));
+  const t0 = new Date(today() + 'T00:00:00').getTime() - 3 * 864e5;   // the first import (before tallyImp): balances saved in the last few days
+  return realClients().filter(c => c.tallyImp || c.tallyName || (n0(c.updatedAt) >= t0 && c.opening && n0(c.opening.amt) && c.opening.date));
 }
 async function undoTallyImport(say){
   const list = tallyImported(); let n = 0, del = 0;
