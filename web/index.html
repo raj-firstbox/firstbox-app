@@ -83,6 +83,11 @@ h1{font-size:22px} h2{font-size:17px} h3{font-size:14px}
 .hgrid.work{grid-template-columns:repeat(4,1fr)}
 .hgrid.work .htile{grid-column:auto}
 .hgrid.set{grid-template-columns:repeat(5,1fr)}
+.hsettog{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:0 0 10px;cursor:pointer;font:inherit;color:var(--muted);text-align:left}
+.hsettog:hover .hsub{color:var(--fg)}
+.hsetlbl{margin-left:auto;font-size:13px;font-weight:600;color:var(--accent)}
+.hsetchev{width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+.hsettog[aria-expanded="true"] .hsetchev{transform:rotate(45deg)}
 @media (max-width:1000px){.hgrid.work,.hgrid.set{grid-template-columns:repeat(2,1fr)}.hgrid.work .htile{grid-column:auto}}
 @media (max-width:760px){.hgrid,.hgrid.work,.hgrid.set{grid-template-columns:1fr}}
 .htile{display:flex;align-items:center;gap:16px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;font:inherit;color:var(--fg);cursor:pointer;min-height:108px;transition:box-shadow .15s,border-color .15s,transform .15s}
@@ -8023,8 +8028,9 @@ function renderHome(){
   if (!own) return;   // settings are for Raj (and admins) only
   if (acctOK() && Date.now() - lastBackup() > 7 * 864e5) root.append(h('div',{class:'banner', style:'margin-top:22px'}, lastBackup() ? 'Your last backup was more than a week ago. ' : 'No backup taken yet from this computer. ',
     h('button',{class:'linkbtn', onclick:() => go('safety')}, 'Take a backup now'), ' — it takes a few seconds.'));
-  root.append(h('h2',{class:'hsub', style:'margin-top:26px'}, 'Settings'));
-  root.append(h('div',{class:'hgrid set'},
+  // Settings tiles fold away (Raj: Home looked cluttered); closed by default, remembered per computer.
+  let setOpen = false; try { setOpen = localStorage.getItem('fb-home-set') === 'open'; } catch(e){}
+  const setGrid = h('div',{class:'hgrid set', id:'home-set', style: setOpen ? '' : 'display:none'},
     tile('rates', 'rates', 'Rate list', 'Paper, board, lamination, printing and other rates', S.loaded.rates ? S.rates.size + ' rates' : loading, false, true),
     tile('history', 'history', 'Price history', 'How raw material prices changed over time', '', false, true),
     tile('past', 'past', 'Database', 'Boxes made before and their selling prices', '', false, true),
@@ -8033,7 +8039,13 @@ function renderHome(){
     h('button',{type:'button', class:'htile small', onclick:() => { S.purTab = 'sup'; S.supOpen = null; go('purch'); }}, icon('purch'), h('span',{class:'htext'}, h('span',{class:'htitle'}, 'Suppliers'), h('span',{class:'hdesc'}, 'Supplier book, import from Tally, what we owe'))),
     tile('items', 'items', 'Saved items', 'Items used on bills, filled in when picked again', '', false, true),
     tile('team', 'team', 'Team & access', 'Logins and roles for your team', S.team.size ? S.team.size + (S.team.size === 1 ? ' person' : ' people') : '', false, true),
-    acctOK() ? tile('safety', 'safety', 'Backups & history', 'Full backup file; put back anything changed or deleted', '', false, true) : null));
+    acctOK() ? tile('safety', 'safety', 'Backups & history', 'Full backup file; put back anything changed or deleted', '', false, true) : null);
+  const setBtn = h('button',{type:'button', class:'hsettog', 'aria-expanded': String(setOpen), 'aria-controls':'home-set', onclick:() => {
+    setOpen = !setOpen; setGrid.style.display = setOpen ? '' : 'none';
+    setBtn.setAttribute('aria-expanded', String(setOpen)); setBtn.lastChild.textContent = setOpen ? 'Hide' : 'Show';
+    try { localStorage.setItem('fb-home-set', setOpen ? 'open' : 'closed'); } catch(e){}
+  }}, h('span',{class:'hsub', style:'margin:0'}, 'Settings'), h('span',{class:'hsetchev', 'aria-hidden':'true'}), h('span',{class:'hsetlbl'}, setOpen ? 'Hide' : 'Show'));
+  root.append(h('div',{style:'margin-top:26px;margin-bottom:12px'}, setBtn), setGrid);
 }
 
 function renderJobs(){
