@@ -2671,7 +2671,12 @@ function markLot(client, lot, b){
     for (const y of x.dispatches || []) if (sameLot(y, lot)){ if (b){ y.invoiceId = b.id; y.invoiceNo = b.no; } else { delete y.invoiceId; delete y.invoiceNo; } ch = true; }
     if (ch) saveOrder(x); }
 }
+// Raj (Dec 2026): the accounts team may delete bills too (DB rule: jobcards may delete invoices / purchases).
+const canDelBill = () => isOwnerRole() || S.role === 'jobcards';
+const delRefused = what => alert('This ' + what + ' could not be deleted. ' + (isOwnerRole() ? 'Please try again.' : 'The database needs a small update first — please tell Raj.'));
 async function deleteBill(b){
+  // delete first: if the database refuses, nothing else (links, payments) has been touched
+  if (!(await removeDoc('invoices/' + b.id))){ delRefused(BILL_TYPE[b.type] ? BILL_TYPE[b.type].toLowerCase() : 'bill'); if (S.view === 'bill') renderBill(); return false; }
   if (b.lot) for (const x of S.orders.values()) if ((x.dispatches || []).some(y => y.invoiceId === b.id)){ x.dispatches.forEach(y => { if (y.invoiceId === b.id){ delete y.invoiceId; delete y.invoiceNo; } }); saveOrder(x); }
   if (b.fromId){ const p = S.bills.get(b.fromId); if (p && p.toId === b.id){ delete p.toId; saveBill(p); } }
   if (b.toId){ const t = S.bills.get(b.toId); if (t && t.fromId === b.id){ delete t.fromId; saveBill(t); } }
@@ -2679,7 +2684,8 @@ async function deleteBill(b){
   if (b.type === 'challan') for (const x of S.orders.values()) if ((x.dispatches || []).some(y => y.challanId === b.id)){ x.dispatches.forEach(y => { if (y.challanId === b.id){ delete y.challanId; delete y.challanNo; } }); saveOrder(x); }
   for (const id of (b.pod || {}).picIds || []){ picCache.delete('podPics/' + id); removeDoc('podPics/' + id); }   // delivery photos go with the bill
   rescuePayments(b);
-  S.bills.delete(b.id); if (S.bdraft && S.bdraft.id === b.id) S.bdraft = null; await removeDoc('invoices/' + b.id);
+  S.bills.delete(b.id); if (S.bdraft && S.bdraft.id === b.id) S.bdraft = null;
+  return true;
 }
 function convertToInvoice(p){
   { const miss = docMissing(); if (miss){ saveBlocked(miss); return; } }
@@ -3028,7 +3034,7 @@ function renderBills(){
       .sort((a, b) => String(b.b.date || '').localeCompare(String(a.b.date || '')) || n0(b.b.createdAt) - n0(a.b.createdAt));
     if (!rows.length){ tbox.append(h('div',{class:'empty'},'Nothing matches.')); return; }
     tbox.append(h('table',{class:'jobs'},
-      h('thead',{}, h('tr',{}, h('th',{}, tab === 'proforma' ? 'Proforma no.' : 'Invoice no.'), h('th',{},'Date'), h('th',{},'Client'), h('th',{class:'n'},'Amount'), h('th',{class:'n'},'GST'), h('th',{class:'n'},'Total'), h('th',{},'Status'), h('th',{}, tab === 'proforma' ? 'Advance' : 'Payment'), own ? h('th',{class:'act'}, h('span',{class:'sr'},'Delete')) : null)),
+      h('thead',{}, h('tr',{}, h('th',{}, tab === 'proforma' ? 'Proforma no.' : 'Invoice no.'), h('th',{},'Date'), h('th',{},'Client'), h('th',{class:'n'},'Amount'), h('th',{class:'n'},'GST'), h('th',{class:'n'},'Total'), h('th',{},'Status'), h('th',{}, tab === 'proforma' ? 'Advance' : 'Payment'), canDelBill() ? h('th',{class:'act'}, h('span',{class:'sr'},'Delete')) : null)),
       h('tbody',{}, rows.map(({b, c}) => { const to = b.toId && S.bills.get(b.toId), from = b.fromId && S.bills.get(b.fromId);
         return h('tr',{tabindex:'0', onclick:() => go('bill', b.id), onkeydown:e => { if (e.key === 'Enter') go('bill', b.id); }},
           h('td',{}, h('span',{class:'jcno'}, b.no || '—')),
@@ -3037,7 +3043,7 @@ function renderBills(){
           h('td',{class:'n'}, rs2(c.amount)), h('td',{class:'n'}, rs2(c.tax)), h('td',{class:'n'}, h('b',{}, rs2(c.total))),
           h('td',{}, b.type === 'proforma' ? (to ? h('span',{class:'pill Completed'}, 'Invoiced · ' + to.no) : h('span',{class:'pill Quoted'}, 'Open')) : from ? h('span',{class:'sub'}, 'From proforma ' + from.no) : b.lot ? h('span',{class:'sub'}, 'From a dispatch') : ''),
           h('td',{}, (() => { const st = billPaid(b); return [paidPill(b, st) || '—', b.type === 'invoice' && st.status === 'part' ? h('div',{class:'sub'}, 'Balance ' + rs(st.bal)) : null]; })()),
-          own ? h('td',{class:'act'}, rowDelete((tab === 'proforma' ? 'proforma ' : 'tax invoice ') + (b.no || ''), async () => { await deleteBill(b); renderBills(); })) : null); }))));
+          canDelBill() ? h('td',{class:'act'}, rowDelete((tab === 'proforma' ? 'proforma ' : 'tax invoice ') + (b.no || ''), async () => { await deleteBill(b); renderBills(); })) : null); }))));
   };
   search.addEventListener('input', e => { S.billQ = e.target.value; draw(); });
   draw();
@@ -3266,7 +3272,7 @@ function renderBill(){
         b.type === 'invoice' || dc ? ['Get receiving copy', () => pdfVia(true)] : null,
         ['Print', async () => { await printBill(b, dlStat); setTimeout(() => { dlStat.textContent = ''; }, 4000); }],
         !dc ? ['+ Record payment', () => newPaymentFor(b)] : null,
-        own ? ['Delete ' + kindWord, async () => { await deleteBill(b); S.billTab = b.type; go('bills'); }, {danger:true, confirm:'Tap again to delete this ' + kindWord}] : null], 'More actions'))));
+        canDelBill() ? ['Delete ' + kindWord, async () => { if (await deleteBill(b)){ S.billTab = b.type; go('bills'); } }, {danger:true, confirm:'Tap again to delete this ' + kindWord}] : null], 'More actions'))));
   root.append(h('div',{id:'bill-alert'}));
   // E-way bill panel (tax invoices): what's missing, the file for the portal, then the number back.
   const ewbBox = h('div',{}), ewbMsg = h('div',{class:'note', role:'status', 'aria-live':'polite'}); root.append(ewbBox);
@@ -4517,14 +4523,14 @@ function challanList(box){
     const rows = all.filter(b => !q || [b.no, (b.client || {}).name, (b.transport || {}).vehicle, ...(b.items || []).map(i => i.name)].join(' ').toLowerCase().includes(q)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || n0(b.createdAt) - n0(a.createdAt));
     if (!rows.length){ tbox.append(h('div',{class:'empty'},'Nothing matches.')); return; }
     tbox.append(h('table',{class:'jobs'},
-      h('thead',{}, h('tr',{}, h('th',{},'Challan no.'), h('th',{},'Date'), h('th',{},'Client'), h('th',{class:'n'},'Quantity'), h('th',{},'Vehicle'), h('th',{},'Linked to'), own ? h('th',{class:'act'}, h('span',{class:'sr'},'Delete')) : null)),
+      h('thead',{}, h('tr',{}, h('th',{},'Challan no.'), h('th',{},'Date'), h('th',{},'Client'), h('th',{class:'n'},'Quantity'), h('th',{},'Vehicle'), h('th',{},'Linked to'), canDelBill() ? h('th',{class:'act'}, h('span',{class:'sr'},'Delete')) : null)),
       h('tbody',{}, rows.map(b => { const from = b.fromId && S.bills.get(b.fromId); return h('tr',{tabindex:'0', onclick:() => go('bill', b.id), onkeydown:e => { if (e.key === 'Enter') go('bill', b.id); }},
         h('td',{}, h('span',{class:'jcno'}, b.no || '—')), h('td',{}, fmtDate(b.date)),
         h('td',{}, h('div',{class:'jobno'}, (b.client || {}).name || '(no client)'), h('div',{class:'sub'}, (b.items || []).map(i => i.name).filter(Boolean).join(', '))),
         h('td',{class:'n'}, fmtN((b.items || []).reduce((a, it) => a + n0(it.qty), 0), 3)),
         h('td',{}, String(((b.transport || {}).on && (b.transport || {}).vehicle) || '—').toUpperCase()),
         h('td',{}, from ? 'Tax invoice ' + from.no : b.lot ? 'A dispatch' : '—'),
-        own ? h('td',{class:'act'}, rowDelete('delivery challan ' + (b.no || ''), async () => { await deleteBill(b); renderBills(); })) : null); }))));
+        canDelBill() ? h('td',{class:'act'}, rowDelete('delivery challan ' + (b.no || ''), async () => { await deleteBill(b); renderBills(); })) : null); }))));
   };
   search.addEventListener('input', e => { S.billQ = e.target.value; draw(); });
   draw();
@@ -4994,8 +5000,9 @@ function syncAllPurchases(){
     if (stable(w) !== stable(Object.fromEntries(Object.entries(hv).filter(([k]) => S.stock.has(k))))) syncPurchaseStock(clone(p)); }
 }
 async function deletePurchase(p){
+  if (!(await removeDoc('purchases/' + p.id))){ delRefused('purchase bill'); return false; }
   syncPurchaseStock(p, true);
-  S.purchases.delete(p.id); await removeDoc('purchases/' + p.id);
+  S.purchases.delete(p.id); return true;
 }
 // What we owe: per supplier, bills oldest first; payments not on a bill (advance / on account) and over-payments settle the oldest bills.
 function payables(){
@@ -5088,7 +5095,7 @@ function purBillsTab(box){
       .sort((a, b) => String(b.p.date || '').localeCompare(String(a.p.date || '')) || n0(b.p.createdAt) - n0(a.p.createdAt));
     if (!rows.length){ tbox.append(h('div',{class:'empty'}, 'Nothing matches.')); return; }
     tbox.append(h('table',{class:'jobs'},
-      h('thead',{}, h('tr',{}, h('th',{}, 'Bill no.'), h('th',{}, 'Date'), h('th',{}, 'Supplier'), h('th',{class:'n'}, 'Amount'), h('th',{class:'n'}, 'GST'), h('th',{class:'n'}, 'Total'), h('th',{}, 'Payment'), h('th',{}, 'GSTR-2B'), own ? h('th',{class:'act'}, h('span',{class:'sr'}, 'Delete')) : null)),
+      h('thead',{}, h('tr',{}, h('th',{}, 'Bill no.'), h('th',{}, 'Date'), h('th',{}, 'Supplier'), h('th',{class:'n'}, 'Amount'), h('th',{class:'n'}, 'GST'), h('th',{class:'n'}, 'Total'), h('th',{}, 'Payment'), h('th',{}, 'GSTR-2B'), canDelBill() ? h('th',{class:'act'}, h('span',{class:'sr'}, 'Delete')) : null)),
       h('tbody',{}, rows.map(({p, c}) => { const b = L.byBill.get(p.id), s2 = st2b.get(p.id);
         return h('tr',{tabindex:'0', onclick:() => go('purchase', p.id), onkeydown:e => { if (e.key === 'Enter') go('purchase', p.id); }},
           h('td',{}, h('span',{class:'jcno'}, p.no || '—')),
@@ -5097,7 +5104,7 @@ function purBillsTab(box){
           h('td',{class:'n'}, rs2(c.amount)), h('td',{class:'n'}, rs2(c.tax)), h('td',{class:'n'}, h('b',{}, rs2(c.total))),
           h('td',{}, purPill(b), b && b.bal > 0.5 && b.bal < b.total - 0.5 ? h('div',{class:'sub'}, 'Balance ' + rs(b.bal)) : null),
           h('td',{}, gst2bPill(p, s2)),
-          own ? h('td',{class:'act'}, rowDelete('purchase bill ' + (p.no || ''), async () => { await deletePurchase(p); renderPurch(); })) : null); }))));
+          canDelBill() ? h('td',{class:'act'}, rowDelete('purchase bill ' + (p.no || ''), async () => { await deletePurchase(p); renderPurch(); })) : null); }))));
   };
   search.addEventListener('input', e => { S.purQ = e.target.value; draw(); });
   draw();
@@ -5114,8 +5121,8 @@ function renderPurchase(){
   root.append(h('div',{class:'head'},
     h('div',{}, h('button',{class:'linkbtn', onclick: back}, '← All purchase bills'), h('div',{class:'note', style:'margin-top:6px'}, 'Press Save to keep your changes.')),
     h('div',{class:'row'}, saveBtn(),
-      own && !isNew ? h('button',{class:'btn danger', onclick:async e => { const bt = e.currentTarget; if (!bt.dataset.sure){ bt.dataset.sure = '1'; bt.textContent = 'Tap again to delete'; setTimeout(() => { bt.dataset.sure = ''; bt.textContent = 'Delete bill'; }, 4000); return; }
-        ED.q.clear(); await deletePurchase(S.purchases.get(p.id) || p); S.pdraft = null; back(); }}, 'Delete bill') : null)));
+      canDelBill() && !isNew ? h('button',{class:'btn danger', onclick:async e => { const bt = e.currentTarget; if (!bt.dataset.sure){ bt.dataset.sure = '1'; bt.textContent = 'Tap again to delete'; setTimeout(() => { bt.dataset.sure = ''; bt.textContent = 'Delete bill'; }, 4000); return; }
+        if (!(await deletePurchase(S.purchases.get(p.id) || p))) return; ED.q.clear(); S.pdraft = null; back(); }}, 'Delete bill') : null)));
   root.append(h('div',{id:'bill-alert'}));
   const paper = h('div',{class:'inv'}); root.append(paper);
   const topSum = h('div',{class:'inv-sum', 'aria-live':'polite'});

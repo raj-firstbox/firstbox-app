@@ -18,7 +18,7 @@
   const canRead = (r) => isAdm() || (READ[role()] || []).includes(r.col);
   const canWrite = (col) => isAdm() || (WRITE[role()] || []).includes(col);
   // Delete rules (= docs_delete in setup.sql): a refused delete removes nothing and gives no error, like Postgres row-level security.
-  const DEL = {jobcards:['podPics'], sales:['samplePics','leads'], inventory:['stock','samplePics']};
+  const DEL = {jobcards:['podPics','invoices','purchases'], sales:['samplePics','leads'], inventory:['stock','samplePics']};
   const canDel = (col) => isAdm() || (DEL[role()] || []).includes(col);
   function q(table){
     const st = {table, filters:[], op:'select', range:null, single:false};
