@@ -74,6 +74,13 @@ h1{font-size:22px} h2{font-size:17px} h3{font-size:14px}
 .hsetlbl{margin-left:auto;font-size:13px;font-weight:600;color:var(--accent)}
 .hsetchev{width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
 .hsettog[aria-expanded="true"] .hsetchev{transform:rotate(45deg)}
+.foldbtn{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;margin:0;cursor:pointer;font:inherit;color:inherit;text-align:left;min-width:0}
+.foldbtn .hsetchev{flex:none;color:var(--muted)}
+.foldbtn[aria-expanded="true"] .hsetchev{transform:rotate(45deg)}
+.foldbtn h3,.rungroup .foldbtn h3{margin:0}
+.foldlbl{font-size:13px;font-weight:600;white-space:nowrap}
+.foldhead{flex-wrap:nowrap}
+.rungroup .foldhead{margin-bottom:8px}
 @media (max-width:1000px){.hgrid.work,.hgrid.set{grid-template-columns:repeat(2,1fr)}.hgrid.work .htile{grid-column:auto}}
 @media (max-width:760px){.hgrid,.hgrid.work,.hgrid.set{grid-template-columns:1fr}}
 .htile{display:flex;align-items:center;gap:16px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;font:inherit;color:var(--fg);cursor:pointer;min-height:108px;transition:box-shadow .15s,border-color .15s,transform .15s}
@@ -7956,27 +7963,24 @@ function renderHome(){
     own ? null : tile('past', 'past', 'Database', 'Boxes made before and their selling prices')));
   // Live running orders (Raj): updates by itself whenever an order or dispatch changes.
   if (S.db && seesOrders && S.loaded.orders){
-    const rows = runningRows();
-    root.append(h('div',{class:'row', style:'justify-content:space-between;align-items:baseline;margin-top:22px'},
-      h('h2',{class:'hsub', style:'margin:0'}, 'Running orders' + (rows.length ? ' (' + rows.length + ')' : '')),
-      h('button',{class:'linkbtn', onclick:() => { S.runGroup = 'all'; go('orders'); }}, 'All running orders →')));
-    root.append(runningKpis(rows));
-    if (!rows.length) root.append(h('div',{class:'card empty'}, 'No running orders. Every client PO is fully delivered.'));
+    // Raj (Dec 2026): the whole Running orders section and each product group fold open / closed (open by default, remembered).
+    const rows = runningRows(), inner = [runningKpis(rows)];
+    if (!rows.length) inner.push(h('div',{class:'card empty'}, 'No running orders. Every client PO is fully delivered.'));
     for (const [k, list] of runningByGroup(rows)){
       const pcs = list.reduce((a, r) => a + r.remaining, 0);
-      root.append(h('div',{class:'rungroup'},
-        h('div',{class:'row', style:'justify-content:space-between;align-items:baseline'},
-          h('h3',{}, runGroupName(k), h('span',{class:'sub'}, ' · ' + list.length + ' order' + (list.length === 1 ? '' : 's') + ' · ' + fmtN(pcs) + ' pcs to deliver')),
-          list.length > 5 ? h('button',{class:'linkbtn', onclick:() => { S.runGroup = k; go('orders'); }}, 'See all ' + list.length + ' →') : null),
-        runningTable(list, 5)));
+      inner.push(h('div',{class:'rungroup'}, ...foldSec('run-' + k, true,
+        h('h3',{}, runGroupName(k), h('span',{class:'sub'}, ' · ' + list.length + ' order' + (list.length === 1 ? '' : 's') + ' · ' + fmtN(pcs) + ' pcs to deliver')),
+        list.length > 5 ? h('button',{class:'linkbtn', onclick:() => { S.runGroup = k; go('orders'); }}, 'See all ' + list.length + ' →') : null,
+        [runningTable(list, 5)])));
     }
     // Samples to make sit with the running orders too (Raj), as their own group after the products.
     const todo = S.loaded.samples && canView('samples') ? smpTodo() : [];
-    if (todo.length) root.append(h('div',{class:'rungroup'},
-      h('div',{class:'row', style:'justify-content:space-between;align-items:baseline'},
-        h('h3',{}, 'Samples to make', h('span',{class:'sub'}, ' · ' + todo.length + ' sample' + (todo.length === 1 ? '' : 's') + (todo.some(smpLate) ? ' · ' + todo.filter(smpLate).length + ' late' : ''))),
-        h('button',{class:'linkbtn', onclick:() => { if (S.role === 'sales'){ S.crmTab = 'sample'; go('crm'); } else { S.smpTab = 'todo'; go('samples'); } }}, todo.length > 5 ? 'See all ' + todo.length + ' →' : 'Open samples →')),
-      sampleRows(todo.slice(0, 5), true)));
+    if (todo.length) inner.push(h('div',{class:'rungroup'}, ...foldSec('run-samples', true,
+      h('h3',{}, 'Samples to make', h('span',{class:'sub'}, ' · ' + todo.length + ' sample' + (todo.length === 1 ? '' : 's') + (todo.some(smpLate) ? ' · ' + todo.filter(smpLate).length + ' late' : ''))),
+      h('button',{class:'linkbtn', onclick:() => { if (S.role === 'sales'){ S.crmTab = 'sample'; go('crm'); } else { S.smpTab = 'todo'; go('samples'); } }}, todo.length > 5 ? 'See all ' + todo.length + ' →' : 'Open samples →'),
+      [sampleRows(todo.slice(0, 5), true)])));
+    root.append(...foldSec('running', true, h('h2',{class:'hsub', style:'margin:0'}, 'Running orders' + (rows.length ? ' (' + rows.length + ')' : '')),
+      h('button',{class:'linkbtn', onclick:() => { S.runGroup = 'all'; go('orders'); }}, 'All running orders →'), inner, 'margin-top:22px'));
   }
   // Proforma invoice requests from the sales team (Raj): client agreed, make the proforma.
   if (S.db && own && S.loaded.leads){
@@ -8031,6 +8035,19 @@ function renderHome(){
     try { localStorage.setItem('fb-home-set', setOpen ? 'open' : 'closed'); } catch(e){}
   }}, h('span',{class:'hsub', style:'margin:0'}, 'Settings'), h('span',{class:'hsetchev', 'aria-hidden':'true'}), h('span',{class:'hsetlbl'}, setOpen ? 'Hide' : 'Show'));
   root.append(h('div',{style:'margin-top:26px;margin-bottom:12px'}, setBtn), setGrid);
+}
+
+// Fold / unfold a Home section (Raj): a chevron + title that opens and closes the body, Show / Hide on the right; remembered per computer.
+const foldOpen = (key, def) => { try { const v = localStorage.getItem('fb-fold:' + key); return v ? v === 'open' : def; } catch(e){ return def; } };
+function foldSec(key, def, title, right, body, headStyle){
+  let open = foldOpen(key, def);
+  const wrap = h('div',{class:'foldbody'}, ...body.filter(Boolean)); if (!open) wrap.style.display = 'none';
+  const lbl = h('button',{type:'button', class:'linkbtn foldlbl'}, open ? 'Hide' : 'Show');
+  const btn = h('button',{type:'button', class:'foldbtn', 'aria-expanded': String(open)}, h('span',{class:'hsetchev', 'aria-hidden':'true'}), title);
+  const flip = () => { open = !open; wrap.style.display = open ? '' : 'none'; btn.setAttribute('aria-expanded', String(open)); lbl.textContent = open ? 'Hide' : 'Show';
+    try { localStorage.setItem('fb-fold:' + key, open ? 'open' : 'closed'); } catch(e){} };
+  btn.onclick = flip; lbl.onclick = flip;
+  return [h('div',{class:'row foldhead', style:'justify-content:space-between;align-items:baseline;gap:14px;' + (headStyle || '')}, btn, h('div',{class:'row', style:'gap:16px;align-items:baseline'}, right || '', lbl)), wrap];
 }
 
 function renderJobs(){
