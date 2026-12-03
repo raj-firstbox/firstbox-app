@@ -99,6 +99,7 @@ h1{font-size:22px} h2{font-size:17px} h3{font-size:14px}
 .dotmenu button.danger{color:var(--bad,#b42318)}
 .dotmenu button:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
 .dlstat:empty{display:none}
+.shiptick{gap:8px;margin:2px 0 14px;font-weight:600;width:max-content;cursor:pointer}
 .dlstat{align-self:center}
 .foldbtn{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;margin:0;cursor:pointer;font:inherit;color:inherit;text-align:left;min-width:0}
 .foldbtn .hsetchev{flex:none;color:var(--muted)}
@@ -3527,8 +3528,17 @@ function renderBill(){
         cfg.email ? [h('span',{class:'note'},'Email'), h('span',{}, cfg.email)] : null))
       : h('div',{class:'note'}, own ? ['Your business details aren’t saved yet. ', h('button',{class:'linkbtn', onclick:() => go('billing')}, 'Add them in Billing details'), '.'] : 'Business details aren’t saved yet.'));
   paper.append(h('div',{class:'inv-two'}, byBox, party));
-  if (!pf) paper.append(h('div',{class:'inv-two'}, shipCard(b, touch), h('div',{})));
-  if (!pf){ trBox = transportCard(b, touch); paper.append(trBox); }
+  // Raj (Dec 2026): no empty "Add shipping details" card when viewing; while editing a small tick shows the Shipped To card.
+  if (!pf){
+    b.ship = b.ship || {on:false, same:true};
+    const shipWrap = h('div',{});
+    const drawShip = () => shipWrap.replaceChildren(
+      editing ? h('label',{class:'row shiptick'}, h('input',{type:'checkbox', checked: b.ship.on ? true : null, onchange:e => { b.ship.on = e.target.checked; touch(); drawShip(); }}), 'Add shipping details') : '',
+      b.ship.on ? h('div',{class:'inv-two'}, shipCard(b, touch), h('div',{})) : '');
+    drawShip(); paper.append(shipWrap);
+    // the transport card likewise only shows when viewing if it has details (the e-way bill panel can still fill it in)
+    trBox = editing || (b.transport || {}).on ? transportCard(b, touch) : h('div',{}); paper.append(trBox);
+  }
   drawEwb();
 
   // Items
@@ -4335,9 +4345,9 @@ function shipCard(b, touch){
   b.ship = b.ship || {on:false, same:true};
   const sp = b.ship, box = h('section',{class:'inv-party'});
   const draw = () => {
-    const kids = [h('h2',{}, 'Shipped To ', h('span',{}, '(Delivery address)')),
-      h('label',{class:'row', style:'gap:8px'}, h('input',{type:'checkbox', checked: sp.on ? true : null, onchange:e => { sp.on = e.target.checked; touch(); draw(); }}), 'Add shipping details')];
-    if (sp.on){
+    // the "Add shipping details" tick sits outside this card, on the bill page (Raj, Dec 2026); the card shows only when it is ticked
+    const kids = [h('h2',{}, 'Shipped To ', h('span',{}, '(Delivery address)'))];
+    {
       kids.push(h('label',{class:'row', style:'gap:8px'}, h('input',{type:'checkbox', checked: sp.same ? true : null, onchange:e => { sp.same = e.target.checked; touch(); draw(); }}), 'Same as Billed To'));
       if (sp.same) kids.push(h('div',{class:'note'}, 'Goods go to the billing address. Untick to deliver somewhere else (bill to one place, ship to another).'));
       else {
