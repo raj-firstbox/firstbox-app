@@ -92,6 +92,13 @@ h1{font-size:22px} h2{font-size:17px} h3{font-size:14px}
 .inv.viewonly input,.inv.viewonly textarea,.inv.viewonly select{border-color:transparent!important;background:transparent!important;box-shadow:none!important;resize:none;color:inherit;opacity:1;cursor:default;-webkit-text-fill-color:currentColor}
 .inv.viewonly select{background-image:none!important;appearance:none;-webkit-appearance:none}
 .viewsave:not(.primary){display:none}
+.dotwrap{position:relative;display:inline-block}
+.dotbtn{padding-left:10px;padding-right:10px;display:inline-flex;align-items:center}
+.dotmenu{min-width:220px}
+.dotmenu button{display:block;width:100%}
+.dotmenu button:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+.dlstat:empty{display:none}
+.dlstat{align-self:center}
 .foldbtn{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;margin:0;cursor:pointer;font:inherit;color:inherit;text-align:left;min-width:0}
 .foldbtn .hsetchev{flex:none;color:var(--muted)}
 .foldbtn[aria-expanded="true"] .hsetchev{transform:rotate(45deg)}
@@ -3196,6 +3203,21 @@ function clientFromTaxpayer(t, gstin){
 
 // A saved bill opens read-only (Raj, Dec 2026: nothing changes by mistake). "Edit invoice / proforma / challan" unlocks it;
 // new bills, ones made in the last few minutes (convert, challan, from a quote) and ones with unsaved changes open unlocked.
+// A "⋮" button that opens a small menu of actions (Raj, Dec 2026: fewer buttons in the bill's top row).
+function dotsMenu(items, label){
+  const menu = h('div',{class:'setmenu dotmenu', hidden:true, role:'menu'});
+  const btn = h('button',{type:'button', class:'btn dotbtn', 'aria-label': label || 'More actions', title: label || 'More actions', 'aria-haspopup':'menu', 'aria-expanded':'false'});
+  btn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+  const wrap = h('div',{class:'dotwrap'}, btn, menu);
+  const out = e => { if (!wrap.contains(e.target)) close(); };
+  const keys = e => { if (e.key === 'Escape'){ close(); btn.focus(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ const bs = [...menu.querySelectorAll('button')], i = bs.indexOf(document.activeElement); e.preventDefault(); bs[(i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length].focus(); } };
+  function close(){ menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('mousedown', out, true); document.removeEventListener('keydown', keys, true); }
+  btn.onclick = () => { if (!menu.hidden) return close(); menu.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    document.addEventListener('mousedown', out, true); document.addEventListener('keydown', keys, true); const f = menu.querySelector('button'); if (f) f.focus(); };
+  menu.append(...items.filter(Boolean).map(([t, fn]) => h('button',{type:'button', role:'menuitem', onclick:e => { close(); fn(e); }}, t)));
+  return wrap;
+}
 function billEditing(b){ return S.billEdit === b.id || NEWDOC.has(b.id) || (n0(b.createdAt) && Date.now() - n0(b.createdAt) < 3 * 60000) || isDirty(); }
 function lockView(root){
   const run = n => { if (!(n instanceof Element)) return;
@@ -3219,6 +3241,9 @@ function renderBill(){
   const touch = () => { b.updatedAt = Date.now(); S.bills.set(b.id, b); pageSave('invoices/' + b.id, () => clone(b)); refreshTotals(); if (billInter(b) !== lastInter){ lastInter = billInter(b); drawItems(); } if (S.ewbOpen === b.id) drawEwb(); };
   const cl = b.client;
   const editing = billEditing(b), kindWord = pf ? 'proforma' : dc ? 'challan' : 'invoice';
+  // PDFs started from the ⋮ menu show their progress here ("Making PDF…", "Downloaded"), next to the menu.
+  const dlStat = h('span',{class:'note dlstat', role:'status', 'aria-live':'polite'});
+  const pdfVia = async rec => { await downloadBill(b, dlStat, rec); setTimeout(() => { if (dlStat.textContent !== 'Making PDF…') dlStat.textContent = ''; }, 4000); };
   const to = b.toId && S.bills.get(b.toId), from = b.fromId && S.bills.get(b.fromId);
   root.append(h('div',{class:'head'},
     h('div',{}, h('button',{class:'linkbtn', onclick:() => { S.billTab = b.type; go('bills'); }}, '← All ' + (pf ? 'proforma invoices' : dc ? 'delivery challans' : 'tax invoices')),
@@ -3227,12 +3252,15 @@ function renderBill(){
         ? [saveBtn(), h('button',{class:'btn', title:'Lock this ' + kindWord + ' again', onclick:async () => { if (isDirty() && !(await saveAll())) return; S.billEdit = null; S.bdraft = clone(S.bills.get(b.id) || b); renderBill(); }}, 'Done editing')]
         : [h('button',{class:'btn primary', onclick:() => { S.billEdit = b.id; renderBill(); }}, icon('edit'), ' Edit ' + kindWord), (() => { const x = saveBtn(); x.classList.add('viewsave'); return x; })()]),
       pf ? h('button',{class:'btn', onclick:() => convertToInvoice(b)}, to ? 'Open tax invoice ' + to.no : 'Convert to Tax Invoice') : null,
-      b.type === 'invoice' ? (b.challanId && S.bills.has(b.challanId) ? h('button',{class:'btn', onclick:() => go('bill', b.challanId)}, 'Open challan ' + S.bills.get(b.challanId).no) : h('button',{class:'btn', onclick:() => challanFromInvoice(b)}, 'Make delivery challan')) : null,
       b.type === 'invoice' || dc ? h('button',{class:'btn', id:'ewb-btn', onclick:() => { S.ewbOpen = S.ewbOpen === b.id ? null : b.id; drawEwb(); if (S.ewbOpen) ewbBox.scrollIntoView({block:'nearest'}); }}, (b.transport || {}).eway ? 'E-way bill ' + b.transport.eway : 'Generate e-way bill') : null,
-      b.type === 'invoice' || dc ? h('button',{class:'btn', onclick:e => downloadBill(b, e.currentTarget, true)}, 'Get receiving copy') : null,
-      h('button',{class:'btn', onclick:e => downloadBill(b, e.currentTarget)}, 'Download PDF'),
       h('button',{class:'btn', onclick:e => printBill(b, e.currentTarget)}, 'Print'),
-      !dc ? h('button',{class:'btn', onclick:() => newPaymentFor(b)}, '+ Record payment') : null,
+      dlStat,
+      // Raj: these four live in the ⋮ menu at the end of the row
+      dotsMenu([
+        b.type === 'invoice' ? (b.challanId && S.bills.has(b.challanId) ? ['Open challan ' + S.bills.get(b.challanId).no, () => go('bill', b.challanId)] : ['Make delivery challan', () => challanFromInvoice(b)]) : null,
+        b.type === 'invoice' || dc ? ['Get receiving copy', () => pdfVia(true)] : null,
+        ['Download PDF', () => pdfVia(false)],
+        !dc ? ['+ Record payment', () => newPaymentFor(b)] : null], 'More actions'),
       own ? rowDelete(BILL_TYPE[b.type].toLowerCase(), async () => { await deleteBill(b); S.billTab = b.type; go('bills'); }) : null)));
   root.append(h('div',{id:'bill-alert'}));
   // E-way bill panel (tax invoices): what's missing, the file for the portal, then the number back.
