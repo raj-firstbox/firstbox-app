@@ -2789,6 +2789,21 @@ function clientEditor(c, done){
     h('div',{}, h('button',{type:'button', class:'btn', onclick:() => { d.ships.push({name:'', gstin:'', address:'', state:'', pin:'', phone:''}); drawShips(); }}, '+ Add delivery address')),
     note, h('div',{class:'row'}, save, h('button',{type:'button', class:'btn', onclick:() => done(null)}, 'Cancel')));
 }
+// A saved client opens read-only first (Raj, Dec 2026: details must not change by mistake); "Edit client" opens the form.
+function clientView(c, onEdit, onClose){
+  const kv = (k, v) => v ? [h('span',{class:'note'}, k), h('span',{style:'white-space:pre-line'}, v)] : null;
+  const ships = (c.ships || []).filter(x => cleanTxt(x.name) || cleanTxt(x.address));
+  const op = c.opening && n0(c.opening.amt) ? fmtINR(c.opening.amt) + ' ' + (c.opening.side === 'cr' ? 'Cr' : 'Dr') + (c.opening.date ? ' as on ' + fmtDate(c.opening.date) : '') : '';
+  return h('div',{class:'inv-pbox', style:'gap:10px;margin:6px 0 12px'},
+    h('div',{class:'row', style:'justify-content:space-between;align-items:flex-start;gap:10px'},
+      h('div',{}, h('b',{style:'font-size:16px'}, c.name || '—'), c.tag === 'prospect' ? h('span',{class:'pill', style:'margin-left:6px'}, 'Prospect') : null),
+      h('div',{class:'row', style:'gap:8px'}, h('button',{type:'button', class:'btn primary', onclick:onEdit}, icon('edit'), ' Edit client'), h('button',{type:'button', class:'btn', onclick:onClose}, 'Close'))),
+    h('div',{class:'inv-kv'},
+      kv('GSTIN', c.gstin), kv('Address', [c.address, [GST_STATES[c.state], c.pin].filter(Boolean).join(' - ')].filter(Boolean).join('\n')),
+      kv('PAN', c.pan), kv('Phone', c.phone), kv('Email', c.email), kv('Opening balance', op), kv('Name in Tally', c.tallyName), kv('Notes', c.notes)),
+    ships.length ? h('div',{style:'display:grid;gap:6px'}, h('b',{}, 'Delivery addresses'),
+      ...ships.map(x => h('div',{class:'note', style:'color:var(--fg)'}, [x.name, x.gstin, x.address, [GST_STATES[x.state], x.pin].filter(Boolean).join(' - '), x.phone].filter(Boolean).join(' · ')))) : null);
+}
 function clientsList(box){
   const own = isOwnerRole(), use = clientUse(), all = realClients();
   S.clientQ = S.clientQ || ''; const search = h('input',{type:'search', placeholder:'Search name, GSTIN, city or PIN', value:S.clientQ, style:'flex:1 1 240px'}), tbox = h('div',{class:'tablebox'});
@@ -2840,13 +2855,15 @@ function clientsList(box){
     else {
       const tb = h('tbody',{});
       for (const c of rows.slice(0, shown)){ const u = use(c), open = S.clientOpen === c.id;
-        tb.append(h('tr',{tabindex:'0', onclick:() => { S.clientOpen = open ? null : c.id; draw(); }, onkeydown:e => { if (e.key === 'Enter'){ S.clientOpen = open ? null : c.id; draw(); } }},
+        tb.append(h('tr',{tabindex:'0', onclick:() => { S.clientOpen = open ? null : c.id; S.clientEditing = null; draw(); }, onkeydown:e => { if (e.key === 'Enter'){ S.clientOpen = open ? null : c.id; S.clientEditing = null; draw(); } }},
           h('td',{}, h('div',{class:'jobno'}, c.name, c.tag === 'prospect' ? h('span',{class:'pill', style:'margin-left:6px'}, 'Prospect') : null),
             h('div',{class:'sub'}, [c.address, (c.ships || []).length ? (c.ships.length === 1 ? '1 delivery address' : c.ships.length + ' delivery addresses') : ''].filter(Boolean).join(' · '))),
           h('td',{}, c.gstin || '—'), h('td',{}, [GST_STATES[c.state], c.pin].filter(Boolean).join(' - ') || '—'), h('td',{}, c.phone || '—'),
           h('td',{class:'n'}, u.n ? String(u.n) : '—'), h('td',{}, u.last ? fmtDate(u.last) + (u.lastNo ? ' · ' + u.lastNo : '') : '—'),
           own ? h('td',{class:'act', onclick:e => e.stopPropagation()}, rowDelete('client ' + c.name, async () => { S.clients.delete(c.id); await removeDoc('clients/' + c.id); draw(); })) : null));
-        if (open) tb.append(h('tr',{class:'detailrow'}, h('td',{colspan: own ? '7' : '6'}, clientEditor(c, () => { S.clientOpen = null; draw(); }))));
+        if (open) tb.append(h('tr',{class:'detailrow'}, h('td',{colspan: own ? '7' : '6'}, S.clientEditing === c.id
+          ? clientEditor(c, id => { S.clientEditing = null; if (!id) S.clientOpen = c.id; draw(); })
+          : clientView(c, () => { S.clientEditing = c.id; draw(); }, () => { S.clientOpen = null; draw(); }))));
       }
       kids.push(h('table',{class:'jobs'}, h('thead',{}, h('tr',{}, h('th',{},'Client'), h('th',{},'GSTIN'), h('th',{},'State / PIN'), h('th',{},'Phone'), h('th',{class:'n'},'Bills'), h('th',{},'Last bill'), own ? h('th',{class:'act'}, h('span',{class:'sr'},'Delete')) : null)), tb));
       if (rows.length > shown) kids.push(h('div',{class:'row', style:'justify-content:center;margin-top:10px'}, h('button',{class:'btn', onclick:() => { shown += 50; draw(); }}, 'Show 50 more (' + (rows.length - shown) + ' left)')));
