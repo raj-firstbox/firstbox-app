@@ -74,6 +74,10 @@ h1{font-size:22px} h2{font-size:17px} h3{font-size:14px}
 .hsetlbl{margin-left:auto;font-size:13px;font-weight:600;color:var(--accent)}
 .hsetchev{width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
 .hsettog[aria-expanded="true"] .hsetchev{transform:rotate(45deg)}
+/* A bill opened read-only (Raj): fields look like plain text until "Edit invoice" */
+.inv.viewonly input,.inv.viewonly textarea,.inv.viewonly select{border-color:transparent!important;background:transparent!important;box-shadow:none!important;resize:none;color:inherit;opacity:1;cursor:default;-webkit-text-fill-color:currentColor}
+.inv.viewonly select{background-image:none!important;appearance:none;-webkit-appearance:none}
+.viewsave:not(.primary){display:none}
 .foldbtn{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;margin:0;cursor:pointer;font:inherit;color:inherit;text-align:left;min-width:0}
 .foldbtn .hsetchev{flex:none;color:var(--muted)}
 .foldbtn[aria-expanded="true"] .hsetchev{transform:rotate(45deg)}
@@ -1701,7 +1705,7 @@ function go(view, id, force){
   if (view !== 'card' || id !== S.cardId){ S.addOrder = null; S.addOrderQ = null; }
   if (view !== 'order' || id !== S.orderId){ S.ordEdit = false; S.dispEdit = null; S.dispOpen = false; S.dispReq = ''; S.reqEdit = null; }
   S.view = view; S.jobId = view === 'job' ? (id || null) : null; S.cardId = view === 'card' ? (id || null) : null; S.orderId = view === 'order' ? (id || null) : null;
-  if (view !== 'bill' || id !== S.billId) S.clientEdit = false;
+  if (view !== 'bill' || id !== S.billId){ S.clientEdit = false; S.billEdit = null; }
   if (view === 'pay'){ const p = S.payments.get(id); S.paydraft = p ? clone(p) : (S.paydraft && S.paydraft.id === id ? S.paydraft : null); S.payId = id; } else { S.paydraft = null; S.payId = null; }
   if (view === 'bill'){ const b = S.bills.get(id); S.bdraft = b ? clone(b) : (S.bdraft && S.bdraft.id === id ? S.bdraft : null); S.billId = id; } else { S.bdraft = null; S.billId = null; }
   if (view === 'purchase'){ const p = S.purchases.get(id); if (!same) S.supForm = false; S.pdraft = p ? clone(p) : (S.pdraft && S.pdraft.id === id ? S.pdraft : null); S.purId = id; if (!same) S.spEdit = null; } else { S.pdraft = null; S.purId = null; }
@@ -3171,6 +3175,20 @@ function clientFromTaxpayer(t, gstin){
   return {name: String(t.lgnm || t.tradeNam || '').trim(), trade: String(t.tradeNam || '').trim(), address: [...new Set(addr)].join(', '), pin: String(a.pncd || ''), state: g ? g.code : '', pan: g ? g.pan : '', gstin: String(gstin).toUpperCase(), status: t.sts || ''};
 }
 
+// A saved bill opens read-only (Raj, Dec 2026: nothing changes by mistake). "Edit invoice / proforma / challan" unlocks it;
+// new bills, ones made in the last few minutes (convert, challan, from a quote) and ones with unsaved changes open unlocked.
+function billEditing(b){ return S.billEdit === b.id || NEWDOC.has(b.id) || (n0(b.createdAt) && Date.now() - n0(b.createdAt) < 3 * 60000) || isDirty(); }
+function lockView(root){
+  const run = n => { if (!(n instanceof Element)) return;
+    const els = [...(n.matches('input,select,textarea,button,label.btn,.combo') ? [n] : []), ...n.querySelectorAll('input,select,textarea,button,label.btn,.combo')];
+    for (const el of els){
+      if (el.closest('[data-view-ok]')) continue;
+      if (el.classList.contains('combo') || el.tagName === 'BUTTON' || el.tagName === 'LABEL'){ el.style.setProperty('display', 'none', 'important'); continue; }
+      if (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox','radio','file','color','range'].includes(el.type))) el.readOnly = true; else el.disabled = true;
+      el.tabIndex = -1;
+    } };
+  run(root); new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(run))).observe(root, {childList:true, subtree:true});
+}
 function renderBill(){
   const root = $('#view-bill'); root.replaceChildren();
   const b = S.bdraft;
@@ -3181,11 +3199,14 @@ function renderBill(){
   let lastInter = billInter(b);
   const touch = () => { b.updatedAt = Date.now(); S.bills.set(b.id, b); pageSave('invoices/' + b.id, () => clone(b)); refreshTotals(); if (billInter(b) !== lastInter){ lastInter = billInter(b); drawItems(); } if (S.ewbOpen === b.id) drawEwb(); };
   const cl = b.client;
+  const editing = billEditing(b), kindWord = pf ? 'proforma' : dc ? 'challan' : 'invoice';
   const to = b.toId && S.bills.get(b.toId), from = b.fromId && S.bills.get(b.fromId);
   root.append(h('div',{class:'head'},
     h('div',{}, h('button',{class:'linkbtn', onclick:() => { S.billTab = b.type; go('bills'); }}, '← All ' + (pf ? 'proforma invoices' : dc ? 'delivery challans' : 'tax invoices')),
-      h('div',{class:'note', style:'margin-top:6px'}, from ? ['Made from ' + BILL_TYPE[from.type].toLowerCase() + ' ', h('button',{class:'linkbtn', onclick:() => go('bill', from.id)}, from.no), '. '] : to ? ['Turned into tax invoice ', h('button',{class:'linkbtn', onclick:() => go('bill', to.id)}, to.no), '. '] : '', 'Press Save to keep your changes.')),
-    h('div',{class:'row'}, saveBtn(),
+      h('div',{class:'note', style:'margin-top:6px'}, from ? ['Made from ' + BILL_TYPE[from.type].toLowerCase() + ' ', h('button',{class:'linkbtn', onclick:() => go('bill', from.id)}, from.no), '. '] : to ? ['Turned into tax invoice ', h('button',{class:'linkbtn', onclick:() => go('bill', to.id)}, to.no), '. '] : '', (editing ? 'Press Save to keep your changes.' : 'View only. Press “Edit ' + kindWord + '” to change anything.'))),
+    h('div',{class:'row'}, ...(editing
+        ? [saveBtn(), h('button',{class:'btn', title:'Lock this ' + kindWord + ' again', onclick:async () => { if (isDirty() && !(await saveAll())) return; S.billEdit = null; S.bdraft = clone(S.bills.get(b.id) || b); renderBill(); }}, 'Done editing')]
+        : [h('button',{class:'btn primary', onclick:() => { S.billEdit = b.id; renderBill(); }}, icon('edit'), ' Edit ' + kindWord), (() => { const x = saveBtn(); x.classList.add('viewsave'); return x; })()]),
       pf ? h('button',{class:'btn', onclick:() => convertToInvoice(b)}, to ? 'Open tax invoice ' + to.no : 'Convert to Tax Invoice') : null,
       b.type === 'invoice' ? (b.challanId && S.bills.has(b.challanId) ? h('button',{class:'btn', onclick:() => go('bill', b.challanId)}, 'Open challan ' + S.bills.get(b.challanId).no) : h('button',{class:'btn', onclick:() => challanFromInvoice(b)}, 'Make delivery challan')) : null,
       b.type === 'invoice' || dc ? h('button',{class:'btn', id:'ewb-btn', onclick:() => { S.ewbOpen = S.ewbOpen === b.id ? null : b.id; drawEwb(); if (S.ewbOpen) ewbBox.scrollIntoView({block:'nearest'}); }}, (b.transport || {}).eway ? 'E-way bill ' + b.transport.eway : 'Generate e-way bill') : null,
@@ -3544,12 +3565,13 @@ function renderBill(){
       h('div',{class:'row', style:'gap:18px'}, bankRows.map(([k, v]) => h('span',{}, h('b',{}, k + ': '), v))))
       : h('div',{class:'note'}, own ? ['No bank account saved yet. ', h('button',{class:'linkbtn', onclick:() => go('billing')}, 'Add it in Billing details'), '.'] : 'No bank account saved yet.'));
   paper.append(h('div',{class:'inv-two'}, dc ? h('div',{}) : bank, totBox));
-  if (!dc) paper.append(paymentsPanel(b));
+  if (!dc){ const pp = paymentsPanel(b); pp.dataset.viewOk = '1'; paper.append(pp); }   // payments stay usable in view mode
 
   // Terms and conditions, payment terms / additional info: one line each
   paper.append(termsBox('Terms and Conditions', b.terms, v => { b.terms = v; touch(); }, 'Write a term'));
   paper.append(termsBox(pf ? 'Payment terms' : 'Additional info', b.payTerms, v => { b.payTerms = v; touch(); }, pf ? 'e.g. 50% advance, balance before dispatch' : 'e.g. Challan no., vehicle no.'));
-  root.append(saveFoot());   // Save button at the bottom too
+  if (editing) root.append(saveFoot());   // Save button at the bottom too
+  else { paper.classList.add('viewonly'); lockView(paper); }
 }
 // Numbered list editor: one input per line, like Refrens. The value is kept as text, one line per term.
 function termsBox(title, text, onChange, ph){
