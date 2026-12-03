@@ -17,6 +17,9 @@
   const WRITE = {jobcards:['jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'], sales:['leads','samples','samplePics'], inventory:['stock','stockLog','samples','samplePics']};
   const canRead = (r) => isAdm() || (READ[role()] || []).includes(r.col);
   const canWrite = (col) => isAdm() || (WRITE[role()] || []).includes(col);
+  // Delete rules (= docs_delete in setup.sql): a refused delete removes nothing and gives no error, like Postgres row-level security.
+  const DEL = {jobcards:['podPics'], sales:['samplePics','leads'], inventory:['stock','samplePics']};
+  const canDel = (col) => isAdm() || (DEL[role()] || []).includes(col);
   function q(table){
     const st = {table, filters:[], op:'select', range:null, single:false};
     const api = {
@@ -40,12 +43,13 @@
         if (st.range) out = out.slice(st.range[0], st.range[1] + 1);
         return {data: st.single ? (out[0] || null) : out, error: null};
       }
+      if (table === 'docs' && st.op === 'delete' && !canDel((st.filters.find(f => f[0] === 'col') || [])[1])) return {data:[], error:null};
       if (table === 'docs' && !canWrite(st.op === 'upsert' ? st.row.col : (st.filters.find(f => f[0] === 'col') || [])[1])) return {data:null, error:{message:'new row violates row-level security policy'}};
       const keep = (r, op) => { if (table !== 'docs' || ['samplePics','podPics'].includes(r.col)) return; d.docs_history = d.docs_history || []; const m = d.members.find(x => session && x.user_id === session.user.id); d.docs_history.push({hid: d.docs_history.length + 1, col: r.col, id: r.id, data: JSON.parse(JSON.stringify(r.data)), op, changed_at: new Date().toISOString(), by_name: m ? (m.name || m.email) : ''}); };
       if (st.op === 'upsert'){ { const old = rows.find(r => r.col === st.row.col && r.id === st.row.id); if (old && JSON.stringify(old.data) !== JSON.stringify(st.row.data)) keep(old, 'update'); }
         const i = rows.findIndex(r => r.col === st.row.col && r.id === st.row.id); const ev = i < 0 ? 'INSERT' : 'UPDATE'; if (i < 0) rows.push(st.row); else rows[i] = st.row; save(d); notify(table, {eventType: ev, new: st.row, old: {}}); return {data:null, error:null}; }
       if (st.op === 'update'){ if (table === 'members' && !isAdm()) return {data:null, error:null}; rows.filter(match).forEach(r => { Object.assign(r, st.row); notify(table, {eventType:'UPDATE', new:r, old:{}}); }); save(d); return {data:null, error:null}; }
-      if (st.op === 'delete'){ const gone = rows.filter(match); gone.forEach(r => keep(r, 'delete')); d[table] = rows.filter(r => !match(r)); save(d); gone.forEach(r => notify(table, {eventType:'DELETE', new:{}, old:{col:r.col, id:r.id}})); return {data:null, error:null}; }
+      if (st.op === 'delete'){ const gone = rows.filter(match); gone.forEach(r => keep(r, 'delete')); d[table] = rows.filter(r => !match(r)); save(d); gone.forEach(r => notify(table, {eventType:'DELETE', new:{}, old:{col:r.col, id:r.id}})); return {data: gone.map(r => ({id: r.id})), error:null}; }
     }
     return api;
   }

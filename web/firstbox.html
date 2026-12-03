@@ -1279,7 +1279,7 @@ async function removeDoc(path){
   if (isRO()) return;
   clearTimeout(SV.timers[path]); delete SV.timers[path]; delete SV.pending[path];
   if (ED.q.has(path)) ED.q.clear();
-  try { await S.db.doc(path).delete(); setSave('saved'); } catch(e){ setSave('error'); }
+  try { await S.db.doc(path).delete(); setSave('saved'); return true; } catch(e){ setSave('error'); return false; }
 }
 
 // ---------- rates ----------
@@ -7312,7 +7312,11 @@ function leadDetail(l){
       l.phone ? h('a',{class:'btn small', href:'tel:' + String(l.phone).replace(/[^\d+]/g, '')}, 'Call') : null,
       ph ? h('a',{class:'btn small', href:'https://wa.me/' + ph, target:'_blank', rel:'noopener'}, 'WhatsApp') : null,
       h('button',{type:'button', class:'btn small', onclick:() => { S.crmEdit = l.id; S.crmNew = false; renderCrm(); window.scrollTo(0, 0); }}, 'Edit'),
-      own ? rowDelete(l.name || 'this client', async () => { S.leads.delete(l.id); S.crmOpen = null; await removeDoc('leads/' + l.id); renderCrm(); }) : null),
+      own || S.role === 'sales' ? rowDelete(l.name || 'this client', async () => {   // Raj, Dec 2026: the sales team can delete clients too
+        S.leads.delete(l.id); S.crmOpen = null;
+        if (!(await removeDoc('leads/' + l.id))){ S.leads.set(l.id, l); S.crmOpen = l.id; renderCrm();
+          alert('This client could not be deleted. ' + (own ? 'Please try again.' : 'The database needs a small update first — please tell Raj.')); return; }
+        renderCrm(); }) : null),
     h('h3',{class:'crmh'}, 'Talks & notes'),
     h('div',{class:'lognew'},
       sel(LOG_KINDS, st.kind, {'aria-label':'How', onchange:e => st.kind = e.target.value}),

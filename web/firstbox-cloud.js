@@ -238,8 +238,11 @@
       if (error) throw err('invalid_argument', error.message);
       return fetchMembers();
     }
-    const { error } = await sb.from('docs').delete().eq('col', col).eq('id', id);
+    const existed = docs.has(col) && docs.get(col).has(id);
+    const { data, error } = await sb.from('docs').delete().eq('col', col).eq('id', id).select('id');
     if (error) throw err('invalid_argument', error.message);
+    // The database's rules can quietly refuse a delete (no error, nothing removed): say so instead of pretending.
+    if (existed && Array.isArray(data) && !data.length) throw err('permission_denied', 'Not allowed to delete this.');
     if (docs.has(col)) { docs.get(col).delete(id); emit(col); }
   }
 
