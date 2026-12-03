@@ -96,6 +96,7 @@ h1{font-size:22px} h2{font-size:17px} h3{font-size:14px}
 .dotbtn{padding-left:10px;padding-right:10px;display:inline-flex;align-items:center}
 .dotmenu{min-width:220px}
 .dotmenu button{display:block;width:100%}
+.dotmenu button.danger{color:var(--bad,#b42318)}
 .dotmenu button:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
 .dlstat:empty{display:none}
 .dlstat{align-self:center}
@@ -3215,7 +3216,11 @@ function dotsMenu(items, label){
   function close(){ menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('mousedown', out, true); document.removeEventListener('keydown', keys, true); }
   btn.onclick = () => { if (!menu.hidden) return close(); menu.hidden = false; btn.setAttribute('aria-expanded', 'true');
     document.addEventListener('mousedown', out, true); document.addEventListener('keydown', keys, true); const f = menu.querySelector('button'); if (f) f.focus(); };
-  menu.append(...items.filter(Boolean).map(([t, fn]) => h('button',{type:'button', role:'menuitem', onclick:e => { close(); fn(e); }}, t)));
+  // an item with {confirm:'Tap again to …'} needs a second click (the menu stays open after the first)
+  menu.append(...items.filter(Boolean).map(([t, fn, o]) => h('button',{type:'button', role:'menuitem', class: o && o.danger ? 'danger' : null, onclick:e => {
+    const bt = e.currentTarget;
+    if (o && o.confirm && !bt.dataset.sure){ bt.dataset.sure = '1'; bt.textContent = o.confirm; setTimeout(() => { if (bt.isConnected){ bt.dataset.sure = ''; bt.textContent = t; } }, 4000); return; }
+    close(); fn(e); }}, t)));
   return wrap;
 }
 function billEditing(b){ return S.billEdit === b.id || NEWDOC.has(b.id) || (n0(b.createdAt) && Date.now() - n0(b.createdAt) < 3 * 60000) || isDirty(); }
@@ -3253,15 +3258,15 @@ function renderBill(){
         : [h('button',{class:'btn primary', onclick:() => { S.billEdit = b.id; renderBill(); }}, icon('edit'), ' Edit ' + kindWord), (() => { const x = saveBtn(); x.classList.add('viewsave'); return x; })()]),
       pf ? h('button',{class:'btn', onclick:() => convertToInvoice(b)}, to ? 'Open tax invoice ' + to.no : 'Convert to Tax Invoice') : null,
       b.type === 'invoice' || dc ? h('button',{class:'btn', id:'ewb-btn', onclick:() => { S.ewbOpen = S.ewbOpen === b.id ? null : b.id; drawEwb(); if (S.ewbOpen) ewbBox.scrollIntoView({block:'nearest'}); }}, (b.transport || {}).eway ? 'E-way bill ' + b.transport.eway : 'Generate e-way bill') : null,
-      h('button',{class:'btn', onclick:e => printBill(b, e.currentTarget)}, 'Print'),
+      h('button',{class:'btn', onclick:e => downloadBill(b, e.currentTarget)}, 'Download PDF'),
       dlStat,
       // Raj: these four live in the ⋮ menu at the end of the row
       dotsMenu([
         b.type === 'invoice' ? (b.challanId && S.bills.has(b.challanId) ? ['Open challan ' + S.bills.get(b.challanId).no, () => go('bill', b.challanId)] : ['Make delivery challan', () => challanFromInvoice(b)]) : null,
         b.type === 'invoice' || dc ? ['Get receiving copy', () => pdfVia(true)] : null,
-        ['Download PDF', () => pdfVia(false)],
-        !dc ? ['+ Record payment', () => newPaymentFor(b)] : null], 'More actions'),
-      own ? rowDelete(BILL_TYPE[b.type].toLowerCase(), async () => { await deleteBill(b); S.billTab = b.type; go('bills'); }) : null)));
+        ['Print', async () => { await printBill(b, dlStat); setTimeout(() => { dlStat.textContent = ''; }, 4000); }],
+        !dc ? ['+ Record payment', () => newPaymentFor(b)] : null,
+        own ? ['Delete ' + kindWord, async () => { await deleteBill(b); S.billTab = b.type; go('bills'); }, {danger:true, confirm:'Tap again to delete this ' + kindWord}] : null], 'More actions'))));
   root.append(h('div',{id:'bill-alert'}));
   // E-way bill panel (tax invoices): what's missing, the file for the portal, then the number back.
   const ewbBox = h('div',{}), ewbMsg = h('div',{class:'note', role:'status', 'aria-live':'polite'}); root.append(ewbBox);
