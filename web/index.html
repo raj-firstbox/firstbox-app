@@ -2982,9 +2982,7 @@ function saveFolderBar(sub){
     box.append(h('span',{}, '📁 This Firstbox app is an older version. Update it (Help › Check for updates) so PDFs are saved in your Downloads folder.'));
     return box;
   }
-  box.append(...[h('span',{class:'sfpath'}, '📁 PDFs are saved in your ', h('b',{}, 'Downloads'), ' folder'),
-    d.openFolder ? h('span',{class:'sfbtns'}, h('button',{type:'button', class:'linkbtn', onclick: () => d.openFolder()}, 'Open folder')) : null].filter(Boolean));
-  return box;
+  return null;   // Raj (Dec 2026): no "PDFs are saved in your Downloads folder" bar any more
 }
 function renderBills(){
   // Raj: bills / receipts left empty (made before this rule) are cleared away — no client, no item or amount, nothing paid on them.

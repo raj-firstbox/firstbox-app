@@ -36,8 +36,7 @@ ipcMain.handle('firstbox:save-file', async (event, name, bytes) => {
   if (!isTrusted(event.senderFrame && event.senderFrame.url)) throw new Error('Not allowed');
   const file = safeName(name);
   const full = path.join(downloadsFolder(), file);
-  fs.writeFileSync(full, Buffer.from(bytes));
-  shell.showItemInFolder(full);
+  fs.writeFileSync(full, Buffer.from(bytes));   // Raj (Dec 2026): no Finder / Explorer window after saving
   return full;
 });
 ipcMain.handle('firstbox:open-folder', async (event) => {
