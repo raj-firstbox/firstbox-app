@@ -3038,7 +3038,7 @@ function renderBills(){
       .sort((a, b) => String(b.b.date || '').localeCompare(String(a.b.date || '')) || n0(b.b.createdAt) - n0(a.b.createdAt));
     if (!rows.length){ tbox.append(h('div',{class:'empty'},'Nothing matches.')); return; }
     tbox.append(h('table',{class:'jobs'},
-      h('thead',{}, h('tr',{}, h('th',{}, tab === 'proforma' ? 'Proforma no.' : 'Invoice no.'), h('th',{},'Date'), h('th',{},'Client'), h('th',{class:'n'},'Amount'), h('th',{class:'n'},'GST'), h('th',{class:'n'},'Total'), h('th',{},'Status'), h('th',{}, tab === 'proforma' ? 'Advance' : 'Payment'), canDelBill() ? h('th',{class:'act'}, h('span',{class:'sr'},'Delete')) : null)),
+      h('thead',{}, h('tr',{}, h('th',{}, tab === 'proforma' ? 'Proforma no.' : 'Invoice no.'), h('th',{},'Date'), h('th',{},'Client'), h('th',{class:'n'},'Amount'), h('th',{class:'n'},'GST'), h('th',{class:'n'},'Total'), h('th',{},'Status'), h('th',{}, tab === 'proforma' ? 'Advance' : 'Payment'))),
       h('tbody',{}, rows.map(({b, c}) => { const to = b.toId && S.bills.get(b.toId), from = b.fromId && S.bills.get(b.fromId);
         return h('tr',{tabindex:'0', onclick:() => go('bill', b.id), onkeydown:e => { if (e.key === 'Enter') go('bill', b.id); }},
           h('td',{}, h('span',{class:'jcno'}, b.no || '—')),
@@ -3046,8 +3046,7 @@ function renderBills(){
           h('td',{class:'pcell'}, h('div',{class:'jobno'}, (b.client || {}).name || '(no client)'), h('div',{class:'sub'}, (b.items || []).map(i => i.name).filter(Boolean).join(', '))),
           h('td',{class:'n'}, rs2(c.amount)), h('td',{class:'n'}, rs2(c.tax)), h('td',{class:'n'}, h('b',{}, rs2(c.total))),
           h('td',{}, b.type === 'proforma' ? (to ? h('span',{class:'pill Completed'}, 'Invoiced · ' + to.no) : h('span',{class:'pill Quoted'}, 'Open')) : from ? h('span',{class:'sub'}, 'From proforma ' + from.no) : b.lot ? h('span',{class:'sub'}, 'From a dispatch') : ''),
-          h('td',{}, (() => { const st = billPaid(b); return [paidPill(b, st) || '—', b.type === 'invoice' && st.status === 'part' ? h('div',{class:'sub'}, 'Balance ' + rs(st.bal)) : null]; })()),
-          canDelBill() ? h('td',{class:'act'}, rowDelete((tab === 'proforma' ? 'proforma ' : 'tax invoice ') + (b.no || ''), async () => { await deleteBill(b); renderBills(); })) : null); }))));
+          h('td',{}, (() => { const st = billPaid(b); return [paidPill(b, st) || '—', b.type === 'invoice' && st.status === 'part' ? h('div',{class:'sub'}, 'Balance ' + rs(st.bal)) : null]; })())); }))));   // Raj (Dec 2026): delete only from inside the bill (⋮ menu), not from the list
   };
   search.addEventListener('input', e => { S.billQ = e.target.value; draw(); });
   draw();
@@ -4561,14 +4560,13 @@ function challanList(box){
     const rows = all.filter(b => !q || [b.no, (b.client || {}).name, (b.transport || {}).vehicle, ...(b.items || []).map(i => i.name)].join(' ').toLowerCase().includes(q)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || n0(b.createdAt) - n0(a.createdAt));
     if (!rows.length){ tbox.append(h('div',{class:'empty'},'Nothing matches.')); return; }
     tbox.append(h('table',{class:'jobs'},
-      h('thead',{}, h('tr',{}, h('th',{},'Challan no.'), h('th',{},'Date'), h('th',{},'Client'), h('th',{class:'n'},'Quantity'), h('th',{},'Vehicle'), h('th',{},'Linked to'), canDelBill() ? h('th',{class:'act'}, h('span',{class:'sr'},'Delete')) : null)),
+      h('thead',{}, h('tr',{}, h('th',{},'Challan no.'), h('th',{},'Date'), h('th',{},'Client'), h('th',{class:'n'},'Quantity'), h('th',{},'Vehicle'), h('th',{},'Linked to'))),
       h('tbody',{}, rows.map(b => { const from = b.fromId && S.bills.get(b.fromId); return h('tr',{tabindex:'0', onclick:() => go('bill', b.id), onkeydown:e => { if (e.key === 'Enter') go('bill', b.id); }},
         h('td',{}, h('span',{class:'jcno'}, b.no || '—')), h('td',{}, fmtDate(b.date)),
         h('td',{class:'pcell'}, h('div',{class:'jobno'}, (b.client || {}).name || '(no client)'), h('div',{class:'sub'}, (b.items || []).map(i => i.name).filter(Boolean).join(', '))),
         h('td',{class:'n'}, fmtN((b.items || []).reduce((a, it) => a + n0(it.qty), 0), 3)),
         h('td',{}, String(((b.transport || {}).on && (b.transport || {}).vehicle) || '—').toUpperCase()),
-        h('td',{}, from ? 'Tax invoice ' + from.no : b.lot ? 'A dispatch' : '—'),
-        canDelBill() ? h('td',{class:'act'}, rowDelete('delivery challan ' + (b.no || ''), async () => { await deleteBill(b); renderBills(); })) : null); }))));
+        h('td',{}, from ? 'Tax invoice ' + from.no : b.lot ? 'A dispatch' : '—')); }))));   // Raj (Dec 2026): delete only from inside the challan
   };
   search.addEventListener('input', e => { S.billQ = e.target.value; draw(); });
   draw();
