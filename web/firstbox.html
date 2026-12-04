@@ -4290,10 +4290,13 @@ async function buildBillPdf(b, opt){
     if (cfg.email) footParts.push(['email at ', F], [cfg.email, FB]);
     if (cfg.phone) footParts.push([cfg.email ? ', call on ' : 'call on ', F], [cfg.phone, FB]);
   }
-  const footH = footParts.length ? 20 : 0;
-  const drawFoot = (pg, fy, sz = 9) => { if (!footParts.length) return;
-    const tot = footParts.reduce((a, [t, f]) => a + f.widthOfTextAtSize(t, sz), 0); let cx = W / 2 - tot / 2;
-    footParts.forEach(([t, f]) => { pg.drawText(t, {x: cx, y: fy, size: sz, font: f, color: INK}); cx += f.widthOfTextAtSize(t, sz); }); };
+  // Raj (Dec 2026): legal line at the very bottom — Firstbox is a trade name of Vintage Offset (year = the bill's year)
+  const legal = 'FIRSTBOX is a trade name of Vintage Offset. © ' + (String(b.date || today()).slice(0, 4)) + ' Vintage Offset. All rights reserved.';
+  const footH = (footParts.length ? 20 : 0) + 12;
+  const drawFoot = (pg, fy, sz = 9) => {
+    if (footParts.length){ const tot = footParts.reduce((a, [t, f]) => a + f.widthOfTextAtSize(t, sz), 0); let cx = W / 2 - tot / 2;
+      footParts.forEach(([t, f]) => { pg.drawText(t, {x: cx, y: fy, size: sz, font: f, color: INK}); cx += f.widthOfTextAtSize(t, sz); }); } };
+  const drawLegal = (pg, ly, sz = 6.5) => pg.drawText(legal, {x: W / 2 - F.widthOfTextAtSize(legal, sz) / 2, y: ly, size: sz, font: F, color: GREY});
   if (rc && !dc){
     // Receiver signs and stamps here; a photo of this page marks the delivery done (Delivery box on the invoice).
     newPage();
@@ -4307,6 +4310,7 @@ async function buildBillPdf(b, opt){
     const eLine = b.type === 'invoice' && !rc ? 'This is an electronically generated document, no signature is required.' : '';
     const used = H - y + 24 + (eLine ? 12 : 0) + footH, ex = eLine ? W / 2 - F.widthOfTextAtSize(eLine, 6) / 2 : 0;
     if (used <= A4H){
+      drawLegal(page, H - A4H + 12);
       if (eLine) page.drawText(eLine, {x: ex, y: H - A4H + 22, size: 6, font: F, color: INK});
       drawFoot(page, H - A4H + (eLine ? 36 : 26));
       page.setMediaBox(0, H - A4H, W, A4H); page.setCropBox(0, H - A4H, W, A4H);
@@ -4333,7 +4337,7 @@ async function buildBillPdf(b, opt){
       embs.forEach(([emb, hh], n) => {
         const np = doc.addPage([W, A4H]);
         np.drawPage(emb, {x: (W - W * k) / 2, y: A4H - 6 - hh * k, xScale: k, yScale: k});
-        if (n === embs.length - 1) drawFoot(np, 22, Math.max(7, 9 * k));   // same size as the shrunk text, never tiny
+        if (n === embs.length - 1){ drawFoot(np, 28, Math.max(7, 9 * k)); drawLegal(np, 16, 6); }   // same size as the shrunk text, never tiny
         if (embs.length > 1){ const t = 'Page ' + (n + 1) + ' of ' + embs.length; np.drawText(t, {x: W - M - F.widthOfTextAtSize(t, 7), y: 8, size: 7, font: F, color: GREY}); }
       });
     }
