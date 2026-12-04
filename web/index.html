@@ -4326,7 +4326,7 @@ async function buildBillPdf(b, opt){
     y = sy - 22;
   }
   {
-    const eLine = b.type === 'invoice' && !rc ? 'This is an electronically generated document, no signature is required.' : '';
+    const eLine = '';   // Raj (Dec 2026): no "electronically generated" line any more
     const used = H - y + 24 + (eLine ? 12 : 0) + footH, ex = eLine ? W / 2 - F.widthOfTextAtSize(eLine, 6) / 2 : 0;
     if (used <= A4H){
       drawLegal(page, H - A4H + 12);
