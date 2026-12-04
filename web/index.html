@@ -120,6 +120,9 @@ h1{font-size:22px} h2{font-size:17px} h3{font-size:14px}
 .htile.small{min-height:84px;padding:14px 16px}
 .htile.small .hicon{width:40px;height:40px;border-radius:10px}
 .htile.small .htitle{font-size:16px}
+/* Raj (Dec 2026): long client / supplier names wrap so the delete bin at the end of bill lists stays on screen */
+table.jobs td.pcell{white-space:normal;min-width:180px;max-width:320px}
+table.jobs td.pcell .sub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rowdel{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border:1px solid transparent;border-radius:6px;background:none;color:var(--muted);cursor:pointer;font:inherit;font-size:13px;font-weight:600;white-space:nowrap}
 .rowdel:hover,.rowdel:focus-visible{color:var(--neg,#B42318);border-color:var(--line);background:var(--surface)}
 .rowdel.armed{color:#fff;background:#B42318;border-color:#B42318}
@@ -3040,7 +3043,7 @@ function renderBills(){
         return h('tr',{tabindex:'0', onclick:() => go('bill', b.id), onkeydown:e => { if (e.key === 'Enter') go('bill', b.id); }},
           h('td',{}, h('span',{class:'jcno'}, b.no || '—')),
           h('td',{}, fmtDate(b.date)),
-          h('td',{}, h('div',{class:'jobno'}, (b.client || {}).name || '(no client)'), h('div',{class:'sub'}, (b.items || []).map(i => i.name).filter(Boolean).join(', '))),
+          h('td',{class:'pcell'}, h('div',{class:'jobno'}, (b.client || {}).name || '(no client)'), h('div',{class:'sub'}, (b.items || []).map(i => i.name).filter(Boolean).join(', '))),
           h('td',{class:'n'}, rs2(c.amount)), h('td',{class:'n'}, rs2(c.tax)), h('td',{class:'n'}, h('b',{}, rs2(c.total))),
           h('td',{}, b.type === 'proforma' ? (to ? h('span',{class:'pill Completed'}, 'Invoiced · ' + to.no) : h('span',{class:'pill Quoted'}, 'Open')) : from ? h('span',{class:'sub'}, 'From proforma ' + from.no) : b.lot ? h('span',{class:'sub'}, 'From a dispatch') : ''),
           h('td',{}, (() => { const st = billPaid(b); return [paidPill(b, st) || '—', b.type === 'invoice' && st.status === 'part' ? h('div',{class:'sub'}, 'Balance ' + rs(st.bal)) : null]; })()),
@@ -4561,7 +4564,7 @@ function challanList(box){
       h('thead',{}, h('tr',{}, h('th',{},'Challan no.'), h('th',{},'Date'), h('th',{},'Client'), h('th',{class:'n'},'Quantity'), h('th',{},'Vehicle'), h('th',{},'Linked to'), canDelBill() ? h('th',{class:'act'}, h('span',{class:'sr'},'Delete')) : null)),
       h('tbody',{}, rows.map(b => { const from = b.fromId && S.bills.get(b.fromId); return h('tr',{tabindex:'0', onclick:() => go('bill', b.id), onkeydown:e => { if (e.key === 'Enter') go('bill', b.id); }},
         h('td',{}, h('span',{class:'jcno'}, b.no || '—')), h('td',{}, fmtDate(b.date)),
-        h('td',{}, h('div',{class:'jobno'}, (b.client || {}).name || '(no client)'), h('div',{class:'sub'}, (b.items || []).map(i => i.name).filter(Boolean).join(', '))),
+        h('td',{class:'pcell'}, h('div',{class:'jobno'}, (b.client || {}).name || '(no client)'), h('div',{class:'sub'}, (b.items || []).map(i => i.name).filter(Boolean).join(', '))),
         h('td',{class:'n'}, fmtN((b.items || []).reduce((a, it) => a + n0(it.qty), 0), 3)),
         h('td',{}, String(((b.transport || {}).on && (b.transport || {}).vehicle) || '—').toUpperCase()),
         h('td',{}, from ? 'Tax invoice ' + from.no : b.lot ? 'A dispatch' : '—'),
@@ -5135,7 +5138,7 @@ function purBillsTab(box){
         return h('tr',{tabindex:'0', onclick:() => go('purchase', p.id), onkeydown:e => { if (e.key === 'Enter') go('purchase', p.id); }},
           h('td',{}, h('span',{class:'jcno'}, p.no || '—')),
           h('td',{}, fmtDate(p.date)),
-          h('td',{}, h('div',{class:'jobno'}, (p.sup || {}).name || '—'), h('div',{class:'sub'}, (p.items || []).map(i => i.name).filter(Boolean).join(', '))),
+          h('td',{class:'pcell'}, h('div',{class:'jobno'}, (p.sup || {}).name || '—'), h('div',{class:'sub'}, (p.items || []).map(i => i.name).filter(Boolean).join(', '))),
           h('td',{class:'n'}, rs2(c.amount)), h('td',{class:'n'}, rs2(c.tax)), h('td',{class:'n'}, h('b',{}, rs2(c.total))),
           h('td',{}, purPill(b), b && b.bal > 0.5 && b.bal < b.total - 0.5 ? h('div',{class:'sub'}, 'Balance ' + rs(b.bal)) : null),
           h('td',{}, gst2bPill(p, s2)),
