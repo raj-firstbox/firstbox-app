@@ -8085,13 +8085,14 @@ function renderHome(){
     h('div',{class:'note'}, 'What would you like to work on?')));
   root.append(h('hr',{class:'hdivider'}), h('h2',{class:'hsub'}, 'Work'));
   root.append(h('div',{class:'hgrid work'},
+    // Raj (Dec 2026): tiles in this order
+    tile('bills', 'billhub', 'Billing', acctOK() ? 'Sale, purchase, ledger and accounts' : 'Sale, purchase and ledger'),
     tile('jobs', 'jobs', 'Cost calculator', 'Work out cost and quote for an order'),
-    tile('cards', 'cards', 'Job cards', 'Instructions for the team, master sheet, PDFs'),
-    tile('crm', 'crm', 'Sales & marketing', 'Clients & leads, create a quotation, create sample'),
-    tile('samples', 'samples', 'Samples', 'Samples to be made for clients; the team marks them ready'),
     tile('orders', 'orders', 'Orders', 'Running orders in the factory, by product'),
     tile('pos', 'pos', 'Client POs & dispatches', 'Client POs, parts, delivery requests and dispatches'),
-    tile('bills', 'billhub', 'Billing', acctOK() ? 'Sale, purchase, ledger and accounts' : 'Sale, purchase and ledger'),
+    tile('cards', 'cards', 'Job cards', 'Instructions for the team, master sheet, PDFs'),
+    tile('samples', 'samples', 'Samples', 'Samples to be made for clients; the team marks them ready'),
+    tile('crm', 'crm', 'Sales & marketing', 'Clients & leads, create a quotation, create sample'),
     tile('stock', 'stock', 'Stock', 'Materials in stock, what to buy for upcoming jobs'),
     own ? null : tile('past', 'past', 'Database', 'Boxes made before and their selling prices')));
   // Live running orders (Raj): updates by itself whenever an order or dispatch changes.
