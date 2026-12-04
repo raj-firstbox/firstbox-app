@@ -8122,8 +8122,8 @@ function renderHome(){
         h('button',{class:'linkbtn', onclick:() => { S.crmTab = 'quote'; S.qdraft = null; go('crm'); }}, 'Quotations →')),
       quoteTable(ready.slice(0, 8)));
   }
-  // Sales follow-ups due (Raj): overdue and today.
-  if (S.db && (own || canView('crm')) && S.loaded.leads){
+  // Sales follow-ups due (Raj): overdue and today — only on the sales team's Home (Raj, Dec 2026: not owner/admin/manager).
+  if (S.db && S.role === 'sales' && S.loaded.leads){
     const f = followLists(), due = [...f.over, ...f.today];
     if (due.length) root.append(h('div',{class:'row', style:'justify-content:space-between;align-items:baseline;margin-top:26px'},
         h('h2',{class:'hsub', style:'margin:0'}, 'Sales follow-ups due (' + due.length + ')' + (f.over.length ? ' · ' + f.over.length + ' overdue' : '')),
