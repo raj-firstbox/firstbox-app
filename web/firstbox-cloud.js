@@ -400,6 +400,12 @@
       const { data, error } = await sb.rpc('gst_key_set');
       if (error) return false;
       return !!data;
+    },
+    // 'gstinapi' | 'appyflow' | null — null also when the newer database part (gst-lookup.sql, Dec 2026) isn't installed
+    async source() {
+      const { data, error } = await sb.rpc('gst_key_source');
+      if (error) return undefined;
+      return data || null;
     }
   });
 

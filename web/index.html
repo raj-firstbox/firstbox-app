@@ -840,7 +840,7 @@ body.has-side .side{display:flex}
 <script src="vendor/supabase.js"></script>
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="config.js?v=df28e7afb3"></script>
-<script src="firstbox-cloud.js?v=1525673be2"></script>
+<script src="firstbox-cloud.js?v=506feeb86b"></script>
 <script>
 (() => {
 'use strict';
@@ -3690,18 +3690,33 @@ function renderBilling(){
     tb('Terms and Conditions', 'invTerms', 'Write a term')));
   root.append(h('section',{class:'card', style:'display:grid;gap:14px;margin-bottom:14px'}, h('h2',{},'Delivery challan: standard text'),
     tb('Terms and Conditions', 'dcTerms', 'Write a term')));
-  // GST lookup key (kept inside the database, never shown again)
+  // GST lookup key (kept inside the database, never shown again). Raj (Dec 2026): gstinapi.in, same key as the e-way bill connection.
   const gst = window.firstboxGst;
   const st = h('div',{class:'note', role:'status'});
-  const keyIn = h('input',{type:'password', autocomplete:'off', placeholder:'Paste the AppyFlow key secret'});
+  const keyIn = h('input',{type:'password', autocomplete:'off', placeholder:'gak_…  (your gstinapi.in API key)'});
+  const showSrc = () => gst && gst.source ? gst.source().then(src => {
+    st.className = 'note' + (src === 'gstinapi' ? '' : ' warnline');
+    st.textContent = src === 'gstinapi' ? '✓ Switched on — client details come from gstinapi.in.'
+      : src === 'appyflow' ? 'Still using the old AppyFlow key. Paste your gstinapi.in key above and press Save key to switch.'
+      : src === undefined ? 'The database part needs updating (supabase/gst-lookup.sql) before gstinapi.in can be used.'
+      : 'Not set up yet. Paste your gstinapi.in API key above.'; }).catch(() => {}) : null;
   const keyBtn = h('button',{class:'btn primary', onclick:async () => { keyBtn.disabled = true; st.className = 'note'; st.textContent = 'Saving…';
-    try { await gst.setKey(keyIn.value.trim()); keyIn.value = ''; st.textContent = '✓ Saved. Typing a GSTIN on an invoice now fetches the client’s details.'; }
+    try { await gst.setKey(keyIn.value.trim()); keyIn.value = ''; await showSrc(); }
     catch(e){ st.className = 'note warnline'; st.textContent = 'Couldn’t save: ' + (e && e.message ? e.message : 'try again'); }
     finally { keyBtn.disabled = false; } }}, 'Save key');
-  root.append(card('Fetch client details from GSTIN',
-    h('div',{class:'note'}, 'Uses the AppyFlow GST verification service (appyflow.in): 50 free lookups, then about 40–50 paise per lookup from a prepaid wallet. Sign up there, copy your “key secret” and paste it here. The key is stored inside your database and is never shown in the app again.'),
-    gst && gst.setKey ? [h('div',{class:'row', style:'align-items:flex-end;gap:8px'}, fld('Key secret', keyIn), keyBtn), st] : h('div',{class:'note'}, 'This works in the Firstbox app (Mac / Windows), not in this preview.')));
-  if (gst && gst.isSet) gst.isSet().then(on => { if (!st.textContent) st.textContent = on ? '✓ GST lookup is switched on.' : 'Not set up yet.'; }).catch(() => {});
+  // Check it works: looks up Firstbox's own GSTIN (one lookup credit) and shows the name that came back
+  const testBtn = h('button',{class:'btn', onclick:async () => {
+    const own = String(billCfg().gstin || '').trim().toUpperCase();
+    if (!own){ st.className = 'note warnline'; st.textContent = 'Type Firstbox’s GSTIN above first (Your details), then try again.'; return; }
+    testBtn.disabled = true; st.className = 'note'; st.textContent = 'Checking with ' + own + '…';
+    try { const c = clientFromTaxpayer(await gst.lookup(own) || {}, own);
+      st.textContent = c.name ? '✓ It works: ' + c.name + (c.address ? ' · ' + c.address : '') + (c.pin ? ' - ' + c.pin : '') : 'The service answered but sent no name for this GSTIN.'; }
+    catch(e){ st.className = 'note warnline'; st.textContent = 'Didn’t work: ' + (e && e.message ? e.message : 'try again'); }
+    finally { testBtn.disabled = false; } }}, 'Check it works');
+  root.append(card('Fetch client details from GSTIN (gstinapi.in)',
+    h('div',{class:'note'}, 'Typing a client’s GSTIN on a bill or in Clients fills in their name and address. This uses gstinapi.in — the same API key as the e-way bill connection below. If you have already saved the key there, it is used here too; otherwise paste it once here. Each lookup uses one credit from your gstinapi.in balance.'),
+    gst && gst.setKey ? [h('div',{class:'row', style:'align-items:flex-end;gap:8px;flex-wrap:wrap'}, fld('gstinapi.in API key', keyIn), keyBtn, testBtn), st] : h('div',{class:'note'}, 'This works in the Firstbox app (Mac / Windows) or the website, not in this preview.')));
+  if (gst && gst.source) showSrc(); else if (gst && gst.isSet) gst.isSet().then(on => { if (!st.textContent) st.textContent = on ? '✓ GST lookup is switched on.' : 'Not set up yet.'; }).catch(() => {});
   // E-way bill connection through the GSP gstinapi.in (kept inside the database; key and password never shown again)
   const ewb = window.firstboxEwb;
   if (ewb && ewb.setup){
