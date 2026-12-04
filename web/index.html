@@ -3340,7 +3340,7 @@ function renderBill(){
         if (!dl){ say('Downloading isn’t available in this view.', true); return; }
         const name = ((dc ? 'Delivery challan ' : 'Tax invoice ') + (b.no || '') + ' ' + ((b.client || {}).name || '') + ' - E-way bill ' + tr.eway).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
         const res = await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})});
-        say(res && res.path ? '✓ Saved to ' + res.path : '✓ Downloaded “' + name + '”.');
+        say('✓ E-way bill PDF downloaded.');   // Raj (Dec 2026): no 'saved to …' path messages
       } catch(e){ if (!(e && e.code === 'declined')) say('Couldn’t get the PDF: ' + (e && e.message ? e.message : 'try again') + '.', true); }
       finally { if (t.isConnected){ t.disabled = false; t.textContent = label; } }
     };
@@ -3758,7 +3758,7 @@ async function downloadBill(b, btn, receiving){
     let bytes;
     try { bytes = await buildBillPdf(b, receiving ? {receiving: true} : undefined); } catch(e){ console.error(e); say('Couldn’t make the PDF. Check your internet connection and try again.'); return; }
     const name = ((b.type === 'proforma' ? 'Proforma ' : b.type === 'challan' ? 'Delivery challan ' : 'Tax invoice ') + (b.no || '') + ' ' + ((b.client || {}).name || '') + (receiving ? ' - Receiving copy' : '')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
-    try { const res = await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; if (res && res.path) say('Saved to ' + res.path); setTimeout(() => btn.textContent = label, 2000); return; }
+    try { const res = await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; setTimeout(() => btn.textContent = label, 2000); return; }
     catch(e){ if (e && e.code === 'declined') return; say('The download didn’t work here. Try again.'); }
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
 }
@@ -3893,7 +3893,7 @@ async function downloadGstReport(ym, btn, say){
     const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
     if (!dl){ say('Downloading isn’t available in this view.'); return; }
     let bytes; try { bytes = await buildGstReportPdf(ym); } catch(e){ console.error(e); say('Couldn’t make the PDF. Check your internet connection and try again.'); return; }
-    try { const res = await dl.save({filename: 'GST sales report (GSTR-1) ' + monthName(ym) + '.pdf', data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; if (res && res.path) say('Saved to ' + res.path); setTimeout(() => btn.textContent = label, 2500); }
+    try { const res = await dl.save({filename: 'GST sales report (GSTR-1) ' + monthName(ym) + '.pdf', data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; setTimeout(() => btn.textContent = label, 2500); }
     catch(e){ if (e && e.code === 'declined') return; say('The download didn’t work here. Try again.'); }
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
 }
@@ -4504,7 +4504,7 @@ async function downloadEwb(b, say){
   if (!dl){ say('Downloading isn’t available in this view.'); return false; }
   const name = ('E-way bill ' + (b.no || '') + ' ' + ((b.client || {}).name || '')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.json';
   try { const res = await dl.save({filename: name, data: new Blob([JSON.stringify(ewbData(b), null, 2)], {type:'application/json'})});
-    say(res && res.path ? 'Saved to ' + res.path : 'Downloaded “' + name + '” (look in your Downloads folder).'); return true; }
+    say('Downloaded “' + name + '”.'); return true; }
   catch(e){ if (!(e && e.code === 'declined')) say('The download didn’t work here. Try again.'); return false; }
 }
 function transportCard(b, touch){
@@ -4836,7 +4836,7 @@ async function downloadReceipt(p, btn){
     if (!dl){ say('Downloading isn’t available in this view.'); return; }
     let bytes; try { bytes = await buildReceiptPdf(p); } catch(e){ console.error(e); say('Couldn’t make the PDF. Try again.'); return; }
     const name = ('Payment receipt ' + (p.no || '') + ' ' + ((p.client || {}).name || '')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
-    try { const res = await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; if (res && res.path) say('Saved to ' + res.path); setTimeout(() => btn.textContent = label, 2000); return; }
+    try { const res = await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; setTimeout(() => btn.textContent = label, 2000); return; }
     catch(e){ if (e && e.code === 'declined') return; say('The download didn’t work here. Try again.'); }
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
 }
@@ -6065,7 +6065,7 @@ async function downloadLedger(e, from, to, btn, say, view){
     if (!dl){ say('Downloading isn’t available in this view.'); return; }
     let bytes; try { bytes = await buildLedgerPdf(e, from, to, view); } catch(er){ console.error(er); say('Couldn’t make the PDF. Try again.'); return; }
     const name = ('Ledger ' + (view === 'month' ? '(month-wise) ' : '') + e.name + ' ' + (from ? fmtDate(from) : 'start') + ' to ' + fmtDate(to)).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
-    try { const res = await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; if (res && res.path) say('Saved to ' + res.path); setTimeout(() => btn.textContent = label, 2000); return; }
+    try { const res = await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; setTimeout(() => btn.textContent = label, 2000); return; }
     catch(er){ if (er && er.code === 'declined') return; say('The download didn’t work here. Try again.'); }
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
 }
@@ -6511,7 +6511,7 @@ async function downloadPl(from, to, btn, say){
     const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
     if (!dl){ say('Downloading isn’t available in this view.'); return; }
     let bytes; try { bytes = await buildPlPdf(from, to); } catch(er){ console.error(er); say('Couldn’t make the PDF. Try again.'); return; }
-    try { const res = await dl.save({filename: ('Profit and loss ' + fmtDate(from) + ' to ' + fmtDate(to)).replace(/[\\/:*?"<>|]+/g, ' ') + '.pdf', data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; if (res && res.path) say('Saved to ' + res.path); setTimeout(() => btn.textContent = label, 2000); return; }
+    try { const res = await dl.save({filename: ('Profit and loss ' + fmtDate(from) + ' to ' + fmtDate(to)).replace(/[\\/:*?"<>|]+/g, ' ') + '.pdf', data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; setTimeout(() => btn.textContent = label, 2000); return; }
     catch(er){ if (er && er.code === 'declined') return; say('The download didn’t work here. Try again.'); }
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
 }
@@ -10151,7 +10151,7 @@ async function downloadPdf(c, tabs, btn){
     try { bytes = await buildPdf(c, tabs); }
     catch(e){ alertBox('Couldn’t make the PDF. Check your internet connection and try again.'); return; }
     const name = (c.id + ' ' + (c.client || '') + ' - ' + (tabs.length > 1 ? 'All sheets' : tabTitle(c, tabs[0]))).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
-    try { const res = await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; if (res && res.path) alertBox('Saved to ' + res.path); setTimeout(() => btn.textContent = label, 2000); return; }
+    try { const res = await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; setTimeout(() => btn.textContent = label, 2000); return; }
     catch(e){ if (e && e.code === 'declined') return; if (e && e.code === 'rate_limited'){ alertBox('A download is already waiting for you to confirm.'); return; } alertBox('The download didn’t work here. Use Print and choose “Save as PDF” instead.'); }
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
 }
