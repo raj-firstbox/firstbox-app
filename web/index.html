@@ -4302,16 +4302,17 @@ async function buildBillPdf(b, opt){
     text('Authorised signatory', rx, y0 - 60, F, 9, GREY);
     y = y0 - 96;
   }
-  // Footer
+  // Footer — Raj (Dec 2026): the "For any enquiry…" line sits fixed at the foot of the (last) page, not right under the terms
+  const footParts = [];
   if (cfg.email || cfg.phone){
-    newPage();
-    const parts = [['For any enquiry, reach out via ', F]];
-    if (cfg.email) parts.push(['email at ', F], [cfg.email, FB]);
-    if (cfg.phone) parts.push([cfg.email ? ', call on ' : 'call on ', F], [cfg.phone, FB]);
-    const tot = parts.reduce((a, [t, f]) => a + tw(t, f, 9), 0); let cx = W / 2 - tot / 2;
-    parts.forEach(([t, f]) => { cx = text(t, cx, y - 6, f, 9); });
-    y -= 16;
+    footParts.push(['For any enquiry, reach out via ', F]);
+    if (cfg.email) footParts.push(['email at ', F], [cfg.email, FB]);
+    if (cfg.phone) footParts.push([cfg.email ? ', call on ' : 'call on ', F], [cfg.phone, FB]);
   }
+  const footH = footParts.length ? 20 : 0;
+  const drawFoot = (pg, fy, sz = 9) => { if (!footParts.length) return;
+    const tot = footParts.reduce((a, [t, f]) => a + f.widthOfTextAtSize(t, sz), 0); let cx = W / 2 - tot / 2;
+    footParts.forEach(([t, f]) => { pg.drawText(t, {x: cx, y: fy, size: sz, font: f, color: INK}); cx += f.widthOfTextAtSize(t, sz); }); };
   if (rc && !dc){
     // Receiver signs and stamps here; a photo of this page marks the delivery done (Delivery box on the invoice).
     newPage();
@@ -4323,15 +4324,16 @@ async function buildBillPdf(b, opt){
   }
   {
     const eLine = b.type === 'invoice' && !rc ? 'This is an electronically generated document, no signature is required.' : '';
-    const used = H - y + 24 + (eLine ? 12 : 0), ex = eLine ? W / 2 - F.widthOfTextAtSize(eLine, 6) / 2 : 0;
+    const used = H - y + 24 + (eLine ? 12 : 0) + footH, ex = eLine ? W / 2 - F.widthOfTextAtSize(eLine, 6) / 2 : 0;
     if (used <= A4H){
       if (eLine) page.drawText(eLine, {x: ex, y: H - A4H + 22, size: 6, font: F, color: INK});
+      drawFoot(page, H - A4H + (eLine ? 36 : 26));
       page.setMediaBox(0, H - A4H, W, A4H); page.setCropBox(0, H - A4H, W, A4H);
     } else {
       // Raj (like Refrens): shrink everything onto one A4 sheet — but never below half size; then use a second sheet (or more),
       // cutting only between items / sections.
       if (eLine) page.drawText(eLine, {x: ex, y: y - 18, size: 6, font: F, color: INK});
-      const bottom = H - used, avail = A4H - 12;
+      const bottom = H - used + footH, avail = A4H - 12 - footH;
       const cuts = [...new Set(breaks.filter(v => v < H - 140 && v > bottom + 20))].sort((a, c) => c - a);
       const pack = cap => { const out = []; let top = H;
         while (top - bottom > cap + 0.5){ const ok = cuts.filter(v => v < top - 40 && top - v <= cap); const cut = ok.length ? Math.min(...ok) : top - cap; out.push([top, cut]); top = cut; }
@@ -4350,6 +4352,7 @@ async function buildBillPdf(b, opt){
       embs.forEach(([emb, hh], n) => {
         const np = doc.addPage([W, A4H]);
         np.drawPage(emb, {x: (W - W * k) / 2, y: A4H - 6 - hh * k, xScale: k, yScale: k});
+        if (n === embs.length - 1) drawFoot(np, 22, Math.max(7, 9 * k));   // same size as the shrunk text, never tiny
         if (embs.length > 1){ const t = 'Page ' + (n + 1) + ' of ' + embs.length; np.drawText(t, {x: W - M - F.widthOfTextAtSize(t, 7), y: 8, size: 7, font: F, color: GREY}); }
       });
     }
