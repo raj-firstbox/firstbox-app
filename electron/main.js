@@ -25,6 +25,13 @@ function saveFolderInfo() { return { folder: saveRoot(), custom: false, missing:
 function safeName(name) {
   return String(name || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150) || 'file';
 }
+// A file name not used yet in the folder: "Bill.pdf", then "Bill (1).pdf", "Bill (2).pdf"…
+function freeName(dir, file) {
+  const ext = path.extname(file), base = file.slice(0, file.length - ext.length);
+  let full = path.join(dir, file);
+  for (let i = 1; fs.existsSync(full) && i < 1000; i++) full = path.join(dir, base + ' (' + i + ')' + ext);
+  return full;
+}
 function isTrusted(url) {
   if (!url) return false;
   if (url.startsWith('file://')) return true;
@@ -34,8 +41,7 @@ function isTrusted(url) {
 // Save a file the page made: every PDF / file goes straight into Downloads.
 ipcMain.handle('firstbox:save-file', async (event, name, bytes) => {
   if (!isTrusted(event.senderFrame && event.senderFrame.url)) throw new Error('Not allowed');
-  const file = safeName(name);
-  const full = path.join(downloadsFolder(), file);
+  const full = freeName(downloadsFolder(), safeName(name));   // Raj (Dec 2026): downloading again makes a new copy "… (1).pdf", like a browser
   fs.writeFileSync(full, Buffer.from(bytes));   // Raj (Dec 2026): no Finder / Explorer window after saving
   return full;
 });
@@ -53,7 +59,7 @@ ipcMain.handle('firstbox:share-file', async (event, name, bytes, text, phone) =>
     new ShareMenu({ filePaths: [full] }).popup({ window: BrowserWindow.fromWebContents(event.sender) || win });
     return { how: 'menu' };
   }
-  const full = path.join(downloadsFolder(), file);
+  const full = freeName(downloadsFolder(), file);
   fs.writeFileSync(full, Buffer.from(bytes));
   const ph = String(phone || '').replace(/\D/g, '');
   shell.openExternal('https://wa.me/' + ph + '?text=' + encodeURIComponent(String(text || '')));
