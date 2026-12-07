@@ -782,6 +782,9 @@ body.has-side .side{display:flex}
 .sharewrap{position:fixed;inset:0;z-index:9999;background:rgba(31,26,22,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px}
 .sharecard{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:420px;box-shadow:0 12px 32px rgba(0,0,0,.2);display:grid;gap:12px}
 .sharecard .note{overflow-wrap:anywhere}
+.pendbox h3{margin:18px 0 6px}
+.pendtbl tr.pdone td{color:var(--muted,#8a7f77)}
+.pendtbl tr.ptot td{background:#FFF8F3}
 </style>
 </head>
 <body>
@@ -2229,13 +2232,163 @@ function renderOrders(){
   renderRunning(root);
 }
 // Client POs & dispatches (its own section, Raj): the PO list; each PO opens its page (view 'order').
+// ----- Pending deliveries by client (Raj, Dec 2026): every open PO of one client together — what was ordered, delivered and is still pending -----
+// Open = not marked complete and pieces left. "All items together" adds up the same item (same name) over the POs; then PO by PO.
+// Same client typed a little differently on different POs ("BG Innovators" / "BG Innovators LLP") counts as one client.
+const pendKey = c => coNorm(c).join(' ') || normC(c);
+function pendClients(){
+  const m = new Map();
+  for (const o of S.orders.values()){ if (o.closed) continue; const s = poStats(o); if (s.remaining <= 0) continue;
+    const k = pendKey(o.client); if (!k) continue; const x = m.get(k) || {name: String(o.client).trim(), pos: 0, pending: 0}; x.pos++; x.pending += s.remaining; m.set(k, x); }
+  return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+function clientPending(client){
+  const k = pendKey(client);
+  const pos = [...S.orders.values()].filter(o => pendKey(o.client) === k).sort((a, b) => String(a.poDate || '').localeCompare(String(b.poDate || '')) || n0(a.createdAt) - n0(b.createdAt)).filter(o => !o.closed).map(o => ({o, s: poStats(o)})).filter(r => r.s.remaining > 0);
+  const sum = new Map(); let ordered = 0, delivered = 0, pending = 0, value = 0, noRate = 0;
+  const list = pos.map(({o, s}) => {
+    const rows = (o.variants || []).map(v => { const q = n0(v.qty), d = n0(s.del[v.id]), p = Math.max(0, q - d), r = vRate(o, v.id);
+      const name = lineName(o, v) || 'Item', k = normC(name), x = sum.get(k) || {name, ordered: 0, delivered: 0, pending: 0, pos: []};
+      x.ordered += q; x.delivered += d; x.pending += p; if (p > 0 && !x.pos.includes(o.poNo || fmtDate(o.poDate))) x.pos.push(o.poNo || fmtDate(o.poDate)); sum.set(k, x);
+      if (p > 0){ if (r == null) noRate++; else value += r * p; }
+      return {name, ordered: q, delivered: d, pending: p, rate: r}; });
+    ordered += s.ordered; delivered += s.delivered; pending += s.remaining;
+    return {o, s, rows}; });
+  return {pos: list, items: [...sum.values()], ordered, delivered, pending, value, noRate};
+}
+const pendFileName = c => pdfName('Pending deliveries ' + c + ' ' + fmtDate(today()));
+function pendMessage(c, P){
+  return 'Dear ' + c + ',\nPlease find attached the list of deliveries still pending from our side against your open purchase orders (' + P.pos.length + (P.pos.length === 1 ? ' PO' : ' POs') + ', ' + fmtN(P.pending) + ' pcs pending) as on ' + fmtDate(today()) + '.\nRegards,\nFirstBox';
+}
+async function buildPendingPdf(client, withRates){
+  const P = clientPending(client), cfg = billCfg();
+  const {PDFDocument, StandardFonts, rgb} = await loadPdfLib();
+  const doc = await PDFDocument.create(); doc.setTitle('Pending deliveries ' + client); doc.setAuthor(cfg.name || 'Firstbox');
+  const F = await doc.embedFont(StandardFonts.Helvetica), FB = await doc.embedFont(StandardFonts.HelveticaBold);
+  const W = 595.28, H = 841.89, M = 30, BW = W - 2 * M, FOOT = 34;
+  const OR = rgb(0.92, 0.38, 0.137), SOFT = rgb(0.992, 0.922, 0.875), ROWA = rgb(1, 0.973, 0.953), INK = rgb(0.1, 0.1, 0.12), GREY = rgb(0.42, 0.42, 0.45), WHITE = rgb(1, 1, 1), LINE = rgb(0.88, 0.85, 0.82);
+  const nf = v => new Intl.NumberFormat('en-IN').format(Math.round(n0(v))), mf = v => 'Rs ' + new Intl.NumberFormat('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(r2(n0(v)));
+  const pages = []; let page, y, logo = null;
+  try { const src = ($('#logo') || {}).src || ''; if (src.startsWith('data:image/')){ const bytes = Uint8Array.from(atob(src.split(',')[1]), ch => ch.charCodeAt(0)); logo = /^data:image\/png/.test(src) ? await doc.embedPng(bytes) : await doc.embedJpg(bytes); } } catch(er){}
+  const T = (t, x, yy, f, s, c) => page.drawText(pdfSafe(String(t == null ? '' : t)), {x, y: yy, size: s, font: f, color: c || INK});
+  const TR = (t, xr, yy, f, s, c) => { t = pdfSafe(String(t == null ? '' : t)); page.drawText(t, {x: xr - f.widthOfTextAtSize(t, s), y: yy, size: s, font: f, color: c || INK}); };
+  const fit = (t, f, s, w) => { t = pdfSafe(String(t || '')); if (f.widthOfTextAtSize(t, s) <= w) return t; while (t.length > 1 && f.widthOfTextAtSize(t + '...', s) > w) t = t.slice(0, -1); return t + '...'; };
+  let cols = [], xs = [];
+  const setCols = c => { cols = c; const fi = cols.findIndex(x => !x[1]); cols[fi][1] = BW - cols.reduce((a, x) => a + x[1], 0); xs = []; let x = M; for (const k of cols){ xs.push(x); x += k[1]; } };
+  const head = () => { page.drawRectangle({x: M, y: y - 18, width: BW, height: 20, color: OR});
+    cols.forEach(([l, w, al], i) => al === 'r' ? TR(l, xs[i] + w - 6, y - 12, FB, 8.5, WHITE) : T(l, xs[i] + 6, y - 12, FB, 8.5, WHITE)); y -= 22; };
+  const newPage = first => {
+    page = doc.addPage([W, H]); pages.push(page);
+    page.drawRectangle({x: 0, y: H - 6, width: W, height: 6, color: OR});
+    let lx = M;
+    if (logo){ const hh = 28, ww = Math.min(120, logo.width * hh / logo.height), h2 = ww * logo.height / logo.width; page.drawImage(logo, {x: M, y: H - 22 - h2, width: ww, height: h2}); lx = M + ww + 12; }
+    T('Pending Deliveries', lx, H - 34, FB, 16, OR); T('Open purchase orders as on ' + fmtDate(today()), lx, H - 48, F, 9, GREY);
+    [cfg.name || 'Firstbox', cfg.gstin ? 'GSTIN ' + upc(cfg.gstin) : '', 'Powered by Vintage Offset'].filter(Boolean).forEach((t, i) => TR(t, W - M, H - 24 - i * 11, i ? F : FB, i ? 8 : 9.5, i ? GREY : INK));
+    page.drawLine({start: {x: M, y: H - 62}, end: {x: W - M, y: H - 62}, thickness: 0.8, color: LINE});
+    y = H - 74;
+    if (first){
+      page.drawRectangle({x: M, y: y - 52, width: BW, height: 54, color: SOFT});
+      T('Client', M + 12, y - 14, F, 8, GREY); T(fit(client, FB, 12, BW / 2), M + 12, y - 30, FB, 12);
+      T(P.pos.length + (P.pos.length === 1 ? ' open PO' : ' open POs') + '  ·  ordered ' + nf(P.ordered) + ' pcs  ·  delivered ' + nf(P.delivered) + ' pcs', M + 12, y - 44, F, 8, GREY);
+      TR('Pending from our side', W - M - 12, y - 14, F, 8, GREY); TR(nf(P.pending) + ' pcs', W - M - 12, y - 32, FB, 14, OR);
+      if (withRates && P.value) TR('Value ' + mf(P.value) + ' (before GST)', W - M - 12, y - 45, F, 8, GREY);
+      y -= 66;
+    }
+  };
+  const row = (cells, bold, shade) => {
+    const f = bold ? FB : F, lines = []; let cur = '';
+    for (const w of pdfSafe(String(cells[0] || '')).split(/\s+/)){ const nx = cur ? cur + ' ' + w : w; if (f.widthOfTextAtSize(nx, 8.5) <= cols[0][1] - 12 || !cur) cur = nx; else { lines.push(cur); cur = w; } } if (cur) lines.push(cur);
+    const rh = 8 + Math.max(1, lines.length) * 11;
+    if (y - rh < FOOT + 10){ newPage(false); head(); }
+    if (shade) page.drawRectangle({x: M, y: y - rh + 2, width: BW, height: rh, color: ROWA});
+    cols.forEach(([l, w, al], i) => { if (i === 0) lines.forEach((ln, k) => T(ln, xs[i] + 6, y - 11 - k * 11, f, 8.5));
+      else if (al === 'r') TR(cells[i] || '', xs[i] + w - 6, y - 11, i === cols.length - 1 && !withRates || cols[i][0] === 'Pending' ? FB : f, 8.5); else T(fit(cells[i], f, 8.5, w - 8), xs[i] + 6, y - 11, f, 8.5); });
+    y -= rh; page.drawLine({start: {x: M, y: y + 2}, end: {x: W - M, y: y + 2}, thickness: 0.4, color: LINE});
+  };
+  const title = (t, sub) => { if (y - 70 < FOOT){ newPage(false); } y -= 8; T(t, M, y - 12, FB, 11.5, INK); if (sub) TR(sub, W - M, y - 12, F, 8.5, GREY); y -= 22; };
+  newPage(true);
+  // 1. All items together
+  setCols([['Item', 0, 'l'], ['On POs', 110, 'l'], ['Ordered', 66, 'r'], ['Delivered', 66, 'r'], ['Pending', 66, 'r']]);
+  title('1. All items together', 'same item on several POs added up');
+  head();
+  P.items.forEach((x, i) => row([x.name, x.pos.join(', ') || '-', nf(x.ordered), nf(x.delivered), x.pending ? nf(x.pending) : 'Done'], false, i % 2 === 1));
+  row(['Total', '', nf(P.ordered), nf(P.delivered), nf(P.pending)], true, true);
+  // 2. PO by PO, oldest first
+  y -= 6; title('2. PO by PO (oldest first)');
+  setCols(withRates ? [['Item', 0, 'l'], ['Ordered', 62, 'r'], ['Delivered', 62, 'r'], ['Pending', 62, 'r'], ['Rate', 62, 'r'], ['Pending value', 84, 'r']] : [['Item', 0, 'l'], ['Ordered', 70, 'r'], ['Delivered', 70, 'r'], ['Pending', 70, 'r']]);
+  for (const {o, s, rows} of P.pos){
+    if (y - 80 < FOOT) newPage(false);
+    page.drawRectangle({x: M, y: y - 22, width: BW, height: 24, color: SOFT});
+    T('PO ' + (o.poNo || '(no number)') + '  ·  ' + fmtDate(o.poDate), M + 8, y - 15, FB, 10);
+    TR([o.due ? 'Deliver by ' + fmtDate(o.due) : '', Math.round(s.pct) + '% delivered', nf(s.remaining) + ' pcs pending'].filter(Boolean).join('  ·  '), W - M - 8, y - 15, F, 8.5, GREY);
+    y -= 28; head();
+    rows.forEach((x, i) => row(withRates ? [x.name, nf(x.ordered), nf(x.delivered), x.pending ? nf(x.pending) : 'Done', x.rate == null ? '-' : mf(x.rate), x.rate == null || !x.pending ? '-' : mf(x.rate * x.pending)] : [x.name, nf(x.ordered), nf(x.delivered), x.pending ? nf(x.pending) : 'Done'], false, i % 2 === 1));
+    y -= 10;
+  }
+  if (y - 30 < FOOT) newPage(false);
+  T('Quantities in pieces. Delivered = dispatched against the PO till ' + fmtDate(today()) + '.' + (withRates ? ' Rates and values before GST.' : '') + ' Please tell us if anything differs from your records.', M, y - 6, F, 7.5, GREY);
+  pages.forEach((pg, i) => { page = pg; page.drawLine({start: {x: M, y: 24}, end: {x: W - M, y: 24}, thickness: 0.5, color: LINE}); T(fit(client, F, 7.5, 300), M, 12, F, 7.5, GREY); TR('Page ' + (i + 1) + ' of ' + pages.length, W - M, 12, F, 7.5, GREY); });
+  return await doc.save();
+}
+async function downloadPending(client, withRates, btn, say){
+  const label = btn.textContent; btn.disabled = true; btn.textContent = 'Making PDF…';
+  try {
+    const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+    if (!dl){ say('Downloading isn’t available in this view.'); return; }
+    let bytes; try { bytes = await buildPendingPdf(client, withRates); } catch(er){ console.error(er); say('Couldn’t make the PDF. Try again.'); return; }
+    try { const res = await dl.save({filename: pendFileName(client), data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; setTimeout(() => btn.textContent = label, 2000); return; }
+    catch(er){ if (er && er.code === 'declined') return; say('The download didn’t work here. Try again.'); }
+  } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
+}
+function pendingPanel(){
+  const list = pendClients(), box = h('section',{class:'card pendbox', style:'margin-bottom:14px'});
+  const alert = h('div',{});
+  const say = t => alert.replaceChildren(h('div',{class:'banner'}, t));
+  if (S.pendClient && !list.some(c => c.name === S.pendClient)) S.pendClient = (list.find(c => pendKey(c.name) === pendKey(S.pendClient)) || {}).name || '';
+  const pick = sel([['', list.length ? 'Choose a client…' : 'No client has pending deliveries'], ...list.map(c => [c.name, c.name + ' — ' + c.pos + (c.pos === 1 ? ' PO' : ' POs') + ', ' + fmtN(c.pending) + ' pcs pending'])], S.pendClient || '',
+    {'aria-label':'Client', style:'min-width:280px', onchange:e => { S.pendClient = e.target.value; renderPos(); }});
+  box.append(h('div',{class:'row', style:'justify-content:space-between;align-items:flex-start;gap:10px'},
+      h('div',{}, h('h2',{style:'margin:0'}, 'Pending deliveries by client'), h('div',{class:'note'}, 'All open POs of one client together: ordered, delivered and still pending — on screen and as one PDF.')),
+      h('button',{class:'btn small', onclick:() => { S.posPend = false; renderPos(); }}, 'Close')),
+    h('div',{class:'row', style:'margin:10px 0'}, pick), alert);
+  const c = S.pendClient; if (!c) return box;
+  const P = clientPending(c), rates = seeRates();
+  box.append(h('div',{class:'kpis'},
+    kpi('Open POs', String(P.pos.length), P.pos.map(r => r.o.poNo || fmtDate(r.o.poDate)).join(', ')),
+    kpi('Ordered', fmtN(P.ordered) + ' pcs', 'on these POs'), kpi('Delivered', fmtN(P.delivered) + ' pcs', Math.round(P.ordered ? P.delivered / P.ordered * 100 : 0) + '%'),
+    kpi('Pending from our side', fmtN(P.pending) + ' pcs', 'still to deliver'),
+    rates ? kpi('Pending value', rs(P.value), P.noRate ? P.noRate + ' item(s) without a rate not counted' : 'before GST') : null));
+  const withR = h('input',{type:'checkbox', checked: !!S.pendRates, onchange:e => S.pendRates = e.target.checked});
+  const phone = (clientContact(c) || {}).phone || '';
+  box.append(h('div',{class:'row', style:'gap:8px;margin:10px 0'},
+    h('button',{class:'btn primary', onclick:e => downloadPending(c, rates && S.pendRates, e.currentTarget, say)}, '⬇ Download PDF'),
+    h('button',{class:'btn', onclick:e => sharePdf(() => buildPendingPdf(c, rates && S.pendRates), pendFileName(c), pendMessage(c, P), phone, e.currentTarget, say)}, 'Share on WhatsApp'),
+    rates ? h('label',{class:'row', style:'gap:6px'}, withR, 'Show rates and values in the PDF') : null));
+  const tbl = (heads, rows, foot) => h('div',{class:'tablebox'}, h('table',{class:'jobs pendtbl'},
+    h('thead',{}, h('tr',{}, heads.map(([t, n]) => h('th',{class: n ? 'n' : ''}, t)))), h('tbody',{}, rows, foot || null)));
+  box.append(h('h3',{}, 'All items together'),
+    tbl([['Item'], ['On POs'], ['Ordered', 1], ['Delivered', 1], ['Pending', 1]],
+      P.items.map(x => h('tr',{class: x.pending ? '' : 'pdone'}, h('td',{}, x.name), h('td',{}, x.pos.join(', ') || '—'), h('td',{class:'n'}, fmtN(x.ordered)), h('td',{class:'n'}, fmtN(x.delivered)), h('td',{class:'n'}, x.pending ? h('b',{}, fmtN(x.pending)) : 'Done'))),
+      h('tr',{class:'ptot'}, h('td',{}, h('b',{}, 'Total')), h('td',{}), h('td',{class:'n'}, h('b',{}, fmtN(P.ordered))), h('td',{class:'n'}, h('b',{}, fmtN(P.delivered))), h('td',{class:'n'}, h('b',{}, fmtN(P.pending))))));
+  box.append(h('h3',{}, 'PO by PO (oldest first)'));
+  for (const {o, s, rows} of P.pos) box.append(
+    h('div',{class:'row', style:'justify-content:space-between;margin-top:8px'},
+      h('button',{class:'linkbtn', onclick:() => go('order', o.id)}, 'PO ' + (o.poNo || '(no number)') + ' · ' + fmtDate(o.poDate)),
+      h('span',{class:'note'}, [o.due ? 'Deliver by ' + fmtDate(o.due) : '', Math.round(s.pct) + '% delivered', fmtN(s.remaining) + ' pcs pending'].filter(Boolean).join(' · '))),
+    tbl([['Item'], ['Ordered', 1], ['Delivered', 1], ['Pending', 1], ...(rates ? [['Rate', 1], ['Pending value', 1]] : [])],
+      rows.map(x => h('tr',{class: x.pending ? '' : 'pdone'}, h('td',{}, x.name), h('td',{class:'n'}, fmtN(x.ordered)), h('td',{class:'n'}, fmtN(x.delivered)), h('td',{class:'n'}, x.pending ? h('b',{}, fmtN(x.pending)) : 'Done'),
+        ...(rates ? [h('td',{class:'n'}, x.rate == null ? '—' : rs2(x.rate)), h('td',{class:'n'}, x.rate == null || !x.pending ? '—' : rs(x.rate * x.pending))] : [])))));
+  return box;
+}
 function renderPos(){
   const root = $('#view-pos'); root.replaceChildren();
   const own = isOwnerRole();
   root.append(h('div',{class:'head'},
     h('div',{}, h('h1',{},'Client POs & dispatches'), h('div',{class:'note'},'Client POs with their parts and variants. Add delivery requests when the client asks, and record each dispatch.')),
-    h('button',{class:'btn primary', onclick:() => { S.ordNew = !S.ordNew; S.ordCopy = null; renderPos(); }}, S.ordNew ? 'Close' : '+ New PO')));
+    h('div',{class:'row'}, h('button',{class:'btn', onclick:() => { S.posPend = !S.posPend; renderPos(); }}, S.posPend ? 'Close pending by client' : 'Pending by client'),
+      h('button',{class:'btn primary', onclick:() => { S.ordNew = !S.ordNew; S.ordCopy = null; renderPos(); }}, S.ordNew ? 'Close' : '+ New PO'))));
   if (S.ordNew) root.append(poForm(null, S.ordCopy ? S.orders.get(S.ordCopy) : null));
+  if (S.posPend && S.loaded.orders) root.append(pendingPanel());
   const box = h('div',{}); root.append(box);
   if (!S.db){ box.append(h('div',{class:'card empty'},'Saved data is not available here.')); return; }
   if (!S.loaded.orders){ box.append(h('div',{class:'card empty'},'Loading orders…')); return; }
