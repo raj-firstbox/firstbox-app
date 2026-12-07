@@ -2708,14 +2708,16 @@ function gstinInfo(g){
   for (let i = 0; i < 14; i++){ const p = A.indexOf(s[i]) * (i % 2 ? 2 : 1); sum += Math.floor(p / 36) + p % 36; }
   return {code:m[1], state:GST_STATES[m[1]], pan:m[2], ok: A[(36 - sum % 36) % 36] === s[14]};
 }
-const BILL_DEFAULTS = {name:'Firstbox', address:'', state:'07', pin:'', gstin:'', pan:'', email:'', phone:'',
+const BILL_DEFAULTS = {name:'Vintage Offset', address:'', state:'07', pin:'', gstin:'', pan:'', email:'', phone:'',
   accName:'Firstbox', accNo:'', ifsc:'', accType:'Current', bank:'',
   invPrefix:'FB', invNext:1, pfPrefix:'', pfNext:1, dcPrefix:'DC-', dcNext:1, rcPrefix:'RCPT-', rcNext:1, hsn:'48191010', gst:5, unit:'NOS', roundOff:true, booksFrom:'2027-01-01',
   invTerms:'All disputes are subject to Delhi jurisdiction.\nGoods once sold will not be taken back or exchanged.\nInterest @24% p.a. will be charged if the bill is not cleared within 15 days.',
   pfTerms:'Final production will proceed based on the approved artwork/file shared by the client. Any errors or changes post-approval are the client’s responsibility and may incur additional charges.\nAny damage or loss during transit is not our liability. Buyers are requested to inspect packages at the time of delivery and raise claims directly with the transporter.\nOrders once confirmed and processed are non-cancellable. In case of unavoidable cancellation, any expenses incurred till that point will be chargeable.\nAll disputes are subject to the jurisdiction of Delhi Courts only.\nThe price is valid for 15 days only. Prices are subjected to increase if payment is not made.',
   pfPayTerms:'',
   dcTerms:'Goods are sent in good condition. Please check on delivery and sign the copy.\nAny shortage or damage must be reported within 24 hours of delivery.'};
-const billCfg = () => ({...BILL_DEFAULTS, ...(S.billing || {})});
+// Raj (Dec 2026): the billing name is always Vintage Offset (FIRSTBOX is its trade name) — nothing can change it.
+const FIRM_NAME = 'Vintage Offset';
+const billCfg = () => ({...BILL_DEFAULTS, ...(S.billing || {}), name: FIRM_NAME});
 const BILL_TYPE = {proforma:'Proforma invoice', invoice:'Tax invoice', challan:'Delivery challan'};
 const BILL_TITLE = {proforma:'Proforma Invoice', invoice:'Tax Invoice', challan:'Delivery Challan'};
 const NUM_KEYS = {proforma:['pfPrefix','pfNext'], invoice:['invPrefix','invNext'], challan:['dcPrefix','dcNext']};
@@ -3914,15 +3916,19 @@ function termsBox(title, text, onChange, ph){
 // ----- Billing details (owner) -----
 function renderBilling(){
   const root = $('#view-billing'); root.replaceChildren();
-  const d = {...billCfg()};
-  const save = () => { S.billing = {...d}; pageSave('shared/billing', () => ({...d}), 600); };
+  // Only the boxes changed on this page are written, on top of the latest saved copy — so a Billing details page left open on
+  // another computer can't put old details back when someone presses Save there (Raj, Dec 2026).
+  const changed = new Set();
+  const d = new Proxy({...billCfg()}, {set(o, k, v){ o[k] = v; changed.add(k); return true; }});
+  const merged = () => { const out = {...(S.billingSrv || S.billing || {})}; for (const k of changed) out[k] = d[k]; out.name = FIRM_NAME; return out; };
+  const save = () => { S.billing = merged(); pageSave('shared/billing', merged, 600); };
   const t = (label, k, ph, extra) => fld(label, h('input',{value: d[k] ?? '', placeholder: ph || '', ...(extra || {}), oninput:e => { d[k] = e.target.value; if (k === 'gstin'){ const g = gstinInfo(e.target.value); if (g){ d.state = g.code; d.pan = g.pan; root.querySelector('#bd-state').value = g.code; root.querySelector('#bd-pan').value = g.pan; } } save(); }}));
   const nm = (label, k) => fld(label, numIn(d[k], v => { d[k] = v; save(); }));
   root.append(h('div',{class:'head'}, h('div',{}, h('h1',{},'Billing details'), h('div',{class:'note'},'Printed as “Billed By” on every proforma and tax invoice. Press Save to keep your changes; they apply to new PDFs.')), h('div',{class:'row'}, saveBtn())));
   if (!S.loaded.shared){ root.append(h('div',{class:'card empty'},'Loading…')); return; }
   const card = (title, ...kids) => h('section',{class:'card', style:'display:grid;gap:10px;margin-bottom:14px'}, h('h2',{}, title), ...kids);
   root.append(card('Firstbox',
-    h('div',{class:'grid'}, t('Company name', 'name'), t('GSTIN', 'gstin', '15 characters', {style:'text-transform:uppercase'}), fld('State', sel(stateOptions(), d.state, {id:'bd-state', onchange:e => { d.state = e.target.value; save(); }})), t('PIN code', 'pin'), fld('PAN', h('input',{id:'bd-pan', value:d.pan || '', oninput:e => { d.pan = e.target.value; save(); }}))),
+    h('div',{class:'grid'}, fld('Company name', h('input',{value: FIRM_NAME, readOnly: true, title:'Always Vintage Offset — FIRSTBOX is its trade name'})), t('GSTIN', 'gstin', '15 characters', {style:'text-transform:uppercase'}), fld('State', sel(stateOptions(), d.state, {id:'bd-state', onchange:e => { d.state = e.target.value; save(); }})), t('PIN code', 'pin'), fld('PAN', h('input',{id:'bd-pan', value:d.pan || '', oninput:e => { d.pan = e.target.value; save(); }}))),
     fld('Address', h('textarea',{rows:'2', oninput:e => { d.address = e.target.value; save(); }}, d.address || '')),
     h('div',{class:'grid'}, t('Email (printed)', 'email'), t('Phone (printed)', 'phone'))));
   root.append(card('Bank details',
@@ -11451,6 +11457,7 @@ async function boot(){
   const owner = user ? await user.isOwner() : false;
   if (user && user.me) user.me().then(m => { S.myName = String((m && m.name) || '').trim().split(/[\s,–-]+/)[0] || ''; S.trueOwner = window.FIRSTBOX_CLOUD ? (m && m.role) === 'owner' : owner; homeSoon(); if (S.trueOwner && ['#acct', '#safety'].includes(location.hash) && S.view !== location.hash.slice(1)) go(location.hash.slice(1)); else if (S.view === 'billhub') render(); else renderSide(); }).catch(() => {});
   db.doc('shared/billing').onSnapshot(s => {
+    S.billingSrv = s.exists ? (s.data() || {}) : null;
     if (busy('shared/billing')) return;
     S.billing = s.exists ? (s.data() || {}) : null;
     if (S.view === 'billing' && !$('#view-billing').contains(document.activeElement)) renderBilling();
