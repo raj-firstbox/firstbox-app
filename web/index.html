@@ -2514,18 +2514,29 @@ function invPoChoices(b){
 const invPoLeft = (b, o, v) => n0(v.qty) - n0(delExcept(o, invLot(b))[v.id]);
 const invPoLabel = (o, withClient) => (withClient ? (o.client || 'No client') + ' · ' : '') + 'PO ' + (o.poNo || '(no no.)') + (o.poDate ? ' · ' + fmtDate(o.poDate) : '');
 // Raj (Dec 2026): a line only names its PO; the variant quantities are read from the description, one per line
-// ("Red 100", "Red - 100", "Red: 100 pcs"). Without such lines: the variant whose name is the item name, or the PO's only variant, gets the line qty.
+// ("Red 100", "Red - 100", "Red: 100 pcs", or Raj's "Oud- 92 pkts x 63 pcs = 5796 nos." + "17 pkts x 80 pcs = 1360 nos."). Without such lines: the variant whose name is the item name, or the PO's only variant, gets the line qty.
 const vShort = (o, v) => { const p = (o.parts || []).find(x => x.id === v.part); return p && o.parts.length > 1 && String(v.name).startsWith(p.name + ' – ') ? v.name.slice(p.name.length + 3) : v.name; };
 function invLineSplit(b, it){
   const o = it.po && S.orders.get(it.po.o); if (!o) return null;
   const vs = o.variants || [], out = {}, unknown = [];
   if (it.po.v){ if (vs.some(v => v.id === it.po.v) && n0(it.qty) > 0) out[it.po.v] = n0(it.qty); return {o, items: out, unknown, total: n0(it.qty)}; }   // older lines picked one variant
   const find = name => { const k = normC(name).replace(/[\s:=–-]+$/, ''); return vs.find(v => normC(v.name) === k || normC(vShort(o, v)) === k || normC(lineName(o, v)) === k); };
+  // Raj's own way (his VIN315 bill): "Oud- 92 pkts x 63 pcs = 5796 nos." then "17 pkts x 80 pcs = 1360 nos." — a line starting with a
+  // variant name begins that variant; its quantity is the number after the last "=" (else the last number); a following line with no
+  // name but a quantity adds to the same variant. Plain "Red 100" lines work the same way.
+  const names = vs.flatMap(v => [vShort(o, v), v.name, lineName(o, v)].map(n => ({v, k: normC(n)}))).filter(x => x.k).sort((a, c) => c.k.length - a.k.length);
+  const startsWith = line => { const l = normC(line); const m = names.find(x => l === x.k || (l.startsWith(x.k) && /^[^a-z0-9]/.test(l.slice(x.k.length)))); return m ? m.v : null; };
+  const qtyOf = line => { const eq = line.split('=').pop(), nums = (eq.match(/\d[\d,]*(?:\.\d+)?/g) || []); return nums.length ? n0(nums[nums.length - 1].replace(/,/g, '')) : 0; };
+  let cur = null;
   for (const raw of String(it.desc || '').split('\n')){
-    const m = raw.trim().match(/^(.+?)\s*(?:[-:=–x×]\s*)?(\d[\d,]*(?:\.\d+)?)\s*(?:pcs|pc|nos|no\.?|pieces)?\.?$/i); if (!m) continue;
-    if (/^(po|dimension|size|hsn)/i.test(m[1].trim())) continue;
-    const v = find(m[1]), q = n0(m[2].replace(/,/g, ''));
-    if (v){ if (q > 0) out[v.id] = (out[v.id] || 0) + q; } else unknown.push(m[1].trim());
+    const line = raw.trim(); if (!line) continue;
+    if (/^(po\b|dimension|size|hsn)/i.test(line)){ cur = null; continue; }
+    const v = startsWith(line), q = qtyOf(line);
+    if (v){ cur = v; if (q > 0) out[v.id] = (out[v.id] || 0) + q; continue; }
+    if (cur && /^\d/.test(line)){ if (q > 0) out[cur.id] = (out[cur.id] || 0) + q; continue; }
+    // looks like "Name 100" or "Name- 92 pkts x 63 pcs = 5796" but the name is not on the PO (e.g. a spelling mistake)
+    const m = line.match(/^([a-z][^\d=]*?)\s*[-:=–]?\s*\d[\d,]*\s*(?:pcs|pc|nos|no)?\.?$/i) || (line.includes('=') && line.match(/^([a-z][^\d=:–-]*)/i));
+    if (m) unknown.push(m[1].trim()); cur = null;
   }
   if (!Object.keys(out).length){ const v = find(it.name || '') || (vs.length === 1 ? vs[0] : null); if (v && n0(it.qty) > 0) out[v.id] = n0(it.qty); }
   return {o, items: out, unknown, total: Object.values(out).reduce((a, q) => a + q, 0)};
