@@ -121,7 +121,13 @@ h1{font-size:22px} h2{font-size:17px} h3{font-size:14px}
 .htile.small .hicon{width:40px;height:40px;border-radius:10px}
 .htile.small .htitle{font-size:16px}
 /* Raj (Dec 2026): dispatch box under an invoice line (packets × pcs from a client PO) */
-.inv-adj{display:grid;gap:8px;margin-top:12px}
+.inv-adj{display:grid;gap:8px}
+.inv-adj .adjrow{display:grid;grid-template-columns:1fr 64px 96px auto 28px;gap:6px;align-items:center}
+.inv-adj .adjrow input{min-width:0}
+.inv-adj .adjamt{text-align:right;min-width:90px;font-variant-numeric:tabular-nums}
+.inv-adj .adjadd{display:flex;gap:18px;flex-wrap:wrap}
+.inv-adj .adjadd .linkbtn{display:inline-flex;align-items:center;gap:6px}
+.inv-adj .adjadd svg{width:18px;height:18px}
 .packbox{display:grid;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff)}
 .packbox table td,.packbox table th{padding:6px 8px}
 .packbox tr.packgrp td{font-weight:700;background:var(--soft,#FFF4EC);color:var(--ink)}
@@ -2742,7 +2748,7 @@ function amountWords(v){
   const rup = Math.floor(n0(v) + 1e-9), paise = Math.round((n0(v) - rup) * 100);
   return inWords(rup) + ' RUPEES' + (paise ? ' AND ' + inWords(paise) + ' PAISE' : '') + ' ONLY';
 }
-const adjLabel = a => (String(a.label || '').trim() || (n0(a.sign) < 0 ? 'Less: adjustment' : 'Add: adjustment')) + (a.mode === 'pct' ? ' (' + n0(a.val) + '%)' : '');
+const adjLabel = a => (String(a.label || '').trim() || (n0(a.sign) < 0 ? 'Discount' : 'Additional charges')) + (a.mode === 'pct' ? ' (' + n0(a.val) + '%)' : '');
 const billDate = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-US',{month:'short', day:'numeric', year:'numeric'}) : '';
 function nextBillNo(type){
   const c = billCfg(), [pk, nk] = NUM_KEYS[type] || NUM_KEYS.invoice, prefix = String(c[pk] || '').trim();
@@ -3330,6 +3336,7 @@ function savedItemsList(box){
 
 // ----- Editor, laid out like Refrens -----
 const IC = {
+  tagic:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>',
   plus:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg>',
   copy:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>',
   x:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
@@ -3819,30 +3826,28 @@ function renderBill(){
   drawItems();
   paper.append(h('section',{class:'inv-items'}, itemsBox, h('div',{class:'note', style:'margin-top:8px'}, dc ? 'A delivery challan lists goods and quantities only, no prices.' : 'GST % can be changed on each line. New lines start at ' + n0(cfg.gst) + '%' + (own ? ' (change in ⚙ Billing details)' : '') + '.')));
 
-  // Raj (Dec 2026): adjustments after GST (proforma + tax invoice): label, Add/Less, ₹ or %, value. Shown in the totals and the PDF.
-  if (!dc){
-    const adjBox = h('section',{class:'inv-adj'});
-    const drawAdj = () => {
-      b.adj = b.adj || [];
-      const amtOf = a => { const x = billCalc({...b, adj: [a]}).adj[0]; return x ? (x.amt < 0 ? '− ' : '+ ') + rs2(Math.abs(x.amt)) : '—'; };
-      adjBox.replaceChildren(
-        b.adj.length ? h('div',{class:'note', style:'font-weight:600'}, 'Adjustments (after GST)') : null,
-        ...b.adj.map((a, i) => { const amtEl = h('span',{class:'n', style:'min-width:110px;text-align:right'}, amtOf(a));
-          const upd = () => { amtEl.textContent = amtOf(a); touch(); };
-          return h('div',{class:'row adjrow', style:'gap:8px;align-items:center'},
-            h('input',{value: a.label || '', placeholder:'e.g. Discount / Short supply / Packing', 'aria-label':'Adjustment ' + (i + 1) + ' name', style:'flex:1;min-width:180px', oninput:e => { a.label = e.target.value; upd(); }}),
-            sel([['1','Add (+)'], ['-1','Less (−)']], String(n0(a.sign) < 0 ? -1 : 1), {'aria-label':'Add or less', onchange:e => { a.sign = +e.target.value; upd(); }}),
-            sel([['amt','₹'], ['pct','%']], a.mode || 'amt', {'aria-label':'Rupees or percent', onchange:e => { a.mode = e.target.value; upd(); }}),
-            numIn(a.val, v => { a.val = v; upd(); }, {'aria-label':'Adjustment value', placeholder:'0', style:'max-width:110px'}),
-            amtEl,
-            h('button',{type:'button', class:'iconbtn', title:'Remove', 'aria-label':'Remove this adjustment', onclick:() => { b.adj.splice(i, 1); touch(); drawAdj(); }}, icon('x'))); }),
-        h('button',{type:'button', class:'inv-add', onclick:() => { b.adj = b.adj || []; b.adj.push({id: uid(), label:'', sign:-1, mode:'amt', val:null}); touch(); drawAdj(); const ins = adjBox.querySelectorAll('.adjrow input'); if (ins.length) ins[ins.length - 2] && ins[ins.length - 2].focus(); }}, icon('plus'), ' Add adjustment (after GST)'));
-    };
-    drawAdj();
-    if (editing) paper.append(adjBox);
-  }
   // Bank details (left) and totals (right)
   const totBox = h('div',{class:'inv-tot'});
+  // Raj (Dec 2026, like Refrens): "Add Discounts" / "Add Additional Charges" inside the totals, after GST. The editor part stays put
+  // while typing (adjEl); only the lines above and below it are redrawn.
+  const topEl = h('div',{style:'display:grid;gap:inherit'}), adjEl = h('div',{class:'inv-adj'}), botEl = h('div',{style:'display:grid;gap:inherit'});
+  let adjAmts = [];
+  const drawAdj = () => {
+    adjAmts = [];
+    if (dc || !editing){ adjEl.replaceChildren(); return; }
+    b.adj = b.adj || [];
+    adjEl.replaceChildren(...b.adj.map((a, i) => { const amtEl = h('span',{class:'adjamt'}); adjAmts.push([a, amtEl]);
+        const minus = n0(a.sign) < 0;
+        return h('div',{class:'adjrow'},
+          h('input',{value: a.label || '', placeholder: minus ? 'Discount' : 'Additional charges', 'aria-label':(minus ? 'Discount' : 'Additional charge') + ' ' + (i + 1) + ' name', oninput:e => { a.label = e.target.value; touch(); }}),
+          sel([['amt','₹'], ['pct','%']], a.mode || 'amt', {'aria-label':'Rupees or percent', onchange:e => { a.mode = e.target.value; touch(); }}),
+          numIn(a.val, v => { a.val = v; touch(); }, {'aria-label':(minus ? 'Discount' : 'Additional charge') + ' value', placeholder:'0'}),
+          amtEl,
+          h('button',{type:'button', class:'iconbtn', title:'Remove', 'aria-label':'Remove', onclick:() => { b.adj.splice(i, 1); touch(); drawAdj(); refreshTotals(); }}, icon('x'))); }),
+      h('div',{class:'adjadd'},
+        h('button',{type:'button', class:'linkbtn', onclick:() => { b.adj = b.adj || []; b.adj.push({id: uid(), label:'Discount', sign:-1, mode:'amt', val:null}); touch(); drawAdj(); refreshTotals(); const x = adjEl.querySelectorAll('input[aria-label$="value"]'); if (x.length) x[x.length - 1].focus(); }}, icon('tagic'), ' Add Discounts'),
+        h('button',{type:'button', class:'linkbtn', onclick:() => { b.adj = b.adj || []; b.adj.push({id: uid(), label:'Additional charges', sign:1, mode:'amt', val:null}); touch(); drawAdj(); refreshTotals(); const x = adjEl.querySelectorAll('input[aria-label$="value"]'); if (x.length) x[x.length - 1].focus(); }}, icon('plus'), ' Add Additional Charges')));
+  };
   const refreshTotals = () => {
     { const c = billCalc(b), st = dc ? null : billPaid(b), q = b.items.reduce((a, it) => a + n0(it.qty), 0);
       topSum.replaceChildren(h('span',{class:'inv-sum-l'}, dc ? 'Total quantity' : 'Total (INR)'), h('span',{class:'inv-sum-v'}, dc ? fmtN(q, 3) : rs2(c.total)),
@@ -3852,10 +3857,13 @@ function renderBill(){
     const c = billCalc(b), half = r => r2(r / 2);
     const line = (l, v, cls) => h('div',{class:'row inv-tline' + (cls ? ' ' + cls : ''), style:'justify-content:space-between'}, h('span',{}, l), h('span',{}, v));
     const noRate = b.items.filter(it => (it.name || it.qty) && it.rate == null).length;
-    totBox.replaceChildren(...[
+    if (totBox.firstChild !== topEl){ totBox.replaceChildren(topEl, adjEl, botEl); drawAdj(); }
+    for (const [a, el] of adjAmts){ const x = c.adj.find(y => y.id === a.id); el.textContent = x ? (x.amt < 0 ? '− ' : '+ ') + rs2(Math.abs(x.amt)) : '—'; }
+    topEl.replaceChildren(...[
       line('Amount', h('b',{}, rs2(c.amount))),
       ...Object.entries(c.taxes).sort((a, x) => a[0] - x[0]).flatMap(([rate, v]) => c.inter ? [line('IGST (' + rate + '%)', rs2(v), 'sub2')] : [line('CGST (' + (rate / 2) + '%)', rs2(half(v)), 'sub2'), line('SGST (' + (rate / 2) + '%)', rs2(v - half(v)), 'sub2')]),
-      ...c.adj.map(a => line(adjLabel(a), (a.amt < 0 ? '− ' : '+ ') + rs2(Math.abs(a.amt)), 'sub2')),
+      ...(editing ? [] : c.adj.map(a => line(adjLabel(a), (a.amt < 0 ? '− ' : '+ ') + rs2(Math.abs(a.amt)), 'sub2')))].filter(Boolean));
+    botEl.replaceChildren(...[
       c.round ? line(c.round > 0 ? 'Round up' : 'Round down', rs2(Math.abs(c.round)), 'sub2') : null,
       h('label',{class:'row', style:'gap:8px'}, h('input',{type:'checkbox', checked: b.roundOff ? true : null, onchange:e => { b.roundOff = e.target.checked; touch(); }}), 'Round off to the nearest rupee'),
       line('Total (INR)', rs2(c.total), 'big'),
