@@ -6908,7 +6908,7 @@ const SIDE = [
   {key:'jobs', n:'Cost calculator', icon: () => ICONS.jobs, view:'jobs', on:() => ['jobs', 'job'].includes(S.view)},
   {key:'cards', n:'Job cards', icon: () => ICONS.cards, view:'cards', on:() => ['cards', 'card'].includes(S.view)},
   {key:'crm', n:'Sales & marketing', icon: () => ICONS.crm, view:'crm', subs:[
-    {n:'Clients & leads', ...crmSub('leads')}, {n:'Create a quotation', ...crmSub('quote'), badge:() => { const qs = allQuotes(); return isOwnerRole() ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => qStatus(x.q) === 'priced').length; }}, {n:'Create sample', ...crmSub('sample'), hideFor:['manager']}]},
+    {n:'Clients & leads', ...crmSub('leads')}, {n:'Quotations and pricing', ...crmSub('quote'), badge:() => { const qs = allQuotes(); return isOwnerRole() ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => qStatus(x.q) === 'priced').length; }}, {n:'Create sample', ...crmSub('sample'), hideFor:['manager']}]},
   {key:'samples', n:'Samples', icon: () => ICONS.samples, view:'samples', hideFor:['sales']},
   {key:'orders', n:'Orders', icon: () => ICONS.orders, view:'orders', subs:[
     {n:'Running orders', view:'orders', on:() => S.view === 'orders'}, {n:'Client POs & dispatches', view:'pos', on:() => ['pos', 'order'].includes(S.view)}]},
@@ -7854,7 +7854,7 @@ function quoteAskText(q){
   const its = quoteItems(q), many = its.length > 1;
   return ['Quote needed – ' + (q.name || 'client') + (q.contact ? ' (' + q.contact + ')' : ''), 'Date: ' + fmtDate(q.date || today()), '',
     ...its.flatMap((it, k) => [many ? 'Box ' + (k + 1) + ':' : null, ...itemSpec(it), 'Quantity: ' + (it.rows.map(r => r.qty ? fmtN(r.qty) : '').filter(Boolean).join(' / ') || '—') + ' pcs', '']),
-    q.askNote ? 'Note: ' + q.askNote : null, q.askNote ? '' : null, 'From ' + (q.askedBy || myName()) + ' · Firstbox app → Sales & marketing → Create a quotation']
+    q.askNote ? 'Note: ' + q.askNote : null, q.askNote ? '' : null, 'From ' + (q.askedBy || myName()) + ' · Firstbox app → Sales & marketing → Quotations and pricing']
     .filter(x => x != null).join('\n').replace(/\n{3,}/g, '\n\n');
 }
 function updQuote(leadId, quoteId, fn){
@@ -8252,7 +8252,7 @@ function renderCrm(){
   const waiting = own ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => qStatus(x.q) === 'priced').length;
   const t = (k, n, badge) => h('button',{type:'button', class:'jctab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.crmTab = k; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; renderCrm(); }}, n, badge ? h('span',{class:'tabbadge'}, String(badge)) : null);
   root.append(h('nav',{class:'jump crmtabs', 'aria-label':'Sales & marketing sections', style:'position:static;margin-bottom:14px'},
-    t('leads', 'Clients & leads'), t('quote', isRO() ? 'Quotations' : 'Create a quotation', waiting), isRO() ? null : t('sample', 'Create sample')));
+    t('leads', 'Clients & leads'), t('quote', 'Quotations and pricing', waiting), isRO() ? null : t('sample', 'Create sample')));
   if (tab === 'sample'){
     if (S.crmSampleDone && S.samples.has(S.crmSampleDone)){
       const s = S.samples.get(S.crmSampleDone);
@@ -8420,7 +8420,7 @@ function renderHome(){
     const asked = allQuotes().filter(x => qStatus(x.q) === 'asked').sort((a, b) => n0(a.q.askedAt) - n0(b.q.askedAt));
     if (asked.length) root.append(h('div',{class:'row', style:'justify-content:space-between;align-items:baseline;margin-top:26px'},
         h('h2',{class:'hsub', style:'margin:0'}, 'Quotation requests for you (' + asked.length + ')'),
-        h('button',{class:'linkbtn', onclick:() => { S.crmTab = 'quote'; S.qdraft = null; go('crm'); }}, 'Create a quotation →')),
+        h('button',{class:'linkbtn', onclick:() => { S.crmTab = 'quote'; S.qdraft = null; go('crm'); }}, 'Quotations and pricing →')),
       quoteTable(asked.slice(0, 8)));
   }
   // Sales team: quotes Raj has priced, ready to send to the client.
