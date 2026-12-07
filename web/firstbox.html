@@ -109,6 +109,7 @@ h1{font-size:22px} h2{font-size:17px} h3{font-size:14px}
 /* Raj (Dec 2026): dispatch box under an invoice line (packets × pcs from a client PO) */
 .packbox{display:grid;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff)}
 .packbox table td,.packbox table th{padding:6px 8px}
+.packbox tr.packgrp td{font-weight:700;background:var(--soft,#FFF4EC);color:var(--ink)}
 .packbox input{max-width:110px}
 /* Raj (Dec 2026): long client / supplier names wrap so the delete bin at the end of bill lists stays on screen */
 table.jobs td.pcell{white-space:normal;min-width:180px;max-width:320px}
@@ -2511,6 +2512,7 @@ function packDesc(o, it){
   return out.join('\n');
 }
 function invLineSplit(b, it){
+  if (it.po && it.po.all) return null;   // the all-POs dispatch box is split by invAlloc
   const o = it.po && S.orders.get(it.po.o); if (!o) return null;
   const vs = o.variants || [], out = {}, unknown = [];
   if (it.po.v){ if (vs.some(v => v.id === it.po.v) && n0(it.qty) > 0) out[it.po.v] = n0(it.qty); return {o, items: out, unknown, total: n0(it.qty)}; }   // older lines picked one variant
@@ -2539,10 +2541,50 @@ function invLineSplit(b, it){
   return {o, items: out, unknown, total: Object.values(out).reduce((a, q) => a + q, 0)};
 }
 // After a tax invoice is saved (or deleted): make each PO's dispatch match the invoice lines.
+// Raj (Dec 2026): the dispatch box lists every item of ALL the client's open POs, each item once (same product + variant on several
+// POs = one row, its pieces left added up). Quantities typed are taken off the oldest PO first, then the next (`invAlloc`).
+function invItems(b){
+  const name = (b.client || {}).name || '';
+  const pos = !name ? [] : [...S.orders.values()].filter(o => (o.variants || []).length && clientLike(name, o.client) &&
+      ((o.dispatches || []).some(d => d.fromInv === b.id) || (o.variants || []).some(v => invPoLeft(b, o, v) > 0)))
+    .sort((x, y) => String(x.poDate || '').localeCompare(String(y.poDate || '')) || n0(x.createdAt) - n0(y.createdAt));
+  const items = new Map();
+  for (const o of pos) for (const p of partsOf(o)){ const pname = p.name || o.item || 'Item';
+    for (const v of (o.variants || []).filter(x => (x.part || 'p1') === p.id || partsOf(o).length === 1)){
+      const vname = vShort(o, v), key = normC(pname) + '|' + normC(vname);
+      if (!items.has(key)) items.set(key, {key, pname, vname, refs: []}); items.get(key).refs.push({o, v}); } }
+  return {pos, items};
+}
+const itemLeft = (b, itm) => itm.refs.reduce((a, r) => a + Math.max(0, invPoLeft(b, r.o, r.v)), 0);
+function invAlloc(b){
+  const {items} = invItems(b), left = new Map(), per = new Map(), byPo = {};
+  for (const it of b.items || []){ if (!(it.po && it.po.all)) continue; const out = [];
+    for (const [key, rows] of Object.entries(it.po.pk || {})){ const q = packTotal(rows); if (!q) continue; const itm = items.get(key); if (!itm) continue;
+      let need = q;
+      for (const r of itm.refs){ const k = r.o.id + '|' + r.v.id; if (!left.has(k)) left.set(k, Math.max(0, invPoLeft(b, r.o, r.v)));
+        const take = Math.min(left.get(k), need); if (take > 0){ out.push({o: r.o, v: r.v, q: take, key}); left.set(k, left.get(k) - take); need -= take; } if (need <= 0) break; }
+      if (need > 0){ const r = itm.refs[itm.refs.length - 1], ex = out.find(x => x.key === key && x.o === r.o && x.v === r.v); if (ex){ ex.q += need; ex.extra = true; } else out.push({o: r.o, v: r.v, q: need, key, extra: true}); } }
+    per.set(it.id, out);
+    for (const x of out){ const w = byPo[x.o.id] = byPo[x.o.id] || {}; w[x.v.id] = (w[x.v.id] || 0) + x.q; } }
+  return {per, byPo, items};
+}
+// "PO 4501: Oud 7,156 · Rose 1,000 · PO 4610: Oud 200"
+const allocText = list => { const by = new Map(); for (const x of list){ if (!by.has(x.o)) by.set(x.o, []); by.get(x.o).push(vShort(x.o, x.v) + ' ' + fmtN(x.q)); }
+  return [...by.entries()].map(([o, a]) => 'PO ' + (o.poNo || '(no no.)') + ': ' + a.join(' · ')).join('  ·  '); };
+function packDescAll(it, items){
+  const w = (PACK_UNITS[it.po.unit] || PACK_UNITS.pkts)[2], typed = [];
+  for (const itm of items.values()){ const rows = ((it.po.pk || {})[itm.key] || []).filter(r => n0(r.n) > 0 && n0(r.per) > 0); if (rows.length) typed.push({itm, rows}); }
+  const prods = new Set(typed.map(t => normC(t.itm.pname)));
+  const nameOf = itm => prods.size > 1 ? (normC(itm.vname) === normC(itm.pname) ? itm.pname : itm.pname + ' – ' + itm.vname) : itm.vname;
+  const named = typed.length > 1 || (typed[0] && normC(typed[0].itm.vname) !== normC(typed[0].itm.pname));
+  return {typed, prods, text: typed.flatMap(({itm, rows}) => rows.map((r, i) => (named && i === 0 ? nameOf(itm) + '- ' : '') + n0(r.n) + ' ' + w + ' x ' + n0(r.per) + ' pcs = ' + n0(r.n) * n0(r.per) + ' nos.')).join('\n')};
+}
 function syncInvoicePO(b, deleted){
   const want = {};
-  if (!deleted && invPoOK(b)) for (const it of b.items || []){ const sp = invLineSplit(b, it); if (!sp) continue;
-    for (const [vid, q] of Object.entries(sp.items)){ const w = want[sp.o.id] = want[sp.o.id] || {}; w[vid] = (w[vid] || 0) + q; } }
+  if (!deleted && invPoOK(b)){
+    for (const it of b.items || []){ const sp = invLineSplit(b, it); if (!sp) continue;
+      for (const [vid, q] of Object.entries(sp.items)){ const w = want[sp.o.id] = want[sp.o.id] || {}; w[vid] = (w[vid] || 0) + q; } }
+    for (const [oid, m] of Object.entries(invAlloc(b).byPo)){ const w = want[oid] = want[oid] || {}; for (const [vid, q] of Object.entries(m)) w[vid] = (w[vid] || 0) + q; } }
   for (const o of S.orders.values()){
     const mine = (o.dispatches || []).filter(d => d.fromInv === b.id), w = want[o.id];
     if (!w){ if (mine.length){ o.dispatches = o.dispatches.filter(d => d.fromInv !== b.id); saveOrder(o); } continue; }
@@ -3625,76 +3667,78 @@ function renderBill(){
   const itemsBox = h('div',{});
   const listId = 'bill-items-list';
   // Raj (Dec 2026): a tax invoice line can be against a client PO — saving the invoice deducts it from the PO.
-  // Raj (Dec 2026): under each line "Item from a client PO?" Yes / No. Yes → pick the PO → a dispatch box: every variant on its own
-  // row, no. of packets × pcs in each = total; "+ Add another" for packets with fewer pieces. The totals fill the line's quantity and
-  // its description ("Oud- 92 pkts x 63 pcs = 5796 nos."), and Save takes them off the PO.
-  const startPo = (it, oid) => {
-    const o = S.orders.get(oid); it.po = {o: oid, unit: (it.po && it.po.unit) || 'pkts', pk: {}}; if (!o) return;
-    for (const v of o.variants || []) it.po.pk[v.id] = [{n: null, per: null}];
-    const pp = partsOf(o); if (!String(it.name || '').trim()) it.name = pp.length === 1 ? (pp[0].name || o.item || '') : (o.item || '');
-    if (it.rate == null || it.rate === ''){ const v0 = (o.variants || [])[0], r = v0 && vRate(o, v0.id); if (r != null) it.rate = r; }
-  };
-  // Raj (Dec 2026): no PO to choose — the billed client's open PO is taken by itself: the one whose product matches the item name,
-  // else the oldest open one. A menu shows only when the client name matches no PO (or to change it).
-  const autoPo = it => { const {list, matched} = invPoChoices(b); if (!matched || !list.length) return null;
-    const k = normC(it.name || ''); return (k && list.find(x => normC(x.item) === k || partsOf(x).some(p => normC(p.name) === k))) || list[0]; };
+  // Raj (Dec 2026): under each line "Item from a client PO?" Yes / No. Yes → the dispatch box: every item of all the client's open POs
+  // (each item once), no. of packets × pcs in each = total, "+ Add another" for packets with fewer pieces. The totals fill the line's
+  // quantity and description ("Oud- 92 pkts x 63 pcs = 5796 nos."); Save takes them off the oldest PO first.
   const poLink = (it, changed) => {
-    const sp = invLineSplit(b, it), o = sp && sp.o;
-    const took = sp ? Object.entries(sp.items).map(([vid, q]) => { const v = (o.variants || []).find(x => x.id === vid); return (v ? vShort(o, v) : '?') + ' ' + fmtN(q); }).join(' · ') : '';
-    if (!editing) return o ? h('span',{class:'note'}, 'Against ' + invPoLabel(o, false) + (took ? ' · ' + took : '')) : null;
-    const {list, matched} = invPoChoices(b), on = !!it.po;
+    const all = !!(it.po && it.po.all);
+    if (!editing){
+      if (all){ const a = invAlloc(b).per.get(it.id) || []; return a.length ? h('span',{class:'note'}, 'From client PO — ' + allocText(a)) : null; }
+      const sp = invLineSplit(b, it), o = sp && sp.o; if (!o) return null;
+      const took = Object.entries(sp.items).map(([vid, q]) => { const v = (o.variants || []).find(x => x.id === vid); return (v ? vShort(o, v) : '?') + ' ' + fmtN(q); }).join(' · ');
+      return h('span',{class:'note'}, 'Against ' + invPoLabel(o, false) + (took ? ' · ' + took : ''));
+    }
+    const on = !!it.po;
     const yn = h('div',{class:'row', style:'gap:8px;align-items:center'}, h('span',{class:'note'}, 'Item from a client PO?'),
       h('div',{class:'smpchoice', role:'group'},
-        h('button',{type:'button', class:'jctab', 'aria-pressed': String(on), onclick:() => { if (!on){ const a = autoPo(it); if (a) startPo(it, a.id); else it.po = {o:'', unit:'pkts'}; touch(); drawItems(); } }}, 'Yes'),
+        h('button',{type:'button', class:'jctab', 'aria-pressed': String(on), onclick:() => { if (!on){ it.po = {all: true, unit: 'pkts', pk: {}}; touch(); drawItems(); } }}, 'Yes'),
         h('button',{type:'button', class:'jctab', 'aria-pressed': String(!on), onclick:() => { if (on){ delete it.po; touch(); drawItems(); } }}, 'No')));
     if (!on) return yn;
-    const opts = [['', list.length ? 'Pick the client PO' : 'No open client PO'], ...list.map(x => [x.id, invPoLabel(x, !matched) + (x.item ? ' · ' + x.item : '')])];
-    if (o && !list.some(x => x.id === o.id)) opts.push([o.id, invPoLabel(o, true)]);
-    const poSel = sel(opts, o ? o.id : '', {'aria-label':'Client PO for this line', style:'max-width:380px', onchange:e => { if (e.target.value) startPo(it, e.target.value); else it.po = {o:'', unit:'pkts'}; S.poChange = null; touch(); drawItems(); }});
-    // the PO picked by itself shows as text; the menu only when nothing matched, or after "Change"
-    const showMenu = !o || !matched || S.poChange === it.id;
-    const head = h('div',{class:'row', style:'gap:10px;align-items:center'}, yn,
-      showMenu ? h('span',{class:'row', style:'gap:6px'}, h('span',{class:'note'}, 'Client PO:'), poSel,
-          !matched && list.length ? h('span',{class:'note'}, (b.client || {}).name ? 'No PO found under this client’s name — pick it once.' : 'Choose the client first.') : null)
-        : h('span',{class:'row', style:'gap:6px'}, h('span',{class:'note'}, 'From'), h('b',{}, invPoLabel(o, false)),
-          list.length > 1 ? h('button',{type:'button', class:'linkbtn', onclick:() => { S.poChange = it.id; drawItems(); }}, 'Change') : null));
-    if (!o) return h('div',{style:'display:grid;gap:8px;width:100%'}, head);
-    if (it.po.v || !it.po.pk){   // a line from before the dispatch box: offer to switch
-      return h('div',{style:'display:grid;gap:6px;width:100%'}, head, took ? h('span',{class:'note'}, 'Takes off the PO: ' + took) : null,
-        h('div',{}, h('button',{type:'button', class:'btn small', onclick:() => { startPo(it, o.id); touch(); drawItems(); }}, 'Open the dispatch box')));
+    if (!all){   // a line saved with the earlier one-PO way
+      const sp = invLineSplit(b, it), o = sp && sp.o;
+      const took = sp ? Object.entries(sp.items).map(([vid, q]) => { const v = (o.variants || []).find(x => x.id === vid); return (v ? vShort(o, v) : '?') + ' ' + fmtN(q); }).join(' · ') : '';
+      return h('div',{style:'display:grid;gap:6px;width:100%'}, yn, o ? h('span',{class:'note'}, 'From ' + invPoLabel(o, false) + (took ? ' · ' + took : '')) : null,
+        h('div',{}, h('button',{type:'button', class:'btn small', onclick:() => { it.po = {all: true, unit: (it.po && it.po.unit) || 'pkts', pk: {}}; touch(); drawItems(); }}, 'Open the dispatch box')));
     }
-    const U = PACK_UNITS[it.po.unit] || PACK_UNITS.pkts, pk = it.po.pk;
-    const grandEl = h('b',{}), warnEl = h('div',{style:'display:grid;gap:2px'});
-    const vTot = {};
-    const regen = () => {
-      let g = 0; const over = [];
-      for (const v of o.variants || []){ const t = packTotal(pk[v.id]); g += t; if (vTot[v.id]) vTot[v.id].textContent = t ? fmtN(t) + ' pcs' : '—'; if (t > invPoLeft(b, o, v)) over.push(vShort(o, v) + ' (' + fmtN(Math.max(0, invPoLeft(b, o, v))) + ' left)'); }
+    const {items} = invItems(b), cname = (b.client || {}).name;
+    if (!items.size) return h('div',{style:'display:grid;gap:6px;width:100%'}, yn, h('span',{class:'warnline'}, cname ? 'No open client PO found for ' + cname + '. Check the client name on the PO.' : 'Choose the client first.'));
+    const U = PACK_UNITS[it.po.unit] || PACK_UNITS.pkts, pk = it.po.pk = it.po.pk || {};
+    const grandEl = h('b',{}), takesEl = h('span',{class:'note'}), warnEl = h('div',{style:'display:grid;gap:2px'}), vTot = {};
+    const refresh = () => {
+      let g = 0; for (const itm of items.values()){ const t = packTotal(pk[itm.key]); g += t; if (vTot[itm.key]) vTot[itm.key].textContent = t ? fmtN(t) + ' pcs' : '—'; }
       grandEl.textContent = fmtN(g) + ' pcs';
-      warnEl.replaceChildren(...(over.length ? [h('span',{class:'warnline'}, 'More than left on the PO: ' + over.join(', ') + '.')] : []));
-      it.qty = g || null; it.desc = packDesc(o, it); changed();
+      const a = invAlloc(b).per.get(it.id) || [];
+      takesEl.textContent = a.length ? 'Takes off — ' + allocText(a) : '';
+      const over = a.filter(x => x.extra);
+      warnEl.replaceChildren(...(over.length ? [h('span',{class:'warnline'}, 'More than left on the POs: ' + [...new Set(over.map(x => items.get(x.key).vname))].join(', ') + ' (the extra goes on the newest PO).')] : []));
+      return g;
     };
-    const rowsFor = v => {
-      const rows = pk[v.id] = pk[v.id] && pk[v.id].length ? pk[v.id] : [{n: null, per: null}];
+    const regen = () => {
+      const g = refresh(), d = packDescAll(it, items);
+      it.qty = g || null; it.desc = d.text;
+      if (d.prods.size === 1){ const pn = d.typed[0].itm.pname; if (!String(it.name || '').trim() || it.name === it.po.autoName){ it.name = pn; it.po.autoName = pn; } }
+      if ((it.rate == null || it.rate === '') && d.typed.length){ const r0 = d.typed[0].itm.refs[0], r = vRate(r0.o, r0.v.id); if (r != null) it.rate = r; }
+      changed();
+    };
+    const many = new Set([...items.values()].map(x => normC(x.pname))).size > 1;
+    const rowsFor = itm => {
+      const rows = pk[itm.key] = pk[itm.key] && pk[itm.key].length ? pk[itm.key] : [{n: null, per: null}];
+      const left = itemLeft(b, itm), poNos = [...new Set(itm.refs.map(r => r.o.poNo || '(no no.)'))];
       return rows.map((r, ri) => { const tEl = h('span',{}, r.n && r.per ? fmtN(n0(r.n) * n0(r.per)) : '—');
-        const inp = (k, lab) => numIn(r[k], x => { r[k] = x; tEl.textContent = r.n && r.per ? fmtN(n0(r.n) * n0(r.per)) : '—'; regen(); }, {'aria-label': lab + ' for ' + vShort(o, v), placeholder:'0', style:'max-width:110px'});
+        const inp = (k, lab) => numIn(r[k], x => { r[k] = x; tEl.textContent = r.n && r.per ? fmtN(n0(r.n) * n0(r.per)) : '—'; regen(); }, {'aria-label': lab + ' for ' + itm.vname, placeholder:'0', style:'max-width:110px'});
         return h('tr',{},
-          h('td',{style:'white-space:normal'}, ri === 0 ? [h('b',{}, vShort(o, v)), h('div',{class:'sub'}, fmtN(Math.max(0, invPoLeft(b, o, v))) + ' left on PO')] : h('span',{class:'sub'}, '↳ another ' + U[1].replace(/s$/, ''))),
+          h('td',{style:'white-space:normal'}, ri === 0 ? [h('b',{}, itm.vname), h('div',{class:'sub'}, fmtN(left) + ' left · PO ' + poNos.join(', '))] : h('span',{class:'sub'}, '↳ another ' + U[1].replace(/s$/, ''))),
           h('td',{class:'n'}, inp('n', 'No. of ' + U[1])), h('td',{class:'n'}, '×'), h('td',{class:'n'}, inp('per', 'Pcs in each')), h('td',{class:'n'}, '= ', tEl),
           h('td',{class:'act'}, ri > 0 ? h('button',{type:'button', class:'iconbtn', title:'Remove', 'aria-label':'Remove this packing line', onclick:() => { rows.splice(ri, 1); regen(); drawItems(); }}, icon('x')) : null)); })
-        .concat([h('tr',{}, h('td',{colspan:'4'}, h('button',{type:'button', class:'linkbtn', onclick:() => { rows.push({n: null, per: null}); touch(); drawItems(); }}, '+ Add another ' + U[1].replace(/s$/, '') + ' size for ' + vShort(o, v))),
-          h('td',{class:'n'}, vTot[v.id] = h('b',{})), h('td',{}))]);
+        .concat([h('tr',{}, h('td',{colspan:'4'}, h('button',{type:'button', class:'linkbtn', onclick:() => { rows.push({n: null, per: null}); touch(); drawItems(); }}, '+ Add another ' + U[1].replace(/s$/, '') + ' size for ' + itm.vname)),
+          h('td',{class:'n'}, vTot[itm.key] = h('b',{})), h('td',{}))]);
     };
+    const body = [];
+    let lastP = null;
+    for (const itm of items.values()){
+      if (many && normC(itm.pname) !== lastP){ lastP = normC(itm.pname); body.push(h('tr',{class:'packgrp'}, h('td',{colspan:'6'}, itm.pname))); }
+      body.push(...rowsFor(itm));
+    }
     const box = h('div',{class:'packbox'},
-      h('div',{class:'row', style:'justify-content:space-between;align-items:center'}, h('b',{}, 'Dispatch from PO ' + (o.poNo || '')),
+      h('div',{class:'row', style:'justify-content:space-between;align-items:center'}, h('b',{}, 'Dispatch — items on ' + cname + '’s open POs'),
         h('label',{class:'row', style:'gap:6px'}, h('span',{class:'note'}, 'Packed in'), sel(Object.entries(PACK_UNITS).map(([k, u]) => [k, u[0]]), it.po.unit || 'pkts', {'aria-label':'Packed in', onchange:e => { it.po.unit = e.target.value; regen(); drawItems(); }}))),
       h('div',{class:'tablebox'}, h('table',{},
-        h('thead',{}, h('tr',{}, h('th',{}, 'Variant'), h('th',{class:'n'}, 'No. of ' + U[1]), h('th',{}), h('th',{class:'n'}, 'Pcs in each'), h('th',{class:'n'}, 'Total'), h('th',{class:'act'}))),
-        h('tbody',{}, (o.variants || []).flatMap(v => rowsFor(v))))),
-      h('div',{class:'row', style:'justify-content:space-between'}, h('span',{class:'note'}, 'The total goes into Quantity and the breakup into the Description. Saving the invoice takes it off the PO.'), h('span',{}, 'Total: ', grandEl)),
-      warnEl);
-    // fill the totals without touching the saved line
-    { let g = 0; for (const v of o.variants || []){ const t = packTotal(pk[v.id]); g += t; vTot[v.id].textContent = t ? fmtN(t) + ' pcs' : '—'; } grandEl.textContent = fmtN(g) + ' pcs'; }
-    return h('div',{style:'display:grid;gap:8px;width:100%'}, head, box);
+        h('thead',{}, h('tr',{}, h('th',{}, 'Item'), h('th',{class:'n'}, 'No. of ' + U[1]), h('th',{}), h('th',{class:'n'}, 'Pcs in each'), h('th',{class:'n'}, 'Total'), h('th',{class:'act'}))),
+        h('tbody',{}, body))),
+      h('div',{class:'row', style:'justify-content:space-between'}, h('span',{class:'note'}, 'The total goes into Quantity and the breakup into the Description. Saving takes it off the oldest PO first.'), h('span',{}, 'Total: ', grandEl)),
+      takesEl, warnEl);
+    refresh();
+    return h('div',{style:'display:grid;gap:8px;width:100%'}, yn, box);
   };
   const drawItems = () => {
     const head = h('div',{class:'inv-head inv-cols', style:'grid-template-columns:' + tpl(), 'aria-hidden':'true'}, heads().map(x => h('div',{}, x)));
@@ -3704,7 +3748,8 @@ function renderBill(){
         amtEl.textContent = rs2(amt); if (inter()) taxEls[0].textContent = rs2(tax); else { taxEls[0].textContent = rs2(hf); taxEls[1].textContent = rs2(tax - hf); } totEl.textContent = rs2(amt + tax); };
       let qtyEl = null, descEl = null;
       // the dispatch box changed: show its quantity and description on the line without redrawing (keeps the cursor in the box)
-      const packChanged = () => { if (qtyEl) qtyEl.value = it.qty ?? ''; if (descEl){ descEl.value = it.desc || ''; descEl.rows = Math.min(12, Math.max(2, String(it.desc || '').split('\n').length)); } upd(); touch(); };
+      let rateEl = null;
+      const packChanged = () => { if (qtyEl) qtyEl.value = it.qty ?? ''; if (name && name.value !== (it.name || '')) name.value = it.name || ''; if (rateEl && String(rateEl.value) !== String(it.rate ?? '')) rateEl.value = it.rate ?? ''; if (descEl){ descEl.value = it.desc || ''; descEl.rows = Math.min(12, Math.max(2, String(it.desc || '').split('\n').length)); } upd(); touch(); };
       const poBox = h('div',{style:'width:100%'}), drawPo = () => poBox.replaceChildren(...(invPoOK(b) ? [poLink(it, packChanged)] : []).filter(Boolean));
       const set = (k, v) => { it[k] = v; upd(); touch(); if (it.name) rememberItem(it); };
       const name = h('input',{value: it.name || '', placeholder:'Item name', list:listId, 'aria-label':'Item ' + (i + 1) + ' name',
@@ -3732,7 +3777,7 @@ function renderBill(){
           pf ? null : h('div',{'data-l':'HSN/SAC'}, h('input',{value: it.hsn || '', 'aria-label':'HSN/SAC', oninput:e => { it.hsnTouched = true; set('hsn', e.target.value); }})),
           h('div',{'data-l':'Quantity'}, (qtyEl = numIn(it.qty, v => set('qty', v), {'aria-label':'Quantity', placeholder:'0'}))),
           pf ? null : h('div',{'data-l':'Unit'}, unitSel),
-          dc ? null : h('div',{'data-l':'Rate (₹)'}, numIn(it.rate, v => set('rate', v), {'aria-label':'Rate', placeholder:'Rate'})),
+          dc ? null : h('div',{'data-l':'Rate (₹)'}, rateEl = numIn(it.rate, v => set('rate', v), {'aria-label':'Rate', placeholder:'Rate'})),
           dc ? null : h('div',{'data-l':'GST %'}, sel(gstOpts(it.gst), String(n0(it.gst)), {'aria-label':'GST % on item ' + (i + 1), onchange:e => set('gst', +e.target.value)})),
           ...(dc ? [] : [amtEl, ...taxEls, totEl])),
         extra,
