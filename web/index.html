@@ -3653,6 +3653,10 @@ function renderBill(){
     const pp = partsOf(o); if (!String(it.name || '').trim()) it.name = pp.length === 1 ? (pp[0].name || o.item || '') : (o.item || '');
     if (it.rate == null || it.rate === ''){ const v0 = (o.variants || [])[0], r = v0 && vRate(o, v0.id); if (r != null) it.rate = r; }
   };
+  // Raj (Dec 2026): no PO to choose — the billed client's open PO is taken by itself: the one whose product matches the item name,
+  // else the oldest open one. A menu shows only when the client name matches no PO (or to change it).
+  const autoPo = it => { const {list, matched} = invPoChoices(b); if (!matched || !list.length) return null;
+    const k = normC(it.name || ''); return (k && list.find(x => normC(x.item) === k || partsOf(x).some(p => normC(p.name) === k))) || list[0]; };
   const poLink = (it, changed) => {
     const sp = invLineSplit(b, it), o = sp && sp.o;
     const took = sp ? Object.entries(sp.items).map(([vid, q]) => { const v = (o.variants || []).find(x => x.id === vid); return (v ? vShort(o, v) : '?') + ' ' + fmtN(q); }).join(' · ') : '';
@@ -3660,13 +3664,19 @@ function renderBill(){
     const {list, matched} = invPoChoices(b), on = !!it.po;
     const yn = h('div',{class:'row', style:'gap:8px;align-items:center'}, h('span',{class:'note'}, 'Item from a client PO?'),
       h('div',{class:'smpchoice', role:'group'},
-        h('button',{type:'button', class:'jctab', 'aria-pressed': String(on), onclick:() => { if (!on){ if (list.length === 1) startPo(it, list[0].id); else it.po = {o:'', unit:'pkts'}; touch(); drawItems(); } }}, 'Yes'),
+        h('button',{type:'button', class:'jctab', 'aria-pressed': String(on), onclick:() => { if (!on){ const a = autoPo(it); if (a) startPo(it, a.id); else it.po = {o:'', unit:'pkts'}; touch(); drawItems(); } }}, 'Yes'),
         h('button',{type:'button', class:'jctab', 'aria-pressed': String(!on), onclick:() => { if (on){ delete it.po; touch(); drawItems(); } }}, 'No')));
     if (!on) return yn;
     const opts = [['', list.length ? 'Pick the client PO' : 'No open client PO'], ...list.map(x => [x.id, invPoLabel(x, !matched) + (x.item ? ' · ' + x.item : '')])];
     if (o && !list.some(x => x.id === o.id)) opts.push([o.id, invPoLabel(o, true)]);
-    const poSel = sel(opts, o ? o.id : '', {'aria-label':'Client PO for this line', style:'max-width:380px', onchange:e => { if (e.target.value) startPo(it, e.target.value); else it.po = {o:'', unit:'pkts'}; touch(); drawItems(); }});
-    const head = h('div',{class:'row', style:'gap:10px;align-items:center'}, yn, h('span',{class:'row', style:'gap:6px'}, h('span',{class:'note'}, 'Client PO:'), poSel));
+    const poSel = sel(opts, o ? o.id : '', {'aria-label':'Client PO for this line', style:'max-width:380px', onchange:e => { if (e.target.value) startPo(it, e.target.value); else it.po = {o:'', unit:'pkts'}; S.poChange = null; touch(); drawItems(); }});
+    // the PO picked by itself shows as text; the menu only when nothing matched, or after "Change"
+    const showMenu = !o || !matched || S.poChange === it.id;
+    const head = h('div',{class:'row', style:'gap:10px;align-items:center'}, yn,
+      showMenu ? h('span',{class:'row', style:'gap:6px'}, h('span',{class:'note'}, 'Client PO:'), poSel,
+          !matched && list.length ? h('span',{class:'note'}, (b.client || {}).name ? 'No PO found under this client’s name — pick it once.' : 'Choose the client first.') : null)
+        : h('span',{class:'row', style:'gap:6px'}, h('span',{class:'note'}, 'From'), h('b',{}, invPoLabel(o, false)),
+          list.length > 1 ? h('button',{type:'button', class:'linkbtn', onclick:() => { S.poChange = it.id; drawItems(); }}, 'Change') : null));
     if (!o) return h('div',{style:'display:grid;gap:8px;width:100%'}, head);
     if (it.po.v || !it.po.pk){   // a line from before the dispatch box: offer to switch
       return h('div',{style:'display:grid;gap:6px;width:100%'}, head, took ? h('span',{class:'note'}, 'Takes off the PO: ' + took) : null,
