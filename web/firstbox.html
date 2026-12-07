@@ -4874,6 +4874,7 @@ function paymentsFor(b){
   return [...S.payments.values()].filter(p => p.billId && ids.has(p.billId) && !p.cancelled).sort((a, c) => String(a.date || '').localeCompare(String(c.date || '')) || n0(a.createdAt) - n0(c.createdAt));
 }
 function billPaid(b, exceptId){
+  if (b._paid && !exceptId) return b._paid;   // a proforma copy kept on a quote for the sales team (they can't read payments)
   const ps = paymentsFor(b).filter(p => p.id !== exceptId), got = r2(ps.reduce((a, p) => a + paySettled(p), 0)), total = billCalc(b).total, bal = r2(total - got);
   return {ps, got, total, bal, status: got <= 0 ? 'unpaid' : bal <= 0.5 ? 'paid' : 'part'};
 }
@@ -8192,6 +8193,7 @@ function quoteTable(items, inLead){
         st === 'sent' ? h('button',{type:'button', class:'btn small', onclick: async e => { e.stopPropagation(); const b = e.currentTarget; await copyText(q.message || ''); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy message', 1500); }}, 'Copy message') : null,
         own && st !== 'asked' ? h('button',{type:'button', class:'btn small', title:'Check and correct this quote', onclick:e => { e.stopPropagation(); openQuote(l, q, 'edit'); }}, 'Edit quote') : null,
         st === 'sent' && !piOf(q) && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, 'Send for proforma invoice') : null,
+        piOf(q) && q.pi.status === 'made' && (S.bills.get(q.pi.billId) || q.pi.pdf) ? h('button',{type:'button', class:'btn small primary', title:'Download proforma ' + (q.pi.billNo || ''), onclick:e => { e.stopPropagation(); downloadBill(S.bills.get(q.pi.billId) || q.pi.pdf, e.currentTarget); }}, '⬇ Proforma ' + (q.pi.billNo || 'PDF')) : null,
         piOf(q) ? h('button',{type:'button', class:'btn small' + (own && q.pi.status === 'requested' ? ' primary' : ''), onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, own && q.pi.status === 'requested' ? 'Make proforma' : 'Proforma request') : null,
         st === 'sent' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small', title:'The price you quoted or agreed with the client', onclick:e => { e.stopPropagation(); openQuote(l, q, 'quoted'); }}, 'Quoted price') : null,
         st !== 'asked' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small', title:'Same boxes, new quantities', onclick:e => { e.stopPropagation(); requoteQty(l, q); }}, 'Request another quantity') : null,
@@ -8298,6 +8300,22 @@ function leadGstin(l){
   const o = k && [...S.leads.values()].find(x => x !== l && okGst(x.gstin) && coNorm(x.name).join('') === k); if (o) return String(o.gstin).toUpperCase();
   const c = S.clients.size ? findClient(l.name, '') || realClients().find(x => okGst(x.gstin) && coNorm(x.name).join('') === k) : null;
   return c && okGst(c.gstin) ? String(c.gstin).toUpperCase() : '';
+}
+// Raj (Dec 2026): the sales team can download the proforma made from their quote. They can't read the bills, so the owner's app
+// keeps a copy of the proforma (with its payments) on the quote — q.pi.pdf — and refreshes it whenever the proforma changes.
+let pfTimer = null;
+function syncProformaCopies(){
+  if (!isOwnerRole() || !S.loaded.leads || !S.loaded.bills || !S.loaded.payments) return;
+  clearTimeout(pfTimer);
+  pfTimer = setTimeout(() => {
+    for (const l of S.leads.values()){ let ch = false;
+      for (const q of l.quotes || []){ const pi = q.pi; if (!pi || pi.status !== 'made' || !pi.billId) continue;
+        const b = S.bills.get(pi.billId);
+        if (!b){ if (pi.pdf){ delete pi.pdf; ch = true; } continue; }
+        const copy = clone({...b, _paid: billPaid(b)});
+        if (JSON.stringify(pi.pdf || null) !== JSON.stringify(copy)){ pi.pdf = copy; pi.billNo = b.no || pi.billNo; ch = true; } }
+      if (ch) saveLead(l); }
+  }, 3000);
 }
 let lgTimer = null;
 function syncLeadGstins(){
@@ -11469,7 +11487,7 @@ async function boot(){
       for (const d of snap.docs){ const path = 'leads/' + d.id; m.set(d.id, busy(path) && S.leads.has(d.id) ? S.leads.get(d.id) : {...d.data(), id:d.id}); }
       for (const [id, x] of S.leads) if (!m.has(id) && busy('leads/' + id)) m.set(id, x);
       S.leads = m; if (!snap.metadata.fromCache) S.loaded.leads = true;
-      syncLeadGstins();
+      syncLeadGstins(); syncProformaCopies();
       if (S.view === 'crm' && !$('#view-crm').contains(document.activeElement)) renderCrm();
       homeSoon();
     }, () => { S.loaded.leads = true; if (S.view === 'crm') renderCrm(); });
@@ -11490,7 +11508,7 @@ async function boot(){
         const m = new Map();
         for (const d of snap.docs){ const path = 'invoices/' + d.id; m.set(d.id, busy(path) && S.bills.has(d.id) ? S.bills.get(d.id) : {...d.data(), id:d.id}); }
         for (const [id, x] of S.bills) if (!m.has(id) && (busy('invoices/' + id) || NEWDOC.has(id))) m.set(id, x);
-        S.bills = m; if (!snap.metadata.fromCache) S.loaded.bills = true; ledSoon();
+        S.bills = m; if (!snap.metadata.fromCache) S.loaded.bills = true; ledSoon(); syncProformaCopies();
         if (S.view === 'bills' && !$('#view-bills').contains(document.activeElement)) renderBills();
         else if (S.view === 'bill'){
           const fresh = S.bills.get(S.billId);
@@ -11504,7 +11522,7 @@ async function boot(){
         const m = new Map();
         for (const d of snap.docs){ const path = 'payments/' + d.id; m.set(d.id, busy(path) && S.payments.has(d.id) ? S.payments.get(d.id) : {...d.data(), id:d.id}); }
         for (const [id, x] of S.payments) if (!m.has(id) && (busy('payments/' + id) || NEWDOC.has(id))) m.set(id, x);
-        S.payments = m; if (!snap.metadata.fromCache) S.loaded.payments = true; ledSoon(); acctSoon();
+        S.payments = m; if (!snap.metadata.fromCache) S.loaded.payments = true; ledSoon(); acctSoon(); syncProformaCopies();
         notifySoon();
         if (S.view === 'bills' && !$('#view-bills').contains(document.activeElement)) renderBills();
         else if (S.view === 'bill' && !$('#view-bill').contains(document.activeElement)) renderBill();
