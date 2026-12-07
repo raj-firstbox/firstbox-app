@@ -2002,10 +2002,12 @@ function poStats(o){
   for (const d of o.dispatches || []) for (const [vid, q] of Object.entries(d.items || {})) del[vid] = (del[vid] || 0) + n0(q);
   const ordered = vs.reduce((a, v) => a + n0(v.qty), 0);
   const delivered = vs.reduce((a, v) => a + n0(del[v.id]), 0);
-  const remaining = vs.reduce((a, v) => a + Math.max(0, n0(v.qty) - n0(del[v.id])), 0);
-  const status = !ordered || delivered <= 0 ? 'none' : remaining <= 0 ? 'done' : 'part';
+  let remaining = vs.reduce((a, v) => a + Math.max(0, n0(v.qty) - n0(del[v.id])), 0), short = 0;
+  // Raj (Dec 2026): a PO marked complete with pieces still pending (rejection, short pieces, client happy with less) counts as done
+  if (o.closed){ short = remaining; remaining = 0; }
+  const status = o.closed ? 'done' : !ordered || delivered <= 0 ? 'none' : remaining <= 0 ? 'done' : 'part';
   const last = (o.dispatches || []).map(d => d.date || '').sort().pop() || '';
-  return {del, ordered, delivered, remaining, status, last, pct: ordered ? Math.min(100, delivered / ordered * 100) : 0};
+  return {del, ordered, delivered, remaining, short, status, last, pct: ordered ? Math.min(100, delivered / ordered * 100) : 0};
 }
 // Several POs from one client can run at the same time at different rates. Dispatches always finish the
 // oldest PO first (PO date, then when it was entered): a dispatch lot is split over the client's POs by variant name.
@@ -2027,7 +2029,7 @@ function delExcept(o, lot){
 // Older POs of the same client that still have pieces of this PO's variants to deliver.
 function olderOpen(o){
   const list = clientPOs(o.client), i = list.findIndex(x => x.id === o.id), names = new Set((o.variants || []).map(v => normC(v.name)));
-  return list.slice(0, Math.max(0, i)).map(x => { const s = poStats(x); return {o:x, rem:(x.variants || []).filter(v => names.has(normC(v.name))).reduce((a, v) => a + Math.max(0, n0(v.qty) - n0(s.del[v.id])), 0)}; }).filter(r => r.rem > 0);
+  return list.slice(0, Math.max(0, i)).filter(x => !x.closed).map(x => { const s = poStats(x); return {o:x, rem:(x.variants || []).filter(v => names.has(normC(v.name))).reduce((a, v) => a + Math.max(0, n0(v.qty) - n0(s.del[v.id])), 0)}; }).filter(r => r.rem > 0);
 }
 // Newer POs of the same client that share variants with this one and wait for it.
 function newerOf(o){
@@ -2040,15 +2042,17 @@ function allocate(client, qtyByName, lot){
   const pos = clientPOs(client), out = [];
   for (const [k, total] of Object.entries(qtyByName)){
     let need = n0(total); if (need <= 0) continue;
-    const cands = []; for (const o of pos){ const v = (o.variants || []).find(x => normC(x.name) === k); if (v) cands.push({o, v}); }
+    let cands = []; for (const o of pos){ const v = (o.variants || []).find(x => normC(x.name) === k); if (v) cands.push({o, v}); }
     if (!cands.length) continue;
+    if (cands.some(c => !c.o.closed)) cands = cands.filter(c => !c.o.closed);   // POs marked complete take nothing more
     for (const c of cands){ if (need <= 0) break; const take = Math.min(Math.max(0, n0(c.v.qty) - n0(delExcept(c.o, lot)[c.v.id])), need); if (take > 0){ out.push({o:c.o, v:c.v, q:take}); need -= take; } }
     if (need > 0){ const last = cands[cands.length - 1], ex = out.find(x => x.o.id === last.o.id && x.v.id === last.v.id); if (ex){ ex.q += need; ex.extra = true; } else out.push({o:last.o, v:last.v, q:need, extra:true}); }
   }
   return out;
 }
-const PO_STATUS = {none:['Not dispatched',''], wait:['Waiting for older PO','Quoted'], part:['Part dispatched','Confirmed'], done:['Completed','Completed']};
-const poStatus = (o, s) => s.status === 'none' && olderOpen(o).length ? 'wait' : s.status;
+const PO_CLOSE_WHY = ['Client accepted less quantity', 'Rejection', 'Pieces fell short', 'Other'];
+const PO_STATUS = {none:['Not dispatched',''], wait:['Waiting for older PO','Quoted'], part:['Part dispatched','Confirmed'], done:['Completed','Completed'], closed:['Completed (short)','Completed']};
+const poStatus = (o, s) => o.closed && s.short > 0 ? 'closed' : s.status === 'none' && olderOpen(o).length ? 'wait' : s.status;
 const poPill = st => h('span',{class:'pill ' + PO_STATUS[st][1]}, PO_STATUS[st][0]);
 const progBar = (p, done) => h('div',{class:'prog' + (done ? ' done' : ''), role:'img', 'aria-label': Math.round(p) + '% delivered'}, h('i',{style:'width:' + Math.round(p) + '%'}));
 const seeRates = () => isOwnerRole() || S.role === 'jobcards';   // Raj (Dec 2026): the accounts team sees PO rates too
@@ -2097,7 +2101,7 @@ function vRate(o, vid){
 function poValues(o, s){
   let rem = 0, dl = 0, known = false;
   for (const v of o.variants || []){ const r = vRate(o, v.id); if (r == null) continue; known = true; const d = n0(s.del[v.id]), q = n0(v.qty); rem += r * Math.max(0, q - d); dl += r * Math.min(q, d); }
-  return {rem, dl, known};
+  return {rem: o.closed ? 0 : rem, dl, known};   // a PO marked complete has nothing left to deliver
 }
 const dispValue = (o, d) => Object.entries(d.items || {}).reduce((a, [vid, q]) => { const r = vRate(o, vid); return r == null ? a : a + r * n0(q); }, 0);
 // Delivery requests: whatever the client asks for next, with a needed-by date (urgent first). Dispatches can be made against one.
@@ -2332,7 +2336,7 @@ function poForm(ex, copy){
           if (parts.some(p => p.variants.length > 1 && p.variants.some(v => !String(v.name || '').trim()))){ alert0(wrap, 'When a part has several variants, give each one a name.'); return; }
           const o = {...st, id: ex ? ex.id : uid(), client: st.client, poNo: String(st.poNo || '').trim(), notes: st.notes || '', due: st.due || '',
             parts: parts.map(p => ({id:p.id, name:p.name, cards:p.cards || [], variants:p.variants.map(v => ({id:v.id, name:String(v.name || '').trim(), qty:n0(v.qty)}))})),
-            dispatches: ex ? (S.orders.get(ex.id) || ex).dispatches || [] : [], requests: ex ? (S.orders.get(ex.id) || ex).requests || [] : [], createdAt: ex ? ex.createdAt : Date.now(), by: ex ? ex.by || '' : S.myName || ''};
+            dispatches: ex ? (S.orders.get(ex.id) || ex).dispatches || [] : [], requests: ex ? (S.orders.get(ex.id) || ex).requests || [] : [], ...(ex && (S.orders.get(ex.id) || ex).closed ? {closed: (S.orders.get(ex.id) || ex).closed} : {}), createdAt: ex ? ex.createdAt : Date.now(), by: ex ? ex.by || '' : S.myName || ''};
           flattenParts(o);
           const names = o.variants.map(v => normC(v.name));
           if (new Set(names).size !== names.length){ alert0(wrap, 'Two variants end up with the same name. Give them different names.'); return; }
@@ -2369,8 +2373,28 @@ function renderOrder(){
   root.append(h('div',{class:'kpis'},
     kpi('Ordered', fmtN(s.ordered) + ' pcs', (parts.length > 1 ? parts.length + ' parts · ' : '') + vs.length + (vs.length === 1 ? ' variant' : ' variants')),
     kpi('Delivered', fmtN(s.delivered) + ' pcs', Math.round(s.pct) + '% · ' + (o.dispatches || []).length + ((o.dispatches || []).length === 1 ? ' dispatch' : ' dispatches')),
-    kpi('Remaining', fmtN(s.remaining) + ' pcs', s.status === 'done' ? 'Fully delivered' : 'still to deliver'),
+    kpi('Remaining', fmtN(s.remaining) + ' pcs', o.closed ? (s.short > 0 ? fmtN(s.short) + ' pcs not sent — PO marked complete' : 'PO marked complete') : s.status === 'done' ? 'Fully delivered' : 'still to deliver'),
     seeRates() ? kpi('Value remaining', pv.known ? rs(pv.rem) : '—', pv.known ? 'Delivered ' + rs(pv.dl) : 'No rate: link the job card, or type it in Edit PO') : null));
+
+  // Raj (Dec 2026): mark the PO complete though pieces are pending (rejection, pieces fell short, client accepts less) — and undo.
+  if (o.closed){
+    const c = o.closed;
+    root.append(h('div',{class:'banner', style:'display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between'},
+      h('span',{}, h('b',{}, 'PO marked complete'), ' by ' + (c.by || '—') + ' on ' + fmtDate(ymd(new Date(c.at || Date.now()))) + (s.short > 0 ? ' — ' + fmtN(s.short) + ' pcs not sent' : '') + (c.reason ? ' · ' + c.reason : '') + (c.note ? ' · ' + c.note : '')),
+      h('button',{class:'btn small', onclick:() => { delete o.closed; saveOrder(o); renderOrder(); }}, 'Reopen PO')));
+  } else if (s.status !== 'done' && s.delivered > 0 && !isRO()){
+    if (S.poClose === o.id){
+      const st = {reason: PO_CLOSE_WHY[0], note:''};
+      root.append(h('section',{class:'card', style:'display:grid;gap:10px;margin-bottom:14px'},
+        h('h2',{}, 'Mark this PO complete'),
+        h('div',{class:'note'}, fmtN(s.remaining) + ' pcs are still pending. They will stop counting as pending — the PO leaves Running orders, and new invoices / dispatches won’t take from it. You can reopen it later.'),
+        h('div',{class:'grid'}, fld('Why', sel(PO_CLOSE_WHY.map(x => [x, x]), st.reason, {onchange:e => { st.reason = e.target.value; }})),
+          fld('Note (optional)', h('input',{placeholder:'e.g. 300 rejected, client agreed', oninput:e => { st.note = e.target.value; }}))),
+        h('div',{class:'row'}, h('button',{class:'btn primary', onclick:() => { o.closed = {at: Date.now(), by: S.myName || '', reason: st.reason, note: st.note.trim(), short: s.remaining}; S.poClose = null; saveOrder(o); renderOrder(); }}, 'Mark complete'),
+          h('button',{class:'btn', onclick:() => { S.poClose = null; renderOrder(); }}, 'Cancel'))));
+    } else root.append(h('div',{class:'row', style:'margin-bottom:14px'}, h('button',{class:'btn', onclick:() => { S.poClose = o.id; renderOrder(); }}, '✓ Mark PO complete'),
+      h('span',{class:'note'}, 'when the client accepts less (rejection, pieces fell short)')));
+  }
 
   // Delivery requests first (what the client wants next, and by when), then part by part.
   root.append(requestsBox(o));
@@ -2389,7 +2413,7 @@ function renderOrder(){
           h('tbody',{}, pvs.map(v => { const dd = n0(s.del[v.id]), qq = n0(v.qty), rem = qq - dd; return h('tr',{},
             h('td',{}, h('b',{}, vname(v))), h('td',{class:'n'}, fmtN(qq)), h('td',{class:'n'}, fmtN(dd)), h('td',{class:'n'}, h('b',{}, fmtN(Math.max(0, rem)))),
             h('td',{}, progBar(qq ? Math.min(100, dd / qq * 100) : 0, rem <= 0)),
-            h('td',{}, rem < 0 ? h('span',{class:'warnline'}, fmtN(-rem) + ' extra sent') : rem === 0 ? h('span',{class:'pos'}, '✓ Done') : dd > 0 ? 'Part sent' : 'Not sent yet')); }))))),
+            h('td',{}, rem < 0 ? h('span',{class:'warnline'}, fmtN(-rem) + ' extra sent') : rem === 0 ? h('span',{class:'pos'}, '✓ Done') : o.closed ? h('span',{class:'note'}, fmtN(rem) + ' short · closed') : dd > 0 ? 'Part sent' : 'Not sent yet')); }))))),
         h('div',{class:'row', style:'gap:8px'}, h('span',{class:'note'}, 'Job card:'), (p.cards || []).length ? (p.cards || []).map(id => { const c = S.cards.get(id);
           return h('span',{}, h('button',{class:'linkbtn jcno', onclick:() => go('card', id)}, id), c && c.description ? h('span',{class:'note'}, ' ' + c.description) : null); })
           : h('span',{class:'note'}, 'none linked yet (link one in “Edit PO”)')));
@@ -2401,7 +2425,7 @@ function renderOrder(){
   const editing = S.dispEdit ? (o.dispatches || []).find(d => d.id === S.dispEdit) : null;
   if (S.dispEdit && !editing) S.dispEdit = null;
   if (s.status === 'done' && !newer.length && !editing && !S.dispOpen){
-    root.append(h('div',{class:'row', style:'margin-bottom:14px'}, h('span',{class:'note'},'Everything on this PO has been delivered.'), h('button',{class:'btn', onclick:() => { S.dispOpen = true; renderOrder(); }}, '+ Record another dispatch')));
+    root.append(h('div',{class:'row', style:'margin-bottom:14px'}, h('span',{class:'note'}, o.closed ? 'This PO is marked complete.' : 'Everything on this PO has been delivered.'), h('button',{class:'btn', onclick:() => { S.dispOpen = true; renderOrder(); }}, '+ Record another dispatch')));
   } else root.append(dispatchForm(o, editing));
 
   // History
@@ -2504,7 +2528,7 @@ function invPoChoices(b){
   const list = (mine.length ? mine : open).sort((x, y) => String(x.poDate || '').localeCompare(String(y.poDate || '')) || n0(x.createdAt) - n0(y.createdAt));
   return {list, matched: mine.length > 0};
 }
-const invPoLeft = (b, o, v) => n0(v.qty) - n0(delExcept(o, invLot(b))[v.id]);
+const invPoLeft = (b, o, v) => o.closed ? 0 : n0(v.qty) - n0(delExcept(o, invLot(b))[v.id]);
 const invPoLabel = (o, withClient) => (withClient ? (o.client || 'No client') + ' · ' : '') + 'PO ' + (o.poNo || '(no no.)') + (o.poDate ? ' · ' + fmtDate(o.poDate) : '');
 // Raj (Dec 2026): a line only names its PO; the variant quantities are read from the description, one per line
 // ("Red 100", "Red - 100", "Red: 100 pcs", or Raj's "Oud- 92 pkts x 63 pcs = 5796 nos." + "17 pkts x 80 pcs = 1360 nos."). Without such lines: the variant whose name is the item name, or the PO's only variant, gets the line qty.
@@ -2553,7 +2577,7 @@ function invLineSplit(b, it){
 function invItems(b){
   const name = (b.client || {}).name || '';
   const pos = !name ? [] : [...S.orders.values()].filter(o => (o.variants || []).length && clientLike(name, o.client) &&
-      ((o.dispatches || []).some(d => d.fromInv === b.id) || (o.variants || []).some(v => invPoLeft(b, o, v) > 0)))
+      ((o.dispatches || []).some(d => d.fromInv === b.id) || (!o.closed && (o.variants || []).some(v => invPoLeft(b, o, v) > 0))))
     .sort((x, y) => String(x.poDate || '').localeCompare(String(y.poDate || '')) || n0(x.createdAt) - n0(y.createdAt));
   const items = new Map();
   for (const o of pos) for (const p of partsOf(o)){ const pname = p.name || o.item || 'Item';
