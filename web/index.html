@@ -2058,6 +2058,7 @@ const PO_STATUS = {none:['Not dispatched',''], wait:['Waiting for older PO','Quo
 const poStatus = (o, s) => s.status === 'none' && olderOpen(o).length ? 'wait' : s.status;
 const poPill = st => h('span',{class:'pill ' + PO_STATUS[st][1]}, PO_STATUS[st][0]);
 const progBar = (p, done) => h('div',{class:'prog' + (done ? ' done' : ''), role:'img', 'aria-label': Math.round(p) + '% delivered'}, h('i',{style:'width:' + Math.round(p) + '%'}));
+const seeRates = () => isOwnerRole() || S.role === 'jobcards';   // Raj (Dec 2026): the accounts team sees PO rates too
 const poRate = id => { const r = S.poRates.get(id); return r && r.rate != null && r.rate !== '' ? n0(r.rate) : null; };
 const poTitle = o => (o.client || 'No client') + (o.poNo ? ' · PO ' + o.poNo : '');
 const dispTxt = (o, d) => (o.variants || []).filter(v => n0((d.items || {})[v.id]) > 0).map(v => (v.name || 'Variant') + ' ' + fmtN(d.items[v.id])).join(' · ');
@@ -2082,7 +2083,11 @@ const lineName = (o, v) => (o.parts && o.parts.length > 1) || !o.item || normC(v
 // (rate before GST), else the costing's quoted price per piece. A rate typed in Edit PO wins. Owner only (costings and rates are his).
 function autoPartRate(o, partId){
   const p = partsOf(o).find(x => x.id === partId) || (partsOf(o).length === 1 ? partsOf(o)[0] : null); if (!p) return null;
-  for (const cid of p.cards || []){ const c = S.cards.get(cid), j = c && c.costingId && S.jobs.get(c.costingId); if (!j) continue;
+  for (const cid of p.cards || []){ const c = S.cards.get(cid), j = c && c.costingId && S.jobs.get(c.costingId);
+    if (!j && c && c.costingId){   // accounts team can't read costings: find the proforma made from that costing among the bills
+      const b = [...S.bills.values()].find(x => x.type === 'proforma' && x.costingId === c.costingId), line = b && (b.items || []).find(it => n0(it.rate) > 0);
+      if (line) return {rate: n0(line.rate), from: 'proforma ' + (b.no || '')}; }
+    if (!j) continue;
     const b = j.proformaId && S.bills.get(j.proformaId), line = b && (b.items || []).find(it => n0(it.rate) > 0);
     if (line) return {rate: n0(line.rate), from: 'proforma ' + (b.no || '')};
     if (n0(j.quotePrice) > 0) return {rate: n0(j.quotePrice), from: 'costing (quoted price)'}; }
@@ -2224,7 +2229,7 @@ function renderPos(){
     kpi('Open POs', String(open.length), all.length + ' in total'),
     kpi('Pieces still to deliver', fmtN(open.reduce((a, r) => a + r.s.remaining, 0)), 'across open POs'),
     kpi('Dispatches this month', String(dispMonth), new Date().toLocaleDateString('en-IN',{month:'long'})),
-    own ? (n => kpi('Value still to deliver', rs(valPending), n ? n + (n === 1 ? ' open PO has' : ' open POs have') + ' no rate yet (not counted)' : 'remaining pcs × rates'))(open.filter(r => !poValues(r.o, r.s).known).length) : null));
+    seeRates() ? (n => kpi('Value still to deliver', rs(valPending), n ? n + (n === 1 ? ' open PO has' : ' open POs have') + ' no rate yet (not counted)' : 'remaining pcs × rates'))(open.filter(r => !poValues(r.o, r.s).known).length) : null));
   const search = h('input',{type:'search', placeholder:'Search client, PO no., item or variant', value:S.ordQ, style:'flex:1 1 240px'});
   const filt = h('nav',{class:'jump', 'aria-label':'Show', style:'position:static;padding:4px'}, [['open','Open'],['done','Completed'],['all','All']].map(([k, n]) =>
     h('button',{type:'button', class:'jctab', 'aria-current': S.ordFilter === k ? 'page' : 'false', onclick:() => { S.ordFilter = k; renderPos(); }}, n)));
@@ -2239,14 +2244,14 @@ function renderPos(){
       .sort((a, b) => String(b.o.poDate || '').localeCompare(String(a.o.poDate || '')) || n0(b.o.createdAt) - n0(a.o.createdAt));
     if (!rows.length){ tbox.append(h('div',{class:'empty'}, S.ordFilter === 'open' && !q ? 'Every PO is fully delivered. Choose “Completed” or “All” to see them.' : 'No POs match.')); return; }
     tbox.append(h('table',{class:'jobs'},
-      h('thead',{}, h('tr',{}, h('th',{},'Client'), h('th',{},'PO'), h('th',{class:'n'},'Ordered'), h('th',{class:'n'},'Delivered'), h('th',{class:'n'},'Remaining'), h('th',{},'Progress'), h('th',{},'Status'), h('th',{},'Last dispatch'), own ? h('th',{class:'n'},'Value remaining') : null, own ? h('th',{class:'act'}, h('span',{class:'sr'},'Delete')) : null)),
+      h('thead',{}, h('tr',{}, h('th',{},'Client'), h('th',{},'PO'), h('th',{class:'n'},'Ordered'), h('th',{class:'n'},'Delivered'), h('th',{class:'n'},'Remaining'), h('th',{},'Progress'), h('th',{},'Status'), h('th',{},'Last dispatch'), seeRates() ? h('th',{class:'n'},'Value remaining') : null, own ? h('th',{class:'act'}, h('span',{class:'sr'},'Delete')) : null)),
       h('tbody',{}, rows.map(({o, s}) => { const pv = poValues(o, s); return h('tr',{tabindex:'0', onclick:() => go('order', o.id), onkeydown:e => { if (e.key === 'Enter') go('order', o.id); }},
         h('td',{}, h('div',{class:'jobno'}, o.client || '(no client)'), h('div',{class:'sub'}, [o.item, partsOf(o).length > 1 ? partsOf(o).length + ' parts' : '', (o.variants || []).length + ((o.variants || []).length === 1 ? ' variant' : ' variants')].filter(Boolean).join(' · '))),
         h('td',{}, h('div',{}, o.poNo || '—'), h('div',{class:'sub'}, fmtDate(o.poDate))),
         h('td',{class:'n'}, fmtN(s.ordered)), h('td',{class:'n'}, fmtN(s.delivered)), h('td',{class:'n'}, h('b',{}, fmtN(s.remaining))),
         h('td',{}, progBar(s.pct, s.status === 'done'), h('div',{class:'sub'}, Math.round(s.pct) + '%')),
         h('td',{}, poPill(poStatus(o, s))), h('td',{}, fmtDate(s.last) || '—'),
-        own ? h('td',{class:'n'}, pv.known ? rs(pv.rem) : '—') : null,
+        seeRates() ? h('td',{class:'n'}, pv.known ? rs(pv.rem) : '—') : null,
         own ? h('td',{class:'act'}, rowDelete('PO for ' + (o.client || 'no client'), async () => { await deleteOrder(o.id); renderPos(); })) : null); }))));
   };
   search.addEventListener('input', e => { S.ordQ = e.target.value; draw(); });
@@ -2372,7 +2377,7 @@ function renderOrder(){
     kpi('Ordered', fmtN(s.ordered) + ' pcs', (parts.length > 1 ? parts.length + ' parts · ' : '') + vs.length + (vs.length === 1 ? ' variant' : ' variants')),
     kpi('Delivered', fmtN(s.delivered) + ' pcs', Math.round(s.pct) + '% · ' + (o.dispatches || []).length + ((o.dispatches || []).length === 1 ? ' dispatch' : ' dispatches')),
     kpi('Remaining', fmtN(s.remaining) + ' pcs', s.status === 'done' ? 'Fully delivered' : 'still to deliver'),
-    own ? kpi('Value remaining', pv.known ? rs(pv.rem) : '—', pv.known ? 'Delivered ' + rs(pv.dl) : 'No rate: link the job card, or type it in Edit PO') : null));
+    seeRates() ? kpi('Value remaining', pv.known ? rs(pv.rem) : '—', pv.known ? 'Delivered ' + rs(pv.dl) : 'No rate: link the job card, or type it in Edit PO') : null));
 
   // Delivery requests first (what the client wants next, and by when), then part by part.
   root.append(requestsBox(o));
@@ -2384,7 +2389,7 @@ function renderOrder(){
       const vname = v => parts.length > 1 && v.name.startsWith(p.name + ' – ') ? v.name.slice(p.name.length + 3) : v.name;
       return h('div',{class:'popartview'},
         h('div',{class:'row', style:'justify-content:space-between;align-items:baseline'},
-          h('h3',{style:'margin:0'}, p.name, h('span',{class:'note', style:'font-weight:400'}, ' · ' + fmtN(q) + ' pcs' + (own && prate != null && prate !== '' ? ' · ' + rs2(n0(prate)) + ' / pc' + (auto && auto.rate === n0(prate) && !(R.parts && R.parts[p.id] != null) ? ' (from ' + auto.from + ')' : '') : own ? ' · no rate yet' : ''))),
+          h('h3',{style:'margin:0'}, p.name, h('span',{class:'note', style:'font-weight:400'}, ' · ' + fmtN(q) + ' pcs' + (seeRates() && prate != null && prate !== '' ? ' · ' + rs2(n0(prate)) + ' / pc' + (auto && auto.rate === n0(prate) && !(R.parts && R.parts[p.id] != null) ? ' (from ' + auto.from + ')' : '') : own ? ' · no rate yet' : ''))),
           h('span',{class:'note'}, q ? Math.round(d / q * 100) + '% delivered' : '')),
         (pvs.length > 8 ? (t => h('details',{}, h('summary',{}, pvs.length + ' variants · ' + fmtN(q - d) + ' pcs still to deliver · show all'), t)) : (t => t))(h('div',{class:'tablebox'}, h('table',{},
           h('thead',{}, h('tr',{}, h('th',{},'Variant'), h('th',{class:'n'},'Ordered'), h('th',{class:'n'},'Delivered'), h('th',{class:'n'},'Remaining'), h('th',{},'Progress'), h('th',{},''))),
@@ -2412,13 +2417,13 @@ function renderOrder(){
   root.append(h('section',{class:'card', style:'display:grid;gap:10px'}, h('h2',{},'Dispatch history'),
     !list.length ? h('div',{class:'note'},'Nothing dispatched yet.') :
     h('div',{class:'tablebox'}, h('table',{},
-      h('thead',{}, h('tr',{}, h('th',{},'Date'), h('th',{},'Challan / invoice no.'), h('th',{},'What went (this PO)'), h('th',{class:'n'},'Total pcs'), own ? h('th',{class:'n'},'Value') : null, h('th',{},'Note'), h('th',{class:'act'}, h('span',{class:'sr'},'Actions')))),
+      h('thead',{}, h('tr',{}, h('th',{},'Date'), h('th',{},'Challan / invoice no.'), h('th',{},'What went (this PO)'), h('th',{class:'n'},'Total pcs'), seeRates() ? h('th',{class:'n'},'Value') : null, h('th',{},'Note'), h('th',{class:'act'}, h('span',{class:'sr'},'Actions')))),
       h('tbody',{}, list.map(d => { const oth = others(d); return h('tr',{},
         h('td',{}, fmtDate(d.date)), h('td',{}, d.ref || '—'),
         h('td',{style:'white-space:normal;min-width:220px'}, dispTxt(o, d) || '—',
-          oth.map(({x, y}) => h('div',{class:'sub'}, 'Same lot, also from ', h('button',{class:'linkbtn', onclick:() => go('order', x.id)}, 'PO ' + (x.poNo || '(no no.)')), ': ' + dispTxt(x, y) + (own && poRate(x.id) != null ? ' at ' + rs2(poRate(x.id)) : '')))),
+          oth.map(({x, y}) => h('div',{class:'sub'}, 'Same lot, also from ', h('button',{class:'linkbtn', onclick:() => go('order', x.id)}, 'PO ' + (x.poNo || '(no no.)')), ': ' + dispTxt(x, y) + (seeRates() && poRate(x.id) != null ? ' at ' + rs2(poRate(x.id)) : '')))),
         h('td',{class:'n'}, h('b',{}, fmtN(dispTotal(d)))),
-        own ? h('td',{class:'n'}, pv.known ? rs(dispValue(o, d)) : '—') : null,
+        seeRates() ? h('td',{class:'n'}, pv.known ? rs(dispValue(o, d)) : '—') : null,
         h('td',{style:'white-space:normal'}, d.note || '', d.by ? h('div',{class:'sub'}, 'by ' + d.by) : null),
         h('td',{class:'act'}, h('div',{class:'row', style:'gap:4px;flex-wrap:nowrap;justify-content:flex-end'},
           d.invoiceId && S.bills.has(d.invoiceId) ? h('button',{class:'linkbtn', title:'Open the tax invoice for this dispatch', onclick:() => go('bill', d.invoiceId)}, 'Invoice ' + (S.bills.get(d.invoiceId).no || '')) : h('button',{class:'btn small', title:'Make a tax invoice for this dispatch', onclick:() => invoiceFromLot(o, d)}, 'Make invoice'),
@@ -2546,7 +2551,7 @@ function dispatchForm(o, ex){
     for (const a of alloc){ const g = byPo.get(a.o.id) || {o:a.o, parts:[]}; g.parts.push(a.v.name + ' ' + fmtN(a.q) + (a.extra ? ' (extra)' : '')); byPo.set(a.o.id, g); }
     splitEl.replaceChildren(!alloc.length ? '' : h('div',{class:'card', style:'padding:10px 12px;display:grid;gap:4px;background:var(--sunk)'},
       h('b',{}, byPo.size > 1 || !byPo.has(o.id) ? 'This dispatch is split, oldest PO first:' : 'All of this goes against this PO.'),
-      byPo.size > 1 || !byPo.has(o.id) ? [...byPo.values()].map(g => h('div',{}, 'PO ' + (g.o.poNo || '(no no.)') + (g.o.poDate ? ' of ' + fmtDate(g.o.poDate) : '') + (own && poRate(g.o.id) != null ? ' · ' + rs2(poRate(g.o.id)) + ' / pc' : '') + ': ', h('b',{}, g.parts.join(' · ')))) : null));
+      byPo.size > 1 || !byPo.has(o.id) ? [...byPo.values()].map(g => h('div',{}, 'PO ' + (g.o.poNo || '(no no.)') + (g.o.poDate ? ' of ' + fmtDate(g.o.poDate) : '') + (seeRates() && poRate(g.o.id) != null ? ' · ' + rs2(poRate(g.o.id)) + ' / pc' : '') + ': ', h('b',{}, g.parts.join(' · ')))) : null));
   };
   // Rows: this PO's variants, plus any variant of the lot being edited that is only on another PO.
   const keys = [], label = {}, onPo = {};
@@ -11407,6 +11412,15 @@ async function boot(){
         S[key] = m; if (!snap.metadata.fromCache) S.loaded[key] = true;
         if (done) done(); acctSoon(); ledSoon();
       }, () => { S.loaded[key] = true; acctSoon(); });
+    // PO rates: owner/admin and (Raj, Dec 2026) the accounts team can see them; only the owner/admin changes them
+    if (S.role === 'owner' || S.role === 'jobcards') db.collection('poRates').onSnapshot(snap => {
+      const m = new Map();
+      for (const d of snap.docs){ const path = 'poRates/' + d.id; m.set(d.id, busy(path) && S.poRates.has(d.id) ? S.poRates.get(d.id) : d.data()); }
+      S.poRates = m;
+      if (S.view === 'orders' && !$('#view-orders').contains(document.activeElement)) renderOrders();
+      if (S.view === 'pos' && !$('#view-pos').contains(document.activeElement)) renderPos();
+      if (S.view === 'order' && !$('#view-order').contains(document.activeElement)) renderOrder();
+    }, () => {});
     if (S.role === 'owner' || canView('orders')) db.collection('orders').onSnapshot(snap => {
       const m = new Map();
       for (const d of snap.docs){ const path = 'orders/' + d.id; m.set(d.id, busy(path) && S.orders.has(d.id) ? S.orders.get(d.id) : {...d.data(), id:d.id}); }
@@ -11500,14 +11514,6 @@ async function boot(){
       }
     }, fail);
     listSub('team', 'team'); listSub('requests', 'requests');
-    db.collection('poRates').onSnapshot(snap => {
-      const m = new Map();
-      for (const d of snap.docs){ const path = 'poRates/' + d.id; m.set(d.id, busy(path) && S.poRates.has(d.id) ? S.poRates.get(d.id) : d.data()); }
-      S.poRates = m;
-      if (S.view === 'orders' && !$('#view-orders').contains(document.activeElement)) renderOrders();
-      if (S.view === 'pos' && !$('#view-pos').contains(document.activeElement)) renderPos();
-      if (S.view === 'order' && !$('#view-order').contains(document.activeElement)) renderOrder();
-    }, () => {});
     db.collection('pastwork').onSnapshot(snap => {
       const m = new Map();
       for (const d of snap.docs){ const path = 'pastwork/' + d.id; m.set(d.id, busy(path) && S.past.has(d.id) ? S.past.get(d.id) : {...d.data(), id:d.id}); }
