@@ -3,7 +3,7 @@
 // so changes reach everyone without reinstalling; otherwise it uses the copy built into the app.
 // PDFs and other files the page saves go straight into this computer's Downloads folder (Raj, Nov 2026: the same on
 // every computer, and nobody can change it — there is no "Change save folder" any more).
-const { app, BrowserWindow, ipcMain, shell, dialog, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Menu, ShareMenu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -38,6 +38,27 @@ ipcMain.handle('firstbox:save-file', async (event, name, bytes) => {
   const full = path.join(downloadsFolder(), file);
   fs.writeFileSync(full, Buffer.from(bytes));   // Raj (Dec 2026): no Finder / Explorer window after saving
   return full;
+});
+// Share on WhatsApp (Raj, Dec 2026). Mac: the Mac's share menu with the PDF attached (WhatsApp is in it when the
+// WhatsApp app is installed). Windows has no share menu for apps like this, so: the PDF goes into Downloads, the
+// client's WhatsApp chat opens with the message, and Explorer shows the PDF so it can be dragged into the chat.
+ipcMain.handle('firstbox:share-file', async (event, name, bytes, text, phone) => {
+  if (!isTrusted(event.senderFrame && event.senderFrame.url)) throw new Error('Not allowed');
+  const file = safeName(name);
+  if (process.platform === 'darwin' && ShareMenu) {
+    const dir = path.join(app.getPath('temp'), 'Firstbox share');
+    try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {}
+    const full = path.join(dir, file);
+    fs.writeFileSync(full, Buffer.from(bytes));
+    new ShareMenu({ filePaths: [full] }).popup({ window: BrowserWindow.fromWebContents(event.sender) || win });
+    return { how: 'menu' };
+  }
+  const full = path.join(downloadsFolder(), file);
+  fs.writeFileSync(full, Buffer.from(bytes));
+  const ph = String(phone || '').replace(/\D/g, '');
+  shell.openExternal('https://wa.me/' + ph + '?text=' + encodeURIComponent(String(text || '')));
+  shell.showItemInFolder(full);
+  return { how: 'chat', path: full };
 });
 ipcMain.handle('firstbox:open-folder', async (event) => {
   if (!isTrusted(event.senderFrame && event.senderFrame.url)) return;

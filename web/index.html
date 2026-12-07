@@ -779,6 +779,9 @@ body.has-side .side{display:flex}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:420px){.bar nav{gap:0!important}.bar nav .tab{padding:6px 0 5px;font-size:10.5px;letter-spacing:-.01em}}
 @media (max-width:380px){.bar nav .tab{font-size:9.5px;letter-spacing:-.02em}}
+.sharewrap{position:fixed;inset:0;z-index:9999;background:rgba(31,26,22,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+.sharecard{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:420px;box-shadow:0 12px 32px rgba(0,0,0,.2);display:grid;gap:12px}
+.sharecard .note{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -3440,6 +3443,7 @@ function renderBill(){
       pf ? h('button',{class:'btn', onclick:() => convertToInvoice(b)}, to ? 'Open tax invoice ' + to.no : 'Convert to Tax Invoice') : null,
       b.type === 'invoice' || dc ? h('button',{class:'btn', id:'ewb-btn', onclick:() => { S.ewbOpen = S.ewbOpen === b.id ? null : b.id; drawEwb(); if (S.ewbOpen) ewbBox.scrollIntoView({block:'nearest'}); }}, (b.transport || {}).eway ? 'E-way bill ' + b.transport.eway : 'Generate e-way bill') : null,
       h('button',{class:'btn', onclick:e => downloadBill(b, e.currentTarget)}, 'Download PDF'),
+      h('button',{class:'btn', onclick:e => shareBill(b, e.currentTarget)}, 'Share on WhatsApp'),
       dlStat,
       // Raj: these four live in the ⋮ menu at the end of the row
       dotsMenu([
@@ -4039,6 +4043,51 @@ async function downloadBill(b, btn, receiving){
     catch(e){ if (e && e.code === 'declined') return; say('The download didn’t work here. Try again.'); }
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
 }
+
+// ----- Share on WhatsApp (Raj, Dec 2026): send the PDF itself to the client -----
+// Desktop app 1.0.8+: Mac = the Mac's share menu with the PDF attached (pick WhatsApp); Windows = PDF saved in Downloads,
+// the client's WhatsApp chat opened with the message, and the PDF shown in Explorer to drag in.
+// Phones / browsers that can share files = the share sheet with the PDF (pick WhatsApp, then the client).
+// Anything else = download the PDF and open the client's chat with the message.
+const pdfName = t => String(t).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
+function billFileName(b, receiving){ return pdfName((b.type === 'proforma' ? 'Proforma ' : b.type === 'challan' ? 'Delivery challan ' : 'Tax invoice ') + (b.no || '') + ' ' + ((b.client || {}).name || '') + (receiving ? ' - Receiving copy' : '')); }
+function billMessage(b){
+  const cl = b.client || {}, what = b.type === 'proforma' ? 'proforma invoice' : b.type === 'challan' ? 'delivery challan' : 'tax invoice';
+  const amt = b.type === 'challan' ? '' : ' for ' + rsN(billCalc(b).total);
+  return 'Dear ' + (cl.name || 'Sir/Madam') + ',\nPlease find attached our ' + what + ' no. ' + (b.no || '') + (b.date ? ' dated ' + fmtDate(b.date) : '') + amt + '.\nThank you!\nRegards,\nFirstBox';
+}
+function shareReadyCard(file, text){
+  const old = document.getElementById('share-ready'); if (old) old.remove();
+  const close = () => wrap.remove();
+  const wrap = h('div',{id:'share-ready', class:'sharewrap', onclick:e => { if (e.target === wrap) close(); }},
+    h('div',{class:'sharecard', role:'dialog', 'aria-label':'PDF ready to share'},
+      h('b',{}, 'Your PDF is ready'), h('div',{class:'note'}, file.name),
+      h('button',{class:'btn primary', onclick:async () => { try { await navigator.share({files:[file], text}); close(); } catch(e){ if (!e || e.name !== 'AbortError') close(); } }}, 'Share on WhatsApp'),
+      h('button',{class:'btn', onclick:close}, 'Close')));
+  document.body.append(wrap);
+}
+async function sharePdf(make, name, text, phone, btn, say){
+  const label = btn.textContent; btn.disabled = true; btn.textContent = 'Making PDF…';
+  try {
+    let bytes; try { bytes = await make(); } catch(e){ console.error(e); say('Couldn’t make the PDF. Check your internet connection and try again.'); return; }
+    const ph = waNumber(phone), d = window.firstboxDesktop;
+    if (d && d.shareFile){
+      const r = await d.shareFile(name, bytes, text, ph);
+      if (r && r.how === 'chat') say(ph ? 'WhatsApp is open on the client’s chat with the message, and the PDF is in your Downloads folder — drag it into the chat and send.' : 'The PDF is in your Downloads folder and WhatsApp is open — pick the client, then drag the PDF into the chat. (Add the client’s phone number in the client book to open their chat straight away.)');
+      return;
+    }
+    const file = new File([bytes], name, {type:'application/pdf'});
+    if (navigator.canShare && navigator.canShare({files:[file]})){
+      try { await navigator.share({files:[file], text}); return; }
+      catch(e){ if (e && e.name === 'AbortError') return; shareReadyCard(file, text); return; }   // the tap went stale while the PDF was made
+    }
+    const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+    if (dl){ try { await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})}); } catch(e){ if (e && e.code === 'declined') return; } }
+    window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    say('The PDF is in your Downloads and WhatsApp is open' + (ph ? ' on the client’s chat' : '') + ' — attach the PDF in the chat (drag it in, or 📎) and send.');
+  } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
+}
+const shareBill = (b, btn) => sharePdf(() => buildBillPdf(b), billFileName(b), billMessage(b), (b.client || {}).phone, btn, t => { const a = $('#bill-alert'); if (a) a.replaceChildren(h('div',{class:'banner'}, t)); });
 
 // ----- Reports (Raj, Dec 2026): the monthly GST sales report (GSTR-1) the accounts team used to make by hand in Excel -----
 // Every tax invoice dated in the month, one line per HSN + GST rate on each invoice: taxable value by rate, quantity, tax and total;
@@ -5009,6 +5058,7 @@ function renderPay(){
       h('button',{class:'btn', onclick:e => copyPayMsg(p, e.currentTarget)}, 'Copy for WhatsApp'),
       waLink(p) ? h('a',{class:'btn', href: waLink(p), target:'_blank', rel:'noopener'}, 'Open WhatsApp') : null,
       h('button',{class:'btn', onclick:e => downloadReceipt(p, e.currentTarget)}, 'Download receipt PDF'),
+      h('button',{class:'btn', onclick:e => sharePdf(() => buildReceiptPdf(p), pdfName('Payment receipt ' + (p.no || '') + ' ' + ((p.client || {}).name || '')), payMessage(p), (p.client || {}).phone, e.currentTarget, t => { const a = $('#bill-alert'); if (a) a.replaceChildren(h('div',{class:'banner'}, t)); })}, 'Share on WhatsApp'),
       ...payFixButtons(p))));
   root.append(h('div',{id:'bill-alert'}), payActBox);
   if (p.cancelled) root.append(h('div',{class:'banner', style:'background:var(--bad-soft);color:var(--bad)'}, 'CANCELLED on ' + fmtWhen(p.cancelled.at) + (p.cancelled.by ? ' by ' + p.cancelled.by : '') + ' · Reason: ' + (p.cancelled.reason || '—') + '. This receipt no longer counts as received. It stays here as a record.'));

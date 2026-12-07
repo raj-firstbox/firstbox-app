@@ -4,6 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('firstboxDesktop', {
   saveFile: (name, bytes) => ipcRenderer.invoke('firstbox:save-file', String(name), bytes),
+  shareFile: (name, bytes, text, phone) => ipcRenderer.invoke('firstbox:share-file', String(name), bytes, String(text || ''), String(phone || '')),   // Share on WhatsApp (Raj, Dec 2026)
   openFolder: () => ipcRenderer.invoke('firstbox:open-folder'),
   getSaveFolder: () => ipcRenderer.invoke('firstbox:get-save-folder'),        // {folder, custom, missing, wanted}
   chooseSaveFolder: () => ipcRenderer.invoke('firstbox:choose-save-folder'),  // opens the Mac/Windows folder picker
