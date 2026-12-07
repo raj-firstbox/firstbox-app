@@ -1283,6 +1283,7 @@ async function saveAll(){
     if (S.view === 'card' && S.cdraft) syncCardStock(S.cdraft, 'Job card changed');
     if (S.view === 'purchase' && S.pdraft){ syncPurchaseStock(S.pdraft); ED.restore = makeRestore('purchase', S.pdraft.id); renderPurchase(); }
     // Raj (Dec 2026): pressing Save on a bill means editing is done — it locks back to view only
+    if (S.view === 'bill' && S.bdraft && invPoOK(S.bdraft)) syncInvoicePO(S.bdraft);   // Raj: an invoice against a PO deducts from the PO
     if (S.view === 'bill' && S.bdraft){ S.billEdit = null; (S.billDone = S.billDone || new Set()).add(S.bdraft.id); renderBill(); }
   } else items.forEach(([p, g]) => { if (!ED.q.has(p)) ED.q.set(p, g); });
   updateSaveUi(); if (ok) setSave('saved');
@@ -2421,9 +2422,11 @@ function renderOrder(){
         h('td',{style:'white-space:normal'}, d.note || '', d.by ? h('div',{class:'sub'}, 'by ' + d.by) : null),
         h('td',{class:'act'}, h('div',{class:'row', style:'gap:4px;flex-wrap:nowrap;justify-content:flex-end'},
           d.invoiceId && S.bills.has(d.invoiceId) ? h('button',{class:'linkbtn', title:'Open the tax invoice for this dispatch', onclick:() => go('bill', d.invoiceId)}, 'Invoice ' + (S.bills.get(d.invoiceId).no || '')) : h('button',{class:'btn small', title:'Make a tax invoice for this dispatch', onclick:() => invoiceFromLot(o, d)}, 'Make invoice'),
+          d.fromInv ? (() => { const inv = S.bills.get(d.fromInv), ch = inv && inv.challanId && S.bills.get(inv.challanId);
+            return ch ? h('button',{class:'linkbtn', onclick:() => go('bill', ch.id)}, 'Challan ' + (ch.no || '')) : inv ? h('button',{class:'btn small', title:'Make a delivery challan from the tax invoice', onclick:() => challanFromInvoice(inv)}, 'Make challan') : null; })() :
           d.challanId && S.bills.has(d.challanId) ? h('button',{class:'linkbtn', title:'Open the delivery challan for this dispatch', onclick:() => go('bill', d.challanId)}, 'Challan ' + (S.bills.get(d.challanId).no || '')) : h('button',{class:'btn small', title:'Make a delivery challan for this dispatch', onclick:() => challanFromLot(o, d)}, 'Make challan'),
-          h('button',{class:'btn small', onclick:() => { S.dispEdit = d.id; renderOrder(); const f = $('#disp-form'); if (f) f.scrollIntoView({block:'start'}); }}, 'Edit'),
-          rowDelete('dispatch of ' + fmtDate(d.date) + (oth.length ? ' (the whole lot, on every PO)' : ''), async () => { removeLot(o.client, lotOf(d)); if (S.dispEdit === d.id) S.dispEdit = null; renderOrder(); })))); }))))));
+          d.fromInv ? h('span',{class:'note', title:'Recorded by the tax invoice — change or delete it there'}, 'Change on the invoice') : h('button',{class:'btn small', onclick:() => { S.dispEdit = d.id; renderOrder(); const f = $('#disp-form'); if (f) f.scrollIntoView({block:'start'}); }}, 'Edit'),
+          d.fromInv ? null : rowDelete('dispatch of ' + fmtDate(d.date) + (oth.length ? ' (the whole lot, on every PO)' : ''), async () => { removeLot(o.client, lotOf(d)); if (S.dispEdit === d.id) S.dispEdit = null; renderOrder(); })))); }))))));
 }
 function requestsBox(o){
   const box = h('section',{class:'card', style:'display:grid;gap:10px;margin-bottom:14px'});
@@ -2483,6 +2486,42 @@ function reqForm(o, ex, done){
 function removeLot(client, lot){
   for (const x of clientPOs(client)) if ((x.dispatches || []).some(d => sameLot(d, lot))){ x.dispatches = x.dispatches.filter(d => !sameLot(d, lot)); saveOrder(x); }
 }
+// ----- Tax invoice against a client PO (Raj, Dec 2026) -----
+// A tax invoice line can be "against" a variant of a client PO (it.po {o: orderId, v: variantId}). Saving the invoice records
+// one dispatch per PO (`fromInv` = invoice id, lot 'inv-<id>', date / ref = the invoice's), so the PO's delivered / remaining
+// update by themselves; changing the invoice changes the dispatch, deleting it takes the quantity back. Invoices made from a
+// dispatch (b.lot) are already counted and get no PO picker.
+const invLot = b => 'inv-' + b.id;
+const invPoOK = b => b.type === 'invoice' && !b.lot;
+function clientLike(a, b){
+  const ka = coNorm(a).join(''), kb = coNorm(b).join(''); if (!ka || !kb) return false;
+  if (ka === kb || (ka.length > 4 && kb.length > 4 && (ka.includes(kb) || kb.includes(ka)))) return true;
+  const m = bestClientFor(a, [{name: b}]); return !!(m && m.score >= 0.6);
+}
+// POs the invoice can be against: open POs of the billed client (any open PO when none matches the name), plus any already used.
+function invPoChoices(b){
+  const used = new Set((b.items || []).map(it => it.po && it.po.o).filter(Boolean)), name = (b.client || {}).name || '';
+  const open = [...S.orders.values()].filter(o => (o.variants || []).length && (used.has(o.id) || poStats(o).status !== 'done'));
+  const mine = name ? open.filter(o => used.has(o.id) || clientLike(name, o.client)) : [];
+  const list = (mine.length ? mine : open).sort((x, y) => String(x.poDate || '').localeCompare(String(y.poDate || '')) || n0(x.createdAt) - n0(y.createdAt));
+  return {list, matched: mine.length > 0};
+}
+const invPoLeft = (b, o, v) => n0(v.qty) - n0(delExcept(o, invLot(b))[v.id]);
+const invPoLabel = (o, withClient) => (withClient ? (o.client || 'No client') + ' · ' : '') + 'PO ' + (o.poNo || '(no no.)') + (o.poDate ? ' · ' + fmtDate(o.poDate) : '');
+// After a tax invoice is saved (or deleted): make each PO's dispatch match the invoice lines.
+function syncInvoicePO(b, deleted){
+  const want = {};
+  if (!deleted && invPoOK(b)) for (const it of b.items || []) if (it.po && it.po.o && it.po.v && n0(it.qty) > 0 && S.orders.has(it.po.o)){
+    const w = want[it.po.o] = want[it.po.o] || {}; w[it.po.v] = (w[it.po.v] || 0) + n0(it.qty); }
+  for (const o of S.orders.values()){
+    const mine = (o.dispatches || []).filter(d => d.fromInv === b.id), w = want[o.id];
+    if (!w){ if (mine.length){ o.dispatches = o.dispatches.filter(d => d.fromInv !== b.id); saveOrder(o); } continue; }
+    const old = mine[0], d = old ? {...old} : {id: uid(), at: Date.now(), by: S.myName || ''};
+    Object.assign(d, {lot: invLot(b), date: b.date || today(), ref: b.no || '', items: w, note: 'Tax invoice ' + (b.no || ''), invoiceId: b.id, invoiceNo: b.no || '', fromInv: b.id});
+    if (old && mine.length === 1 && JSON.stringify(old) === JSON.stringify(d)) continue;
+    o.dispatches = [...(o.dispatches || []).filter(x => x.fromInv !== b.id), d]; saveOrder(o);
+  }
+}
 
 function dispatchForm(o, ex){
   const own = isOwnerRole(), vs = o.variants || [], pos = clientPOs(o.client);
@@ -2530,7 +2569,7 @@ function dispatchForm(o, ex){
       fld('Dispatch date', h('input',{type:'date', value:String(st.date || '').slice(0, 10), onchange:e => st.date = e.target.value})),
       fld('Challan / invoice no.', h('input',{value:st.ref || '', placeholder:'e.g. DC-245', oninput:e => st.ref = e.target.value})),
       fld('Note', h('input',{value:st.note || '', placeholder:'Vehicle, transporter, anything to remember', oninput:e => st.note = e.target.value}))),
-    reqs.length ? fld('Against delivery request', sel([['','— none —'], ...reqs.map(r => [r.id, (r.urgent ? 'URGENT · ' : '') + (r.needBy ? 'by ' + fmtDate(r.needBy) + ' · ' : '') + reqText(o, r)])], st.req, {onchange:e => { S.dispReq = e.target.value; renderOrder(); }})) : null,
+    reqs.length ? fld('Against delivery request', sel([['','— none —'], ...reqs.map(r => [r.id, (r.urgent ? 'URGENT · ' : '') + (r.needBy ? 'by ' + fmtDate(r.needBy) + ' · ' : '') + reqText(o, r)])], st.req, {onchange:e => { S.dispReq = e.target.value; renderOrder(); }})) : '',   // '' not null: wrap.append prints null as text
     h('div',{class:'note'}, 'Type how many pieces of each variant went in this lot. Leave the others empty.' + (pos.length > 1 ? ' If ' + (o.client || 'this client') + ' has an older PO still open, its pieces are counted against the older PO first.' : '')),
     h('div',{class:'tablebox'}, h('table',{},
       h('thead',{}, h('tr',{}, h('th',{},'Variant'), h('th',{class:'n'}, 'Remaining on this PO'), h('th',{class:'n'},'In this dispatch'), h('th',{}, ''))),
@@ -2690,6 +2729,7 @@ async function deleteBill(b){
   if (b.type === 'challan') for (const x of S.orders.values()) if ((x.dispatches || []).some(y => y.challanId === b.id)){ x.dispatches.forEach(y => { if (y.challanId === b.id){ delete y.challanId; delete y.challanNo; } }); saveOrder(x); }
   for (const id of (b.pod || {}).picIds || []){ picCache.delete('podPics/' + id); removeDoc('podPics/' + id); }   // delivery photos go with the bill
   rescuePayments(b);
+  if (b.type === 'invoice') syncInvoicePO(b, true);   // the quantity goes back onto the PO
   S.bills.delete(b.id); if (S.bdraft && S.bdraft.id === b.id) S.bdraft = null;
   return true;
 }
@@ -3554,6 +3594,46 @@ function renderBill(){
   const heads = () => dc ? ['Item', 'HSN/SAC', 'Quantity', 'Unit'] : ['Item', ...(pf ? [] : ['HSN/SAC']), 'Quantity', ...(pf ? [] : ['Unit']), 'Rate', 'GST %', 'Amount', ...(inter() ? ['IGST'] : ['CGST', 'SGST']), 'Total'];
   const itemsBox = h('div',{});
   const listId = 'bill-items-list';
+  // Raj (Dec 2026): a tax invoice line can be against a client PO — saving the invoice deducts it from the PO.
+  const poLink = it => {
+    const o = it.po && S.orders.get(it.po.o), v = o && (o.variants || []).find(x => x.id === it.po.v);
+    if (!editing) return o && v ? h('span',{class:'note'}, 'Against ' + invPoLabel(o, false) + ' · ' + lineName(o, v)) : null;
+    const {list, matched} = invPoChoices(b);
+    if (!list.length && !o) return null;
+    const opts = [['', 'Not against a client PO']];
+    for (const x of list) for (const y of x.variants || []) opts.push([x.id + '|' + y.id, invPoLabel(x, !matched) + ' · ' + lineName(x, y) + ' · ' + fmtN(invPoLeft(b, x, y)) + ' left']);
+    if (o && v && !opts.some(q => q[0] === o.id + '|' + v.id)) opts.push([o.id + '|' + v.id, invPoLabel(o, true) + ' · ' + lineName(o, v)]);
+    const s = sel(opts, o && v ? o.id + '|' + v.id : '', {'aria-label':'Client PO for this line', style:'max-width:460px', onchange:e => {
+      const [oid, vid] = e.target.value.split('|');
+      if (!oid){ delete it.po; touch(); drawItems(); return; }
+      it.po = {o: oid, v: vid}; const x = S.orders.get(oid), y = x && (x.variants || []).find(q => q.id === vid);
+      if (x && y){ if (!String(it.name || '').trim()) it.name = lineName(x, y); if (it.rate == null || it.rate === ''){ const r = vRate(x, vid); if (r != null) it.rate = r; }
+        if (!it.desc && x.poNo) it.desc = 'PO ' + x.poNo; }
+      touch(); drawItems(); }});
+    const left = o && v ? invPoLeft(b, o, v) : null;
+    return h('span',{class:'row', style:'gap:6px'}, h('span',{class:'note'}, 'Client PO:'), s,
+      left != null && n0(it.qty) > left ? h('span',{class:'warnline'}, 'More than left on the PO (' + fmtN(Math.max(0, left)) + ')') : null);
+  };
+  // "+ Add items from client PO": pick quantities from the client's open POs; each becomes a line against that PO.
+  const poPicker = () => {
+    const {list, matched} = invPoChoices(b), q = {};
+    const box = h('section',{class:'card', style:'display:grid;gap:10px;margin-top:12px'});
+    const add = () => {
+      let n = 0;
+      for (const [key, qty] of Object.entries(q)){ if (!(n0(qty) > 0)) continue; const [oid, vid] = key.split('|'), x = S.orders.get(oid), y = x && (x.variants || []).find(z => z.id === vid); if (!y) continue;
+        const it = {...blankItem(), name: lineName(x, y), qty: n0(qty), desc: x.poNo ? 'PO ' + x.poNo : '', po: {o: oid, v: vid}}; const r = vRate(x, vid); if (r != null) it.rate = r;
+        const blank = b.items.findIndex(z => !String(z.name || '').trim() && !n0(z.qty)); if (blank >= 0) b.items.splice(blank, 1, it); else b.items.push(it); n++; }
+      S.poPick = null; if (n) touch(); drawItems(); };
+    box.append(h('h2',{}, 'Add items from a client PO'),
+      h('div',{class:'note'}, matched ? 'Open POs of ' + b.client.name + '. Type how many of each you are invoicing now; saving the invoice takes them off the PO.' : (b.client || {}).name ? 'No open PO found under this client’s name, so every open PO is listed.' : 'Choose the client first, or pick from every open PO below.'),
+      !list.length ? h('div',{class:'note'}, 'There are no open client POs.') : h('div',{class:'tablebox'}, h('table',{},
+        h('thead',{}, h('tr',{}, h('th',{}, 'PO'), h('th',{}, 'Item'), h('th',{class:'n'}, 'Ordered'), h('th',{class:'n'}, 'Left'), h('th',{class:'n'}, 'Invoice now'))),
+        h('tbody',{}, list.flatMap(x => (x.variants || []).map(y => { const left = invPoLeft(b, x, y);
+          return h('tr',{}, h('td',{}, invPoLabel(x, !matched)), h('td',{style:'white-space:normal'}, lineName(x, y)), h('td',{class:'n'}, fmtN(y.qty)), h('td',{class:'n'}, fmtN(Math.max(0, left))),
+            h('td',{class:'n'}, numIn(null, val => { q[x.id + '|' + y.id] = val; }, {'aria-label':'Quantity of ' + lineName(x, y) + ' to invoice', placeholder: left > 0 ? fmtN(left) : '0', style:'max-width:110px'}))); }))))),
+      h('div',{class:'row'}, list.length ? h('button',{type:'button', class:'btn primary', onclick:add}, 'Add to invoice') : null, h('button',{type:'button', class:'btn', onclick:() => { S.poPick = null; drawItems(); }}, 'Cancel')));
+    return box;
+  };
   const drawItems = () => {
     const head = h('div',{class:'inv-head inv-cols', style:'grid-template-columns:' + tpl(), 'aria-hidden':'true'}, heads().map(x => h('div',{}, x)));
     const rows = b.items.map((it, i) => {
@@ -3591,14 +3671,16 @@ function renderBill(){
           ...(dc ? [] : [amtEl, ...taxEls, totEl])),
         extra,
         h('div',{class:'inv-links'},
-          showDesc ? null : linkBtn('plus', 'Add description', () => { it._showDesc = true; drawItems(); })));
+          showDesc ? null : linkBtn('plus', 'Add description', () => { it._showDesc = true; drawItems(); }),
+          invPoOK(b) ? poLink(it) : null));
     });
     itemsBox.replaceChildren(
       h('datalist',{id:listId}, [...S.billItems.values()].sort((a, c) => n0(c.updatedAt) - n0(a.updatedAt)).map(x => h('option',{value:x.name}, [x.hsn, x.qty ? x.qty + ' ' + (x.unit || '') : x.unit, x.rate != null && x.rate !== '' ? '₹' + x.rate : ''].filter(Boolean).join(' · ')))),
       head, ...rows,
       h('div',{class:'inv-two', style:'margin-top:12px'},
         h('button',{type:'button', class:'inv-add', onclick:() => { b.items.push(blankItem()); touch(); drawItems(); const ins = itemsBox.querySelectorAll('.c-item input'); if (ins.length) ins[ins.length - 1].focus(); }}, icon('plus'), ' Add new line'),
-        dc ? h('div',{}) : h('button',{type:'button', class:'inv-add', onclick:() => { b.items.push({...blankItem(), name:'Freight Charges', hsn:'9965', qty:1}); touch(); drawItems(); }}, icon('plus'), ' Add freight charges')));
+        dc ? h('div',{}) : h('button',{type:'button', class:'inv-add', onclick:() => { b.items.push({...blankItem(), name:'Freight Charges', hsn:'9965', qty:1}); touch(); drawItems(); }}, icon('plus'), ' Add freight charges')),
+      invPoOK(b) && editing ? (S.poPick === b.id ? poPicker() : h('div',{style:'margin-top:8px'}, h('button',{type:'button', class:'inv-add', style:'width:100%', onclick:() => { S.poPick = b.id; drawItems(); }}, icon('plus'), ' Add items from client PO'))) : null);
   };
   drawItems();
   paper.append(h('section',{class:'inv-items'}, itemsBox, h('div',{class:'note', style:'margin-top:8px'}, dc ? 'A delivery challan lists goods and quantities only, no prices.' : 'GST % can be changed on each line. New lines start at ' + n0(cfg.gst) + '%' + (own ? ' (change in ⚙ Billing details)' : '') + '.')));
@@ -4577,7 +4659,7 @@ function challanFromInvoice(inv){
   { const miss = docMissing(); if (miss){ saveBlocked(miss); return; } }
   saveAll();
   if (inv.challanId && S.bills.has(inv.challanId)){ go('bill', inv.challanId); return; }
-  const b = newBill('challan', {client: clone(inv.client || {}), items: clone(inv.items || []).map(it => ({...it, id: uid(), rate: null})),
+  const b = newBill('challan', {client: clone(inv.client || {}), items: clone(inv.items || []).map(it => ({...it, id: uid(), rate: null, po: undefined})),
     ship: clone(inv.ship || {on:false, same:true}), transport: clone(inv.transport || {on:false, mode:'Road'}), fromId: inv.id, orderIds: inv.orderIds || [], date: inv.date || today()});
   b.payTerms = 'Against tax invoice ' + (inv.no || '') + (inv.date ? ' dated ' + billDate(inv.date) : '');
   saveBill(b); inv.challanId = b.id; saveBill(inv); go('bill', b.id);
