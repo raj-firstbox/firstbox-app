@@ -7857,12 +7857,12 @@ function quoteForm(){
   const leads = [...S.leads.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
   // the right-hand box: the request for Raj while asking, the client's message once there is a price
   const showClientMsg = own && mode !== 'pi' || mode === 'send' || mode === 'quoted';
-  if (mode === 'pi') q.pi = q.pi || {gstin: (S.leads.get(q.leadId) || {}).gstin || '', noGst:false, reason:'', notes:''};
+  if (mode === 'pi'){ q.pi = q.pi || {gstin: leadGstin(S.leads.get(q.leadId)), noGst:false, reason:'', notes:''}; if (!q.pi.status && !q.pi.gstin && !q.pi.noGst) q.pi.gstin = leadGstin(S.leads.get(q.leadId)); }
   const piDone = mode === 'pi' && !!(q.pi && q.pi.status);   // already sent: show it, the owner makes the proforma
   const refresh = () => { if (mode === 'pi'){ msgBox.value = piText(q, S.leads.get(q.leadId)); return; }
     for (const it of q.items || []){ const c = wrap.querySelector('[data-conv="' + it.id + '"]'); if (c) c.textContent = [it.l, it.w, it.h].some(v => v != null && v !== '') ? '= ' + qSizeIn(it, it.unit === 'in' ? 'mm' : 'in') : ''; }
     if (!q.msgEdited){ q.msg = showClientMsg ? quoteMessage(q, mode === 'send' || mode === 'edit' || mode === 'quoted' ? (q.askedBy || myName()) : myName()) : quoteAskText(q); msgBox.value = q.msg; } };
-  const pickLead = name => { const l = leads.find(x => String(x.name).trim().toLowerCase() === String(name).trim().toLowerCase()); q.leadId = l ? l.id : ''; if (l){ q.contact = q.contact || l.contact || ''; q.phone = q.phone || l.phone || ''; } };
+  const pickLead = name => { const k = coNorm(name).join(''); const l = leads.find(x => String(x.name).trim().toLowerCase() === String(name).trim().toLowerCase()) || (k && leads.find(x => coNorm(x.name).join('') === k)); q.leadId = l ? l.id : ''; if (l){ q.contact = q.contact || l.contact || ''; q.phone = q.phone || l.phone || ''; } };
   const ro = mode !== 'new' && mode !== 'edit';   // pricing or sending: the details are fixed (owner/admin 'edit' reopens every question)
   let contactIn, phoneIn;
   const choice = (opts, val, on) => h('div',{class:'smpchoice', role:'group'}, opts.map(([k, lab]) =>
@@ -7963,7 +7963,7 @@ function quoteForm(){
       const showG = () => { const x = gstinInfo(pi.gstin); gMsg.textContent = !pi.gstin ? '' : x && x.ok ? '✓ ' + x.state + ' · PAN ' + x.pan : 'This GST number does not look right. Check it again.'; gMsg.style.color = x && x.ok ? 'var(--good)' : 'var(--bad)'; };
       body.replaceChildren(
         h('div',{class:'qbox'},
-          h('div',{class:'smpq wide'}, h('div',{class:'smpql'}, 'Client GST number', h('span',{class:'sub'}, ' (needed for the proforma)')),
+          h('div',{class:'smpq wide'}, h('div',{class:'smpql'}, 'Client GST number', h('span',{class:'sub'}, !piDone && pi.gstin && okGst(pi.gstin) && pi.gstin === leadGstin(S.leads.get(q.leadId)) ? ' — already saved for this client, filled in' : ' (needed for the proforma)')),
             h('input',{value: pi.gstin || '', placeholder:'e.g. 07ABCDE1234F1Z5', maxlength:'15', autocapitalize:'characters', disabled: pi.noGst || piDone ? true : null, style:'text-transform:uppercase',
               oninput:e => { pi.gstin = e.target.value.trim().toUpperCase(); showG(); refresh(); }}), gMsg,
             h('label',{class:'row', style:'gap:8px;margin-top:10px'}, h('input',{type:'checkbox', checked: pi.noGst ? true : null, disabled: piDone ? true : null, onchange:e => { pi.noGst = e.target.checked; refresh(); draw(); }}), 'GST number not available'),
@@ -8281,6 +8281,24 @@ function renderCrm(){
 // Raj's costings with a quoted price, copied without any costs so the sales team can see them in the Database.
 // The owner's app keeps priceBook/<costing id> in step: {client, item, boxType, l, w, h, qty, pricePc, date}.
 let pbTimer = 0;
+// Raj (Dec 2026): a repeat client's GST number must not be asked again. A lead takes it from: itself, another lead with the same
+// name, or the client book (owner/admin only can read the client book; their app copies it onto the leads — syncLeadGstins —
+// so the sales team's "Send for proforma invoice" opens with it filled).
+const okGst = g => { const x = g && gstinInfo(g); return !!(x && x.ok); };
+function leadGstin(l){
+  if (!l) return '';
+  if (okGst(l.gstin)) return String(l.gstin).toUpperCase();
+  const k = coNorm(l.name).join('');
+  const o = k && [...S.leads.values()].find(x => x !== l && okGst(x.gstin) && coNorm(x.name).join('') === k); if (o) return String(o.gstin).toUpperCase();
+  const c = S.clients.size ? findClient(l.name, '') || realClients().find(x => okGst(x.gstin) && coNorm(x.name).join('') === k) : null;
+  return c && okGst(c.gstin) ? String(c.gstin).toUpperCase() : '';
+}
+let lgTimer = null;
+function syncLeadGstins(){
+  if (!isOwnerRole() || !S.loaded.leads || !S.clients.size) return;
+  clearTimeout(lgTimer);
+  lgTimer = setTimeout(() => { for (const l of S.leads.values()){ if (okGst(l.gstin)) continue; const g = leadGstin(l); if (g){ l.gstin = g; saveLead(l); } } }, 2500);
+}
 function syncPriceBook(){
   if (S.role !== 'owner' || !S.loaded.jobs || !S.loaded.priceBook) return;
   clearTimeout(pbTimer);
@@ -11444,6 +11462,7 @@ async function boot(){
       for (const d of snap.docs){ const path = 'leads/' + d.id; m.set(d.id, busy(path) && S.leads.has(d.id) ? S.leads.get(d.id) : {...d.data(), id:d.id}); }
       for (const [id, x] of S.leads) if (!m.has(id) && busy('leads/' + id)) m.set(id, x);
       S.leads = m; if (!snap.metadata.fromCache) S.loaded.leads = true;
+      syncLeadGstins();
       if (S.view === 'crm' && !$('#view-crm').contains(document.activeElement)) renderCrm();
       homeSoon();
     }, () => { S.loaded.leads = true; if (S.view === 'crm') renderCrm(); });
@@ -11505,6 +11524,7 @@ async function boot(){
         // Raj (Dec 2026): no saved transporters any more — the owner's app clears the old list.
         if (!snap.metadata.fromCache && isOwnerRole()) for (const t of transporters()){ S.clients.delete(t.id); removeDoc('clients/' + t.id); }
         if (S.view === 'clients' && !S.clientOpen && !S.clientBusy && !$('#view-clients').contains(document.activeElement)) renderClients();
+        syncLeadGstins();
       }, () => {});
     }
     // Purchases (Raj, Dec 2026): owner/admin + accounts team
