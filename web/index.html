@@ -783,6 +783,8 @@ body.has-side .side{display:flex}
 .sharecard{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:420px;box-shadow:0 12px 32px rgba(0,0,0,.2);display:grid;gap:12px}
 .sharecard .note{overflow-wrap:anywhere}
 .pendbox h3{margin:18px 0 6px}
+.pendtbl tr.pprod td{background:#FFF8F3}
+.pendtbl tr.pvar td:first-child{padding-left:28px;color:#5b524c}
 .pendtbl tr.pdone td{color:var(--muted,#8a7f77)}
 .pendtbl tr.ptot td{background:#FFF8F3}
 </style>
@@ -2242,19 +2244,34 @@ function pendClients(){
     const k = pendKey(o.client); if (!k) continue; const x = m.get(k) || {name: String(o.client).trim(), pos: 0, pending: 0}; x.pos++; x.pending += s.remaining; m.set(k, x); }
   return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
+// Item-wise (Raj, Dec 2026): each product of the POs (a PO part, e.g. "2+1 magnetic", "SBS box", "Bombay Musk box") gets its own
+// block with its remaining total, and its variants under it. The same product / variant on several POs is added up.
 function clientPending(client){
   const k = pendKey(client);
   const pos = [...S.orders.values()].filter(o => pendKey(o.client) === k).sort((a, b) => String(a.poDate || '').localeCompare(String(b.poDate || '')) || n0(a.createdAt) - n0(b.createdAt)).filter(o => !o.closed).map(o => ({o, s: poStats(o)})).filter(r => r.s.remaining > 0);
-  const sum = new Map(); let ordered = 0, delivered = 0, pending = 0, value = 0, noRate = 0;
+  const prods = new Map(); let ordered = 0, delivered = 0, pending = 0, value = 0, noRate = 0;
+  const add = (x, q, d, p, po) => { x.ordered += q; x.delivered += d; x.pending += p; if (p > 0 && !x.pos.includes(po)) x.pos.push(po); };
   const list = pos.map(({o, s}) => {
-    const rows = (o.variants || []).map(v => { const q = n0(v.qty), d = n0(s.del[v.id]), p = Math.max(0, q - d), r = vRate(o, v.id);
-      const name = lineName(o, v) || 'Item', k = normC(name), x = sum.get(k) || {name, ordered: 0, delivered: 0, pending: 0, pos: []};
-      x.ordered += q; x.delivered += d; x.pending += p; if (p > 0 && !x.pos.includes(o.poNo || fmtDate(o.poDate))) x.pos.push(o.poNo || fmtDate(o.poDate)); sum.set(k, x);
-      if (p > 0){ if (r == null) noRate++; else value += r * p; }
-      return {name, ordered: q, delivered: d, pending: p, rate: r}; });
+    const poRef = o.poNo || fmtDate(o.poDate);
+    const parts = partsOf(o).map(pt => {
+      const pname = String(pt.name || o.item || 'Item').trim() || 'Item';
+      const P = {name: pname, ordered: 0, delivered: 0, pending: 0, value: 0, rows: []};
+      const G = prods.get(normC(pname)) || {name: pname, ordered: 0, delivered: 0, pending: 0, pos: [], vars: new Map()}; prods.set(normC(pname), G);
+      for (const v of pt.variants || []){
+        const q = n0(v.qty), d = n0(s.del[v.id]), p = Math.max(0, q - d), r = vRate(o, v.id);
+        const vn = String(v.name || '').trim(), same = !vn || normC(vn) === normC(pname);
+        P.rows.push({name: same ? pname : vn, same, ordered: q, delivered: d, pending: p, rate: r});
+        P.ordered += q; P.delivered += d; P.pending += p;
+        if (p > 0){ if (r == null) noRate++; else { value += r * p; P.value += r * p; } }
+        add(G, q, d, p, poRef);
+        const vk = same ? '' : normC(vn), V = G.vars.get(vk) || {name: same ? pname : vn, same, ordered: 0, delivered: 0, pending: 0, pos: []}; G.vars.set(vk, V); add(V, q, d, p, poRef);
+      }
+      return P; });
     ordered += s.ordered; delivered += s.delivered; pending += s.remaining;
-    return {o, s, rows}; });
-  return {pos: list, items: [...sum.values()], ordered, delivered, pending, value, noRate};
+    return {o, s, parts}; });
+  const items = [...prods.values()].map(G => ({...G, vars: [...G.vars.values()]}));
+  items.forEach(G => G.single = G.vars.length === 1 && G.vars[0].same);
+  return {pos: list, items, ordered, delivered, pending, value, noRate};
 }
 const pendFileName = c => pdfName('Pending deliveries ' + c + ' ' + fmtDate(today()));
 function pendMessage(c, P){
@@ -2295,34 +2312,42 @@ async function buildPendingPdf(client, withRates){
       y -= 66;
     }
   };
-  const row = (cells, bold, shade) => {
-    const f = bold ? FB : F, lines = []; let cur = '';
-    for (const w of pdfSafe(String(cells[0] || '')).split(/\s+/)){ const nx = cur ? cur + ' ' + w : w; if (f.widthOfTextAtSize(nx, 8.5) <= cols[0][1] - 12 || !cur) cur = nx; else { lines.push(cur); cur = w; } } if (cur) lines.push(cur);
+  const row = (cells, bold, shade, ind) => {
+    const f = bold ? FB : F, lines = [], ix = ind ? 14 : 0; let cur = '';
+    for (const w of pdfSafe(String(cells[0] || '')).split(/\s+/)){ const nx = cur ? cur + ' ' + w : w; if (f.widthOfTextAtSize(nx, 8.5) <= cols[0][1] - 12 - ix || !cur) cur = nx; else { lines.push(cur); cur = w; } } if (cur) lines.push(cur);
     const rh = 8 + Math.max(1, lines.length) * 11;
     if (y - rh < FOOT + 10){ newPage(false); head(); }
     if (shade) page.drawRectangle({x: M, y: y - rh + 2, width: BW, height: rh, color: ROWA});
-    cols.forEach(([l, w, al], i) => { if (i === 0) lines.forEach((ln, k) => T(ln, xs[i] + 6, y - 11 - k * 11, f, 8.5));
+    cols.forEach(([l, w, al], i) => { if (i === 0) lines.forEach((ln, k) => T(ln, xs[i] + 6 + ix, y - 11 - k * 11, f, 8.5, ind ? GREY : INK));
       else if (al === 'r') TR(cells[i] || '', xs[i] + w - 6, y - 11, i === cols.length - 1 && !withRates || cols[i][0] === 'Pending' ? FB : f, 8.5); else T(fit(cells[i], f, 8.5, w - 8), xs[i] + 6, y - 11, f, 8.5); });
     y -= rh; page.drawLine({start: {x: M, y: y + 2}, end: {x: W - M, y: y + 2}, thickness: 0.4, color: LINE});
   };
   const title = (t, sub) => { if (y - 70 < FOOT){ newPage(false); } y -= 8; T(t, M, y - 12, FB, 11.5, INK); if (sub) TR(sub, W - M, y - 12, F, 8.5, GREY); y -= 22; };
   newPage(true);
-  // 1. All items together
-  setCols([['Item', 0, 'l'], ['On POs', 110, 'l'], ['Ordered', 66, 'r'], ['Delivered', 66, 'r'], ['Pending', 66, 'r']]);
-  title('1. All items together', 'same item on several POs added up');
+  const pc = (x, n) => x.pending ? nf(x.pending) : 'Done';
+  // 1. Item-wise: each product with its remaining total, variants under it
+  setCols([['Item', 0, 'l'], ['On POs', 100, 'l'], ['Ordered', 66, 'r'], ['Delivered', 66, 'r'], ['Pending', 66, 'r']]);
+  title('1. Item-wise', 'same item on several POs added up');
   head();
-  P.items.forEach((x, i) => row([x.name, x.pos.join(', ') || '-', nf(x.ordered), nf(x.delivered), x.pending ? nf(x.pending) : 'Done'], false, i % 2 === 1));
+  P.items.forEach(G => {
+    row([G.name + (G.single ? '' : '  (' + G.vars.length + ' variants)'), G.pos.join(', ') || '-', nf(G.ordered), nf(G.delivered), pc(G)], true, true);
+    if (!G.single) G.vars.forEach(V => row([V.name, V.pos.join(', ') || '-', nf(V.ordered), nf(V.delivered), pc(V)], false, false, true));
+  });
   row(['Total', '', nf(P.ordered), nf(P.delivered), nf(P.pending)], true, true);
-  // 2. PO by PO, oldest first
+  // 2. PO by PO, oldest first, item-wise inside each PO
   y -= 6; title('2. PO by PO (oldest first)');
   setCols(withRates ? [['Item', 0, 'l'], ['Ordered', 62, 'r'], ['Delivered', 62, 'r'], ['Pending', 62, 'r'], ['Rate', 62, 'r'], ['Pending value', 84, 'r']] : [['Item', 0, 'l'], ['Ordered', 70, 'r'], ['Delivered', 70, 'r'], ['Pending', 70, 'r']]);
-  for (const {o, s, rows} of P.pos){
+  for (const {o, s, parts} of P.pos){
     if (y - 80 < FOOT) newPage(false);
     page.drawRectangle({x: M, y: y - 22, width: BW, height: 24, color: SOFT});
     T('PO ' + (o.poNo || '(no number)') + '  ·  ' + fmtDate(o.poDate), M + 8, y - 15, FB, 10);
     TR([o.due ? 'Deliver by ' + fmtDate(o.due) : '', Math.round(s.pct) + '% delivered', nf(s.remaining) + ' pcs pending'].filter(Boolean).join('  ·  '), W - M - 8, y - 15, F, 8.5, GREY);
     y -= 28; head();
-    rows.forEach((x, i) => row(withRates ? [x.name, nf(x.ordered), nf(x.delivered), x.pending ? nf(x.pending) : 'Done', x.rate == null ? '-' : mf(x.rate), x.rate == null || !x.pending ? '-' : mf(x.rate * x.pending)] : [x.name, nf(x.ordered), nf(x.delivered), x.pending ? nf(x.pending) : 'Done'], false, i % 2 === 1));
+    for (const pt of parts){
+      const single = pt.rows.length === 1 && pt.rows[0].same, r0 = pt.rows[0] || {};
+      row(withRates ? [pt.name + (single ? '' : '  (' + pt.rows.length + ' variants)'), nf(pt.ordered), nf(pt.delivered), pc(pt), single && r0.rate != null ? mf(r0.rate) : '', pt.pending && pt.value ? mf(pt.value) : '-'] : [pt.name + (single ? '' : '  (' + pt.rows.length + ' variants)'), nf(pt.ordered), nf(pt.delivered), pc(pt)], true, true);
+      if (!single) pt.rows.forEach(x => row(withRates ? [x.name, nf(x.ordered), nf(x.delivered), pc(x), x.rate == null ? '-' : mf(x.rate), x.rate == null || !x.pending ? '-' : mf(x.rate * x.pending)] : [x.name, nf(x.ordered), nf(x.delivered), pc(x)], false, false, true));
+    }
     y -= 10;
   }
   if (y - 30 < FOOT) newPage(false);
@@ -2366,18 +2391,27 @@ function pendingPanel(){
     rates ? h('label',{class:'row', style:'gap:6px'}, withR, 'Show rates and values in the PDF') : null));
   const tbl = (heads, rows, foot) => h('div',{class:'tablebox'}, h('table',{class:'jobs pendtbl'},
     h('thead',{}, h('tr',{}, heads.map(([t, n]) => h('th',{class: n ? 'n' : ''}, t)))), h('tbody',{}, rows, foot || null)));
-  box.append(h('h3',{}, 'All items together'),
+  const cell = x => x.pending ? h('b',{}, fmtN(x.pending)) : 'Done';
+  const prodRow = (name, n, x, extra) => h('tr',{class:'pprod' + (x.pending ? '' : ' pdone')}, h('td',{}, h('b',{}, name), n ? h('span',{class:'sub'}, '  ' + n + ' variants') : null), ...extra(x), h('td',{class:'n'}, h('b',{}, fmtN(x.ordered))), h('td',{class:'n'}, fmtN(x.delivered)), h('td',{class:'n'}, cell(x)));
+  const varRow = (x, extra) => h('tr',{class:'pvar' + (x.pending ? '' : ' pdone')}, h('td',{}, x.name), ...extra(x), h('td',{class:'n'}, fmtN(x.ordered)), h('td',{class:'n'}, fmtN(x.delivered)), h('td',{class:'n'}, cell(x)));
+  const onPos = x => [h('td',{}, x.pos.join(', ') || '—')];
+  box.append(h('h3',{}, 'Item-wise'), h('div',{class:'note'}, 'Each product with what is still pending; its variants under it. The same item on several POs is added up.'),
     tbl([['Item'], ['On POs'], ['Ordered', 1], ['Delivered', 1], ['Pending', 1]],
-      P.items.map(x => h('tr',{class: x.pending ? '' : 'pdone'}, h('td',{}, x.name), h('td',{}, x.pos.join(', ') || '—'), h('td',{class:'n'}, fmtN(x.ordered)), h('td',{class:'n'}, fmtN(x.delivered)), h('td',{class:'n'}, x.pending ? h('b',{}, fmtN(x.pending)) : 'Done'))),
+      P.items.flatMap(G => [prodRow(G.name, G.single ? 0 : G.vars.length, G, onPos), ...(G.single ? [] : G.vars.map(V => varRow(V, onPos)))]),
       h('tr',{class:'ptot'}, h('td',{}, h('b',{}, 'Total')), h('td',{}), h('td',{class:'n'}, h('b',{}, fmtN(P.ordered))), h('td',{class:'n'}, h('b',{}, fmtN(P.delivered))), h('td',{class:'n'}, h('b',{}, fmtN(P.pending))))));
   box.append(h('h3',{}, 'PO by PO (oldest first)'));
-  for (const {o, s, rows} of P.pos) box.append(
-    h('div',{class:'row', style:'justify-content:space-between;margin-top:8px'},
-      h('button',{class:'linkbtn', onclick:() => go('order', o.id)}, 'PO ' + (o.poNo || '(no number)') + ' · ' + fmtDate(o.poDate)),
-      h('span',{class:'note'}, [o.due ? 'Deliver by ' + fmtDate(o.due) : '', Math.round(s.pct) + '% delivered', fmtN(s.remaining) + ' pcs pending'].filter(Boolean).join(' · '))),
-    tbl([['Item'], ['Ordered', 1], ['Delivered', 1], ['Pending', 1], ...(rates ? [['Rate', 1], ['Pending value', 1]] : [])],
-      rows.map(x => h('tr',{class: x.pending ? '' : 'pdone'}, h('td',{}, x.name), h('td',{class:'n'}, fmtN(x.ordered)), h('td',{class:'n'}, fmtN(x.delivered)), h('td',{class:'n'}, x.pending ? h('b',{}, fmtN(x.pending)) : 'Done'),
-        ...(rates ? [h('td',{class:'n'}, x.rate == null ? '—' : rs2(x.rate)), h('td',{class:'n'}, x.rate == null || !x.pending ? '—' : rs(x.rate * x.pending))] : [])))));
+  for (const {o, s, parts} of P.pos){
+    const rateCells = (x, isProd) => rates ? [h('td',{class:'n'}, x.rate == null ? (isProd ? '' : '—') : rs2(x.rate)), h('td',{class:'n'}, (isProd ? x.value : x.rate == null ? 0 : x.rate * x.pending) && x.pending ? rs(isProd ? x.value : x.rate * x.pending) : '—')] : [];
+    const tail = (x, isProd) => [h('td',{class:'n'}, isProd ? h('b',{}, fmtN(x.ordered)) : fmtN(x.ordered)), h('td',{class:'n'}, fmtN(x.delivered)), h('td',{class:'n'}, cell(x)), ...rateCells(x, isProd)];
+    box.append(
+      h('div',{class:'row', style:'justify-content:space-between;margin-top:8px'},
+        h('button',{class:'linkbtn', onclick:() => go('order', o.id)}, 'PO ' + (o.poNo || '(no number)') + ' · ' + fmtDate(o.poDate)),
+        h('span',{class:'note'}, [o.due ? 'Deliver by ' + fmtDate(o.due) : '', Math.round(s.pct) + '% delivered', fmtN(s.remaining) + ' pcs pending'].filter(Boolean).join(' · '))),
+      tbl([['Item'], ['Ordered', 1], ['Delivered', 1], ['Pending', 1], ...(rates ? [['Rate', 1], ['Pending value', 1]] : [])],
+        parts.flatMap(pt => { const single = pt.rows.length === 1 && pt.rows[0].same;
+          return [h('tr',{class:'pprod' + (pt.pending ? '' : ' pdone')}, h('td',{}, h('b',{}, pt.name), single ? null : h('span',{class:'sub'}, '  ' + pt.rows.length + ' variants')), ...tail(single ? {...pt, rate: pt.rows[0].rate} : pt, true)),
+            ...(single ? [] : pt.rows.map(x => h('tr',{class:'pvar' + (x.pending ? '' : ' pdone')}, h('td',{}, x.name), ...tail(x, false))))]; })));
+  }
   return box;
 }
 function renderPos(){
