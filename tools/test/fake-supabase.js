@@ -6,19 +6,24 @@
   const save = d => localStorage.setItem(LS, JSON.stringify(d));
   const bc = new BroadcastChannel('fake-sb');
   const handlers = [];
-  bc.onmessage = e => { for (const h of handlers) if (h.table === e.data.table) h.fn(e.data.payload); };
+  const visible = (table, p) => table !== 'docs' || !p || !p.new || !p.new.col || canRead(p.new);   // realtime respects row-level security
+  bc.onmessage = e => { if (!visible(e.data.table, e.data.payload)) return; for (const h of handlers) if (h.table === e.data.table) h.fn(e.data.payload); };
   const notify = (table, payload) => { bc.postMessage({table, payload}); for (const h of handlers) if (h.table === table) setTimeout(() => h.fn(payload), 0); };
   let session = JSON.parse(sessionStorage.getItem(AU) || 'null');
   const authCbs = [];
   const role = () => { const d = load(); const m = session && d.members.find(x => x.user_id === session.user.id); return m ? m.role : ''; };
   const isAdm = () => ['owner','admin'].includes(role());
-  const READ = {jobcards:['jobcards','stock','stockLog','shared','orders','poRates','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'], sales:['leads','samples','samplePics','orders','jobcards','pastwork','priceBook','shared'],
+  const READ = {jobcards:['jobcards','stock','stockLog','shared','orders','poRates','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'], sales:['leads','samples','samplePics','orders','jobcards','pastwork','priceBook','shared','leadIndex'],
     manager:['jobcards','stock','stockLog','shared','orders','samples','samplePics','leads','pastwork','priceBook'], inventory:['jobcards','stock','stockLog','shared','orders','samples','samplePics']};
-  const WRITE = {jobcards:['jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'], sales:['leads','samples','samplePics'], inventory:['stock','stockLog','samples','samplePics']};
-  const canRead = (r) => isAdm() || (READ[role()] || []).includes(r.col);
+  const WRITE = {jobcards:['jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'], sales:['leads','samples','samplePics','leadIndex'], inventory:['stock','stockLog','samples','samplePics']};
+  // Raj, Dec 2026 (= setup.sql): a salesperson reads / writes / deletes only their own leads (data.ownerId = their login); leadIndex: reads all, writes own.
+  const uidNow = () => session ? session.user.id : '';
+  const ownedCol = c => role() === 'sales' && (c === 'leads' || c === 'leadIndex');
+  const mine = r => !r || !r.data || r.data.ownerId === uidNow();
+  const canRead = (r) => isAdm() || ((READ[role()] || []).includes(r.col) && !(role() === 'sales' && r.col === 'leads' && !mine(r)));
   const canWrite = (col) => isAdm() || (WRITE[role()] || []).includes(col);
   // Delete rules (= docs_delete in setup.sql): a refused delete removes nothing and gives no error, like Postgres row-level security.
-  const DEL = {jobcards:['podPics','invoices','purchases'], sales:['samplePics','leads'], inventory:['stock','samplePics']};
+  const DEL = {jobcards:['podPics','invoices','purchases'], sales:['samplePics','leads','leadIndex'], inventory:['stock','samplePics']};
   const canDel = (col) => isAdm() || (DEL[role()] || []).includes(col);
   function q(table){
     const st = {table, filters:[], op:'select', range:null, single:false};
@@ -45,6 +50,9 @@
       }
       if (table === 'docs' && st.op === 'delete' && !canDel((st.filters.find(f => f[0] === 'col') || [])[1])) return {data:[], error:null};
       if (table === 'docs' && !canWrite(st.op === 'upsert' ? st.row.col : (st.filters.find(f => f[0] === 'col') || [])[1])) return {data:null, error:{message:'new row violates row-level security policy'}};
+      if (table === 'docs' && st.op === 'upsert' && ownedCol(st.row.col)){ const old = rows.find(r => r.col === st.row.col && r.id === st.row.id);
+        if (!mine(st.row) || (old && !mine(old))) return {data:null, error:{message:'new row violates row-level security policy'}}; }
+      if (table === 'docs' && st.op === 'delete' && ownedCol((st.filters.find(f => f[0] === 'col') || [])[1])){ const gone = rows.filter(match); if (gone.some(r => !mine(r))) return {data:[], error:null}; }
       const keep = (r, op) => { if (table !== 'docs' || ['samplePics','podPics'].includes(r.col)) return; d.docs_history = d.docs_history || []; const m = d.members.find(x => session && x.user_id === session.user.id); d.docs_history.push({hid: d.docs_history.length + 1, col: r.col, id: r.id, data: JSON.parse(JSON.stringify(r.data)), op, changed_at: new Date().toISOString(), by_name: m ? (m.name || m.email) : ''}); };
       if (st.op === 'upsert'){ { const old = rows.find(r => r.col === st.row.col && r.id === st.row.id); if (old && JSON.stringify(old.data) !== JSON.stringify(st.row.data)) keep(old, 'update'); }
         const i = rows.findIndex(r => r.col === st.row.col && r.id === st.row.id); const ev = i < 0 ? 'INSERT' : 'UPDATE'; if (i < 0) rows.push(st.row); else rows[i] = st.row; save(d); notify(table, {eventType: ev, new: st.row, old: {}}); return {data:null, error:null}; }

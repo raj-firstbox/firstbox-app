@@ -773,6 +773,26 @@ body.has-side .side{display:flex}
 .pendtbl tr.pvar td:first-child{padding-left:28px;color:#5b524c}
 .pendtbl tr.pdone td{color:var(--muted,#8a7f77)}
 .pendtbl tr.ptot td{background:#FFF8F3}
+.dupnote{margin-top:6px;padding:8px 10px;border-radius:8px;background:#FDECEC;color:#9B1C1C;font-size:13px;line-height:1.35}
+.dupnote.soft{background:#FFF6E8;color:#7A4B00}
+.tmgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:14px}
+.tmcard{display:block;text-align:left;background:#fff;border:1px solid var(--line,#E8E1DA);border-radius:14px;padding:16px;cursor:pointer;font:inherit;color:inherit;transition:box-shadow .15s,border-color .15s}
+.tmcard:hover,.tmcard:focus-visible{border-color:#EB6123;box-shadow:0 4px 16px rgba(235,97,35,.12)}
+.tmhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.tmav{flex:0 0 38px;height:38px;border-radius:50%;background:#FDEBDF;color:#C24E15;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px}
+.tmname{display:flex;flex-direction:column;min-width:0;flex:1}
+.tmname b{font-size:16px}
+.tmalert{background:#FDECEC;color:#9B1C1C;border-radius:20px;padding:3px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.tmstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tmstat{background:#FAF7F4;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tmstat b{font-size:18px}
+.tmstat span{font-size:11.5px;color:#6B625B;line-height:1.25}
+.tmstat.bad b{color:#C0262D}.tmstat.warn b{color:#B45309}.tmstat.good b{color:#15803D}
+.tmmore{display:block;margin-top:12px;color:#C24E15;font-weight:600;font-size:13.5px}
+.actrow .logt .linkbtn{font-weight:600}
+.whocard{margin-bottom:14px}.whocard summary{cursor:pointer;font-weight:600}
+.whores{margin-top:8px}.whorow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #F1ECE7}
+@media (max-width:640px){.tmstats{grid-template-columns:repeat(2,1fr)}.tmgrid{grid-template-columns:1fr}}
 </style>
 
 <header class="bar">
@@ -1022,7 +1042,7 @@ const partOf = l => l.fx ? 'fx' : l.calc === 'diecut' && (l.part === 'print' || 
 
 // ---------- state ----------
 const S = {db:null, rates:new Map(), jobs:new Map(), settings:{overheadPct:12, marginPct:25, wastagePct:5},
-  loaded:{rates:false, jobs:false, hist:false, cards:false, stock:false, shared:false, past:false, orders:false, bills:false, payments:false, purchases:false, supPays:false, gst2b:false, accounts:false, expenses:false, journals:false, samples:false, leads:false, priceBook:false}, samples:new Map(), leads:new Map(), priceBook:new Map(), crmTab:'leads', smpTab:'todo', smpQ:'', smpNew:false, smpEdit:null, smpOpen:null, bills:new Map(), clients:new Map(), billItems:new Map(), payments:new Map(), suppliers:new Map(), purchases:new Map(), accounts:new Map(), expenses:new Map(), journals:new Map(), supPays:new Map(), gst2b:new Map(), pdraft:null, purId:null, purTab:'bills', purQ:'', paydraft:null, payId:null, billTab:'proforma', clientEdit:false, billing:null, bdraft:null, billQ:'', billFilter:'all', orders:new Map(), poRates:new Map(), orderId:null, ordQ:'', ordFilter:'open', ordNew:false, ordEdit:false, dispEdit:null, dispOpen:false, hist:new Map(), cards:new Map(), cardId:null, cdraft:null, newCardOpen:false, cardQ:'', past:new Map(), pq:null, pastNew:false, pastEdit:null, role:null, myId:null, myRequest:null, user:null, team:new Map(), requests:new Map(), shared:{}, cardTab:'master', printAll:false, stock:new Map(), slog:new Map(), stockCat:'all', stockQ:'', stockOpen:null, stockNew:false, issue:null,
+  loaded:{rates:false, jobs:false, hist:false, cards:false, stock:false, shared:false, past:false, orders:false, bills:false, payments:false, purchases:false, supPays:false, gst2b:false, accounts:false, expenses:false, journals:false, samples:false, leads:false, leadIndex:false, team:false, priceBook:false}, samples:new Map(), leads:new Map(), leadIndex:new Map(), priceBook:new Map(), crmTab:null, smpTab:'todo', smpQ:'', smpNew:false, smpEdit:null, smpOpen:null, bills:new Map(), clients:new Map(), billItems:new Map(), payments:new Map(), suppliers:new Map(), purchases:new Map(), accounts:new Map(), expenses:new Map(), journals:new Map(), supPays:new Map(), gst2b:new Map(), pdraft:null, purId:null, purTab:'bills', purQ:'', paydraft:null, payId:null, billTab:'proforma', clientEdit:false, billing:null, bdraft:null, billQ:'', billFilter:'all', orders:new Map(), poRates:new Map(), orderId:null, ordQ:'', ordFilter:'open', ordNew:false, ordEdit:false, dispEdit:null, dispOpen:false, hist:new Map(), cards:new Map(), cardId:null, cdraft:null, newCardOpen:false, cardQ:'', past:new Map(), pq:null, pastNew:false, pastEdit:null, role:null, myId:null, myRequest:null, user:null, team:new Map(), requests:new Map(), shared:{}, cardTab:'master', printAll:false, stock:new Map(), slog:new Map(), stockCat:'all', stockQ:'', stockOpen:null, stockNew:false, issue:null,
   hs:{cat:null, sel:null, slots:{}, mode:'rs', range:'all', focus:null}, slow:false, view:'jobs', jobId:null, draft:null,
   filters:{q:'', status:'all', month:'all'},
   diecutDefaults:{die:1500, first:1000, next:800},
@@ -7134,7 +7154,7 @@ const SIDE_ICONS = {
   chev:'<path d="M6 9l6 6 6-6"/>'
 };
 const sideSvg = (d, cls) => { const s = h('span',{class: cls || 'sico', 'aria-hidden':'true'}); s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; return s; };
-const crmSub = k => ({view:'crm', set:() => { S.crmTab = k; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; }, on:() => S.view === 'crm' && (S.crmTab || 'leads') === k});
+const crmSub = k => ({view:'crm', set:() => { S.crmTab = k; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; }, on:() => S.view === 'crm' && (S.crmTab || (seesAllLeads() ? 'team' : 'leads')) === k});
 const billSub = k => ({view:'bills', set:() => { S.billTab = k; S.billQ = ''; }, on:() => (S.view === 'bills' && (S.billTab || 'proforma') === k) || (k === 'payments' && S.view === 'pay') || (S.view === 'bill' && S.bdraft && S.bdraft.type === k)});
 const purSub = k => ({view:'purch', set:() => { S.purTab = k; S.purQ = ''; S.spEdit = null; S.supOpen = null; }, on:() => (S.view === 'purch' && (S.purTab || 'bills') === k) || (k === 'bills' && S.view === 'purchase')});
 const acctSub = k => ({view:'acct', when: () => acctOK(), set:() => { S.acctTab = k; S.accOpenId = null; S.accEdit = null; S.expEdit = null; S.jvEdit = null; }, on:() => S.view === 'acct' && (S.acctTab || 'bank') === k});
@@ -7143,7 +7163,7 @@ const SIDE = [
   {key:'jobs', n:'Cost calculator', icon: () => ICONS.jobs, view:'jobs', on:() => ['jobs', 'job'].includes(S.view)},
   {key:'cards', n:'Job cards', icon: () => ICONS.cards, view:'cards', on:() => ['cards', 'card'].includes(S.view)},
   {key:'crm', n:'Sales & marketing', icon: () => ICONS.crm, view:'crm', subs:[
-    {n:'Clients & leads', ...crmSub('leads')}, {n:'Quotations and pricing', ...crmSub('quote'), badge:() => { const qs = allQuotes(); return isOwnerRole() ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => qStatus(x.q) === 'priced').length; }}, {n:'Create sample', ...crmSub('sample'), hideFor:['manager']}]},
+    {n:'Team', ...crmSub('team'), when:() => seesAllLeads()}, {n:'Clients & leads', ...crmSub('leads')}, {n:'Quotations and pricing', ...crmSub('quote'), badge:() => { const qs = allQuotes(); return isOwnerRole() ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => qStatus(x.q) === 'priced').length; }}, {n:'Create sample', ...crmSub('sample'), hideFor:['manager']}]},
   {key:'samples', n:'Samples', icon: () => ICONS.samples, view:'samples', hideFor:['sales']},
   {key:'orders', n:'Orders', icon: () => ICONS.orders, view:'orders', subs:[
     {n:'Running orders', view:'orders', on:() => S.view === 'orders'}, {n:'Client POs & dispatches', view:'pos', on:() => ['pos', 'order'].includes(S.view)}]},
@@ -7835,8 +7855,74 @@ const addDays = (d, n) => { const x = new Date((d || today()) + 'T00:00:00'); x.
 const myName = () => S.myName || ROLES[S.role]?.n || 'Owner';
 const waNumber = p => { let d = String(p || '').replace(/\D/g, ''); if (d.length === 10) d = '91' + d; return d.length >= 11 ? d : ''; };
 const money2 = v => '₹' + new Intl.NumberFormat('en-IN',{minimumFractionDigits:2, maximumFractionDigits:2}).format(n0(v));
-function saveLead(l){ l.updatedAt = Date.now(); S.leads.set(l.id, l); const snap = clone(l); flush('leads/' + l.id, () => snap); }
-function logLead(l, kind, text){ (l.log = l.log || []).push({id: uid(), at: Date.now(), date: today(), by: myName(), kind, text}); }
+// ---- Every client belongs to one salesperson (Raj, Dec 2026) ----
+// l.ownerId = that salesperson's login id, l.owner = their name. The database lets a salesperson read and change only their own
+// clients (supabase/sales-owners.sql); the owner / admins see all. leadIndex/<lead id> {name, phoneKey, ownerId, owner} is readable
+// by the whole sales team — no phone number or details, only a fingerprint of the phone (phoneKey) so the same client can't be added
+// twice (Raj: same phone number = same client), and the name + owner so anyone can check who has a client.
+const firstWord = s => String(s || '').trim().split(/[\s,–-]+/)[0].toLowerCase();
+const phoneDigits = p => { const d = String(p || '').replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; };
+function phoneKey(p){
+  const d = phoneDigits(p); if (!d) return '';
+  const str = 'fbx-phone:' + d; let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++){ const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+const memberName = id => { const t = id && S.team.get(id); return t ? String(t.label || '').trim() : ''; };
+// the team member a name belongs to (older clients only have the first name of whoever added them)
+const memberByName = name => { const f = firstWord(name); if (!f) return ''; let hit = '';
+  for (const [id, t] of S.team){ if (firstWord(t.label) === f){ if (t.role === 'sales') return id; hit = hit || id; } } return hit; };
+const leadOwnerId = l => l.ownerId || memberByName(l.by) || (isOwnerRole() ? S.myId : '') || '';
+const leadOwnerName = l => memberName(l.ownerId) || l.owner || (l.ownerId && l.ownerId === S.myId ? myName() : '') || l.by || '';
+const isMyLead = l => l.ownerId ? l.ownerId === S.myId : firstWord(l.by) === firstWord(myName());
+const leadIndexOf = l => ({name: String(l.name || '').trim(), phoneKey: phoneKey(l.phone), ownerId: l.ownerId || '', owner: leadOwnerName(l)});
+function saveLead(l){
+  if (!l.ownerId && S.myId){ l.ownerId = leadOwnerId(l) || S.myId; l.owner = memberName(l.ownerId) || (l.ownerId === S.myId ? myName() : l.by || ''); }
+  l.updatedAt = Date.now(); S.leads.set(l.id, l); const snap = clone(l); flush('leads/' + l.id, () => snap);
+  putLeadIndex(l);
+}
+function putLeadIndex(l){
+  if (!l.ownerId || isRO() || !S.db) return;
+  const e = leadIndexOf(l), cur = S.leadIndex.get(l.id);
+  if (cur && cur.name === e.name && cur.phoneKey === e.phoneKey && cur.ownerId === e.ownerId && cur.owner === e.owner) return;
+  S.leadIndex.set(l.id, {...e, id: l.id});
+  if (isOwnerRole()) flush('leadIndex/' + l.id, () => e);
+  else if (l.ownerId === S.myId) S.db.doc('leadIndex/' + l.id).set(e).catch(() => {});   // quietly: works once the database rules are updated
+}
+function dropLeadIndex(id){ S.leadIndex.delete(id); if (S.db && !isRO()) S.db.doc('leadIndex/' + id).delete().catch(() => {}); }
+// Owner's app: older clients get their owner (whoever added them; anything else → the owner), and leadIndex is kept in step.
+let loTimer = null;
+function syncLeadOwners(){
+  if (!isOwnerRole() || isRO() || !S.myId || !S.loaded.leads || !S.loaded.team || !S.loaded.leadIndex) return;
+  clearTimeout(loTimer);
+  loTimer = setTimeout(() => {
+    for (const l of S.leads.values()){
+      if (!l.ownerId){ l.ownerId = memberByName(l.by) || S.myId; l.owner = memberName(l.ownerId) || (l.ownerId === S.myId ? myName() : l.by || ''); l.updatedAt = Date.now(); const snap = clone(l); flush('leads/' + l.id, () => snap); }
+      else { const nm = memberName(l.ownerId); if (nm && nm !== l.owner){ l.owner = nm; const snap = clone(l); flush('leads/' + l.id, () => snap); } }
+      putLeadIndex(l);
+    }
+    for (const id of [...S.leadIndex.keys()]) if (!S.leads.has(id)){ S.leadIndex.delete(id); removeDoc('leadIndex/' + id); }
+  }, 2000);
+}
+// Who else already has this client? Same phone number = same client (blocks); a similar name only gives a hint.
+function phoneOwner(phone, exceptId){
+  const k = phoneKey(phone); if (!k) return null;
+  for (const l of S.leads.values()) if (l.id !== exceptId && phoneKey(l.phone) === k) return {id: l.id, name: l.name, ownerId: l.ownerId || leadOwnerId(l), owner: leadOwnerName(l), mine: isMyLead(l)};
+  for (const [id, x] of S.leadIndex) if (id !== exceptId && x.phoneKey === k) return {id, name: x.name, ownerId: x.ownerId, owner: x.owner, mine: x.ownerId === S.myId};
+  return null;
+}
+function nameOthers(name, exceptId){
+  const k = coNorm(name).join(' '); if (k.length < 3) return [];
+  const out = [];
+  for (const [id, x] of S.leadIndex){ if (id === exceptId || x.ownerId === S.myId) continue;
+    const n = coNorm(x.name).join(' '); if (n && (n === k || n.startsWith(k) || k.startsWith(n))) out.push(x); }
+  return out.slice(0, 4);
+}
+const dupMsg = d => d.mine ? 'You already have this client: ' + (d.name || '') + ' (same phone number).'
+  : 'This client is already with ' + (d.owner || 'someone else') + (d.name ? ' (' + d.name + ')' : '') + ' — same phone number.' + (isOwnerRole() ? ' Open it, or move it, from Clients & leads.' : ' Ask Raj if it should move to you.');
+function logLead(l, kind, text){ (l.log = l.log || []).push({id: uid(), at: Date.now(), date: today(), by: myName(), byId: S.myId || '', kind, text}); }
 function setStage(l, stage){
   if (l.stage === stage) return;
   logLead(l, 'stage', 'Stage: ' + stageName(l.stage) + ' → ' + stageName(stage));
@@ -7846,8 +7932,8 @@ function setStage(l, stage){
 }
 const lastQuote = l => (l.quotes || [])[(l.quotes || []).length - 1];
 const followDue = l => !LEAD_CLOSED.has(l.stage) && l.nextFollow ? daysTo(l.nextFollow) : null;
-function followLists(){
-  const all = [...S.leads.values()].filter(l => followDue(l) != null).sort((a, b) => String(a.nextFollow).localeCompare(String(b.nextFollow)));
+function followLists(src){
+  const all = (src || [...S.leads.values()]).filter(l => followDue(l) != null).sort((a, b) => String(a.nextFollow).localeCompare(String(b.nextFollow)));
   return {over: all.filter(l => followDue(l) < 0), today: all.filter(l => followDue(l) === 0), soon: all.filter(l => followDue(l) > 0 && followDue(l) <= 7)};
 }
 const rerenderCrm = () => { if (S.view === 'crm') renderCrm(); if (S.view === 'home') renderHome(); };
@@ -7891,12 +7977,20 @@ function leadForm(ex){
   const st = ex ? clone(ex) : {name:'', contact:'', phone:'', email:'', city:'', source:'online', sourceNote:'', product:'', qty:null, requirement:'', stage:'new', nextFollow: addDays(today(), 1), followNote:'', note:''};
   const wrap = h('div',{class:'newjob'}), listId = 'crm-names';
   const followIn = h('input',{type:'date', value: st.nextFollow || '', onchange:e => st.nextFollow = e.target.value});
+  // Raj, Dec 2026: same phone number = same client (blocked); a similar name with someone else is only a hint
+  const phoneNote = h('div',{class:'dupnote', role:'status'}), nameNote = h('div',{class:'dupnote soft', role:'status'});
+  const checkPhone = () => { const d = phoneOwner(st.phone, ex && ex.id); phoneNote.replaceChildren(d ? dupMsg(d) : ''); phoneNote.hidden = !d; return d; };
+  const checkName = () => { const o = nameOthers(st.name, ex && ex.id); nameNote.replaceChildren(o.length ? 'Similar name with ' + o.map(x => x.owner + ' (' + x.name + ')').join(', ') + '. Only the same phone number makes it the same client.' : ''); nameNote.hidden = !o.length; };
+  phoneNote.hidden = nameNote.hidden = true;
+  const people = isOwnerRole() ? salesPeople() : [];
+  if (isOwnerRole() && !ex) st.ownerId = S.crmOwner && people.some(x => x.id === S.crmOwner) ? S.crmOwner : S.myId;
   wrap.append(h('h2',{}, ex ? 'Edit ' + (ex.name || 'client') : 'New client / lead'),
     h('datalist',{id:listId}, knownClients().map(c => h('option',{value:c}))),
     h('div',{class:'grid'},
-      fld('Client / company', h('input',{value: st.name, list:listId, placeholder:'e.g. Bombay Musk', oninput:e => st.name = e.target.value})),
+      fld('Client / company', h('div',{}, h('input',{value: st.name, list:listId, placeholder:'e.g. Bombay Musk', oninput:e => { st.name = e.target.value; checkName(); }}), nameNote)),
       fld('Contact person (optional)', h('input',{value: st.contact || '', placeholder:'e.g. Mr. Mehta', oninput:e => st.contact = e.target.value})),
-      fld('Phone / WhatsApp (optional)', h('input',{type:'tel', value: st.phone || '', placeholder:'e.g. 98110 12345', oninput:e => st.phone = e.target.value})),
+      fld('Phone / WhatsApp (optional)', h('div',{}, h('input',{type:'tel', value: st.phone || '', placeholder:'e.g. 98110 12345', oninput:e => { st.phone = e.target.value; checkPhone(); }}), phoneNote)),
+      isOwnerRole() && !ex ? fld('Salesperson', sel(people.map(x => [x.id, x.name + (x.id === S.myId ? ' (you)' : '')]), st.ownerId, {onchange:e => st.ownerId = e.target.value})) : null,
       fld('Email', h('input',{type:'email', value: st.email || '', oninput:e => st.email = e.target.value})),
       fld('City', h('input',{value: st.city || '', oninput:e => st.city = e.target.value})),
       fld('Source', sel(LEAD_SOURCES, st.source || 'online', {onchange:e => st.source = e.target.value})),
@@ -7914,7 +8008,9 @@ function leadForm(ex){
       h('button',{class:'btn primary', onclick:() => {
         st.name = String(st.name || '').trim();
         if (!st.name){ alert0(wrap, 'Enter the client or company name.'); return; }
+        const dup = checkPhone(); if (dup){ alert0(wrap, dupMsg(dup)); return; }
         const note = String(st.note || '').trim(); delete st.note;
+        if (st.ownerId) st.owner = memberName(st.ownerId) || (st.ownerId === S.myId ? myName() : '');
         let l;
         if (ex){ l = {...ex, ...st}; if (ex.stage !== st.stage){ l.stage = ex.stage; const nf = st.nextFollow; setStage(l, st.stage); l.nextFollow = nf; } }
         else { l = {...st, id: uid(), by: myName(), createdAt: Date.now(), log: [], quotes: []}; logLead(l, 'note', note || 'Added (' + sourceName(l.source) + (l.sourceNote ? ': ' + l.sourceNote : '') + ')'); }
@@ -7934,9 +8030,15 @@ function leadDetail(l){
   return h('div',{class:'leaddet', onclick:e => e.stopPropagation()},
     h('div',{class:'smpfacts'},
       [['Contact', l.contact], ['Phone', l.phone], ['Email', l.email], ['City', l.city], ['Source', sourceName(l.source) + (l.sourceNote ? ' · ' + l.sourceNote : '')],
-       ['Product', BOX[l.product] || ''], ['Approx. quantity', l.qty ? fmtN(l.qty) + ' pcs' : ''], ['Added', (l.by ? l.by + ' · ' : '') + (l.createdAt ? fmtDate(ymd(new Date(l.createdAt))) : '')]]
+       ['Product', BOX[l.product] || ''], ['Approx. quantity', l.qty ? fmtN(l.qty) + ' pcs' : ''], ['Added', (l.by ? l.by + ' · ' : '') + (l.createdAt ? fmtDate(ymd(new Date(l.createdAt))) : '')],
+       ['Salesperson', seesAllLeads() ? leadOwnerName(l) : '']]
         .filter(([, v]) => v).map(([k, v]) => h('div',{class:'smpfact'}, h('span',{class:'sub'}, k), h('span',{}, v)))),
     l.requirement ? h('div',{class:'smptext'}, l.requirement) : null,
+    own && !isRO() ? h('div',{class:'row', style:'gap:8px;margin:8px 0;align-items:center'}, h('span',{class:'sub'}, 'Move this client to'),
+      sel(salesPeople().map(x => [x.id, x.name + (x.id === S.myId ? ' (you)' : '')]), leadOwnerId(l), {'aria-label':'Salesperson', onchange:e => {
+        const to = e.target.value, x = clone(l), was = leadOwnerName(l); if (to === leadOwnerId(l)) return;
+        x.ownerId = to; x.owner = memberName(to) || (to === S.myId ? myName() : ''); logLead(x, 'note', 'Moved from ' + (was || '—') + ' to ' + (x.owner || '—') + ' by ' + myName());
+        saveLead(x); renderCrm(); }})) : null,
     h('div',{class:'row', style:'gap:8px;margin:8px 0'},
       h('button',{type:'button', class:'btn small primary', onclick:() => { S.qdraft = newQuote(l); S.crmTab = 'quote'; renderCrm(); window.scrollTo(0, 0); }}, isOwnerRole() ? '+ Quote' : 'Create a quotation'),
       h('button',{type:'button', class:'btn small', onclick:() => { S.smpPrefill = {client: l.name}; S.crmTab = 'sample'; renderCrm(); window.scrollTo(0, 0); }}, '+ Sample'),
@@ -7945,7 +8047,8 @@ function leadDetail(l){
       h('button',{type:'button', class:'btn small', onclick:() => { S.crmEdit = l.id; S.crmNew = false; renderCrm(); window.scrollTo(0, 0); }}, 'Edit'),
       own || S.role === 'sales' ? rowDelete(l.name || 'this client', async () => {   // Raj, Dec 2026: the sales team can delete clients too
         S.leads.delete(l.id); S.crmOpen = null;
-        if (!(await removeDoc('leads/' + l.id))){ S.leads.set(l.id, l); S.crmOpen = l.id; renderCrm();
+        if (await removeDoc('leads/' + l.id)) dropLeadIndex(l.id);
+        else { S.leads.set(l.id, l); S.crmOpen = l.id; renderCrm();
           alert('This client could not be deleted. ' + (own ? 'Please try again.' : 'The database needs a small update first — please tell Raj.')); return; }
         renderCrm(); }) : null),
     h('h3',{class:'crmh'}, 'Talks & notes'),
@@ -7961,15 +8064,103 @@ function leadDetail(l){
     orders.length ? [h('h3',{class:'crmh'}, 'Orders'), h('div',{}, orders.map(o => { const st2 = poStats(o); return h('div',{class:'sub'}, (o.poNo ? 'PO ' + o.poNo : 'Order') + ' · ' + fmtDate(o.poDate) + ' · ' + Math.round(st2.pct) + '% delivered'); }))] : null);
 }
 
+// ---- Team (Raj, Dec 2026): the owner keeps a record of what each salesperson is doing ----
+const ACT_KINDS = new Set(['call','whatsapp','meeting','visit','email','note']);
+function salesPeople(){
+  const m = new Map();
+  for (const [id, t] of S.team) if (t.role === 'sales') m.set(id, String(t.label || '').trim() || 'Salesperson');
+  for (const l of S.leads.values()){ const id = leadOwnerId(l); if (id && !m.has(id)) m.set(id, id === S.myId ? myName() : leadOwnerName(l) || 'Someone'); }
+  if (isOwnerRole() && S.myId && !m.has(S.myId)) m.set(S.myId, myName());
+  return [...m].map(([id, name]) => ({id, name})).sort((a, b) => (a.id === S.myId) - (b.id === S.myId) || a.name.localeCompare(b.name));
+}
+const byPerson = (e, id, name) => e.byId ? e.byId === id : firstWord(e.by) === firstWord(name);
+const agoText = t => { if (!t) return 'No activity yet'; const m = Math.round((Date.now() - t) / 60000);
+  return m < 2 ? 'Active just now' : m < 60 ? 'Active ' + m + ' min ago' : m < 1440 ? 'Active ' + Math.round(m / 60) + ' h ago' : 'Last active ' + fmtDate(ymd(new Date(t))); };
+function memberStats(id, name){
+  const ls = [...S.leads.values()].filter(l => leadOwnerId(l) === id), t = today(), month = t.slice(0, 7), week = addDays(t, -6);
+  const f = followLists(ls), acts = [];
+  for (const l of ls) for (const e of l.log || []) if (byPerson(e, id, name)) acts.push({...e, lead: l});
+  acts.sort((a, b) => n0(b.at) - n0(a.at));
+  const qs = ls.flatMap(l => (l.quotes || []).map(q => ({q, l})));
+  return {ls, f, acts,
+    active: ls.filter(l => !LEAD_CLOSED.has(l.stage)).length,
+    doneToday: acts.filter(e => e.date === t && ACT_KINDS.has(e.kind)).length,
+    doneWeek: acts.filter(e => e.date >= week && ACT_KINDS.has(e.kind)).length,
+    newMonth: ls.filter(l => l.createdAt && ymd(new Date(l.createdAt)).startsWith(month)).length,
+    asked: qs.filter(x => qStatus(x.q) === 'asked').length, priced: qs.filter(x => qStatus(x.q) === 'priced').length,
+    sentMonth: qs.filter(x => qStatus(x.q) === 'sent' && String(x.q.sentAt ? ymd(new Date(x.q.sentAt)) : x.q.date).startsWith(month)).length,
+    won: ls.filter(l => l.stage === 'won' && (l.log || []).some(e => e.kind === 'stage' && String(e.date).startsWith(month) && /Won/.test(e.text))).length,
+    samples: [...S.samples.values()].filter(x => firstWord(x.by) === firstWord(name) && String(x.date || (x.createdAt ? ymd(new Date(x.createdAt)) : '')).startsWith(month)).length,
+    last: acts.length ? n0(acts[0].at) : 0};
+}
+function teamPage(root){
+  const people = salesPeople();
+  if (S.crmMember && people.some(x => x.id === S.crmMember)) return memberPage(root, people.find(x => x.id === S.crmMember));
+  S.crmMember = null;
+  const rows = people.map(p => ({p, st: memberStats(p.id, p.name)})).filter(x => x.p.id !== S.myId || x.st.ls.length);
+  const tot = rows.reduce((a, x) => ({over: a.over + x.st.f.over.length, today: a.today + x.st.f.today.length, done: a.done + x.st.doneToday, asked: a.asked + x.st.asked}), {over:0, today:0, done:0, asked:0});
+  root.append(h('div',{class:'kpis'},
+    kpi('Salespeople', String(rows.filter(x => x.p.id !== S.myId).length), 'with their own clients'),
+    kpi('Calls & notes today', String(tot.done), 'by the whole team'),
+    kpi('Follow-ups due', String(tot.over + tot.today), tot.over ? tot.over + ' overdue' : 'today', tot.over ? 'bad' : ''),
+    kpi('Waiting for your price', String(tot.asked), 'quotation requests', tot.asked ? 'warn' : '')));
+  if (!rows.length){ root.append(h('div',{class:'card empty'}, 'No salespeople yet. Add logins for your sales team in Settings › Team & access (role: Sales team); each one then adds and follows up their own clients.')); return; }
+  const stat = (n, l, cls) => h('div',{class:'tmstat' + (cls ? ' ' + cls : '')}, h('b',{}, String(n)), h('span',{}, l));
+  root.append(h('div',{class:'tmgrid'}, rows.map(({p, st}) => h('button',{type:'button', class:'tmcard', onclick:() => { S.crmMember = p.id; S.crmOpen = null; renderCrm(); window.scrollTo(0, 0); }},
+    h('div',{class:'tmhead'}, h('span',{class:'tmav', 'aria-hidden':'true'}, (p.name || '?').slice(0, 1).toUpperCase()),
+      h('span',{class:'tmname'}, h('b',{}, p.name + (p.id === S.myId ? ' (you)' : '')), h('span',{class:'sub'}, agoText(st.last))),
+      st.f.over.length ? h('span',{class:'tmalert'}, st.f.over.length + ' overdue') : null),
+    h('div',{class:'tmstats'},
+      stat(st.active, 'active clients'), stat(st.doneToday, 'calls & notes today'), stat(st.f.today.length, 'follow-ups today', st.f.today.length ? 'warn' : ''),
+      stat(st.f.over.length, 'overdue', st.f.over.length ? 'bad' : ''), stat(st.asked + st.priced, 'quotes in progress'), stat(st.sentMonth, 'quotes sent this month'),
+      stat(st.won, 'won this month', st.won ? 'good' : ''), stat(st.samples, 'samples this month')),
+    h('span',{class:'tmmore'}, 'See their work →')))));
+}
+function memberPage(root, p){
+  const st = memberStats(p.id, p.name);
+  root.append(h('div',{class:'row', style:'justify-content:space-between;align-items:center;margin-bottom:10px'},
+    h('div',{}, h('button',{type:'button', class:'linkbtn', onclick:() => { S.crmMember = null; S.crmOpen = null; renderCrm(); }}, '← Team'),
+      h('h2',{style:'margin:4px 0 0'}, p.name + (p.id === S.myId ? ' (you)' : '')), h('div',{class:'note'}, agoText(st.last) + ' · ' + st.ls.length + (st.ls.length === 1 ? ' client · ' : ' clients · ') + st.newMonth + ' added this month')),
+    h('button',{class:'btn primary', onclick:() => { S.crmTab = 'leads'; S.crmOwner = p.id; S.crmNew = true; S.crmEdit = null; renderCrm(); }}, '+ New client for ' + p.name.split(/\s+/)[0])));
+  root.append(h('div',{class:'kpis'},
+    kpi('Calls & notes', String(st.doneToday), 'today · ' + st.doneWeek + ' in 7 days'),
+    kpi('Follow-ups due', String(st.f.over.length + st.f.today.length), st.f.over.length ? st.f.over.length + ' overdue' : 'today', st.f.over.length ? 'bad' : ''),
+    kpi('Quotes', String(st.sentMonth), 'sent this month' + (st.asked ? ' · ' + st.asked + ' waiting for your price' : '')),
+    kpi('Won', String(st.won), 'this month · ' + st.samples + ' samples')));
+  if (st.f.over.length || st.f.today.length || st.f.soon.length){
+    const box = h('section',{class:'card fupcard'}, h('h2',{class:'crmh', style:'margin-top:0'}, 'Their follow-ups'));
+    if (st.f.over.length) box.append(h('div',{class:'fuphead neg'}, 'Overdue (' + st.f.over.length + ')'), followRows(st.f.over));
+    if (st.f.today.length) box.append(h('div',{class:'fuphead'}, 'Today (' + st.f.today.length + ')'), followRows(st.f.today));
+    if (st.f.soon.length) box.append(h('details',{}, h('summary',{class:'fuphead'}, 'Next 7 days (' + st.f.soon.length + ')'), followRows(st.f.soon)));
+    root.append(box);
+  }
+  // what they did, newest first, by day
+  const week = addDays(today(), -13), acts = st.acts.filter(e => e.date >= week).slice(0, 120);
+  const feed = h('section',{class:'card'}, h('h2',{class:'crmh', style:'margin-top:0'}, 'What they did — last 14 days'));
+  if (!acts.length) feed.append(h('div',{class:'muted'}, 'Nothing written in the last 14 days.'));
+  let day = '';
+  for (const e of acts){
+    if (e.date !== day){ day = e.date; feed.append(h('div',{class:'fuphead'}, day === today() ? 'Today' : day === addDays(today(), -1) ? 'Yesterday' : fmtDate(day))); }
+    feed.append(h('div',{class:'logrow actrow' + (e.kind === 'stage' ? ' stage' : '')},
+      h('span',{class:'logk'}, e.kind === 'stage' ? '•' : e.kind === 'quote' ? '₹' : (LOG_KINDS.find(k => k[0] === e.kind) || [, 'Note'])[1]),
+      h('span',{class:'logt'}, h('button',{type:'button', class:'linkbtn', onclick:() => { S.crmOpen = e.lead.id; renderCrm(); setTimeout(() => { const r = document.querySelector('#view-crm tr.open'); if (r) r.scrollIntoView({block:'center'}); }, 30); }}, e.lead.name || 'Client'), ' — ', e.text),
+      h('span',{class:'sub'}, e.at ? new Date(e.at).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'}) : '')));
+  }
+  root.append(feed);
+  const list = [...st.ls].sort((a, b) => (followDue(a) ?? 1e9) - (followDue(b) ?? 1e9) || n0(b.updatedAt) - n0(a.updatedAt));
+  root.append(h('h3',{class:'crmh'}, 'Their clients (' + list.length + ')'), list.length ? leadTable(list) : h('div',{class:'muted'}, 'No clients yet.'));
+}
+
 function leadTable(list){
   return h('div',{class:'tablebox'}, h('table',{class:'jobs crmtable'},
-    h('thead',{}, h('tr',{}, h('th',{},'Client'), h('th',{},'Source'), h('th',{},'Requirement'), h('th',{},'Stage'), h('th',{},'Quote'), h('th',{},'Next follow-up'), h('th',{},'Last update'))),
+    h('thead',{}, h('tr',{}, h('th',{},'Client'), seesAllLeads() ? h('th',{},'Salesperson') : null, h('th',{},'Source'), h('th',{},'Requirement'), h('th',{},'Stage'), h('th',{},'Quote'), h('th',{},'Next follow-up'), h('th',{},'Last update'))),
     h('tbody',{}, list.map(l => {
       const open = S.crmOpen === l.id, q = lastQuote(l), last = (l.log || [])[(l.log || []).length - 1], dd = followDue(l);
       const toggle = () => { S.crmOpen = open ? null : l.id; renderCrm(); };
       const stop = e => e.stopPropagation();
       const row = h('tr',{tabindex:'0', class: open ? 'open' : '', 'aria-expanded': String(open), onclick:toggle, onkeydown:e => { if (e.key === 'Enter' && e.target === e.currentTarget) toggle(); }},
         h('td',{style:'white-space:normal;min-width:150px'}, h('b',{}, l.name || '—'), h('div',{class:'sub'}, [l.contact, l.phone].filter(Boolean).join(' · '))),
+        seesAllLeads() ? h('td',{}, leadOwnerName(l) || '—') : null,
         h('td',{}, sourceName(l.source), l.sourceNote ? h('div',{class:'sub'}, l.sourceNote) : null),
         h('td',{style:'white-space:normal;min-width:160px'}, [BOX[l.product], l.qty ? fmtN(l.qty) + ' pcs' : ''].filter(Boolean).join(' · ') || '', l.requirement ? h('div',{class:'sub clamp2'}, l.requirement) : null),
         h('td',{onclick:stop}, sel(LEAD_STAGES, l.stage || 'new', {'aria-label':'Stage', class:'stagesel st-' + (l.stage || 'new'), onchange:e => { const x = clone(l); setStage(x, e.target.value); saveLead(x); renderCrm(); }})),
@@ -7979,7 +8170,7 @@ function leadTable(list){
           l.followNote ? h('div',{class:'sub'}, l.followNote) : null]),
         h('td',{style:'white-space:normal;min-width:140px'}, last ? [h('div',{class:'clamp2'}, last.text), h('div',{class:'sub'}, (last.by ? last.by + ' · ' : '') + fmtDate(last.date))] : '—'));
       // the opened client gets its own full-width row underneath
-      return open ? [row, h('tr',{class:'leadrow', 'data-lab':'1'}, h('td',{colspan:'7'}, leadDetail(l)))] : row;
+      return open ? [row, h('tr',{class:'leadrow', 'data-lab':'1'}, h('td',{colspan: seesAllLeads() ? '8' : '7'}, leadDetail(l)))] : row;
     }).flat())));
 }
 
@@ -8298,8 +8489,9 @@ function quoteForm(){
     if (!checkBoxes()) return null;
     if (status === 'sent' && !quoteHasPrice(q)){ alert0(wrap, 'Enter the price per piece.'); return null; }
     pickLead(q.name);
+    if (!q.leadId){ const d = phoneOwner(q.phone); if (d && d.mine){ q.leadId = d.id; } else if (d){ alert0(wrap, dupMsg(d)); return null; } }   // same phone = same client (Raj, Dec 2026)
     const first = q.items[0];
-    let l = q.leadId && S.leads.get(q.leadId) ? clone(S.leads.get(q.leadId)) : {id: uid(), name: q.name, contact: q.contact, phone: q.phone, source:'other', stage:'new', product: first.product, by: myName(), createdAt: Date.now(), log: [], quotes: []};
+    let l = q.leadId && S.leads.get(q.leadId) ? clone(S.leads.get(q.leadId)) : {id: uid(), name: q.name, contact: q.contact, phone: q.phone, source:'other', stage:'new', product: first.product, by: myName(), ownerId: S.myId || '', owner: myName(), createdAt: Date.now(), log: [], quotes: []};
     if (!q.leadId) logLead(l, 'note', 'Added with a quotation request');
     if (!l.contact && q.contact) l.contact = q.contact; if (!l.phone && q.phone) l.phone = q.phone;
     const qid = uid();
@@ -8476,19 +8668,35 @@ function quotePage(root){
   root.append(h('details',{open: sent.length <= 5}, h('summary',{class:'crmh', style:'cursor:pointer'}, 'Sent to clients (' + sent.length + ')'), sent.length ? quoteTable(sent.slice(0, 100)) : h('div',{class:'muted'}, 'None yet.')));
 }
 
+const seesAllLeads = () => isOwnerRole() || S.role === 'manager';
+// Sales team (Raj, Dec 2026: "own + names of others"): search every client name in the team — only the name and who has it.
+function whoHasClient(){
+  const out = h('div',{class:'whores'}), inp = h('input',{type:'search', placeholder:'Is a client already with someone? Type a name or phone number', 'aria-label':'Check who has a client', value: S.whoQ || ''});
+  const draw = () => {
+    const q = String(S.whoQ || '').trim(); out.replaceChildren(); if (q.length < 3) return;
+    const pk = phoneKey(q), k = coNorm(q).join(' ');
+    const hits = [...S.leadIndex.values()].filter(x => (pk && x.phoneKey === pk) || (k && coNorm(x.name).join(' ').includes(k))).slice(0, 12);
+    out.append(hits.length ? h('div',{}, hits.map(x => h('div',{class:'whorow'}, h('b',{}, x.name || '—'), h('span',{class:'sub'}, x.ownerId === S.myId ? 'Yours' : 'With ' + (x.owner || 'someone'))))) : h('div',{class:'muted'}, 'Nobody in the team has a client like this yet.'));
+  };
+  inp.addEventListener('input', e => { S.whoQ = e.target.value; draw(); });
+  draw();
+  return h('details',{class:'card whocard', open: S.whoQ ? true : null}, h('summary',{}, 'Check who has a client'), h('div',{class:'note', style:'margin:6px 0'}, 'Shows only the client name and who has it. The same phone number cannot be added twice.'), inp, out);
+}
 function renderCrm(){
   const root = $('#view-crm'); if (!root) return; root.replaceChildren();
   if (isRO() && S.crmTab === 'sample') S.crmTab = 'leads';
-  const own = isOwnerRole(), tab = S.crmTab || 'leads';
+  const own = isOwnerRole(), tab = S.crmTab || (seesAllLeads() ? 'team' : 'leads');
   root.append(h('div',{class:'head'},
-    h('div',{}, h('h1',{},'Sales & marketing'), h('div',{class:'note'},'Clients and enquiries, quotations and samples.'))));
+    h('div',{}, h('h1',{},'Sales & marketing'), h('div',{class:'note'}, seesAllLeads() ? 'Your sales team: what each person is doing, their clients, quotations and samples.' : 'Your clients and follow-ups, quotations and samples.'))));
   if (!S.db){ root.append(h('div',{class:'card empty'},'Saved data is not available here.')); return; }
   if (!S.loaded.leads){ root.append(h('div',{class:'card empty'},'Loading…')); return; }
-  const all = [...S.leads.values()], qs = allQuotes();
+  if (S.crmOwner && !salesPeople().some(x => x.id === S.crmOwner)) S.crmOwner = '';
+  const all = [...S.leads.values()].filter(l => tab !== 'leads' || !S.crmOwner || leadOwnerId(l) === S.crmOwner), qs = allQuotes();
   const waiting = own ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => qStatus(x.q) === 'priced').length;
-  const t = (k, n, badge) => h('button',{type:'button', class:'jctab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.crmTab = k; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; renderCrm(); }}, n, badge ? h('span',{class:'tabbadge'}, String(badge)) : null);
+  const t = (k, n, badge) => h('button',{type:'button', class:'jctab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.crmTab = k; if (k === 'team') S.crmMember = null; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; renderCrm(); }}, n, badge ? h('span',{class:'tabbadge'}, String(badge)) : null);
   root.append(h('nav',{class:'jump crmtabs', 'aria-label':'Sales & marketing sections', style:'position:static;margin-bottom:14px'},
-    t('leads', 'Clients & leads'), t('quote', 'Quotations and pricing', waiting), isRO() ? null : t('sample', 'Create sample')));
+    seesAllLeads() ? t('team', 'Team') : null, t('leads', seesAllLeads() ? 'All clients & leads' : 'My clients & leads'), t('quote', 'Quotations and pricing', waiting), isRO() ? null : t('sample', 'Create sample')));
+  if (tab === 'team'){ teamPage(root); return; }
   if (tab === 'sample'){
     if (S.crmSampleDone && S.samples.has(S.crmSampleDone)){
       const s = S.samples.get(S.crmSampleDone);
@@ -8497,17 +8705,19 @@ function renderCrm(){
     }
     if (!canEditSamples()){ root.append(h('div',{class:'card empty'}, 'Only the sales team and the owner can add samples.')); return; }
     root.append(sampleForm(null));
-    const todo = S.loaded.samples ? smpTodo() : [];
+    const todo = S.loaded.samples ? smpTodo().filter(x => S.role !== 'sales' || firstWord(x.by) === firstWord(myName())) : [];   // a salesperson sees their own samples
     root.append(h('h3',{class:'crmh'}, 'Samples to make (' + todo.length + ')'), todo.length ? sampleRows(todo, true) : h('div',{class:'muted'}, 'None right now.'));
     return;
   }
   if (tab === 'quote'){ quotePage(root); return; }
-  root.append(h('div',{class:'row', style:'justify-content:flex-end;margin:-4px 0 12px'},
-    h('button',{class:'btn primary', onclick:() => { S.crmNew = !S.crmNew; S.crmEdit = null; renderCrm(); }}, S.crmNew ? 'Close' : '+ New client / lead')));
+  root.append(h('div',{class:'row', style:'justify-content:' + (seesAllLeads() ? 'space-between' : 'flex-end') + ';margin:-4px 0 12px;gap:10px'},
+    seesAllLeads() ? sel([['', 'Everyone (' + S.leads.size + ')'], ...salesPeople().map(x => [x.id, x.name + (x.id === S.myId ? ' (you)' : '') + ' (' + [...S.leads.values()].filter(l => leadOwnerId(l) === x.id).length + ')'])], S.crmOwner || '', {'aria-label':'Salesperson', onchange:e => { S.crmOwner = e.target.value; renderCrm(); }}) : null,
+    isRO() ? null : h('button',{class:'btn primary', onclick:() => { S.crmNew = !S.crmNew; S.crmEdit = null; renderCrm(); }}, S.crmNew ? 'Close' : '+ New client / lead')));
+  if (!seesAllLeads()) root.append(whoHasClient());
   if (S.crmNew) root.append(leadForm(null));
   if (S.crmEdit && S.leads.has(S.crmEdit)) root.append(leadForm(S.leads.get(S.crmEdit)));
   // follow-ups first: overdue, today, next 7 days
-  const f = followLists(), month = today().slice(0, 7);
+  const f = followLists(all), month = today().slice(0, 7);
   root.append(h('div',{class:'kpis'},
     kpi('Active', String(all.filter(l => !LEAD_CLOSED.has(l.stage)).length), 'clients & leads'),
     kpi('Follow-ups due', String(f.over.length + f.today.length), f.over.length ? f.over.length + ' overdue' : 'today', f.over.length ? 'bad' : ''),
@@ -11741,11 +11951,17 @@ async function boot(){
       const m = new Map();
       for (const d of snap.docs){ const path = 'leads/' + d.id; m.set(d.id, busy(path) && S.leads.has(d.id) ? S.leads.get(d.id) : {...d.data(), id:d.id}); }
       for (const [id, x] of S.leads) if (!m.has(id) && busy('leads/' + id)) m.set(id, x);
+      if (S.role === 'sales') for (const [id, x] of m) if (!isMyLead(x)) m.delete(id);   // Raj, Dec 2026: only their own clients (the database does this too)
       S.leads = m; if (!snap.metadata.fromCache) S.loaded.leads = true;
-      syncLeadGstins(); syncProformaCopies();
+      syncLeadGstins(); syncProformaCopies(); syncLeadOwners();
       if (S.view === 'crm' && !$('#view-crm').contains(document.activeElement)) renderCrm();
       homeSoon();
     }, () => { S.loaded.leads = true; if (S.view === 'crm') renderCrm(); });
+    // Client names + owners for the whole sales team (no details): duplicate check and "who has this client"
+    if ((S.role === 'owner' || canView('crm')) && !isRO()) db.collection('leadIndex').onSnapshot(snap => {
+      const m = new Map(); for (const d of snap.docs) m.set(d.id, {...d.data(), id:d.id});
+      S.leadIndex = m; S.loaded.leadIndex = true; syncLeadOwners();
+    }, () => { S.loaded.leadIndex = true; });
     // Selling prices from Raj's costings, without costs (owner writes, sales team reads) + past boxes, for the Database
     if (S.role === 'owner' || canView('past')) db.collection('priceBook').onSnapshot(snap => {
       const m = new Map(); for (const d of snap.docs) m.set(d.id, busy('priceBook/' + d.id) && S.priceBook.has(d.id) ? S.priceBook.get(d.id) : d.data());
@@ -11908,6 +12124,7 @@ async function boot(){
     const m = new Map();
     for (const d of snap.docs){ const path = col + '/' + d.id; m.set(d.id, busy(path) && S[key].has(d.id) ? S[key].get(d.id) : {...d.data(), id:d.id}); }
     S[key] = m;
+    if (col === 'team'){ S.loaded.team = true; syncLeadOwners(); if (S.view === 'crm' && !$('#view-crm').contains(document.activeElement)) renderCrm(); }
     if (S.view === 'team' && !$('#view-team').contains(document.activeElement)) renderTeam();
   }, () => {});
   if (owner){
