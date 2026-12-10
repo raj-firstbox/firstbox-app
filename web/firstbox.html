@@ -2259,7 +2259,8 @@ const pendFileName = c => pdfName('Pending deliveries ' + c + ' ' + fmtDate(toda
 function pendMessage(c, P){
   return 'Dear ' + c + ',\nPlease find attached the list of deliveries still pending from our side against your open purchase orders (' + P.pos.length + (P.pos.length === 1 ? ' PO' : ' POs') + ', ' + fmtN(P.pending) + ' pcs pending) as on ' + fmtDate(today()) + '.\nRegards,\nFirstBox';
 }
-async function buildPendingPdf(client, withRates){
+async function buildPendingPdf(client){
+  const withRates = false;   // Raj (Dec 2026): the printout is pieces only — no rates or values
   const P = clientPending(client), cfg = billCfg();
   const {PDFDocument, StandardFonts, rgb} = await loadPdfLib();
   const doc = await PDFDocument.create(); doc.setTitle('Pending deliveries ' + client); doc.setAuthor(cfg.name || 'Firstbox');
@@ -2356,13 +2357,12 @@ function pendingPanel(){
     kpi('Ordered', fmtN(P.ordered) + ' pcs', 'on these POs'), kpi('Delivered', fmtN(P.delivered) + ' pcs', Math.round(P.ordered ? P.delivered / P.ordered * 100 : 0) + '%'),
     kpi('Pending from our side', fmtN(P.pending) + ' pcs', 'still to deliver'),
     rates ? kpi('Pending value', rs(P.value), P.noRate ? P.noRate + ' item(s) without a rate not counted' : 'before GST') : null));
-  const withR = h('input',{type:'checkbox', checked: !!S.pendRates, onchange:e => S.pendRates = e.target.checked});
   const phone = (clientContact(c) || {}).phone || '';
   box.append(h('div',{class:'row', style:'gap:8px;margin:10px 0'},
     h('button',{class:'btn primary', onclick:e => downloadPending(c, rates && S.pendRates, e.currentTarget, say)}, '⬇ Download PDF'),
     h('button',{class:'btn', onclick:e => sharePdf(() => buildPendingPdf(c, rates && S.pendRates), pendFileName(c), pendMessage(c, P), phone, e.currentTarget, say)}, 'Share on WhatsApp'),
     h('button',{class:'btn', onclick: async e => { const b = e.currentTarget, t = b.textContent; b.disabled = true; b.textContent = 'Preparing…'; try { await printPdfBytes(await buildPendingPdf(c, rates && S.pendRates), 'Pending deliveries ' + c); } catch(er){ console.error(er); say('Couldn’t prepare it for printing. Try Download PDF instead.'); } finally { b.disabled = false; b.textContent = t; } }}, 'Print'),
-    rates ? h('label',{class:'row', style:'gap:6px'}, withR, 'Show rates and values in the PDF') : null));
+    null));
   const tbl = (heads, rows, foot) => h('div',{class:'tablebox'}, h('table',{class:'jobs pendtbl'},
     h('thead',{}, h('tr',{}, heads.map(([t, n]) => h('th',{class: n ? 'n' : ''}, t)))), h('tbody',{}, rows, foot || null)));
   const cell = x => x.pending ? h('b',{}, fmtN(x.pending)) : 'Done';
