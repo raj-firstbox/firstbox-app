@@ -807,6 +807,9 @@ body.has-side .side{display:flex}
 .whocard{margin-bottom:14px}.whocard summary{cursor:pointer;font-weight:600}
 .whores{margin-top:8px}.whorow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #F1ECE7}
 @media (max-width:640px){.tmstats{grid-template-columns:repeat(2,1fr)}.tmgrid{grid-template-columns:1fr}}
+.assignbox{background:#FFF8F3;border:1px solid #F6D9C6;border-radius:12px;padding:12px 14px;margin:4px 0 14px}
+.assignbox .fl{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#6B625B;margin-bottom:8px}
+.assignrow{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -8002,14 +8005,20 @@ function leadForm(ex){
   const checkName = () => { const o = nameOthers(st.name, ex && ex.id); nameNote.replaceChildren(o.length ? 'Similar name with ' + o.map(x => x.owner + ' (' + x.name + ')').join(', ') + '. Only the same phone number makes it the same client.' : ''); nameNote.hidden = !o.length; };
   phoneNote.hidden = nameNote.hidden = true;
   const people = isOwnerRole() ? salesPeople() : [];
-  if (isOwnerRole() && !ex) st.ownerId = S.crmOwner && people.some(x => x.id === S.crmOwner) ? S.crmOwner : S.myId;
+  if (isOwnerRole()) st.ownerId = ex ? leadOwnerId(ex) : S.crmOwner && people.some(x => x.id === S.crmOwner) ? S.crmOwner : S.myId;
+  // Raj (Dec 2026): assign the client to a salesperson — one button per person, at the top of the form
+  const assign = h('div',{class:'smpchoice assignrow', role:'group', 'aria-label':'Assign to'});
+  const drawAssign = () => assign.replaceChildren(...people.map(x => h('button',{type:'button', class:'jctab', 'aria-pressed': String(st.ownerId === x.id),
+    onclick:() => { st.ownerId = x.id; drawAssign(); }}, x.id === S.myId ? 'Me (' + x.name + ')' : x.name)));
+  drawAssign();
   wrap.append(h('h2',{}, ex ? 'Edit ' + (ex.name || 'client') : 'New client / lead'),
+    isOwnerRole() ? h('div',{class:'assignbox'}, h('div',{class:'fl'}, 'Assign to salesperson'), assign,
+      people.length < 2 ? h('div',{class:'note'}, 'Add logins for your sales team in Settings › Team & access (role: Sales team) to assign clients to them.') : null) : null,
     h('datalist',{id:listId}, knownClients().map(c => h('option',{value:c}))),
     h('div',{class:'grid'},
-      fld('Client / company', h('div',{}, h('input',{value: st.name, list:listId, placeholder:'e.g. Bombay Musk', oninput:e => { st.name = e.target.value; checkName(); }}), nameNote)),
+      fld('Client / company', h('div',{}, h('input',{style:'width:100%', value: st.name, list:listId, placeholder:'e.g. Bombay Musk', oninput:e => { st.name = e.target.value; checkName(); }}), nameNote)),
       fld('Contact person (optional)', h('input',{value: st.contact || '', placeholder:'e.g. Mr. Mehta', oninput:e => st.contact = e.target.value})),
-      fld('Phone / WhatsApp (optional)', h('div',{}, h('input',{type:'tel', value: st.phone || '', placeholder:'e.g. 98110 12345', oninput:e => { st.phone = e.target.value; checkPhone(); }}), phoneNote)),
-      isOwnerRole() && !ex ? fld('Salesperson', sel(people.map(x => [x.id, x.name + (x.id === S.myId ? ' (you)' : '')]), st.ownerId, {onchange:e => st.ownerId = e.target.value})) : null,
+      fld('Phone / WhatsApp (optional)', h('div',{}, h('input',{style:'width:100%', type:'tel', value: st.phone || '', placeholder:'e.g. 98110 12345', oninput:e => { st.phone = e.target.value; checkPhone(); }}), phoneNote)),
       fld('Email', h('input',{type:'email', value: st.email || '', oninput:e => st.email = e.target.value})),
       fld('City', h('input',{value: st.city || '', oninput:e => st.city = e.target.value})),
       fld('Source', sel(LEAD_SOURCES, st.source || 'online', {onchange:e => st.source = e.target.value})),
@@ -8031,7 +8040,8 @@ function leadForm(ex){
         const note = String(st.note || '').trim(); delete st.note;
         if (st.ownerId) st.owner = memberName(st.ownerId) || (st.ownerId === S.myId ? myName() : '');
         let l;
-        if (ex){ l = {...ex, ...st}; if (ex.stage !== st.stage){ l.stage = ex.stage; const nf = st.nextFollow; setStage(l, st.stage); l.nextFollow = nf; } }
+        if (ex){ l = {...ex, ...st}; if (ex.stage !== st.stage){ l.stage = ex.stage; const nf = st.nextFollow; setStage(l, st.stage); l.nextFollow = nf; }
+          if (isOwnerRole() && st.ownerId && st.ownerId !== leadOwnerId(ex)) logLead(l, 'note', 'Moved from ' + (leadOwnerName(ex) || '—') + ' to ' + (l.owner || '—') + ' by ' + myName()); }
         else { l = {...st, id: uid(), by: myName(), createdAt: Date.now(), log: [], quotes: []}; logLead(l, 'note', note || 'Added (' + sourceName(l.source) + (l.sourceNote ? ': ' + l.sourceNote : '') + ')'); }
         saveLead(l); S.crmNew = false; S.crmEdit = null; S.crmOpen = l.id; renderCrm();
       }}, ex ? 'Save changes' : 'Add client / lead'),
