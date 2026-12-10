@@ -2309,21 +2309,22 @@ async function buildPendingPdf(client, withRates){
   const pc = (x, n) => x.pending ? nf(x.pending) : 'Done';
   // Raj (Dec 2026): the PDF is only the item-wise list of what is still pending, for printing; PO by PO stays on screen.
   const vtxt = x => x.noRate ? (x.value ? mf(x.value) + ' +' : '-') : mf(x.value);
-  setCols(withRates ? [['Item', 0, 'l'], ['On POs', 90, 'l'], ['Ordered', 58, 'r'], ['Delivered', 58, 'r'], ['Pending', 58, 'r'], ['Pending value', 84, 'r']] : [['Item', 0, 'l'], ['On POs', 100, 'l'], ['Ordered', 66, 'r'], ['Delivered', 66, 'r'], ['Pending', 66, 'r']]);
+  setCols(withRates ? [['Item', 0, 'l'], ['Ordered', 70, 'r'], ['Delivered', 70, 'r'], ['Pending', 70, 'r'], ['Pending value', 90, 'r']] : [['Item', 0, 'l'], ['Ordered', 80, 'r'], ['Delivered', 80, 'r'], ['Pending', 80, 'r']]);
   title('Item-wise pending', 'same item on several POs added up');
   head();
   const open = P.items.filter(G => G.pending > 0); let to = 0, td = 0, tp = 0, tv = 0;
-  const cellsOf = x => [x.pos.join(', ') || '-', nf(x.ordered), nf(x.delivered), nf(x.pending), ...(withRates ? [vtxt(x)] : [])];
+  const cellsOf = x => [nf(x.ordered), nf(x.delivered), nf(x.pending), ...(withRates ? [vtxt(x)] : [])];
   open.forEach(G => {
     to += G.ordered; td += G.delivered; tp += G.pending; tv += n0(G.value);
     const vs = G.single ? [] : G.vars.filter(V => V.pending > 0);
     row([G.name + (G.single ? '' : '  (' + vs.length + (vs.length === 1 ? ' variant' : ' variants') + ' pending)'), ...cellsOf(G)], true, true);
     vs.forEach(V => row([V.name, ...cellsOf(V)], false, false, true));
   });
-  row(['Total pending', '', nf(to), nf(td), nf(tp), ...(withRates ? [mf(tv)] : [])], true, true);
+  row(['Total pending', nf(to), nf(td), nf(tp), ...(withRates ? [mf(tv)] : [])], true, true);
   if (P.items.length > open.length){ y -= 4; T('Fully delivered, not listed: ' + P.items.filter(G => G.pending <= 0).map(G => G.name).join(', ') + '.', M, y - 8, F, 7.5, GREY); y -= 14; }
   if (y - 30 < FOOT) newPage(false);
-  T('Quantities in pieces. Delivered = dispatched against the POs till ' + fmtDate(today()) + '; variants already delivered in full are not listed.' + (withRates ? ' Values before GST' + (P.items.some(G => G.noRate) ? '; "+" = some pieces have no rate yet and are not counted.' : '.') : ''), M, y - 6, F, 7.5, GREY);
+  T('Quantities in pieces. Delivered = dispatched against the POs till ' + fmtDate(today()) + '; variants already delivered in full are not listed.', M, y - 6, F, 7.5, GREY);
+  if (withRates) T('Values before GST' + (P.items.some(G => G.noRate) ? '; "+" = some pieces have no rate yet and are not counted.' : '.'), M, y - 17, F, 7.5, GREY);
   pages.forEach((pg, i) => { page = pg; page.drawLine({start: {x: M, y: 24}, end: {x: W - M, y: 24}, thickness: 0.5, color: LINE}); T(fit(client, F, 7.5, 300), M, 12, F, 7.5, GREY); TR('Page ' + (i + 1) + ' of ' + pages.length, W - M, 12, F, 7.5, GREY); });
   return await doc.save();
 }
@@ -2367,11 +2368,11 @@ function pendingPanel(){
   const cell = x => x.pending ? h('b',{}, fmtN(x.pending)) : 'Done';
   const prodRow = (name, n, x, extra) => h('tr',{class:'pprod' + (x.pending ? '' : ' pdone')}, h('td',{}, h('b',{}, name), n ? h('span',{class:'sub'}, '  ' + n + ' variants') : null), ...extra(x), h('td',{class:'n'}, h('b',{}, fmtN(x.ordered))), h('td',{class:'n'}, fmtN(x.delivered)), h('td',{class:'n'}, cell(x)));
   const varRow = (x, extra) => h('tr',{class:'pvar' + (x.pending ? '' : ' pdone')}, h('td',{}, x.name), ...extra(x), h('td',{class:'n'}, fmtN(x.ordered)), h('td',{class:'n'}, fmtN(x.delivered)), h('td',{class:'n'}, cell(x)));
-  const onPos = x => [h('td',{}, x.pos.join(', ') || '—')];
+  const onPos = x => [];
   box.append(h('h3',{}, 'Item-wise'), h('div',{class:'note'}, 'Each product with what is still pending; its variants under it. The same item on several POs is added up.'),
-    tbl([['Item'], ['On POs'], ['Ordered', 1], ['Delivered', 1], ['Pending', 1]],
+    tbl([['Item'], ['Ordered', 1], ['Delivered', 1], ['Pending', 1]],
       P.items.flatMap(G => [prodRow(G.name, G.single ? 0 : G.vars.length, G, onPos), ...(G.single ? [] : G.vars.map(V => varRow(V, onPos)))]),
-      h('tr',{class:'ptot'}, h('td',{}, h('b',{}, 'Total')), h('td',{}), h('td',{class:'n'}, h('b',{}, fmtN(P.ordered))), h('td',{class:'n'}, h('b',{}, fmtN(P.delivered))), h('td',{class:'n'}, h('b',{}, fmtN(P.pending))))));
+      h('tr',{class:'ptot'}, h('td',{}, h('b',{}, 'Total')), h('td',{class:'n'}, h('b',{}, fmtN(P.ordered))), h('td',{class:'n'}, h('b',{}, fmtN(P.delivered))), h('td',{class:'n'}, h('b',{}, fmtN(P.pending))))));
   box.append(h('h3',{}, 'PO by PO (oldest first)'));
   for (const {o, s, parts} of P.pos){
     const rateCells = (x, isProd) => rates ? [h('td',{class:'n'}, x.rate == null ? (isProd ? '' : '—') : rs2(x.rate)), h('td',{class:'n'}, (isProd ? x.value : x.rate == null ? 0 : x.rate * x.pending) && x.pending ? rs(isProd ? x.value : x.rate * x.pending) : '—')] : [];
