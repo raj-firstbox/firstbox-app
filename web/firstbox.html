@@ -9242,6 +9242,7 @@ function syncSampleProformas(){
   }, 2500);
 }
 function markSample(s, ready){
+  if (S.role === 'sales') return;   // Raj (Dec 2026): only the floor / stock team / owner mark samples ready
   const x = {...s, status: ready ? 'ready' : 'todo'};
   if (ready){ x.readyBy = S.myName || ROLES[S.role]?.n || 'Owner'; x.readyAt = today(); x.readyTs = Date.now(); } else { delete x.readyBy; delete x.readyAt; delete x.readyTs; }
   // Raj: a sample's photos delete themselves once it is marked ready, to save space.
@@ -9611,7 +9612,8 @@ function sampleRows(list, compact){
           : s.status === 'declined' ? h('div',{}, h('span',{class:'pill Cancelled'}, 'Declined'), s.declined && s.declined.by ? h('div',{class:'sub'}, s.declined.by) : null)
           : s.status === 'ready'
             ? h('div',{}, h('span',{class:'pill Completed'}, 'Ready'), h('div',{class:'sub'}, (s.readyBy ? s.readyBy + ' · ' : '') + fmtDate(s.readyAt)), smpOutPill(s),
-                compact || s.outcome ? null : h('button',{type:'button', class:'linkbtn', style:'font-size:12px;display:block', onclick:e => { e.stopPropagation(); markSample(s, false); }}, 'Not ready yet'))
+                compact || s.outcome || S.role === 'sales' ? null : h('button',{type:'button', class:'linkbtn', style:'font-size:12px;display:block', onclick:e => { e.stopPropagation(); markSample(s, false); }}, 'Not ready yet'))
+            : S.role === 'sales' ? h('span',{class:'pill Pending'}, 'Being made')   // Raj (Dec 2026): the sales team can't mark a sample ready
             : readyBtn(s),
           edit && !compact && !isRO() && !s.spf && n0(s.charge) && smpPaid(s) !== 'free' && s.status !== 'declined' && (own || (!smpNeedsOk(s) && s.status !== 'asked') || smpAskOf(s))
             ? h('button',{type:'button', class:'btn small' + (own && s.spfAsk ? ' primary' : ''), title:'Proforma invoice for the sampling charge', onclick:e => { e.stopPropagation(); S.smpOpen = s.id; S.spfEdit = S.spfEdit === s.id ? null : s.id; smpRedraw(); }},
@@ -9650,11 +9652,11 @@ function renderSamples(){
     kpi('Rigid boxes', String(todo.filter(s => smpProd(s) === 'rigid').length), 'waiting'),
     kpi('Waiting for client', String(wait.length), 'ready, no answer yet', wait.length ? 'warn' : ''),
     kpi('Approved this month', String(okd.filter(s => String((s.outcome || {}).date || '').startsWith(month)).length), new Date().toLocaleDateString('en-IN',{month:'long'}))));
-  let tab = S.smpTab || (reqs.length ? 'ask' : 'todo'); if (tab === 'ready') tab = 'wait'; if (tab === 'ask' && !own) tab = 'todo';
+  let tab = S.smpTab || 'all';   // Raj (Dec 2026): All samples first, and opened by default if (tab === 'ready') tab = 'wait'; if (tab === 'ask' && !own) tab = 'todo';
   const t = (k, n, c) => h('button',{type:'button', class:'jctab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.smpTab = k; renderSamples(); }}, n + ' (' + c + ')');
   const search = h('input',{type:'search', placeholder:'Search sample no. or client', value:S.smpQ || '', style:'flex:1 1 240px'});
   const tbox = h('div',{});
-  root.append(h('div',{class:'row', style:'margin-bottom:10px'}, h('nav',{class:'jump', 'aria-label':'Show', style:'position:static;padding:4px'}, own ? t('ask', 'Requests', reqs.length) : null, smpMoney() ? t('pay', 'Waiting for payment', payW.length) : null, t('todo', 'To make', todo.length), t('wait', 'Waiting for client', wait.length), t('ok', 'Approved', okd.length), t('closed', 'No reply / rejected', closed.length), t('all', 'All', all.length)), search), tbox);
+  root.append(h('div',{class:'row', style:'margin-bottom:10px'}, h('nav',{class:'jump', 'aria-label':'Show', style:'position:static;padding:4px'}, t('all', 'All samples', all.length), own ? t('ask', 'Requests', reqs.length) : null, smpMoney() ? t('pay', 'Waiting for payment', payW.length) : null, t('todo', 'To make', todo.length), t('wait', 'Waiting for client', wait.length), t('ok', 'Approved', okd.length), t('closed', 'No reply / rejected', closed.length)), search), tbox);
   const draw = () => {
     const q = String(S.smpQ || '').trim().toLowerCase();
     const byReady = (a, b) => String(b.readyAt || '').localeCompare(String(a.readyAt || ''));
