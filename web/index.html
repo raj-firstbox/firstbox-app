@@ -7396,7 +7396,7 @@ function notesAll(){
   }
   if (own && S.loaded.samples) for (const x of S.samples.values()){
     const open = () => { S.smpTab = 'ask'; S.smpOpen = x.id; go('samples'); };
-    if (x.status === 'asked' && x.ask && x.ask.by !== me) add('smpask-' + x.id + '-' + x.ask.at, x.ask.at, 'Sample request ' + x.id + (smpProof(x) && smpPaid(x) === 'paid' ? ' · price to approve ' + rs(n0(x.charge)) : ''), [x.client, smpWhat(x), 'by ' + x.ask.by].filter(Boolean).join(' · '), open);
+    if (x.status === 'asked' && x.ask && x.ask.by !== me) add('smpask-' + x.id + '-' + x.ask.at, x.ask.at, 'Sample request ' + x.id + (x.special && !x.special.ok ? ' · special pricing asked' : smpProof(x) && smpPaid(x) === 'paid' ? ' · price to approve ' + rs(n0(x.charge)) : ''), [x.client, smpWhat(x), 'by ' + x.ask.by].filter(Boolean).join(' · '), open);
     if (x.payConf && !x.payConf.override && x.payConf.by !== me) add('smppay-' + x.id, x.payConf.at, 'Payment confirmed for sample ' + x.id + ': ' + rs(n0(x.payConf.amount)), [x.client, x.payConf.mode, 'by ' + x.payConf.by, 'record it in Billing'].filter(Boolean).join(' · '), () => x.spf && S.bills.has(x.spf.id) ? go('bill', x.spf.id) : open());
     if (x.spfAsk && !x.spf && x.spfAsk.by !== me) add('spfask-' + x.id + '-' + x.spfAsk.at, x.spfAsk.at, 'Proforma asked for sample ' + x.id, [x.client, rs(n0(x.charge)), 'by ' + x.spfAsk.by].filter(Boolean).join(' · '), open);
   }
@@ -7578,6 +7578,11 @@ function approveSample(s){
   const y = clone(s); y.status = 'todo'; y.approved = {by: myName(), at: Date.now()}; delete y.declined;
   if (smpPaid(y) === 'paid' && n0(y.charge)) y.holdPay = true;
   if (smpPaid(y) === 'paid' && smpProof(y)) y.priceOk = {by: myName(), at: Date.now()};
+  if (smpPaid(y) === 'paid' && y.special && !y.special.ok){
+    if (y.special.charge != null) y.charge = n0(y.special.charge);
+    if (y.special.adjust != null) y.adjust = n0(y.special.adjust);
+    y.chargeManual = true; y.special.ok = {by: myName(), at: Date.now()};
+  }
   saveSample(y); S.smpOpen = y.id; smpRedraw();
 }
 function smpDeclineEditor(s){
@@ -7608,8 +7613,10 @@ function smpRate(x){
 }
 const smpPaid = x => x.paid || (n0(x.charge) ? 'paid' : '');
 const smpProof = x => smpProd(x) === 'mono' && smpMake(x) === 'proof';
-const smpNeedsOk = x => smpPaid(x) === 'paid' && smpProof(x) && !x.priceOk;
-function approveSmpPrice(x){ const y = clone(x); y.priceOk = {by: S.myName || 'Owner', at: Date.now()}; saveSample(y); smpRedraw(); }
+const smpNeedsOk = x => smpPaid(x) === 'paid' && ((smpProof(x) && !x.priceOk) || (x.special && !x.special.ok));
+function approveSmpPrice(x){ const y = clone(x); if (smpProof(y)) y.priceOk = {by: S.myName || 'Owner', at: Date.now()};
+  if (y.special && !y.special.ok){ if (y.special.charge != null) y.charge = n0(y.special.charge); if (y.special.adjust != null) y.adjust = n0(y.special.adjust); y.chargeManual = true; y.special.ok = {by: myName(), at: Date.now()}; }
+  saveSample(y); smpRedraw(); }
 const smpRedraw = () => { if (S.view === 'crm') renderCrm(); else renderSamples(); if (S.view === 'home') renderHome(); if (S.view === 'orders') renderOrders(); };
 function smpOutPill(s){
   const o = smpOut(s); if (!o) return null;
@@ -7901,6 +7908,19 @@ function sampleForm(ex){
           h('button',{type:'button', class:'linkbtn', onclick:() => { delete st.chargeManual; drawMoney(); }}, 'Use the fixed rate')) :
           h('div',{class:'note'}, 'No fixed rate for this sample — type what the client pays.'));
     } else if (st.paid === 'free') rows.push(h('div',{class:'note', style:'margin-top:6px'}, 'No charge to the client.'));
+    // Raj (Dec 2026): some clients want a bigger adjustment or a special sample price — the salesperson writes it here, the owner decides.
+    if (st.paid === 'paid'){
+      const sp = st.special;
+      rows.push(h('label',{class:'row', style:'gap:6px;margin-top:10px'}, h('input',{type:'checkbox', checked: sp ? true : null, onchange:e => { if (e.target.checked) st.special = {note:'', charge:null, adjust:null}; else delete st.special; drawMoney(); }}),
+        'Client wants special pricing or a different adjustment (needs the owner’s approval)'));
+      if (sp){
+        const n2 = (k, ph) => h('input',{type:'number', min:'0', value: sp[k] ?? '', placeholder: ph, style:'max-width:180px', oninput:e => sp[k] = e.target.value === '' ? null : Number(e.target.value)});
+        rows.push(h('div',{class:'smpfixed'},
+          h('div',{class:'grid'}, fld('Sampling charge the client wants (₹, optional)', n2('charge', 'e.g. 2000')), fld('Amount to adjust the client wants (₹, optional)', n2('adjust', 'e.g. 3000'))),
+          h('label',{class:'fld', style:'margin-top:6px'}, h('span',{}, 'What did the client ask for? (needed)'), h('textarea',{rows:2, style:'width:100%', placeholder:'e.g. Wants the full ₹3,000 adjusted as the order will be 10,000 boxes', oninput:e => sp.note = e.target.value}, sp.note || '')),
+          sp.ok ? h('div',{class:'sub'}, 'Approved by ' + sp.ok.by) : null));
+      }
+    }
     moneyBox.replaceChildren(...rows);
   }
   function draw(){
@@ -7969,12 +7989,14 @@ function sampleForm(ex){
         const miss = !st.client ? 'Enter the client name.' : !st.prod ? 'Choose Mono carton or Rigid box.' : !st.make ? (st.prod === 'rigid' ? 'Choose Basic (no dies) or With insert and dies.' : 'Choose Laser cut or Die cut proofing.')
           : st.prod === 'rigid' && !st.boxType ? 'Choose the type of box.'
           : smpMoney() && !st.paid ? 'Choose Paid sample or Free sample.'
-          : smpMoney() && st.paid === 'paid' && !n0(st.charge) ? 'Enter the sampling charge.' : '';
+          : smpMoney() && st.paid === 'paid' && !n0(st.charge) ? 'Enter the sampling charge.'
+          : st.paid === 'paid' && st.special && !String(st.special.note || '').trim() ? 'Write what the client asked for (special pricing).' : '';
         if (miss){ alert0(wrap, miss); return; }
         if (st.prod === 'mono'){ st.boxType = 'mono'; delete st.print; delete st.insert; delete st.hasInsert; delete st.board; delete st.laser; const nd = Math.floor(n0(st.designs)); if (nd >= 2){ st.vars = st.vars.slice(0, nd); st.hasVars = 'yes'; st.qty = st.vars.reduce((a, v) => a + n0(v.qty), 0) || null; } else { st.vars = []; st.hasVars = 'no'; st.designs = nd || null; } }
         else { delete st.gsm; delete st.paper; delete st.qty; delete st.designs; delete st.hasVars; delete st.vars; delete st.laser; if (st.print !== 'yes'){ delete st.artGot; delete st.artNote; } if (st.make !== 'die'){ delete st.insert; delete st.hasInsert; st.fx = []; delete st.fxNote; } }
         if (st.sizeBy === 'product'){ st.l = st.w = st.h = null; }
-        if (st.paid === 'free'){ st.charge = st.adjust = null; delete st.chargeManual; }
+        if (st.paid === 'free'){ st.charge = st.adjust = null; delete st.chargeManual; delete st.special; }
+        if (st.special){ const o = ex && ex.special; if (!isOwnerRole() && !(o && o.ok && o.note === st.special.note && o.charge === st.special.charge && o.adjust === st.special.adjust)) delete st.special.ok; if (isOwnerRole() && !st.special.ok) st.special.ok = {by: myName(), at: Date.now()}; }
         else if (st.paid === 'paid'){ const r = smpRate(st); if (r && !st.chargeManual){ st.charge = r.charge; st.adjust = r.adjust; } }
         if (st.paid === 'paid' && smpProof(st)){
           if (isOwnerRole()) st.priceOk = {by: S.myName || 'Owner', at: Date.now()};
@@ -8151,6 +8173,9 @@ function sampleRows(list, compact){
             S.smpPay === s.id && edit && smpHeld(s) ? smpPayEditor(s) : null,
             s.payConf ? h('div',{class:'sub'}, (s.payConf.override ? 'Sent to the floor without payment by ' + s.payConf.by : 'Payment ' + rs(s.payConf.amount) + ' received ' + fmtDate(s.payConf.date) + ' · ' + s.payConf.mode + (s.payConf.ref ? ' · ' + s.payConf.ref : '') + ' — confirmed by ' + s.payConf.by)) : null,
             smpAskOf(s) && !s.spf ? h('div',{class:'sub'}, 'Proforma asked by ' + (smpAskOf(s).by || 'sales') + ' · ' + fmtDate(ymd(new Date(smpAskOf(s).at))) + ((smpAskOf(s).ids || []).length > 1 ? ' · covers ' + smpAskOf(s).ids.join(', ') : '') + (own ? '' : ' — waiting for the owner')) : null,
+            s.special ? h('div',{class:'smptext'}, h('b',{}, s.special.ok ? 'Special pricing (approved by ' + s.special.ok.by + ')' : 'Special pricing asked'), ': ',
+              [s.special.charge != null ? 'charge ' + rs(n0(s.special.charge)) : '', s.special.adjust != null ? 'adjust ' + rs(n0(s.special.adjust)) : ''].filter(Boolean).join(' · ') || 'see note', s.special.note ? ' — ' + s.special.note : '',
+              !s.special.ok && own ? h('div',{class:'sub'}, 'Approve applies the amounts the client asked for. To give different amounts, press Edit first.') : null) : null,
             s.grp && smpGroup(s).length > 1 ? h('div',{class:'sub'}, 'Samples for the same client: ' + smpGroup(s).map(y => y.id + ' (' + (smpProd(y) === 'mono' ? 'mono carton' : 'rigid box') + ')').join(', ')) : null,
             money ? spfLine(s) : null,
             s.outcome ? h('div',{class:'smptext'}, h('b',{}, SMP_OUTCOMES.find(o => o[0] === s.outcome.k)?.[1] || ''), s.outcome.note ? ' — ' + s.outcome.note : '', h('div',{class:'sub'}, (s.outcome.by ? s.outcome.by + ' · ' : '') + fmtDate(s.outcome.date))) : null,
@@ -8161,7 +8186,7 @@ function sampleRows(list, compact){
             h('div',{class:'sub'}, 'Added' + (s.by ? ' by ' + s.by : '') + ' on ' + fmtDate(s.date))) : null),
         h('td',{}, smpSize(s) || '—'),
         money ? h('td',{class:'n'}, smpPaid(s) === 'free' ? h('span',{class:'pill'}, 'Free') : amt(s.charge),
-          smpNeedsOk(s) ? h('div',{}, h('span',{class:'pill Pending', title:'Die cut proofing price agreed with the owner — not approved yet'}, 'Needs approval')) : null,
+          smpNeedsOk(s) ? h('div',{}, h('span',{class:'pill Pending', title: s.special && !s.special.ok ? 'Special pricing asked — not approved yet' : 'Die cut proofing price agreed with the owner — not approved yet'}, s.special && !s.special.ok ? 'Special pricing asked' : 'Needs approval')) : null,
           smpNeedsOk(s) && !smpIsAsk(s) && isOwnerRole() && !isRO() && !compact ? h('div',{}, h('button',{type:'button', class:'btn small primary', style:'margin-top:4px', onclick:e => { e.stopPropagation(); approveSmpPrice(s); }}, 'Approve price')) : null,
           smpProof(s) && s.priceOk && !compact ? h('div',{class:'sub'}, 'Approved by ' + s.priceOk.by) : null) : null,
         money ? h('td',{class:'n'}, amt(s.adjust)) : null,
