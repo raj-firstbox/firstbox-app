@@ -7500,7 +7500,7 @@ setInterval(() => { if (S.role) notesRun(); }, 5 * 60000);   // the follow-ups o
 //   print ('yes'|'no', rigid only; mono is always printed), artGot ('yes'|'no'), artNote, lam, fx [foil/spotuv/emboss/deboss/hybrid], fxNote,
 //   laser ('yes'|'no', mono + basic only), insert (rigid, text), notes, status ('todo'|'ready'), readyBy, readyAt, by, createdAt, updatedAt}.
 // Older samples may also carry item / kind / details / needBy / urgent — still shown. Owner + job cards add/edit; every login can mark ready; owner deletes.
-const SMP_MAKE = {basic:'Basic', die:'Die made', laser:'Laser cut', proof:'Die cut proofing'};
+const SMP_MAKE = {basic:'Basic (no dies)', die:'With insert and dies', laser:'Laser cut', proof:'Die cut proofing'};   // Raj (Dec 2026) renamed the rigid ones
 // Raj (Dec 2026): mono cartons = Laser cut or Die cut proofing; rigid boxes = Basic or Die made. An older sample keeps its own style.
 const SMP_MAKE_FOR = {mono:['laser', 'proof'], rigid:['basic', 'die']};
 // Older mono samples: Basic + "Laser cut: yes" = Laser cut.
@@ -7595,9 +7595,9 @@ const smpMoney = () => isOwnerRole() || S.role === 'sales' || S.role === 'manage
 function smpRate(x){
   const fx = (x.fx || []).filter(k => k && k !== 'none').length > 0, mk = smpMake(x);
   if (x.prod === 'mono' && mk === 'laser') return {charge:3000, adjust:1500, why:'Mono carton · laser cut'};
-  if (x.prod === 'rigid' && fx) return {charge:7000, adjust:2000, why:'Rigid box with special effects'};
-  if (x.prod === 'rigid' && mk === 'die') return {charge:5000, adjust:2000, why:'Rigid box · die made'};
-  if (x.prod === 'rigid' && mk === 'basic') return {charge:3000, adjust:1500, why:'Rigid box · basic'};
+  if (x.prod === 'rigid' && mk === 'die' && fx) return {charge:7000, adjust:2500, why:'Rigid box with insert and dies + special effects'};
+  if (x.prod === 'rigid' && mk === 'die') return {charge:5000, adjust:2000, why:'Rigid box with insert and dies'};
+  if (x.prod === 'rigid' && mk === 'basic') return {charge:3000, adjust:1500, why:'Rigid box · basic (no dies)'};
   return null;
 }
 const smpPaid = x => x.paid || (n0(x.charge) ? 'paid' : '');
@@ -7919,7 +7919,9 @@ function sampleForm(ex){
       parts.push(sizeQ('6'));
       parts.push(q('7', 'Board thickness', sel([['', 'Choose…'], ...THICK.map(t => [t, t + ' mm'])], st.board ? String(st.board) : '', {onchange:e => st.board = e.target.value})));
       parts.push(q('8', 'Printing', h('div',{}, yesNo(st.print, v => st.print = v), st.print === 'yes' ? artQ() : null), true));
-      parts.push(lamQ('9'), fxQ('10'));
+      parts.push(lamQ('9'));
+      // Raj (Dec 2026): special effects and inserts only for "With insert and dies".
+      if (st.make === 'die') parts.push(fxQ('10'));
       const insY = st.hasInsert || (st.insert ? 'yes' : '');
       // Raj (Dec 2026): inserts only in die-made rigid samples.
       if (st.make === 'die') parts.push(q('11', 'Inserts', h('div',{}, choice([['yes','Yes'], ['no','None']], insY, v => { st.hasInsert = v; if (v === 'no') st.insert = ''; }),
@@ -7939,13 +7941,13 @@ function sampleForm(ex){
     h('div',{class:'row', style:'margin-top:14px'},
       h('button',{class:'btn primary', onclick:() => {
         st.client = String(st.client || '').trim();
-        const miss = !st.client ? 'Enter the client name.' : !st.prod ? 'Choose Mono carton or Rigid box.' : !st.make ? (st.prod === 'rigid' ? 'Choose Basic or Die made.' : 'Choose Laser cut or Die cut proofing.')
+        const miss = !st.client ? 'Enter the client name.' : !st.prod ? 'Choose Mono carton or Rigid box.' : !st.make ? (st.prod === 'rigid' ? 'Choose Basic (no dies) or With insert and dies.' : 'Choose Laser cut or Die cut proofing.')
           : st.prod === 'rigid' && !st.boxType ? 'Choose the type of box.'
           : smpMoney() && !st.paid ? 'Choose Paid sample or Free sample.'
           : smpMoney() && st.paid === 'paid' && !n0(st.charge) ? 'Enter the sampling charge.' : '';
         if (miss){ alert0(wrap, miss); return; }
         if (st.prod === 'mono'){ st.boxType = 'mono'; delete st.print; delete st.insert; delete st.hasInsert; delete st.board; delete st.laser; const nd = Math.floor(n0(st.designs)); if (nd >= 2){ st.vars = st.vars.slice(0, nd); st.hasVars = 'yes'; st.qty = st.vars.reduce((a, v) => a + n0(v.qty), 0) || null; } else { st.vars = []; st.hasVars = 'no'; st.designs = nd || null; } }
-        else { delete st.gsm; delete st.paper; delete st.qty; delete st.designs; delete st.hasVars; delete st.vars; delete st.laser; if (st.print !== 'yes'){ delete st.artGot; delete st.artNote; } if (st.make !== 'die'){ delete st.insert; delete st.hasInsert; } }
+        else { delete st.gsm; delete st.paper; delete st.qty; delete st.designs; delete st.hasVars; delete st.vars; delete st.laser; if (st.print !== 'yes'){ delete st.artGot; delete st.artNote; } if (st.make !== 'die'){ delete st.insert; delete st.hasInsert; st.fx = []; delete st.fxNote; } }
         if (st.sizeBy === 'product'){ st.l = st.w = st.h = null; }
         if (st.paid === 'free'){ st.charge = st.adjust = null; delete st.chargeManual; }
         else if (st.paid === 'paid'){ const r = smpRate(st); if (r && !st.chargeManual){ st.charge = r.charge; st.adjust = r.adjust; } }
