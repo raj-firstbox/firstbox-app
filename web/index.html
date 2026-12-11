@@ -376,6 +376,7 @@ input[list],input[data-dl]{padding-right:30px;
   background-repeat:no-repeat;background-position:right 10px center;background-size:12px 8px}
 input[list]::-webkit-calendar-picker-indicator{display:none!important;opacity:0}
 input.dl-open{border-color:var(--brand);box-shadow:0 0 0 3px var(--accent-soft)}
+.dl-grp{padding:8px 12px 4px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#8a7f76)}
 .combo-opt .dl-sub{display:block;font-size:12px;color:var(--muted)}
 select.sp-open{border-color:var(--brand);box-shadow:0 0 0 3px var(--accent-soft)}
 .sp-panel{position:fixed;z-index:400;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(31,26,22,.14);display:flex;flex-direction:column;overflow:hidden}
@@ -2520,7 +2521,9 @@ const DL = {inp: null, panel: null, list: null, act: -1, opts: [], picking: fals
 function dlAll(inp){
   const d = inp.dataset.dl && document.getElementById(inp.dataset.dl);
   const seen = new Set(), out = [];
-  if (d) for (const o of d.options){ const v = String(o.value || '').trim(); if (!v || seen.has(v.toLowerCase())) continue; seen.add(v.toLowerCase()); out.push({value: v, sub: o.label && o.label !== o.value ? o.label : ''}); }
+  if (d && typeof d._fill === 'function') d._fill();   // lists that depend on other fields (e.g. the billed client) refresh when opened
+  if (d) for (const o of d.options){ const v = String(o.value || '').trim(), k = o.dataset.k ? 'k:' + o.dataset.k : v.toLowerCase(); if (!v || seen.has(k)) continue; seen.add(k);
+    out.push({value: v, key: o.dataset.k || '', grp: o.dataset.g || '', sub: o.label && o.label !== o.value ? o.label : ''}); }
   return out;
 }
 function dlClose(){ if (DL.panel) DL.panel.remove(); if (DL.inp) DL.inp.classList.remove('dl-open'); DL.panel = DL.list = DL.inp = null; DL.opts = []; DL.act = -1; }
@@ -2528,7 +2531,7 @@ function dlPlace(){
   if (!DL.panel || !DL.inp) return;
   const r = DL.inp.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
   if (r.bottom < 0 || r.top > vh){ dlClose(); return; }
-  const w = Math.min(Math.max(r.width, 220), vw - 16), left = Math.max(8, Math.min(r.left, vw - w - 8));
+  const w = Math.min(Math.max(r.width, 320), vw - 16), left = Math.max(8, Math.min(r.left, vw - w - 8));
   const below = vh - r.bottom - 12, above = r.top - 12, up = below < 200 && above > below;
   Object.assign(DL.panel.style, {left: left + 'px', width: w + 'px', maxHeight: Math.max(140, Math.min(360, up ? above : below)) + 'px', top: up ? '' : (r.bottom + 6) + 'px', bottom: up ? (vh - r.top + 6) + 'px' : ''});
 }
@@ -2547,8 +2550,10 @@ function dlDraw(){
   DL.opts = hit.slice(0, 60);
   if (DL.act >= DL.opts.length) DL.act = DL.opts.length - 1;
   const cur = DL.inp.value.trim().toLowerCase();
-  DL.list.replaceChildren(...DL.opts.map((o, k) => h('button',{type:'button', class:'combo-opt' + (k === DL.act ? ' active' : '') + (o.value.toLowerCase() === cur ? ' cur' : ''), role:'option',
-      onmousemove:() => { if (DL.act !== k){ DL.act = k; dlMark(); } }, onclick:() => dlPick(o)}, o.value, o.sub ? h('span',{class:'dl-sub'}, o.sub) : null)),
+  DL.list.replaceChildren(...DL.opts.flatMap((o, k) => [
+    ...(o.grp && (k === 0 || DL.opts[k - 1].grp !== o.grp) ? [h('div',{class:'dl-grp'}, o.grp)] : []),
+    h('button',{type:'button', class:'combo-opt' + (k === DL.act ? ' active' : '') + (o.value.toLowerCase() === cur && !o.key ? ' cur' : ''), role:'option',
+      onmousemove:() => { if (DL.act !== k){ DL.act = k; dlMark(); } }, onclick:() => dlPick(o)}, o.value, o.sub ? h('span',{class:'dl-sub'}, o.sub) : null)]),
     ...(hit.length > DL.opts.length ? [h('div',{class:'combo-more'}, (hit.length - DL.opts.length) + ' more — keep typing')] : []),
     ...(!hit.length ? [h('div',{class:'combo-none'}, 'Nothing matches — what you typed will be used.')] : []));
   dlPlace();
@@ -2557,7 +2562,8 @@ const dlMark = () => { if (!DL.list) return; const bs = [...DL.list.querySelecto
 function dlPick(o){
   const i = DL.inp; if (!i) return;
   dlClose(); DL.picking = true;
-  i.value = o.value; i.dispatchEvent(new Event('input', {bubbles:true})); i.dispatchEvent(new Event('change', {bubbles:true}));
+  i.value = o.value; i.dataset.dlKey = o.key || ''; i.dispatchEvent(new Event('input', {bubbles:true})); i.dispatchEvent(new Event('change', {bubbles:true}));
+  delete i.dataset.dlKey;
   DL.picking = false; i.focus({preventScroll:true});
 }
 function dlOpen(inp){
@@ -4736,6 +4742,46 @@ function clientsList(box){
 // billItems/<id>: name, hsn, unit, rate, qty, desc, size (older), savedAt (first saved), updatedAt (last saved).
 const itemKey = name => 'i-' + normC(name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
 const findItem = name => { const k = normC(name); if (!k) return null; return S.billItems.get(itemKey(name)) || [...S.billItems.values()].find(x => normC(x.name) === k) || null; };
+// Raj (Dec 2026): the same item (e.g. thank-you cards) goes to many clients at different prices, so a bill line's name list shows the
+// billed client's own items first — lines of their proformas and of their open POs, each with that client's rate — and picking one
+// fills the line from there. Saved items (any client) fill only HSN, unit and GST, never a rate, quantity or description.
+const sameBillClient = (x, b) => { const a = x.client || {}, c = b.client || {}; const g1 = String(a.gstin || '').trim().toUpperCase(), g2 = String(c.gstin || '').trim().toUpperCase();
+  if (g1 && g2) return g1 === g2; return !!(a.name && c.name && clientLike(a.name, c.name)); };
+function clientItemChoices(b){
+  const out = [], name = (b.client || {}).name || ''; if (!name) return out;
+  const pfs = [...S.bills.values()].filter(x => x.type === 'proforma' && !x.fromSample && x.id !== b.id && sameBillClient(x, b))
+    .sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')) || n0(y.createdAt) - n0(x.createdAt));
+  const seen = new Set();
+  for (const x of pfs) for (const it of x.items || []){ if (!String(it.name || '').trim()) continue;
+    const sig = normC(it.name) + '|' + n0(it.rate) + '|' + normC(it.desc); if (seen.has(sig)) continue; seen.add(sig);
+    out.push({key: 'pf:' + x.id + ':' + it.id, grp: 'From ' + name + '’s proformas', name: it.name, line: it, bill: x,
+      sub: ['Proforma ' + (x.no || ''), x.date ? fmtD(x.date) : '', it.rate != null && it.rate !== '' ? '₹' + fmtN(n0(it.rate), 2) + '/pc' : '', n0(it.qty) ? fmtN(n0(it.qty)) + ' ' + (it.unit || 'nos').toLowerCase() : ''].filter(Boolean).join(' · ')}); }
+  const pos = [...S.orders.values()].filter(o => (o.variants || []).length && !o.closed && clientLike(name, o.client) && poStats(o).status !== 'done')
+    .sort((x, y) => String(y.poDate || '').localeCompare(String(x.poDate || '')) || n0(y.createdAt) - n0(x.createdAt));
+  for (const o of pos){ const st = poStats(o);
+    for (const v of o.variants || []){ const left = Math.max(0, n0(v.qty) - n0(st.del[v.id])); if (left <= 0) continue; const r = vRate(o, v.id);
+      out.push({key: 'po:' + o.id + ':' + v.id, grp: 'From ' + name + '’s open POs', name: lineName(o, v), o, v, left, rate: r,
+        sub: ['PO ' + (o.poNo || '(no no.)'), o.poDate ? fmtD(o.poDate) : '', r != null ? '₹' + fmtN(r, 2) + '/pc' : 'no rate yet', fmtN(left) + ' still to send'].join(' · ')}); } }
+  return out;
+}
+// Fill a bill line from a picked choice (or a typed name that matches one).
+function fillLineFrom(b, it, key){
+  const ch = clientItemChoices(b), c = key ? ch.find(x => x.key === key) : ch.find(x => normC(x.name) === normC(it.name));
+  const saved = findItem(c ? c.name : it.name);
+  if (c && c.line){ const l = c.line;
+    it.name = l.name; if (l.hsn) it.hsn = l.hsn; if (l.unit) it.unit = l.unit; if (l.gst != null && l.gst !== '') it.gst = n0(l.gst);
+    if (l.rate != null && l.rate !== '') it.rate = n0(l.rate); if (n0(l.qty)) it.qty = n0(l.qty);
+    const d = String(l.desc || '').trim() || (l.size ? 'Dimensions: ' + l.size : ''); if (d) it.desc = d; return true; }
+  if (c && c.o){ it.name = c.name; if (c.rate != null) it.rate = n0(c.rate);
+    it.qty = b.type === 'proforma' ? n0(c.v.qty) : c.left;
+    // HSN / unit / GST / description: the client's proforma line of the same name, else the saved item
+    const pl = ch.find(x => x.line && normC(x.name) === normC(c.name)), src = pl ? pl.line : saved;
+    if (src){ if (src.hsn) it.hsn = src.hsn; if (src.unit) it.unit = src.unit; if (src.gst != null && src.gst !== '') it.gst = n0(src.gst);
+      if (pl && String(pl.line.desc || '').trim() && !String(it.desc || '').trim()) it.desc = String(pl.line.desc).trim(); }
+    return true; }
+  if (saved){ it.name = saved.name; if (saved.hsn) it.hsn = saved.hsn; if (saved.unit) it.unit = saved.unit; if (saved.gst != null && saved.gst !== '') it.gst = n0(saved.gst); return true; }
+  return false;
+}
 const itemTimers = {};
 function rememberItem(it){
   const name = String(it.name || '').trim(); if (!name) return;
@@ -5597,13 +5643,8 @@ function renderBill(){
       const set = (k, v) => { it[k] = v; upd(); touch(); if (it.name) rememberItem(it); };
       const name = h('input',{value: it.name || '', placeholder:'Item name', list:listId, 'aria-label':'Item ' + (i + 1) + ' name',
         oninput:e => set('name', e.target.value),
-        // Raj: picking a saved item fills every field of the line — HSN, unit, quantity, rate and description.
-        onchange:e => { const x = findItem(e.target.value); if (!x) return;
-          it.name = x.name; if (x.hsn) it.hsn = x.hsn; if (x.unit) it.unit = x.unit;
-          if (x.qty != null && x.qty !== '') it.qty = n0(x.qty); if (x.rate != null && x.rate !== '') it.rate = n0(x.rate);
-          if (x.gst != null && x.gst !== '') it.gst = n0(x.gst);
-          const d = String(x.desc || '').trim() || (x.size ? 'Dimensions: ' + x.size : ''); if (d) it.desc = d;
-          touch(); drawItems(); }});
+        // Raj (Dec 2026): picking one of the client's proforma / PO lines fills the line with that client's rate; a saved item only HSN / unit / GST.
+        onchange:e => { const key = e.target.dataset.dlKey || ''; it.name = e.target.value; if (!fillLineFrom(b, it, key)) return; touch(); drawItems(); }});
       const unitSel = sel([...new Set([...UNITS, it.unit || 'NOS'])].map(u => [u, u]), it.unit || 'NOS', {'aria-label':'Unit', onchange:e => set('unit', e.target.value)});
       // Raj: no separate Dimensions box — only a description. An older line's dimensions move into its description.
       if (it.size){ it.desc = 'Dimensions: ' + it.size + (it.desc ? '\n' + it.desc : ''); it.size = ''; }
@@ -5629,7 +5670,12 @@ function renderBill(){
           invPoOK(b) ? (drawPo(), poBox) : null));
     });
     itemsBox.replaceChildren(
-      h('datalist',{id:listId}, [...S.billItems.values()].sort((a, c) => n0(c.updatedAt) - n0(a.updatedAt)).map(x => h('option',{value:x.name}, [x.hsn, x.qty ? x.qty + ' ' + (x.unit || '') : x.unit, x.rate != null && x.rate !== '' ? '₹' + x.rate : ''].filter(Boolean).join(' · ')))),
+      (() => { const dl = h('datalist',{id:listId});
+        dl._fill = () => { const ch = clientItemChoices(b), have = new Set(ch.map(c => normC(c.name)));
+          dl.replaceChildren(...ch.map(c => h('option',{value:c.name, 'data-k':c.key, 'data-g':c.grp}, c.sub)),
+            ...[...S.billItems.values()].filter(x => !have.has(normC(x.name))).sort((a, c) => n0(c.updatedAt) - n0(a.updatedAt))
+              .map(x => h('option',{value:x.name, 'data-k':'si:' + x.id, 'data-g': ch.length ? 'Other saved items (no rate filled)' : 'Saved items (no rate filled — pick a client to see their prices)'}, [x.hsn ? 'HSN ' + x.hsn : '', x.unit, x.gst != null && x.gst !== '' ? 'GST ' + n0(x.gst) + '%' : ''].filter(Boolean).join(' · ')))); };
+        dl._fill(); return dl; })(),
       head, ...rows,
       h('div',{class:'inv-two', style:'margin-top:12px'},
         h('button',{type:'button', class:'inv-add', onclick:() => { b.items.push(blankItem()); touch(); drawItems(); const ins = itemsBox.querySelectorAll('.c-item input'); if (ins.length) ins[ins.length - 1].focus(); }}, icon('plus'), ' Add new line'),
