@@ -2777,6 +2777,12 @@ function calcLine(l, j, byId){
     const src = linked && linked.calc === 'sheet' ? linked : l;
     const sh = sheetsOf(src, qty), per = totalUps(src) || 1, n = sh * per, passes = n0(l.passes);
     if (!n) return {amount:0, detail:'No sheets yet'};
+    // Raj (Dec 2026): 0 blocks = no block to make (e.g. the old block is used) — charge only the rate per up, once, no block and no minimum.
+    if (l.passes === 0 || l.passes === '0'){
+      const amt0 = n * n0(l.rate);
+      return {amount: amt0, detail: fmtN(n) + ' ups (' + fmtN(sh) + ' sheets × ' + per + ' ups) × ₹' + fmtN(n0(l.rate), 2) + ' = ₹' + fmtN(amt0) + '  ·  0 blocks: no block charged',
+        qd: fmtN(n) + ' ups (' + fmtN(sh) + ' sheets × ' + per + ' ups)  ·  no block charged'};
+    }
     const raw = n0(l.setup) + n * n0(l.rate), min = n0(l.minCharge);
     const each = Math.max(raw, min), amt = passes * each;
     let d = fmtN(n) + ' ups (' + fmtN(sh) + ' sheets × ' + per + ' ups) × ₹' + fmtN(n0(l.rate), 2) + ' + block ₹' + fmtN(n0(l.setup)) + ' = ₹' + fmtN(raw);
@@ -12423,7 +12429,7 @@ function teamBlocks(c, k){
     } else B.push(none);
     B.push({step:[4, 'Make the blocks for foiling, embossing or debossing']});
     const fk = f => (f.kind === 'spotuv' ? 'uv:' : 'block:') + f.kind + ':' + (f.part || '') + ':' + (f.sheet || '');
-    B.push(blocks.length ? {table:{heads:['Effect','Part','On sheet','Blocks','Foil colour', ...rh], rows:blocks.map(f => [FX[f.kind], f.part, f.sheet, f.blocks, f.colour, ...rc(fk(f), 'block')])}} : none);
+    B.push(blocks.length ? {table:{heads:['Effect','Part','On sheet','Blocks','Foil colour', ...rh], rows:blocks.map(f => [FX[f.kind], f.part, f.sheet, n0(f.blocks) === 0 && f.blocks != null && f.blocks !== '' ? '0 (no new block)' : f.blocks, f.colour, ...rc(fk(f), 'block')])}} : none);
     B.push({step:[5, 'Make the positive for spot UV']});
     B.push(uv.length ? {table:{heads:['Part','On sheet','UV type', ...rh], rows:uv.map(f => [f.part, f.sheet, f.colour, ...rc(fk(f), 'positive')])}} : none);
     B.push({step:[6, 'Dies and plates for anything extra (mono cartons, cards, inserts…)']});
@@ -12468,7 +12474,7 @@ function teamBlocks(c, k){
     if (c.coat && !/^none$/i.test(c.coat)) steps.push(['Coating', c.coat + (lamSizeText(c) ? ' · size ' + lamSizeText(c) : ''), 'All printed sheets', '', '', fmtN(totalSheets(c)) || '']);
     const R = isRepeat(c), fk = f => (f.kind === 'spotuv' ? 'uv:' : 'block:') + f.kind + ':' + (f.part || '') + ':' + (f.sheet || '');
     if (steps.length && R) steps[0].push('');
-    fx.forEach(f => steps.push([FX[f.kind], f.part, f.sheet || 'Not set', f.blocks ?? '', f.colour, sheetCount(c, f.sheet) ? fmtN(sheetCount(c, f.sheet)) : '', ...(R ? [toolText(c, fk(f), f.kind === 'spotuv' ? 'positive' : 'block')] : [])]));
+    fx.forEach(f => steps.push([FX[f.kind], f.part, f.sheet || 'Not set', f.blocks === 0 ? '0 (no new block)' : f.blocks ?? '', f.colour, sheetCount(c, f.sheet) ? fmtN(sheetCount(c, f.sheet)) : '', ...(R ? [toolText(c, fk(f), f.kind === 'spotuv' ? 'positive' : 'block')] : [])]));
     if (!steps.length) B.push({warn:'No coating or special effects on this job. Pass the printed sheets straight to the die team.'});
     else B.push({h:'Work in this order'}, {table:{heads:['Step','Process','Part / type','On sheet','Blocks','Foil colour / UV type','Sheets', ...(R ? ['Block / positive'] : [])], rows:steps.map((s, i) => [String(i + 1), ...s])}});
     if (/^none$/i.test(c.coat || '')) B.push({text:'No coating on this job.'});
@@ -12556,7 +12562,7 @@ function missingFor(c){
   if (c.repeat === 'yes' && !c.repeatOf) m.push('Earlier job card no. for the repeat job');
   c.sheets.forEach(s => { const miss = [!s.paper && 'paper', !s.gsm && 'GSM', !(s.L && s.W) && 'sheet size', !s.ups && 'ups', !s.count && 'sheets to print'].filter(Boolean); if (miss.length) m.push(s.name + ': ' + miss.join(', ')); });
   if (P.includes('finish') && !c.coat) m.push('Coating (choose None if there is no coating)');
-  c.fx.forEach(f => { if (!f.kind) m.push('Special effect type'); else if (f.kind !== 'spotuv' && !f.blocks) m.push(FX[f.kind] + ': number of blocks'); if (f.kind === 'foil' && !f.colour) m.push('Foiling: foil colour'); });
+  c.fx.forEach(f => { if (!f.kind) m.push('Special effect type'); else if (f.kind !== 'spotuv' && (f.blocks == null || f.blocks === '')) m.push(FX[f.kind] + ': number of blocks'); if (f.kind === 'foil' && !f.colour) m.push('Foiling: foil colour'); });
   if (P.includes('die') && (c.dies == null || c.dies === '')) m.push('Number of dies');
   if (P.includes('pack') && !c.pack) m.push('Packing (in sheet or in carton)');
   if (P.includes('board') && !c.boards.length) m.push('Kappa board');
