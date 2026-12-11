@@ -437,6 +437,21 @@
     }
   });
 
+  // E-invoice (IRN) through gstinapi.in — supabase/einvoice-api.sql
+  const einvRpc = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) rpcErr(error); return data; };
+  window.firstboxEinv = Object.freeze({
+    async status() {
+      const { data, error } = await sb.rpc('einv_api_status');
+      if (error) return { ready: false, missing: true };
+      return data || { ready: false };
+    },
+    setup: (user, pass) => einvRpc('set_einv_api', { p_user: user, p_pass: pass }),
+    generate: (gstin, payload) => einvRpc('einv_generate', { p_gstin: gstin, p_payload: payload }),
+    cancel: (gstin, irn, reason, remark) => einvRpc('einv_cancel', { p_gstin: gstin, p_irn: irn, p_reason: reason, p_remark: remark }),
+    details: (gstin, irn) => einvRpc('einv_details', { p_gstin: gstin, p_irn: irn }),
+    test: gstin => einvRpc('einv_test', { p_gstin: gstin })
+  });
+
   window.claude = Object.freeze({
     async use(name) {
       if (!['db', 'user', 'downloads'].includes(name)) return null;

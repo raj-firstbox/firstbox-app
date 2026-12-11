@@ -105,6 +105,19 @@
           if (name === 'ewb_pdf') return {data:{success:true, ewaybill_no:args.p_no, content_type:'application/pdf', pdf_base64: btoa('%PDF-1.4\n% fake e-way bill ' + args.p_no + '\n%%EOF'), test_mode:test, http_status:200}, error:null};
           if (name === 'ewb_cancel') return {data:{success:true, ewaybill_no:args.p_no, cancel_date:'25/11/2026', test_mode:test, http_status:200}, error:null};
           return {data:{success:true, ewaybill_no: test ? 'TEST-351000000123' : '351000000123', ewaybill_date:'25/11/2026 03:10:00 PM', valid_upto:'02/12/2026 11:59:00 PM', doc_no:args.p_payload.docNo, already_existed:false, test_mode:test, http_status:200}, error:null}; }
+        if (name === 'set_einv_api'){ if (!isAdm()) return {error:{message:'Only the owner or an admin can set up the e-invoice connection'}}; const e = d.einv || {};
+          for (const [k, v] of [['user', args.p_user], ['pass', args.p_pass]]) if (v != null) e[k] = v || null; d.einv = e; save(d); return {data:null, error:null}; }
+        if (name === 'einv_api_status'){ const e = d.einv || {}, w = d.ewb || {}; if (!['owner','admin','jobcards'].includes(role())) return {data:{ready:false}, error:null};
+          return {data:{ready: !!(w.key && e.user && e.pass), key: !!w.key, user: e.user || null, pass: !!e.pass, test: w.test !== false}, error:null}; }
+        if (['einv_generate','einv_cancel','einv_details','einv_test'].includes(name)){ if (!['owner','admin','jobcards'].includes(role())) return {error:{message:'Not allowed'}}; const e = d.einv || {}, w = d.ewb || {};
+          if (!(w.key && e.user && e.pass)) return {error:{message:'P0001: The e-invoice connection is not set up yet (⚙ Billing details)'}};
+          d.einvCalls = (d.einvCalls || []).concat([{name, args}]); save(d); const test = w.test !== false;
+          if (e.pass === 'wrong') return {data:{success:false, error:'Invalid login credentials', error_code:'1005', http_status:400, test_mode:test}, error:null};
+          if (name === 'einv_test') return {data:{success:true, test_mode:test, http_status:200}, error:null};
+          if (name === 'einv_cancel') return {data:{success:true, irn:args.p_irn, cancel_date:'2026-12-11 15:10:00', test_mode:test, http_status:200}, error:null};
+          const irn = (test ? 'TEST' : '') + 'a5c12dca80e743321740b001fd70953e8738d109865d28ba4013750f2046f2'.slice(0, test ? 60 : 64);
+          return {data:{success:true, irn, ack_no: test ? 'TEST112610000123' : '112610000123', ack_date:'2026-12-11 15:05:00', doc_no: args.p_payload.DocDtls.No,
+            qr_code_image: 'eyJhbGciOiJSUzI1NiJ9.' + btoa(JSON.stringify({data:{SellerGstin:args.p_gstin, DocNo:args.p_payload.DocDtls.No, Irn:irn}})) + '.sig', already_existed:false, test_mode:test, http_status:200}, error:null}; }
         if (name === 'restore_doc'){ if (role() !== 'owner') return {error:{message:'Only the owner can restore'}}; const h = (d.docs_history || []).find(x => x.hid === args.p_hid); if (!h) return {error:{message:'That version no longer exists'}};
           const i = d.docs.findIndex(r => r.col === h.col && r.id === h.id); const row = {col: h.col, id: h.id, data: h.data}; if (i < 0) d.docs.push(row); else d.docs[i] = row; save(d); notify('docs', {eventType: i < 0 ? 'INSERT' : 'UPDATE', new: row, old: {}}); return {data:null, error:null}; }
         if (name === 'set_member_password'){ if (!isAdm()) return {error:{message:'no'}}; const us = d.users.find(x => x.id === args.p_user); us.password = args.p_password; save(d); return {data:null, error:null}; }
