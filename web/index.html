@@ -2665,6 +2665,16 @@ function rateUnit(calc, unit){
 const hasPastels = l => Array.isArray(l.pastels) && l.pastels.length > 0;
 // A printed item's own name (empty for the default “Printed sheet 1” / “Printed item 1”).
 const itemName = l => { const n = String(l.name || '').trim(); return /^printed (sheet|item) \d+$/i.test(n) ? '' : n; };
+// Back printing (Raj, Dec 2026): on SBS / Art card printed items, "Back printing? Yes" adds a second printing line on the same
+// sheet (calc 'printing', back:true, link = the sheet) priced exactly like the front; "No" removes it.
+const backPrintOk = l => { const r = l && l.rateId && S.rates.get(l.rateId); return /\bsbs\b|art\s*card/i.test((r && r.name) || ''); };
+const backLineOf = (j, sh) => j.lines.find(x => x.calc === 'printing' && x.back && x.link === sh.id);
+function setBackPrint(sh, yes){
+  const j = S.draft; if (!j) return;
+  if (yes && !backLineOf(j, sh)){ const l = makeLine('printing', {name:'Back printing', colours:4, part:'print'}); l.link = sh.id; l.back = true; j.lines.push(l); }
+  if (!yes) j.lines = j.lines.filter(x => !(x.back && x.link === sh.id));
+  sh.backPrint = yes ? 'yes' : 'no'; touch(); renderLines();
+}
 // Several variants printed together on one sheet (e.g. 4 sunscreen cartons): each has its own quantity and ups.
 // Sheets needed = the most any one variant needs (its qty ÷ its ups); the others get extra pieces.
 const hasVars = l => Array.isArray(l.vars) && l.vars.length > 0;
@@ -11646,6 +11656,9 @@ function renderLinesInner(){
   }
   // Calculator 1 is grouped by printed sheet: the sheet, then the processes that run on it.
   const printSheets = j.lines.filter(x => x.calc === 'sheet' && partOf(x) === 'print');
+  // A paper that isn't SBS / Art card (any more) can't have back printing: drop its back printing line.
+  { const drop = printSheets.filter(sh => sh.rateId && !backPrintOk(sh) && backLineOf(j, sh)).map(sh => sh.id);
+    if (drop.length){ j.lines = j.lines.filter(x => !(x.back && drop.includes(x.link))); drop.forEach(id => { const sh = j.lines.find(x => x.id === id); if (sh) sh.backPrint = 'no'; }); touch(); } }
   const groupBox = {};
   printSheets.forEach((sh, i) => {
     const inner = h('div',{class:'lines'});
@@ -11700,6 +11713,7 @@ function renderLinesInner(){
         l.thick = e.target.value || null; if (gsmFor(l)) l.gsm = gsmFor(l); touch(); renderLines(); }})));
       f.push(fld('Sheet size L (in)', numIn(l.L, v => upd('L', v))), fld('Sheet size W (in)', numIn(l.W, v => upd('W', v))), (millLine || l.thick || l.corr) ? fld(l.corr ? 'Board GSM' : 'GSM', numIn(l.gsm, v => upd('gsm', v))) : gsmField(l, upd),
         ...(hasPastels(l) || hasVars(l) ? [wasteF()] : ownCount()),
+        ...(partOf(l) === 'print' && (backPrintOk(l) || backLineOf(S.draft, l)) ? [fld('Back printing?', sel([['no','No'], ['yes','Yes']], backLineOf(S.draft, l) ? 'yes' : 'no', {onchange:e => setBackPrint(l, e.target.value === 'yes')}))] : []),
         ...(partOf(l) === 'print' ? [fld('Extra sheets', numIn(l.extraSheets, v => upd('extraSheets', v), {inputmode:'numeric', placeholder:'e.g. 250', title:'Extra sheets of the same size, added to the count (e.g. for inner or foam pasting)'})),
           fld('Extra sheets for', h('input',{value:l.extraFor || '', placeholder:'e.g. foam pasting', style:'width:150px', oninput:e => upd('extraFor', e.target.value)}))] : []),
         (lr && lr.askRate) || (l.corr && !lr)
@@ -11816,7 +11830,7 @@ function renderLinesInner(){
               l.coat = e.target.value || null; l.name = l.coat === 'none' ? 'No coating' : l.coat ? COATS[l.coat] : 'Coating';
               l.rateId = null; l.rate = null; touch(); renderLines();
             }}), 'name coatpick')
-          : h('label',{class:'fld name'}, h('span',{class:'ctype'}, isPrintSheet ? 'Printed item' : CALC[l.calc].tag), h('input',{value: isPrintSheet && !itemName(l) ? '' : l.name||'', placeholder: isPrintSheet ? 'e.g. Lid + Base, or Sunscreen carton' : 'Line name', 'aria-label':'Line name', oninput:e => upd('name', e.target.value)})),
+          : h('label',{class:'fld name'}, h('span',{class:'ctype'}, isPrintSheet ? 'Printed item' : l.back ? 'Back printing' : CALC[l.calc].tag), h('input',{value: isPrintSheet && !itemName(l) ? '' : l.name||'', placeholder: isPrintSheet ? 'e.g. Lid + Base, or Sunscreen carton' : 'Line name', 'aria-label':'Line name', oninput:e => upd('name', e.target.value)})),
         l.calc === 'printing' || l.calc === 'diecut' || (isCoat && (!l.coat || l.coat === 'none')) || isIns || l.jobRate || (isFx && l.fxKind !== 'spotuv') ? null : fld(isPrintSheet ? 'Paper' : isCoat || isFx ? 'Type' : 'Rate from list', rateSel, 'rsel'),
         h('div',{class:'row', style:'gap:4px'},
           del)),
@@ -11926,8 +11940,8 @@ function specFromCosting(j){
   const sheetsL = j.lines.filter(l => l.calc === 'sheet' && inPart(l, 'print'));
   const sheetName = id => { const s = sheetsL.find(x => x.id === id); return s ? (s.name || 'Printed sheet ' + (sheetsL.indexOf(s) + 1)) : ''; };
   const sheets = sheetsL.map((l, i) => {
-    const pr = j.lines.find(x => x.calc === 'printing' && x.link === l.id);
-    return {id: uid(), upsN: hasVars(l) || hasPastels(l) ? null : (l.ups ?? null), pastels: hasPastels(l) ? l.pastels.map(p => ({name: p.name, ups: p.ups ?? null})) : null,
+    const pr = j.lines.find(x => x.calc === 'printing' && x.link === l.id && !x.back), bk = j.lines.find(x => x.calc === 'printing' && x.link === l.id && x.back);
+    return {id: uid(), backColours: bk ? (bk.colours ?? 4) : null, backPms: bk ? pmsN(bk) : 0, backPantone: bk && bk.pms === 'yes' ? (bk.pantone || '') : '', upsN: hasVars(l) || hasPastels(l) ? null : (l.ups ?? null), pastels: hasPastels(l) ? l.pastels.map(p => ({name: p.name, ups: p.ups ?? null})) : null,
       vars: hasVars(l) ? l.vars.map(v => ({id: v.id || uid(), name: v.name || '', qty: v.qty ?? null, ups: v.ups ?? null})) : null, pmsOn: !!(pr && pr.pms === 'yes'), pmsCount: pr ? pmsN(pr) : 0,
       extra: n0(l.extraSheets) > 0 ? Math.round(n0(l.extraSheets)) : null, extraFor: l.extraFor || '',
       name: l.name || 'Printed sheet ' + (i + 1), paper: rname(l), gsm: l.gsm ?? null, L: l.L ?? null, W: l.W ?? null,
@@ -12080,7 +12094,9 @@ function costingDesc(j){
   const prints = lines.filter(l => l.calc === 'printing');
   const pr = prints.map(l => { const sh = sheets.find(x => x.id === l.link), c = n0(l.colours), pn = pmsN(l);
     const t = c || pn ? colourText(c, pn) + (pn && l.pantone ? ' (' + l.pantone + ')' : '') : '';
-    return t ? (prints.length > 1 && sh && itemName(sh) ? itemName(sh) + ': ' : '') + t : ''; }).filter(Boolean);
+    const front = prints.filter(x => !x.back).length;
+    return t ? (front > 1 && sh && itemName(sh) ? itemName(sh) + ' ' : '') + (l.back ? 'back: ' : front > 1 && sh && itemName(sh) ? ': ' : '') + t : ''; }).filter(Boolean)
+    .map(t => t.replace(/^(.+?) back: /, '$1 (back): ').replace(/^back: /, 'Back: '));
   const coat = lines.find(l => l.calc === 'area' && partOf(l) === 'finish');
   const lam = !coat || !coat.coat ? '' : coat.coat === 'none' ? 'None'
     : coat.coat === 'lam' ? (rn(coat).replace(/^lamination\s*[–-]\s*/i, '') || 'Yes') + (coat.coat === 'lam' && !/lamination/i.test(rn(coat).replace(/^lamination\s*[–-]\s*/i, '')) ? ' lamination' : '')
@@ -12369,7 +12385,8 @@ const thickList = c => [...new Set(c.boards.map(b => b.thick).filter(Boolean))].
 
 const repeatTitle = c => c.repeat === 'yes' ? 'Repeat job: match the colours with the earlier job' + (c.repeatOf ? ' ' + c.repeatOf : '') : c.repeat === 'no' ? 'New job: get the colours approved before full production' : 'Colour approval before full production';
 // "2 colour + 1 Pantone" on job cards.
-const sheetColours = s => s.colours || n0(s.pms) ? (n0(s.colours) + ' colour' + (n0(s.pms) ? ' + ' + n0(s.pms) + ' Pantone' : '')) : '';
+const sheetColours = s => (s.colours || n0(s.pms) ? (n0(s.colours) + ' colour' + (n0(s.pms) ? ' + ' + n0(s.pms) + ' Pantone' : '')) : '')
+  + (n0(s.backColours) || n0(s.backPms) ? ' · Back: ' + n0(s.backColours) + ' colour' + (n0(s.backPms) ? ' + ' + n0(s.backPms) + ' Pantone' : '') + (s.backPantone ? ' (' + s.backPantone + ')' : '') : '');
 // What the job card person settles with the floor manager before anything starts (Raj's list, in his order).
 const IN_PRINT = {yes:'Yes – printed inside', no:'No – plain inside paper'};
 const hasDiff = c => c.boxType === 'rigid';   // top & bottom boxes only
@@ -13017,7 +13034,8 @@ function cardCalcSections(c, secNo, redraw){
           fld(s.pmsOn ? 'Colours (without Pantone)' : 'Colours', sel([['0','No printing'], ...['1','2','3','4','5','6'].map(x => [x, x + (x === '1' ? ' colour' : ' colours')])], String(s.colours == null ? 4 : n0(s.colours)), {onchange:e => upd(s, 'colours', +e.target.value)})),
           fld('Pantone colour?', sel([['no','No'], ['yes','Yes']], s.pmsOn ? 'yes' : 'no', {onchange:e => { s.pmsOn = e.target.value === 'yes'; if (s.pmsOn && !n0(s.pmsCount)) s.pmsCount = 1; sync(); T(); redraw(); }})),
           s.pmsOn ? fld('No. of Pantones', sel(['1','2','3','4'].map(x => [x, x + ' Pantone']), String(n0(s.pmsCount) || 1), {onchange:e => upd(s, 'pmsCount', +e.target.value)})) : null,
-          s.pmsOn ? txtF('Pantone code', s, 'pantone', 'e.g. PMS 186 C, 7621 C', 190) : null));
+          s.pmsOn ? txtF('Pantone code', s, 'pantone', 'e.g. PMS 186 C, 7621 C', 190) : null,
+          fld('Back printing', sel([['0','No back printing'], ...['1','2','3','4','5','6'].map(x => [x, x + (x === '1' ? ' colour' : ' colours') + ' on the back'])], String(n0(s.backColours)), {onchange:e => upd(s, 'backColours', +e.target.value || null)}))));
       lines.push(h('div',{class:'sheetgrp'},
         h('div',{class:'sghead'}, h('span',{class:'sgnum'}, 'Printed item ' + (i + 1) + (/^printed (sheet|item) \d+$/i.test(s.name || '') ? '' : s.name ? ' · ' + s.name : ''))),
         h('div',{class:'lines'}, box('', h('div',{style:'display:contents'}, nm, paper), () => { c.sheets.splice(i, 1); sync(); T(); redraw(); }, fields, [extra]), printBox)));
