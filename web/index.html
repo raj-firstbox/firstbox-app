@@ -395,6 +395,20 @@ select.sp-open{border-color:var(--brand);box-shadow:0 0 0 3px var(--accent-soft)
 .inv-head{background:var(--brand);color:#fff;border-radius:12px 12px 0 0;padding:14px 16px;font-weight:600;font-size:14px}
 .inv-row{background:var(--sunk);border-radius:12px;padding:12px 16px;display:grid;gap:10px;margin-top:8px}
 .inv-head+.inv-row{margin-top:0;border-top-left-radius:0;border-top-right-radius:0}
+/* Raj (Dec 2026): headings sit exactly over their figures — number columns right-aligned in the heading and the line alike */
+.inv-head>.num,.inv-cols>[data-l="Quantity"],.inv-cols>[data-l^="Rate"],.inv-cols>[data-l="GST %"],.inv-cols>[data-l="Amount"],.inv-cols>[data-l="CGST"],.inv-cols>[data-l="SGST"],.inv-cols>[data-l="IGST"],.inv-cols>[data-l="Total"]{text-align:right}
+.inv-cols>[data-l="GST %"] select{text-align:right;text-align-last:right}
+.inv:not(.viewonly) .inv-head>.num.inp{padding-right:9px}
+.inv:not(.viewonly) .inv-head>.num.sel{padding-right:31px}
+.inv.viewonly .inv-cols>[data-l] input,.inv.viewonly .inv-cols>[data-l] select{padding-left:0;padding-right:0}
+.inv-cols input[type=number]{-moz-appearance:textfield;appearance:textfield}
+.inv-cols input[type=number]::-webkit-inner-spin-button,.inv-cols input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0;display:none}
+/* view only: the line number sits in front of the item name instead of on its own row */
+.inv.viewonly{counter-reset:invln}
+.inv.viewonly .inv-row{counter-increment:invln;padding-top:14px;padding-bottom:14px}
+.inv.viewonly .inv-row>.row:first-child{display:none}
+.inv.viewonly .c-item{display:flex;align-items:baseline;gap:6px}
+.inv.viewonly .c-item::before{content:counter(invln) ".";font-weight:700;flex:none}
 .inv-calc{font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .inv-strong{font-weight:700}
 .inv-extra{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
@@ -2575,6 +2589,8 @@ document.addEventListener('keydown', e => {
 document.addEventListener('focusout', e => { if (e.target === DL.inp) setTimeout(() => { if (DL.inp && document.activeElement !== DL.inp) dlClose(); }, 120); }, true);
 window.addEventListener('scroll', e => { if (DL.panel && !DL.panel.contains(e.target)) dlPlace(); }, true);
 window.addEventListener('resize', () => dlClose());
+// Number columns of the bill / purchase line tables: right-aligned headings (inp = over an input, sel = over a dropdown).
+const INV_NUMH = {'Quantity':'num inp', 'Rate':'num inp', 'GST %':'num sel', 'Amount':'num', 'CGST':'num', 'SGST':'num', 'IGST':'num', 'Total':'num'};
 // Raj: Firstbox uses only three GST rates — none, 5 % and 18 %. An older bill with another rate keeps it in its own list.
 const GST_RATES = [0, 5, 18];
 const gstOpts = cur => [...new Set([...GST_RATES, n0(cur)])].sort((a, c) => a - c).map(v => [String(v), v ? v + '%' : 'None']);
@@ -5489,7 +5505,7 @@ function renderBill(){
   const inter = () => billInter(b);
   // Proforma: no HSN/SAC or Unit columns (Raj's choice); tax invoice has both.
   // Raj: GST % can be changed on each line (like Refrens' "GST Rate"); a new line starts at the Billing details default.
-  const tpl = () => dc ? '3.2fr 1.1fr 1fr 1fr' : pf ? (inter() ? '2.8fr 1fr 1fr .85fr 1.15fr 1.05fr 1.2fr' : '2.5fr .9fr .95fr .85fr 1.1fr .95fr .95fr 1.15fr') : (inter() ? '2.3fr 1fr .85fr .9fr 1fr .85fr 1.1fr 1fr 1.15fr' : '2.05fr .95fr .8fr .85fr .95fr .8fr 1.05fr .9fr .9fr 1.1fr');
+  const tpl = () => dc ? '3.2fr 1.1fr 1fr 1fr' : pf ? (inter() ? '2.8fr 1fr 1fr .85fr 1.15fr 1.05fr 1.2fr' : '2.5fr .9fr .95fr .85fr 1.1fr .95fr .95fr 1.15fr') : (inter() ? '1.9fr .85fr .8fr .7fr .9fr .75fr 1.3fr 1.15fr 1.35fr' : '1.75fr .8fr .8fr .7fr .85fr .75fr 1.25fr 1fr 1fr 1.3fr');
   const heads = () => dc ? ['Item', 'HSN/SAC', 'Quantity', 'Unit'] : ['Item', ...(pf ? [] : ['HSN/SAC']), 'Quantity', ...(pf ? [] : ['Unit']), 'Rate', 'GST %', 'Amount', ...(inter() ? ['IGST'] : ['CGST', 'SGST']), 'Total'];
   const itemsBox = h('div',{});
   const listId = 'bill-items-list';
@@ -5568,7 +5584,7 @@ function renderBill(){
     return h('div',{style:'display:grid;gap:8px;width:100%'}, yn, box);
   };
   const drawItems = () => {
-    const head = h('div',{class:'inv-head inv-cols', style:'grid-template-columns:' + tpl(), 'aria-hidden':'true'}, heads().map(x => h('div',{}, x)));
+    const head = h('div',{class:'inv-head inv-cols', style:'grid-template-columns:' + tpl(), 'aria-hidden':'true'}, heads().map(x => h('div',{class: INV_NUMH[x] || ''}, x)));
     const rows = b.items.map((it, i) => {
       const amtEl = h('div',{class:'inv-calc', 'data-l':'Amount'}), taxEls = (inter() ? ['IGST'] : ['CGST','SGST']).map(l => h('div',{class:'inv-calc', 'data-l':l})), totEl = h('div',{class:'inv-calc inv-strong', 'data-l':'Total'});
       const upd = () => { const amt = r2(n0(it.qty) * n0(it.rate)), tax = r2(amt * n0(it.gst) / 100), hf = r2(tax / 2);
@@ -7431,7 +7447,7 @@ function renderPurchase(){
   const heads = () => ['Item', 'HSN/SAC', 'Quantity', 'Unit', 'Rate', 'GST %', 'Amount', ...(purInter(p) ? ['IGST'] : ['CGST', 'SGST']), 'Total'];
   const itemsBox = h('div',{}), listId = 'pur-items-list';
   const drawItems = () => {
-    const head = h('div',{class:'inv-head inv-cols', style:'grid-template-columns:' + tpl(), 'aria-hidden':'true'}, heads().map(x => h('div',{}, x)));
+    const head = h('div',{class:'inv-head inv-cols', style:'grid-template-columns:' + tpl(), 'aria-hidden':'true'}, heads().map(x => h('div',{class: INV_NUMH[x] || ''}, x)));
     const rows = p.items.map((it, i) => {
       const amtEl = h('div',{class:'inv-calc', 'data-l':'Amount'}), taxEls = (purInter(p) ? ['IGST'] : ['CGST', 'SGST']).map(l => h('div',{class:'inv-calc', 'data-l': l})), totEl = h('div',{class:'inv-calc inv-strong', 'data-l':'Total'});
       const upd = () => { const amt = r2(n0(it.qty) * n0(it.rate)), tax = r2(amt * n0(it.gst) / 100), hf = r2(tax / 2);
