@@ -7541,6 +7541,10 @@ const smpProd = s => s.prod || (s.boxType === 'mono' ? 'mono' : RIGID.has(s.boxT
 const smpLate = s => s.status !== 'ready' && s.needBy && daysTo(s.needBy) < 0;   // older samples only
 const smpOrder = (a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || String(a.date || '').localeCompare(String(b.date || '')) || n0(a.createdAt) - n0(b.createdAt);
 // Raj (Dec 2026): the sales team can't add samples — they ask (status 'asked'); the owner approves (→ 'todo') or declines ('declined').
+const smpGroup = x => x.grp ? [...S.samples.values()].filter(y => y.grp === x.grp).sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, {numeric:true})) : (S.samples.has(x.id) ? [S.samples.get(x.id)] : []);
+// Samples one proforma covers: x plus the other paid samples of its set without a proforma.
+const smpSpfSet = x => { const g = smpGroup(x).filter(y => y.id === x.id || (smpPaid(y) === 'paid' && n0(y.charge) && !y.spf && !smpIsAsk(y) && !smpNeedsOk(y))); return g.some(y => y.id === x.id) ? g : [x]; };
+const smpAskOf = x => x.spfAsk || (x.grp && !x.spf ? (smpGroup(x).find(y => y.spfAsk && (y.spfAsk.ids || []).includes(x.id)) || {}).spfAsk : null);
 const smpIsAsk = s => s.status === 'asked' || s.status === 'declined';
 // Paid samples (Raj, Dec 2026): proforma first, the client pays, the salesperson confirms the payment — only then to the floor.
 // holdPay is set when a paid sample is approved / added; it is released by payConf or a payment on its proforma in Billing.
@@ -7558,12 +7562,14 @@ function smpPayEditor(s){
       f2('Date', h('input',{type:'date', value: st.date, onchange:e => st.date = e.target.value})),
       f2('Mode', sel(PAY_MODES.map(m => [m, m]), st.mode, {onchange:e => st.mode = e.target.value})),
       f2('UTR / reference (optional)', h('input',{oninput:e => st.ref = e.target.value}))),
-    h('div',{class:'note'}, 'Once saved, the sample goes to the team for making.'), alert,
+    h('div',{class:'note'}, (s.spf && (s.spf.samples || []).length > 1 ? 'This proforma covers ' + s.spf.samples.join(', ') + ' — all of them go' : 'Once saved, the sample goes') + ' to the team for making.'), alert,
     h('div',{class:'row', style:'gap:8px;margin-top:8px'},
       h('button',{type:'button', class:'btn small primary', onclick:() => {
         if (!n0(st.amount)) return alert.replaceChildren(h('div',{class:'banner'}, 'Enter the amount received.'));
         const y = clone(S.samples.get(s.id) || s); y.payConf = {amount: n0(st.amount), date: st.date, mode: st.mode, ref: String(st.ref).trim(), by: myName(), at: Date.now()};
-        S.smpPay = null; saveSample(y); smpRedraw(); }}, 'Save — send to the floor'),
+        S.smpPay = null; saveSample(y);
+        if (y.spf) for (const z of S.samples.values()) if (z.id !== y.id && z.spf && z.spf.id === y.spf.id && smpHeld(z)){ const z2 = clone(z); z2.payConf = {...y.payConf}; saveSample(z2); }
+        smpRedraw(); }}, 'Save — send to the floor'),
       h('button',{type:'button', class:'btn small', onclick:() => { S.smpPay = null; smpRedraw(); }}, 'Cancel')));
   return box;
 }
@@ -7720,7 +7726,9 @@ function spfEditor(x){
   const st = {name: x.client || '', gstin: g0, noGst: false, why: '', address: (book && book.address) || '', pin: (book && book.pin) || '', state: (book && book.state) || (gstinInfo(g0) || {}).code || c.state,
     phone: (lead && lead.phone) || (book && book.phone) || '', charge: n0(x.charge) || null, gst: n0(c.gst)};
   // Raj (Dec 2026): the sales team only asks for it (s.spfAsk); the owner makes it, starting from what they sent.
-  const ask = x.spfAsk, boss = isOwnerRole();
+  const ask = smpAskOf(x), boss = isOwnerRole();
+  const set = ask && ask.ids ? ask.ids.map(id => S.samples.get(id)).filter(y => y && !y.spf) : smpSpfSet(x), multi = set.length > 1;
+  if (multi) st.charge = set.reduce((a, y) => a + n0(y.charge), 0);
   if (ask) Object.assign(st, {name: ask.name || st.name, gstin: ask.gstin || '', noGst: !!ask.noGst, why: ask.why || '', address: ask.address || st.address, pin: ask.pin || st.pin, state: ask.state || st.state, phone: ask.phone || st.phone, gst: ask.gst ?? st.gst});
   const box = h('div',{class:'smpresp', onclick:e => e.stopPropagation()}), alert = h('div',{}), gnote = h('div',{class:'note'});
   const stateSel = sel(Object.entries(GST_STATES).map(([k, v]) => [k, v]), st.state, {onchange:e => st.state = e.target.value});
@@ -7732,9 +7740,10 @@ function spfEditor(x){
   const fld2 = (l, el) => h('label',{class:'fld'}, h('span',{}, l), el);
   const amt = () => n0(st.charge) * (1 + n0(st.gst) / 100);
   const tot = h('div',{class:'note'});
-  const showTot = () => tot.textContent = n0(st.charge) ? 'Total with GST: ' + rs(Math.round(amt())) + (n0(x.adjust) ? ' · ' + rs(x.adjust) + ' adjusted in the final bill if approved (written on the proforma)' : '') : '';
+  const adjAll = multi ? set.reduce((a, y) => a + n0(y.adjust), 0) : n0(x.adjust);
+  const showTot = () => tot.textContent = n0(st.charge) ? 'Total with GST: ' + rs(Math.round(amt())) + (adjAll ? ' · ' + rs(adjAll) + ' adjusted in the final bill if approved (written on the proforma)' : '') : '';
   box.append(h('div',{class:'fl'}, (boss ? 'Proforma for sample ' : 'Ask for a proforma — sample ') + x.id),
-    ask && boss ? h('div',{class:'sub', style:'margin-bottom:6px'}, 'Asked by ' + (ask.by || 'sales') + ' on ' + fmtDate(ymd(new Date(ask.at || Date.now()))) + '. Check the details and make it.') : null,
+    ask && boss ? h('div',{class:'sub', style:'margin-bottom:6px'}, 'Asked by ' + (ask.by || 'sales') + ' on ' + fmtDate(ymd(new Date(ask.at || Date.now()))) + '. Check the details and make it.') : '',
     h('div',{class:'formgrid'},
       fld2('Client name', h('input',{value: st.name, oninput:e => st.name = e.target.value})),
       fld2('Client GST number', h('div',{}, gIn, gnote)),
@@ -7742,6 +7751,7 @@ function spfEditor(x){
       fld2('PIN code', h('input',{value: st.pin, inputmode:'numeric', oninput:e => st.pin = e.target.value})),
       fld2('State', stateSel),
       fld2('Phone (optional)', h('input',{type:'tel', value: st.phone, oninput:e => st.phone = e.target.value})),
+      multi ? fld2('Samples on this proforma', h('div',{class:'sub', style:'max-width:none'}, set.map(y => y.id + ' ' + (smpWhat(y) || '') + ' — ' + rs(n0(y.charge))).join('\n').split('\n').map(t => h('div',{}, t)), h('div',{}, h('b',{}, 'Total ' + rs(st.charge) + ' before GST')))) :
       fld2('Sampling charge (₹, before GST)', h('input',{type:'number', min:'0', value: st.charge ?? '', readOnly: !isOwnerRole() && !!n0(x.charge), title: !isOwnerRole() && n0(x.charge) ? 'Set on the sample' : '', oninput:e => { st.charge = e.target.value === '' ? null : Number(e.target.value); showTot(); }})),
       fld2('GST %', sel(gstOpts(st.gst), String(st.gst), {onchange:e => { st.gst = n0(e.target.value); showTot(); }}))),
     h('label',{class:'row', style:'gap:6px;margin:8px 0'}, h('input',{type:'checkbox', checked: st.noGst || null, onchange:e => { st.noGst = e.target.checked; whyBox.hidden = !st.noGst; gIn.disabled = st.noGst; }}), 'GST number not available'),
@@ -7756,19 +7766,23 @@ function spfEditor(x){
         const n = nextSpfNo(), y = clone(S.samples.get(x.id) || x);
         if (y.spf) return say('This sample already has a proforma.');
         if (!boss){
-          y.spfAsk = {name: String(st.name).trim(), gstin: st.noGst ? '' : st.gstin, noGst: st.noGst || undefined, why: st.noGst ? String(st.why).trim() : undefined,
+          y.spfAsk = {ids: set.map(z => z.id), name: String(st.name).trim(), gstin: st.noGst ? '' : st.gstin, noGst: st.noGst || undefined, why: st.noGst ? String(st.why).trim() : undefined,
             address: String(st.address || '').trim(), pin: String(st.pin || '').trim(), state: st.state, phone: String(st.phone || '').trim(), gst: n0(st.gst), at: Date.now(), by: myName()};
           if (lead && !st.noGst && !lead.gstin){ const l2 = clone(lead); l2.gstin = st.gstin; saveLead(l2); }
+          for (const z of smpGroup(x)) if (z.id !== x.id && z.spfAsk){ const z2 = clone(z); delete z2.spfAsk; saveSample(z2); }   // one request per set
           S.spfEdit = null; saveSample(y); smpRedraw(); return;
         }
         delete y.spfAsk;
-        y.charge = n0(st.charge);
+        for (const z of set) if (z.spfAsk && z.id !== x.id){ const z2 = clone(z); delete z2.spfAsk; saveSample(z2); }
+        if (!multi) y.charge = n0(st.charge);
         y.spf = {id: 'spf-' + x.id, type:'proforma', no:'SPF-' + n, num: n, date: today(), fromSample: x.id,
           client: {name: String(st.name).trim(), address: String(st.address || '').trim(), state: st.state, pin: String(st.pin || '').trim(), gstin: st.noGst ? '' : st.gstin, pan: g && g.ok && !st.noGst ? g.pan : '', email:'', phone: String(st.phone || '').trim()},
-          items: [{id: uid(), name:'Sampling charges', hsn: c.hsn, size:'', desc: spfDesc(y), qty: 1, unit: c.unit, rate: n0(st.charge), gst: n0(st.gst)}],
-          roundOff: !!c.roundOff, terms: c.pfTerms, payTerms: [c.pfPayTerms, n0(y.adjust) ? 'Rs ' + fmtN(y.adjust) + ' of the sampling charge will be adjusted in the final bill if the sample is approved.' : ''].filter(Boolean).join('\n'),
+          items: (multi ? set : [y]).map(z => ({id: uid(), name:'Sampling charges', hsn: c.hsn, size:'', desc: spfDesc(z), qty: 1, unit: c.unit, rate: multi ? n0(z.charge) : n0(st.charge), gst: n0(st.gst)})),
+          samples: multi ? set.map(z => z.id) : undefined,
+          roundOff: !!c.roundOff, terms: c.pfTerms, payTerms: [c.pfPayTerms, (multi ? adjAll : n0(y.adjust)) ? 'Rs ' + fmtN(multi ? adjAll : y.adjust) + ' of the sampling charge will be adjusted in the final bill if the sample is approved.' : ''].filter(Boolean).join('\n'),
           noGst: st.noGst || undefined, noGstWhy: st.noGst ? String(st.why).trim() : undefined, createdAt: Date.now(), by: myName()};
         if (lead && !st.noGst && !lead.gstin){ const l2 = clone(lead); l2.gstin = st.gstin; saveLead(l2); }
+        for (const z of set) if (z.id !== x.id){ const z2 = clone(S.samples.get(z.id) || z); z2.spf = clone(y.spf); delete z2.spfAsk; saveSample(z2); }
         S.spfEdit = null; saveSample(y); smpRedraw(); syncSampleProformas(); }}, boss ? 'Make proforma' : (ask ? 'Update request' : 'Send request for proforma')),
       h('button',{type:'button', class:'btn small', onclick:() => { S.spfEdit = null; smpRedraw(); }}, 'Cancel')));
   showG(); showTot();
@@ -7819,7 +7833,7 @@ function sampleForm(ex){
   const lastUnit = (() => { try { return localStorage.getItem('fb-smpUnit') || 'mm'; } catch(e){ return 'mm'; } })();
   const st = ex ? clone(ex) : {date: today(), client:'', make:'', prod:'', boxType:'', sizeBy:'input', l:null, w:null, h:null, unit:lastUnit,
     board:'', gsm:null, print:'', artGot:'', artNote:'', lam:'', fx:[], fxNote:'', laser:'', insert:'', notes:'', ...(S.smpPrefill || {})};
-  S.smpPrefill = null;
+  // the prefill stays until this form is saved or cancelled, so a redraw (new data arriving) keeps it
   if (!st.prod) st.prod = smpProd(st);
   st.make = smpMake(st); delete st.laser;
   if (!st.unit) st.unit = 'mm'; if (!st.sizeBy) st.sizeBy = 'input'; if (!Array.isArray(st.fx)) st.fx = []; fixCoat(st);
@@ -7934,13 +7948,19 @@ function sampleForm(ex){
   }
   wrap.append(h('h2',{}, S.role === 'sales' ? (ex ? 'Edit request ' + ex.id : 'Request a sample') : ex ? 'Edit sample ' + ex.id : 'New sample'),
     S.role === 'sales' ? h('div',{class:'note', style:'margin:-6px 0 10px'}, 'The sample goes to the team once the owner approves it.') : null,
+    !ex && st.grp ? h('div',{class:'smpfixed', style:'margin:0 0 10px'}, h('b',{}, 'Another sample for ' + st.client), ' — goes with ' + smpGroup(st).map(x => x.id).join(', ') + '. One proforma can cover all of them.') : null,
     h('datalist',{id:listId}, knownClients().map(c => h('option',{value:c}))),
     h('div',{class:'smpqs'},
       q('1', 'Client name', h('input',{value:st.client || '', list:listId, placeholder:'e.g. Bombay Musk', oninput:e => st.client = e.target.value})),
       q('2', 'Date', h('input',{type:'date', value:String(st.date || '').slice(0, 10), onchange:e => st.date = e.target.value}))),
     body,
     h('div',{class:'row', style:'margin-top:14px'},
-      h('button',{class:'btn primary', onclick:() => {
+      h('button',{class:'btn primary', onclick:() => save(false)}, S.role === 'sales' ? (ex ? 'Send the request again' : 'Send request') : ex ? 'Save changes' : 'Add sample'),
+      ex ? null : h('button',{class:'btn', title:'Save this one, then fill in the next sample for the same client (e.g. a mono carton and a rigid box)', onclick:() => save(true)}, S.role === 'sales' ? 'Send & add another sample for this client' : 'Add & add another sample for this client'),
+      h('button',{class:'btn', onclick:() => { S.smpNew = false; S.smpEdit = null; S.smpPrefill = null; renderSamples(); if (S.view === 'crm'){ S.crmTab = ex ? 'sample' : 'leads'; renderCrm(); } }}, 'Cancel')));
+  // Raj (Dec 2026): one client may need several samples (mono carton + rigid box) — they share s.grp (the first sample's id),
+  // and one proforma can cover the whole set.
+  function save(another){
         st.client = String(st.client || '').trim();
         const miss = !st.client ? 'Enter the client name.' : !st.prod ? 'Choose Mono carton or Rigid box.' : !st.make ? (st.prod === 'rigid' ? 'Choose Basic (no dies) or With insert and dies.' : 'Choose Laser cut or Die cut proofing.')
           : st.prod === 'rigid' && !st.boxType ? 'Choose the type of box.'
@@ -7957,7 +7977,9 @@ function sampleForm(ex){
           else if (!(ex && ex.priceOk && n0(ex.charge) === n0(st.charge) && n0(ex.adjust) === n0(st.adjust) && smpProof(ex))) delete st.priceOk;   // changed → asks again
         } else delete st.priceOk;
         const asking = S.role === 'sales';
-        const s = ex ? {...ex, ...st} : {...st, id: nextSampleNo(), status: asking ? 'asked' : 'todo', by: S.myName || '', createdAt: Date.now()};
+        const newId = ex ? ex.id : nextSampleNo();
+        if (another && !st.grp) st.grp = newId;
+        const s = ex ? {...ex, ...st} : {...st, id: newId, status: asking ? 'asked' : 'todo', by: S.myName || '', createdAt: Date.now()};
         if (asking && (!ex || smpIsAsk(ex))){ s.status = 'asked'; s.ask = {at: Date.now(), by: myName()}; delete s.declined; }
         if (!asking && !ex){ s.approved = {by: myName(), at: Date.now()}; if (s.paid === 'paid' && n0(s.charge)) s.holdPay = true; }
         if (!asking && ex && s.holdPay && s.paid !== 'paid') delete s.holdPay;
@@ -7968,9 +7990,15 @@ function sampleForm(ex){
           flush('samplePics/' + id, () => ({sample: s.id, data: p.data, at: Date.now(), by: S.myName || ''})); return id; }) : [];
         s.picIds = [...keep, ...added]; if (!s.picIds.length) delete s.picIds;
         saveSample(s); S.smpNew = false; S.smpEdit = null; S.smpOpen = s.id; S.smpTab = s.status === 'ready' ? S.smpTab : 'todo'; renderSamples();
+        if (another){
+          S.smpPrefill = {client: s.client, date: s.date, paid: s.paid, grp: s.grp, unit: s.unit};
+          S.smpGrpNote = s.id; S.smpNew = true;
+          if (S.view === 'crm'){ S.crmSampleDone = s.id; renderCrm(); } else renderSamples();
+          window.scrollTo(0, 0); return;
+        }
+        S.smpGrpNote = null; S.smpPrefill = null;
         if (S.view === 'crm'){ S.crmSampleDone = ex ? null : s.id; renderCrm(); window.scrollTo(0, 0); }
-      }}, S.role === 'sales' ? (ex ? 'Send the request again' : 'Send request') : ex ? 'Save changes' : 'Add sample'),
-      h('button',{class:'btn', onclick:() => { S.smpNew = false; S.smpEdit = null; renderSamples(); if (S.view === 'crm'){ S.crmTab = ex ? 'sample' : 'leads'; renderCrm(); } }}, 'Cancel')));
+  }
   draw();
   return wrap;
 }
@@ -8118,7 +8146,8 @@ function sampleRows(list, compact){
             S.spfEdit === s.id && edit && !s.spf ? spfEditor(s) : null,
             S.smpPay === s.id && edit && smpHeld(s) ? smpPayEditor(s) : null,
             s.payConf ? h('div',{class:'sub'}, (s.payConf.override ? 'Sent to the floor without payment by ' + s.payConf.by : 'Payment ' + rs(s.payConf.amount) + ' received ' + fmtDate(s.payConf.date) + ' · ' + s.payConf.mode + (s.payConf.ref ? ' · ' + s.payConf.ref : '') + ' — confirmed by ' + s.payConf.by)) : null,
-            s.spfAsk && !s.spf ? h('div',{class:'sub'}, 'Proforma asked by ' + (s.spfAsk.by || 'sales') + ' · ' + fmtDate(ymd(new Date(s.spfAsk.at))) + (own ? '' : ' — waiting for the owner')) : null,
+            smpAskOf(s) && !s.spf ? h('div',{class:'sub'}, 'Proforma asked by ' + (smpAskOf(s).by || 'sales') + ' · ' + fmtDate(ymd(new Date(smpAskOf(s).at))) + ((smpAskOf(s).ids || []).length > 1 ? ' · covers ' + smpAskOf(s).ids.join(', ') : '') + (own ? '' : ' — waiting for the owner')) : null,
+            s.grp && smpGroup(s).length > 1 ? h('div',{class:'sub'}, 'Samples for the same client: ' + smpGroup(s).map(y => y.id + ' (' + (smpProd(y) === 'mono' ? 'mono carton' : 'rigid box') + ')').join(', ')) : null,
             money ? spfLine(s) : null,
             s.outcome ? h('div',{class:'smptext'}, h('b',{}, SMP_OUTCOMES.find(o => o[0] === s.outcome.k)?.[1] || ''), s.outcome.note ? ' — ' + s.outcome.note : '', h('div',{class:'sub'}, (s.outcome.by ? s.outcome.by + ' · ' : '') + fmtDate(s.outcome.date))) : null,
             (s.outHist || []).length ? h('div',{class:'sub'}, 'Earlier: ' + s.outHist.map(o => (SMP_OUT_SHORT[o.k] || '') + (o.note ? ' (' + o.note + ')' : '') + ' · ' + fmtDate(o.date)).join('; ')) : null,
@@ -8143,9 +8172,9 @@ function sampleRows(list, compact){
             ? h('div',{}, h('span',{class:'pill Completed'}, 'Ready'), h('div',{class:'sub'}, (s.readyBy ? s.readyBy + ' · ' : '') + fmtDate(s.readyAt)), smpOutPill(s),
                 compact || s.outcome ? null : h('button',{type:'button', class:'linkbtn', style:'font-size:12px;display:block', onclick:e => { e.stopPropagation(); markSample(s, false); }}, 'Not ready yet'))
             : readyBtn(s),
-          edit && !compact && !isRO() && !s.spf && n0(s.charge) && smpPaid(s) !== 'free' && s.status !== 'declined' && (own || (!smpNeedsOk(s) && s.status !== 'asked') || s.spfAsk)
+          edit && !compact && !isRO() && !s.spf && n0(s.charge) && smpPaid(s) !== 'free' && s.status !== 'declined' && (own || (!smpNeedsOk(s) && s.status !== 'asked') || smpAskOf(s))
             ? h('button',{type:'button', class:'btn small' + (own && s.spfAsk ? ' primary' : ''), title:'Proforma invoice for the sampling charge', onclick:e => { e.stopPropagation(); S.smpOpen = s.id; S.spfEdit = S.spfEdit === s.id ? null : s.id; smpRedraw(); }},
-                own ? (s.spfAsk ? 'Make proforma (asked)' : 'Make proforma') : s.spfAsk ? 'Proforma asked ✎' : 'Ask for proforma') : null,
+                own ? (s.spfAsk ? 'Make proforma (asked)' : 'Make proforma') : smpAskOf(s) ? 'Proforma asked ✎' : 'Ask for proforma') : null,
           smpHeld(s) && s.spf && edit && !compact && !isRO() ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); S.smpOpen = s.id; S.smpPay = S.smpPay === s.id ? null : s.id; smpRedraw(); }}, 'Payment received') : null,
           smpHeld(s) && own && !compact && !isRO() ? h('button',{type:'button', class:'linkbtn', style:'font-size:12px', title:'Send it to the floor without waiting for payment', onclick:e => { e.stopPropagation(); const y = clone(s); y.payConf = {override: true, by: myName(), at: Date.now()}; saveSample(y); smpRedraw(); }}, 'Send to floor now') : null,
           money && s.spf ? h('button',{type:'button', class:'btn small', onclick:e => { e.stopPropagation(); downloadBill(isOwnerRole() && S.bills.get(s.spf.id) || s.spf, e.currentTarget); }}, '⬇ ' + s.spf.no) : null,
@@ -9058,7 +9087,7 @@ function renderCrm(){
   if (S.crmOwner && !salesPeople().some(x => x.id === S.crmOwner)) S.crmOwner = '';
   const all = [...S.leads.values()].filter(l => tab !== 'leads' || !S.crmOwner || leadOwnerId(l) === S.crmOwner), qs = allQuotes();
   const waiting = own ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => qStatus(x.q) === 'priced').length;
-  const t = (k, n, badge) => h('button',{type:'button', class:'jctab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.crmTab = k; if (k === 'team') S.crmMember = null; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; renderCrm(); }}, n, badge ? h('span',{class:'tabbadge'}, String(badge)) : null);
+  const t = (k, n, badge) => h('button',{type:'button', class:'jctab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.crmTab = k; if (k === 'team') S.crmMember = null; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; S.smpPrefill = null; renderCrm(); }}, n, badge ? h('span',{class:'tabbadge'}, String(badge)) : null);
   root.append(h('nav',{class:'jump crmtabs', 'aria-label':'Sales & marketing sections', style:'position:static;margin-bottom:14px'},
     seesAllLeads() ? t('team', 'Team') : null, t('leads', seesAllLeads() ? 'All clients & leads' : 'My clients & leads'), t('quote', 'Quotations and pricing', waiting), isRO() ? null : t('sample', S.role === 'sales' ? 'Request a sample' : 'Create sample', S.loaded.samples ? [...S.samples.values()].filter(x => x.status === 'declined' && firstWord(x.by) === firstWord(myName())).length : 0)));
   if (tab === 'team'){ teamPage(root); return; }
