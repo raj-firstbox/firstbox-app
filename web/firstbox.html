@@ -7788,7 +7788,8 @@ function sampleForm(ex){
       parts.push(q('8', 'Printing', h('div',{}, yesNo(st.print, v => st.print = v), st.print === 'yes' ? artQ() : null), true));
       parts.push(lamQ('9'), fxQ('10'));
       const insY = st.hasInsert || (st.insert ? 'yes' : '');
-      parts.push(q('11', 'Inserts', h('div',{}, choice([['yes','Yes'], ['no','None']], insY, v => { st.hasInsert = v; if (v === 'no') st.insert = ''; }),
+      // Raj (Dec 2026): inserts only in die-made rigid samples.
+      if (st.make === 'die') parts.push(q('11', 'Inserts', h('div',{}, choice([['yes','Yes'], ['no','None']], insY, v => { st.hasInsert = v; if (v === 'no') st.insert = ''; }),
         insY === 'yes' ? h('input',{value:st.insert || '', placeholder:'e.g. EVA foam, 3 cavities, black velvet covering', style:'margin-top:8px;width:100%', oninput:e => st.insert = e.target.value}) : null), true));
     }
     if (st.prod && smpMoney()) parts.push(moneyBox);
@@ -7810,7 +7811,7 @@ function sampleForm(ex){
           : smpMoney() && st.paid === 'paid' && !n0(st.charge) ? 'Enter the sampling charge.' : '';
         if (miss){ alert0(wrap, miss); return; }
         if (st.prod === 'mono'){ st.boxType = 'mono'; delete st.print; delete st.insert; delete st.hasInsert; delete st.board; delete st.laser; const nd = Math.floor(n0(st.designs)); if (nd >= 2){ st.vars = st.vars.slice(0, nd); st.hasVars = 'yes'; st.qty = st.vars.reduce((a, v) => a + n0(v.qty), 0) || null; } else { st.vars = []; st.hasVars = 'no'; st.designs = nd || null; } }
-        else { delete st.gsm; delete st.paper; delete st.qty; delete st.designs; delete st.hasVars; delete st.vars; delete st.laser; if (st.print !== 'yes'){ delete st.artGot; delete st.artNote; } }
+        else { delete st.gsm; delete st.paper; delete st.qty; delete st.designs; delete st.hasVars; delete st.vars; delete st.laser; if (st.print !== 'yes'){ delete st.artGot; delete st.artNote; } if (st.make !== 'die'){ delete st.insert; delete st.hasInsert; } }
         if (st.sizeBy === 'product'){ st.l = st.w = st.h = null; }
         if (st.paid === 'free'){ st.charge = st.adjust = null; delete st.chargeManual; }
         else if (st.paid === 'paid'){ const r = smpRate(st); if (r && !st.chargeManual){ st.charge = r.charge; st.adjust = r.adjust; } }
