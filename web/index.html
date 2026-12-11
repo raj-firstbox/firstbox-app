@@ -3075,6 +3075,47 @@ async function deleteBill(b){
   S.bills.delete(b.id); if (S.bdraft && S.bdraft.id === b.id) S.bdraft = null;
   return true;
 }
+// Sampling charge to adjust (Raj, Dec 2026): when a proforma (or a tax invoice not made from one) is made for a client who had a
+// paid sample with an amount to adjust, ask once (b.smpAsked) whether to adjust it; yes → a minus adjustment per sample and
+// b.smpAdj = [sample ids]. A sample counts as adjusted once any saved bill lists it in smpAdj.
+function smpAdjFor(b){
+  if (!S.loaded.samples || !b || b.fromSample || b.type === 'challan' || (b.type === 'invoice' && b.fromId)) return [];
+  const cl = b.client || {}, k = coNorm(cl.name || '').join(' '), g = String(cl.gstin || '').toUpperCase();
+  if (!k && !g) return [];
+  const used = new Set(); for (const x of S.bills.values()) if (x.id !== b.id) for (const id of x.smpAdj || []) used.add(id);
+  return [...S.samples.values()].filter(x => n0(x.adjust) > 0 && smpPaid(x) === 'paid' && !smpIsAsk(x) && !smpHeld(x) && !used.has(x.id)
+    && ((k && coNorm(x.client || '').join(' ') === k) || (g && x.spf && String((x.spf.client || {}).gstin || '').toUpperCase() === g)))
+    .sort((a, c) => String(a.date || '').localeCompare(String(c.date || '')));
+}
+let smpAdjTimer = null;
+function smpAdjSoon(b){
+  clearTimeout(smpAdjTimer);
+  smpAdjTimer = setTimeout(() => {
+    if (!isOwnerRole() || S.view !== 'bill' || S.bdraft !== b || b.smpAsked || !billEditing(b) || $('#smpadj-dlg') || $('#leave-dlg')) return;
+    const list = smpAdjFor(b); if (!list.length) return;
+    const pick = new Set(list.map(x => x.id));
+    const close = () => { dlg.close(); dlg.remove(); };
+    const done = yes => {
+      b.smpAsked = true;
+      if (yes){ const chosen = list.filter(x => pick.has(x.id)); b.adj = b.adj || [];
+        for (const x of chosen) b.adj.push({id: uid(), label: 'Sampling charge adjusted (' + x.id + ')', sign: -1, mode: 'amt', val: n0(x.adjust)});
+        b.smpAdj = [...new Set([...(b.smpAdj || []), ...chosen.map(x => x.id)])]; }
+      b.updatedAt = Date.now(); S.bills.set(b.id, b); pageSave('invoices/' + b.id, () => clone(b)); close(); renderBill();
+    };
+    const dlg = h('dialog',{id:'smpadj-dlg', class:'leave', 'aria-labelledby':'smpadj-t'},
+      h('h2',{id:'smpadj-t'}, 'Adjust the sampling charge?'),
+      h('p',{}, (b.client.name || 'This client') + ' paid for ' + (list.length === 1 ? 'a sample' : list.length + ' samples') + ' with an amount to be adjusted in the final bill:'),
+      h('div',{style:'display:grid;gap:6px;margin:6px 0 12px'}, list.map(x => h('label',{class:'row', style:'gap:8px;align-items:flex-start'},
+        h('input',{type:'checkbox', checked:true, onchange:e => { e.target.checked ? pick.add(x.id) : pick.delete(x.id); }}),
+        h('span',{}, h('b',{}, x.id + ' · ' + rs(n0(x.adjust))), h('div',{class:'sub'}, [smpWhat(x), fmtDate(x.date), x.outcome ? SMP_OUT_SHORT[x.outcome.k] : 'no client answer recorded'].filter(Boolean).join(' · ')))))),
+      h('p',{class:'sub'}, 'It is added as a discount line under the GST in this ' + (b.type === 'proforma' ? 'proforma' : 'invoice') + '.'),
+      h('div',{class:'row'},
+        h('button',{class:'btn primary', onclick:() => done(true)}, 'Yes, adjust'),
+        h('button',{class:'btn', onclick:() => done(false)}, 'No, don’t adjust')));
+    dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+    document.body.append(dlg); dlg.showModal();
+  }, 600);
+}
 function convertToInvoice(p){
   { const miss = docMissing(); if (miss){ saveBlocked(miss); return; } }
   saveAll();
@@ -3635,7 +3676,7 @@ function renderBill(){
   b.client = b.client || {}; b.items = b.items || [];
   if (b.showBank == null) b.showBank = true;
   let lastInter = billInter(b);
-  const touch = () => { b.updatedAt = Date.now(); S.bills.set(b.id, b); pageSave('invoices/' + b.id, () => clone(b)); refreshTotals(); if (billInter(b) !== lastInter){ lastInter = billInter(b); drawItems(); } if (S.ewbOpen === b.id) drawEwb(); };
+  const touch = () => { b.updatedAt = Date.now(); S.bills.set(b.id, b); pageSave('invoices/' + b.id, () => clone(b)); refreshTotals(); smpAdjSoon(b); if (billInter(b) !== lastInter){ lastInter = billInter(b); drawItems(); } if (S.ewbOpen === b.id) drawEwb(); };
   const cl = b.client;
   const editing = billEditing(b), kindWord = pf ? 'proforma' : dc ? 'challan' : 'invoice';
   // PDFs started from the ⋮ menu show their progress here ("Making PDF…", "Downloaded"), next to the menu.
@@ -3664,6 +3705,7 @@ function renderBill(){
         !dc ? ['+ Record payment', () => newPaymentFor(b)] : null,
         canDelBill() ? ['Delete ' + kindWord, async () => { if (await deleteBill(b)){ S.billTab = b.type; go('bills'); } }, {danger:true, confirm:'Tap again to delete this ' + kindWord}] : null], 'More actions'))));
   root.append(h('div',{id:'bill-alert'}));
+  smpAdjSoon(b);
   // E-way bill panel (tax invoices): what's missing, the file for the portal, then the number back.
   const ewbBox = h('div',{}), ewbMsg = h('div',{class:'note', role:'status', 'aria-live':'polite'}); root.append(ewbBox);
   let trBox = null;
