@@ -813,6 +813,10 @@ body.has-side .side{display:flex}
 .smpresp{background:#FFF8F3;border:1px solid #F6D9C6;border-radius:12px;padding:12px;margin:6px 0 10px}
 .smpresp .fl{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#6B625B;margin-bottom:8px}
 .smpresp .smpchoice{flex-wrap:wrap}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 12px}
+.smpresp:has(.formgrid){min-width:340px}
+.formgrid .fld input,.formgrid .fld select{width:100%}
+.spfline{background:#F3FAF5;border-color:#CBE8D3}
 </style>
 </head>
 <body>
@@ -2988,7 +2992,7 @@ const billDate = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-US',{
 function nextBillNo(type){
   const c = billCfg(), [pk, nk] = NUM_KEYS[type] || NUM_KEYS.invoice, prefix = String(c[pk] || '').trim();
   let n = n0(c[nk]) || 1;
-  for (const b of S.bills.values()) if (b.type === type && String(b.no || '').startsWith(prefix)){ const m = /(\d+)$/.exec(String(b.no).slice(prefix.length)); if (m) n = Math.max(n, +m[1] + 1); }
+  for (const b of S.bills.values()) if (b.type === type && !b.fromSample && String(b.no || '').startsWith(prefix)){ const m = /(\d+)$/.exec(String(b.no).slice(prefix.length)); if (m) n = Math.max(n, +m[1] + 1); }
   return {no: prefix + n, num: n};
 }
 function newBill(type, extra){
@@ -7583,6 +7587,97 @@ function nextSampleNo(){
   return 'SM-' + (n + 1);
 }
 function saveSample(s){ s.updatedAt = Date.now(); S.samples.set(s.id, s); const snap = clone(s); flush('samples/' + s.id, () => snap); }
+// ---- Proforma for a sample (Raj, Dec 2026): the sales team makes it themselves — client GST + the sampling charge ----
+// The sales team can't read or write bills, so the proforma is kept on the sample (s.spf, a full bill, own series SPF-1, SPF-2 …);
+// the owner's app files it in Billing as invoices/spf-<sample id> (fromSample) and from then on copies the bill back onto the
+// sample with its payments (_paid), like the quote proformas. Deleting it in Billing frees the sample to make a new one.
+function nextSpfNo(){
+  let n = 0;
+  for (const x of S.samples.values()) if (x.spf) n = Math.max(n, n0(x.spf.num));
+  for (const b of S.bills.values()) if (b.fromSample) n = Math.max(n, n0(b.num));
+  return n + 1;
+}
+const spfDesc = x => [('Sample ' + x.id + ': ' + (smpWhat(x) || '')).trim(), smpSpec(x), smpSize(x) ? (smpProd(x) === 'rigid' ? 'Tray size: ' : 'Dimension: ') + smpSize(x) : ''].filter(Boolean).join('\n');
+function spfEditor(x){
+  const c = billCfg(), lead = [...S.leads.values()].find(l => coNorm(l.name).join(' ') === coNorm(x.client).join(' '));
+  const book = isOwnerRole() && S.clients.size ? findClient(x.client, '') : null;
+  const g0 = (lead && leadGstin(lead)) || (book && okGst(book.gstin) ? String(book.gstin).toUpperCase() : '');
+  const st = {name: x.client || '', gstin: g0, noGst: false, why: '', address: (book && book.address) || '', pin: (book && book.pin) || '', state: (book && book.state) || (gstinInfo(g0) || {}).code || c.state,
+    phone: (lead && lead.phone) || (book && book.phone) || '', charge: n0(x.charge) || null, gst: n0(c.gst)};
+  const box = h('div',{class:'smpresp', onclick:e => e.stopPropagation()}), alert = h('div',{}), gnote = h('div',{class:'note'});
+  const stateSel = sel(Object.entries(GST_STATES).map(([k, v]) => [k, v]), st.state, {onchange:e => st.state = e.target.value});
+  const showG = () => { const g = gstinInfo(st.gstin); gnote.textContent = !st.gstin ? '' : g && g.ok ? '✓ ' + g.state + ' · PAN ' + g.pan + (g0 && st.gstin === g0 ? ' · already saved for this client' : '') : 'This GST number doesn’t look right — please check it.';
+    if (g && g.ok){ st.state = g.code; stateSel.value = g.code; } };
+  const gIn = h('input',{value: st.gstin, placeholder:'e.g. 07ABCDE1234F1Z5', style:'text-transform:uppercase;width:100%', oninput:e => { st.gstin = e.target.value.trim().toUpperCase(); showG(); }});
+  const whyBox = h('label',{class:'fld'}, h('span',{}, 'Why is there no GST number? (needed)'), h('input',{placeholder:'e.g. Individual buyer / unregistered', oninput:e => st.why = e.target.value}));
+  whyBox.hidden = true;
+  const fld2 = (l, el) => h('label',{class:'fld'}, h('span',{}, l), el);
+  const amt = () => n0(st.charge) * (1 + n0(st.gst) / 100);
+  const tot = h('div',{class:'note'});
+  const showTot = () => tot.textContent = n0(st.charge) ? 'Total with GST: ' + rs(Math.round(amt())) + (n0(x.adjust) ? ' · ' + rs(x.adjust) + ' to be adjusted in the order (written on the proforma)' : '') : '';
+  box.append(h('div',{class:'fl'}, 'Proforma for sample ' + x.id),
+    h('div',{class:'formgrid'},
+      fld2('Client name', h('input',{value: st.name, oninput:e => st.name = e.target.value})),
+      fld2('Client GST number', h('div',{}, gIn, gnote)),
+      fld2('Address', h('input',{value: st.address, placeholder:'Billing address', oninput:e => st.address = e.target.value})),
+      fld2('PIN code', h('input',{value: st.pin, inputmode:'numeric', oninput:e => st.pin = e.target.value})),
+      fld2('State', stateSel),
+      fld2('Phone (optional)', h('input',{type:'tel', value: st.phone, oninput:e => st.phone = e.target.value})),
+      fld2('Sampling charge (₹, before GST)', h('input',{type:'number', min:'0', value: st.charge ?? '', oninput:e => { st.charge = e.target.value === '' ? null : Number(e.target.value); showTot(); }})),
+      fld2('GST %', sel(gstOpts(st.gst), String(st.gst), {onchange:e => { st.gst = n0(e.target.value); showTot(); }}))),
+    h('label',{class:'row', style:'gap:6px;margin:8px 0'}, h('input',{type:'checkbox', onchange:e => { st.noGst = e.target.checked; whyBox.hidden = !st.noGst; gIn.disabled = st.noGst; }}), 'GST number not available'),
+    whyBox, tot, alert,
+    h('div',{class:'row', style:'gap:8px;margin-top:8px'},
+      h('button',{type:'button', class:'btn small primary', onclick:() => {
+        const g = gstinInfo(st.gstin), say = t => alert.replaceChildren(h('div',{class:'banner'}, t));
+        if (!String(st.name).trim()) return say('Enter the client name.');
+        if (!st.noGst && !(g && g.ok)) return say('Enter the client’s GST number, or tick “GST number not available”.');
+        if (st.noGst && !String(st.why).trim()) return say('Write why there is no GST number.');
+        if (!n0(st.charge)) return say('Enter the sampling charge.');
+        const n = nextSpfNo(), y = clone(S.samples.get(x.id) || x);
+        if (y.spf) return say('This sample already has a proforma.');
+        y.charge = n0(st.charge);
+        y.spf = {id: 'spf-' + x.id, type:'proforma', no:'SPF-' + n, num: n, date: today(), fromSample: x.id,
+          client: {name: String(st.name).trim(), address: String(st.address || '').trim(), state: st.state, pin: String(st.pin || '').trim(), gstin: st.noGst ? '' : st.gstin, pan: g && g.ok && !st.noGst ? g.pan : '', email:'', phone: String(st.phone || '').trim()},
+          items: [{id: uid(), name:'Sampling charges', hsn: c.hsn, size:'', desc: spfDesc(y), qty: 1, unit: c.unit, rate: n0(st.charge), gst: n0(st.gst)}],
+          roundOff: !!c.roundOff, terms: c.pfTerms, payTerms: [c.pfPayTerms, n0(y.adjust) ? 'Sampling charge of Rs ' + fmtN(y.adjust) + ' will be adjusted in the final order.' : ''].filter(Boolean).join('\n'),
+          noGst: st.noGst || undefined, noGstWhy: st.noGst ? String(st.why).trim() : undefined, createdAt: Date.now(), by: myName()};
+        if (lead && !st.noGst && !lead.gstin){ const l2 = clone(lead); l2.gstin = st.gstin; saveLead(l2); }
+        S.spfEdit = null; saveSample(y); smpRedraw(); syncSampleProformas(); }}, 'Make proforma'),
+      h('button',{type:'button', class:'btn small', onclick:() => { S.spfEdit = null; smpRedraw(); }}, 'Cancel')));
+  showG(); showTot();
+  return box;
+}
+function spfLine(x){
+  const b = x.spf; if (!b) return null;
+  const tot = billCalc(b).total, paid = billPaid(b), say = t => { const a = document.getElementById('spf-msg-' + x.id); if (a) a.textContent = t; };
+  return h('div',{class:'smptext spfline', onclick:e => e.stopPropagation()},
+    h('b',{}, 'Proforma ' + b.no), ' · ' + rs(tot) + (paid ? ' · ' + (paid >= tot - 0.5 ? 'Paid' : rs(paid) + ' received') : ''),
+    h('div',{class:'sub'}, (b.by ? b.by + ' · ' : '') + fmtDate(b.date) + (isOwnerRole() && !S.bills.has(b.id) ? ' · being filed in Billing…' : '')),
+    h('div',{class:'row', style:'gap:6px;margin-top:6px;flex-wrap:wrap'},
+      h('button',{type:'button', class:'btn small', onclick:e => downloadBill(isOwnerRole() && S.bills.get(b.id) || b, e.currentTarget)}, '⬇ Proforma ' + b.no),
+      h('button',{type:'button', class:'btn small', onclick:e => sharePdf(() => buildBillPdf(isOwnerRole() && S.bills.get(b.id) || b), billFileName(b), billMessage(b), (b.client || {}).phone, e.currentTarget, say)}, 'Share on WhatsApp'),
+      isOwnerRole() && S.bills.has(b.id) ? h('button',{type:'button', class:'btn small', onclick:() => go('bill', b.id)}, 'Open in Billing') : null),
+    h('div',{class:'sub', id:'spf-msg-' + x.id}));
+}
+let spfTimer = null;
+function syncSampleProformas(){
+  if (!isOwnerRole() || isRO() || !S.loaded.samples || !S.loaded.bills || !S.loaded.payments) return;
+  clearTimeout(spfTimer);
+  spfTimer = setTimeout(() => {
+    for (const x of S.samples.values()){
+      const f = x.spf; if (!f) continue;
+      const b = S.bills.get(f.id);
+      if (!b){
+        if (f.filed){ const y = clone(x); delete y.spf; saveSample(y); continue; }   // deleted in Billing → the sample can have a new one
+        const {_paid, ...bill} = clone(f); bill.filed = true; saveBill(bill);
+        const y = clone(x); y.spf = {...bill}; saveSample(y); continue;
+      }
+      const copy = clone({...b, _paid: billPaid(b)});
+      if (JSON.stringify(f) !== JSON.stringify(copy)){ const y = clone(x); y.spf = copy; saveSample(y); }
+    }
+  }, 2500);
+}
 function markSample(s, ready){
   const x = {...s, status: ready ? 'ready' : 'todo'};
   if (ready){ x.readyBy = S.myName || ROLES[S.role]?.n || 'Owner'; x.readyAt = today(); x.readyTs = Date.now(); } else { delete x.readyBy; delete x.readyAt; delete x.readyTs; }
@@ -7853,6 +7948,8 @@ function sampleRows(list, compact){
           h('div',{class:'sub'}, smpSpec(s)),
           open ? h('div',{class:'smpdet'},
             S.smpResp === s.id && edit && s.status === 'ready' ? smpRespEditor(s) : null,
+            S.spfEdit === s.id && edit && !s.spf ? spfEditor(s) : null,
+            money ? spfLine(s) : null,
             s.outcome ? h('div',{class:'smptext'}, h('b',{}, SMP_OUTCOMES.find(o => o[0] === s.outcome.k)?.[1] || ''), s.outcome.note ? ' — ' + s.outcome.note : '', h('div',{class:'sub'}, (s.outcome.by ? s.outcome.by + ' · ' : '') + fmtDate(s.outcome.date))) : null,
             (s.outHist || []).length ? h('div',{class:'sub'}, 'Earlier: ' + s.outHist.map(o => (SMP_OUT_SHORT[o.k] || '') + (o.note ? ' (' + o.note + ')' : '') + ' · ' + fmtDate(o.date)).join('; ')) : null,
             smpFacts(s),
@@ -7867,6 +7964,8 @@ function sampleRows(list, compact){
             ? h('div',{}, h('span',{class:'pill Completed'}, 'Ready'), h('div',{class:'sub'}, (s.readyBy ? s.readyBy + ' · ' : '') + fmtDate(s.readyAt)), smpOutPill(s),
                 compact || s.outcome ? null : h('button',{type:'button', class:'linkbtn', style:'font-size:12px;display:block', onclick:e => { e.stopPropagation(); markSample(s, false); }}, 'Not ready yet'))
             : readyBtn(s),
+          edit && !compact && !isRO() && !s.spf && n0(s.charge) ? h('button',{type:'button', class:'btn small', title:'Proforma invoice for the sampling charge', onclick:e => { e.stopPropagation(); S.smpOpen = s.id; S.spfEdit = S.spfEdit === s.id ? null : s.id; smpRedraw(); }}, 'Make proforma') : null,
+          money && s.spf ? h('button',{type:'button', class:'btn small', onclick:e => { e.stopPropagation(); downloadBill(isOwnerRole() && S.bills.get(s.spf.id) || s.spf, e.currentTarget); }}, '⬇ ' + s.spf.no) : null,
           s.status === 'ready' && edit && !compact ? h('button',{type:'button', class:'btn small' + (s.outcome ? '' : ' primary'), onclick:e => { e.stopPropagation(); S.smpOpen = s.id; S.smpResp = S.smpResp === s.id ? null : s.id; smpRedraw(); }}, s.outcome ? 'Change response' : 'Client response') : null,
           h('button',{type:'button', class:'btn small', title:'Print-ready A6 sheet for the person making this sample', onclick:e => { e.stopPropagation(); downloadSamplePdf(s, e.currentTarget); }}, '⬇ A6 PDF'),
           // Edit and Delete on the line itself (Raj), next to Mark ready.
@@ -12065,7 +12164,7 @@ async function boot(){
         const m = new Map();
         for (const d of snap.docs){ const path = 'invoices/' + d.id; m.set(d.id, busy(path) && S.bills.has(d.id) ? S.bills.get(d.id) : {...d.data(), id:d.id}); }
         for (const [id, x] of S.bills) if (!m.has(id) && (busy('invoices/' + id) || NEWDOC.has(id))) m.set(id, x);
-        S.bills = m; if (!snap.metadata.fromCache) S.loaded.bills = true; ledSoon(); syncProformaCopies();
+        S.bills = m; if (!snap.metadata.fromCache) S.loaded.bills = true; ledSoon(); syncProformaCopies(); syncSampleProformas();
         if (S.view === 'bills' && !$('#view-bills').contains(document.activeElement)) renderBills();
         else if (S.view === 'bill'){
           const fresh = S.bills.get(S.billId);
@@ -12079,7 +12178,7 @@ async function boot(){
         const m = new Map();
         for (const d of snap.docs){ const path = 'payments/' + d.id; m.set(d.id, busy(path) && S.payments.has(d.id) ? S.payments.get(d.id) : {...d.data(), id:d.id}); }
         for (const [id, x] of S.payments) if (!m.has(id) && (busy('payments/' + id) || NEWDOC.has(id))) m.set(id, x);
-        S.payments = m; if (!snap.metadata.fromCache) S.loaded.payments = true; ledSoon(); acctSoon(); syncProformaCopies();
+        S.payments = m; if (!snap.metadata.fromCache) S.loaded.payments = true; ledSoon(); acctSoon(); syncProformaCopies(); syncSampleProformas();
         notifySoon();
         if (S.view === 'bills' && !$('#view-bills').contains(document.activeElement)) renderBills();
         else if (S.view === 'bill' && !$('#view-bill').contains(document.activeElement)) renderBill();
@@ -12180,7 +12279,7 @@ async function boot(){
       const m = new Map();
       for (const d of snap.docs){ const path = 'samples/' + d.id; m.set(d.id, busy(path) && S.samples.has(d.id) ? S.samples.get(d.id) : {...d.data(), id:d.id}); }
       for (const [id, x] of S.samples) if (!m.has(id) && busy('samples/' + id)) m.set(id, x);
-      S.samples = m; if (!snap.metadata.fromCache) S.loaded.samples = true;
+      S.samples = m; if (!snap.metadata.fromCache) S.loaded.samples = true; syncSampleProformas();
       if (S.view === 'samples' && !$('#view-samples').contains(document.activeElement)) renderSamples();
       if (S.view === 'crm' && S.crmTab === 'sample' && !$('#view-crm').contains(document.activeElement)) renderCrm();
       if (S.view === 'orders' && !$('#view-orders').contains(document.activeElement)) renderOrders();
