@@ -4938,7 +4938,7 @@ function renderBill(){
             bt.disabled = true; bt.textContent = 'Saving…'; const ok = await saveAll(); if (!ok && bt.isConnected){ bt.disabled = false; bt.textContent = 'Save'; } }}, 'Save')]
         : [h('button',{class:'btn primary', onclick:() => { S.billEdit = b.id; renderBill(); }}, icon('edit'), ' Edit ' + kindWord), (() => { const x = saveBtn(); x.classList.add('viewsave'); return x; })()]),
       pf ? h('button',{class:'btn', onclick:() => convertToInvoice(b)}, to ? 'Open tax invoice ' + to.no : 'Convert to Tax Invoice') : null,
-      b.type === 'invoice' ? h('button',{class:'btn' + (einvOn(b) ? '' : ''), id:'einv-btn', onclick:() => { S.einvOpen = S.einvOpen === b.id ? null : b.id; drawEinv(); if (S.einvOpen) einvBox.scrollIntoView({block:'nearest'}); }}, einvOn(b) ? (b.einv.test ? 'e-Invoice (test)' : 'e-Invoice ✓') : 'Generate e-invoice') : null,
+      b.type === 'invoice' && (EINV_LIVE || einvOn(b)) ? h('button',{class:'btn', id:'einv-btn', onclick:() => { S.einvOpen = S.einvOpen === b.id ? null : b.id; drawEinv(); if (S.einvOpen) einvBox.scrollIntoView({block:'nearest'}); }}, einvOn(b) ? (b.einv.test ? 'e-Invoice (test)' : 'e-Invoice ✓') : 'Generate e-invoice') : null,
       b.type === 'invoice' || dc ? h('button',{class:'btn', id:'ewb-btn', onclick:() => { S.ewbOpen = S.ewbOpen === b.id ? null : b.id; drawEwb(); if (S.ewbOpen) ewbBox.scrollIntoView({block:'nearest'}); }}, (b.transport || {}).eway ? 'E-way bill ' + b.transport.eway : 'Generate e-way bill') : null,
       h('button',{class:'btn', onclick:e => downloadBill(b, e.currentTarget)}, 'Download PDF'),
       h('button',{class:'btn', onclick:e => shareBill(b, e.currentTarget)}, 'Share on WhatsApp'),
@@ -4958,7 +4958,7 @@ function renderBill(){
   const einvBox = h('div',{}); root.append(einvBox);
   function drawEinv(){
     const btn = $('#einv-btn'); if (btn) btn.textContent = einvOn(b) ? 'e-Invoice ✓' : 'Generate e-invoice';
-    if (b.type !== 'invoice' || S.einvOpen !== b.id){ einvBox.replaceChildren(); return; }
+    if (b.type !== 'invoice' || S.einvOpen !== b.id || !(EINV_LIVE || einvOn(b))){ einvBox.replaceChildren(); return; }
     const api = window.firstboxEinv, msg = h('div',{class:'note', role:'status', 'aria-live':'polite'});
     const say = (t, bad) => { msg.textContent = t; msg.className = 'note' + (bad ? ' warnline' : ''); };
     if (api && S.einvApi === undefined){ S.einvApi = null; api.status().then(x => { S.einvApi = x || {ready:false}; drawEinv(); }).catch(() => { S.einvApi = {ready:false}; drawEinv(); }); }
@@ -5592,7 +5592,7 @@ function renderBilling(){
   }
   // E-invoice connection (Raj, Dec 2026): same gstinapi.in key and test mode as the e-way bill; its own API username/password.
   const einv = window.firstboxEinv;
-  if (einv && einv.setup){
+  if (EINV_LIVE && einv && einv.setup){
     const ist = h('div',{class:'note', role:'status'});
     const iu = h('input',{autocomplete:'off', placeholder:'E-invoice API username'});
     const ip = h('input',{type:'password', autocomplete:'new-password', placeholder:'(leave empty to keep the saved one)'});
@@ -6352,6 +6352,8 @@ const ewbGoods = b => ewbRows(b).filter(r => (r.it.name || n0(r.it.qty)) && !/^9
 const ewbShip = b => { const sp = b.ship || {}; return sp.on && !sp.same ? sp : null; };
 // ---- E-invoice (Raj, Dec 2026: Firstbox crosses ₹5 crore) — IRN + signed QR code from the IRP through gstinapi.in ----
 // NIC INV-01 payload; only for tax invoices to a registered client (B2B). b.einv {irn, ackNo, ackDate, qr, at, by, test}.
+// Raj (Dec 2026): e-invoicing starts 1 April 2027 — everything is built; the button and the settings card stay hidden until he says to switch it on.
+const EINV_LIVE = false;
 const EINV_CANCEL = [['1', 'Duplicate'], ['2', 'Data entry mistake'], ['3', 'Order cancelled'], ['4', 'Other']];
 const einvOn = b => !!(b && b.einv && b.einv.irn);
 const einvSt = v => String(v).padStart(2, '0');
