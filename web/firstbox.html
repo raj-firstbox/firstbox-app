@@ -362,6 +362,11 @@ input[list],input[data-dl]{padding-right:30px;
   background-repeat:no-repeat;background-position:right 10px center;background-size:12px 8px}
 input[list]::-webkit-calendar-picker-indicator{display:none!important;opacity:0}
 input.dl-open{border-color:var(--brand);box-shadow:0 0 0 3px var(--accent-soft)}
+.clientnote{background:var(--accent-soft,#fff3ec);border-radius:12px;padding:12px;margin:6px 0 10px}
+.refchip{display:inline-block;font-size:11px;font-weight:700;background:#fff;border:1px solid var(--line,#e8ded6);border-radius:6px;padding:0 6px;margin-right:6px}
+.leadsmps{display:grid;gap:6px;margin-bottom:6px}
+.leadsmp{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line,#e8ded6);border-radius:10px;background:#fff}
+.leadsmp .pill{margin-left:auto}
 .dl-grp{padding:8px 12px 4px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#8a7f76)}
 .combo-opt .dl-sub{display:block;font-size:12px;color:var(--muted)}
 select.sp-open{border-color:var(--brand);box-shadow:0 0 0 3px var(--accent-soft)}
@@ -9286,10 +9291,12 @@ function smpDeclineEditor(s){
   return box;
 }
 // After a sample is ready (Raj, Dec 2026): what the client said. No response yet = waiting for the client.
-const SMP_OUTCOMES = [['prod','Approved – take into production'], ['changes','Approved – production with changes'], ['design','Quality approved – waiting for design changes'], ['noreply','No reply from client'], ['rejected','Rejected']];
-const SMP_OUT_SHORT = {prod:'Approved', changes:'Approved with changes', design:'Waiting for design changes', noreply:'No reply', rejected:'Rejected'};
+const SMP_OUTCOMES = [['prod','Approved – take into production'], ['changes','Approved – production with changes'], ['design','Quality approved – waiting for design changes'], ['resample','Wants a re-sample'], ['style','Wants a different style'], ['noreply','No reply from client'], ['rejected','Rejected']];
+const SMP_OUT_SHORT = {prod:'Approved', changes:'Approved with changes', design:'Waiting for design changes', resample:'Re-sample asked', style:'Style change asked', noreply:'No reply', rejected:'Rejected'};
+// Raj (Dec 2026): "wants a re-sample" / "different style" → a new sample (resampleOf = this one); until it exists the sample waits.
+const smpWantsNew = s => { const o = smpOut(s); return o === 'resample' || o === 'style'; };
 const smpOut = s => s.status === 'ready' ? ((s.outcome && s.outcome.k) || 'wait') : '';
-const smpStage = s => { const o = smpOut(s); return !o ? 'todo' : (o === 'wait' || o === 'design') ? 'wait' : (o === 'prod' || o === 'changes') ? 'ok' : 'closed'; };
+const smpStage = s => { const o = smpOut(s); return !o ? 'todo' : (o === 'wait' || o === 'design') ? 'wait' : (o === 'resample' || o === 'style') ? (s.resampledBy ? 'closed' : 'wait') : (o === 'prod' || o === 'changes') ? 'ok' : 'closed'; };
 const smpMoney = () => isOwnerRole() || S.role === 'sales' || S.role === 'manager';   // sampling charge + amount to adjust (not the stock team)
 // Paid / free sample (Raj, Dec 2026). Fixed sampling charge + amount adjusted in the final bill if the client approves:
 // mono carton laser cut 3000 / 1500 (die cut proofing: price agreed with the owner, needs approval — smpNeedsOk); rigid basic 3000 / 1500, die made 5000 / 2000, any special effect 7000 / 2000 (beats the style).
@@ -9311,14 +9318,14 @@ function approveSmpPrice(x){ const y = clone(x); if (smpProof(y)) y.priceOk = {b
 const smpRedraw = () => { if (S.view === 'crm') renderCrm(); else renderSamples(); if (S.view === 'home') renderHome(); if (S.view === 'orders') renderOrders(); };
 function smpOutPill(s){
   const o = smpOut(s); if (!o) return null;
-  const cls = {wait:'Pending', design:'Pending', prod:'Completed', changes:'Completed', noreply:'Cancelled', rejected:'Cancelled'}[o] || '';
-  return h('span',{class:'pill ' + cls, style:'margin-top:4px'}, o === 'wait' ? 'Waiting for client' : SMP_OUT_SHORT[o]);
+  const cls = {wait:'Pending', design:'Pending', resample:'Pending', style:'Pending', prod:'Completed', changes:'Completed', noreply:'Cancelled', rejected:'Cancelled'}[o] || '';
+  return h('span',{class:'pill ' + cls, style:'margin-top:4px'}, o === 'wait' ? 'Waiting for client' : smpWantsNew(s) && s.resampledBy ? 'Re-sampled → ' + s.resampledBy : SMP_OUT_SHORT[o]);
 }
 // The client's answer: one button per answer + what changes / why; earlier answers kept in outHist.
 function smpRespEditor(s){
   const st = {k: (s.outcome && s.outcome.k) || '', note: (s.outcome && s.outcome.note) || ''};
   const box = h('div',{class:'smpresp', onclick:e => e.stopPropagation()}), alert = h('div',{});
-  const label = () => st.k === 'changes' ? 'What changes? (needed)' : st.k === 'design' ? 'What design changes are awaited? (needed)' : st.k === 'rejected' ? 'Why? (optional)' : 'Note (optional)';
+  const label = () => st.k === 'changes' ? 'What changes? (needed)' : st.k === 'design' ? 'What design changes are awaited? (needed)' : st.k === 'resample' ? 'What should change in the re-sample? (needed)' : st.k === 'style' ? 'Which style does the client want now? (needed)' : st.k === 'rejected' ? 'Why? (optional)' : 'Note (optional)';
   const draw = () => box.replaceChildren(...[
     h('div',{class:'fl'}, 'Client response'),
     h('div',{class:'smpchoice', role:'group', 'aria-label':'Client response'}, SMP_OUTCOMES.map(([k, n]) => h('button',{type:'button', class:'jctab', 'aria-pressed': String(st.k === k), onclick:() => { st.k = k; draw(); }}, n))),
@@ -9327,13 +9334,24 @@ function smpRespEditor(s){
     h('div',{class:'row', style:'gap:8px;margin-top:8px'},
       h('button',{type:'button', class:'btn small primary', onclick:() => {
         if (!st.k){ alert.replaceChildren(h('div',{class:'banner'}, 'Pick what the client said.')); return; }
-        if ((st.k === 'changes' || st.k === 'design') && !String(st.note).trim()){ alert.replaceChildren(h('div',{class:'banner'}, 'Write the changes, so the team knows what to do.')); return; }
+        if ((st.k === 'changes' || st.k === 'design' || st.k === 'resample' || st.k === 'style') && !String(st.note).trim()){ alert.replaceChildren(h('div',{class:'banner'}, 'Write the changes, so the team knows what to do.')); return; }
         const x = clone(s); if (x.outcome) (x.outHist = x.outHist || []).push(x.outcome);
         x.outcome = {k: st.k, note: String(st.note).trim(), date: today(), at: Date.now(), by: S.myName || myName()};
         S.smpResp = null; saveSample(x); smpRedraw(); }}, 'Save response'),
       s.outcome ? h('button',{type:'button', class:'btn small', onclick:() => { const x = clone(s); (x.outHist = x.outHist || []).push(x.outcome); delete x.outcome; S.smpResp = null; saveSample(x); smpRedraw(); }}, 'Back to waiting') : null,
       h('button',{type:'button', class:'btn small', onclick:() => { S.smpResp = null; smpRedraw(); }}, 'Cancel'))].filter(Boolean));
   draw(); return box;
+}
+// Copy a sample into a new sample form (Raj, Dec 2026): same client and details, paid / free asked again, linked both ways on save.
+const RESAMPLE_SKIP = new Set(['id','status','by','createdAt','updatedAt','ask','approved','declined','readyBy','readyAt','readyTs','outcome','outHist','spf','spfAsk','payConf','holdPay','priceOk','paid','charge','adjust','chargeManual','special','picIds','picsDeleted','grp','talks','resampledBy','resampleOf','date','notes']);
+function startResample(s){
+  const p = {}; for (const [k, v] of Object.entries(clone(s))) if (!RESAMPLE_SKIP.has(k)) p[k] = v;
+  const l = smpLeadOf(s);
+  Object.assign(p, {resampleOf: s.id, date: today(), leadId: l ? l.id : (s.leadId || ''), notes: 'Re-sample of ' + s.id + (s.outcome && s.outcome.note ? ': ' + s.outcome.note : '')});
+  S.smpPrefill = p; S.smpEdit = null; S.smpNew = true; S.smpResp = null;
+  if (S.role === 'sales' || S.view === 'crm'){ S.crmTab = 'sample'; if (S.view !== 'crm') go('crm'); else renderCrm(); }
+  else if (S.view !== 'samples') go('samples'); else renderSamples();
+  window.scrollTo(0, 0);
 }
 const smpSize = s => s.sizeBy === 'product' ? 'As per product received'
   : [s.l, s.w, s.h].some(v => v != null && v !== '') ? [s.l, s.w, s.h].map(v => v == null || v === '' ? '?' : fmtN(v, 1)).join(' × ') + (s.unit === 'in' ? ' inch' : ' mm') : '';
@@ -9676,6 +9694,7 @@ function sampleForm(ex){
   }
   wrap.append(h('h2',{}, S.role === 'sales' ? (ex ? 'Edit request ' + ex.id : 'Request a sample') : ex ? 'Edit sample ' + ex.id : 'New sample'),
     S.role === 'sales' ? h('div',{class:'note', style:'margin:-6px 0 10px'}, 'The sample goes to the team once the owner approves it.') : '',
+    !ex && st.resampleOf ? h('div',{class:'smpfixed', style:'margin:0 0 10px'}, h('b',{}, 'Re-sample of ' + st.resampleOf + ' for ' + st.client), ' — the details are copied from it. Change what the client asked for, and choose paid or free again.') : '',
     !ex && st.grp ? h('div',{class:'smpfixed', style:'margin:0 0 10px'}, h('b',{}, 'Another sample for ' + st.client), ' — goes with ' + smpGroup(st).map(x => x.id).join(', ') + '. One proforma can cover all of them.') : '',
     h('datalist',{id:listId}, knownClients().map(c => h('option',{value:c}))),
     h('div',{class:'smpqs'},
@@ -9719,6 +9738,9 @@ function sampleForm(ex){
         const added = s.sizeBy === 'product' ? newPics.map((p, i) => { const id = s.id + '-' + Date.now().toString(36) + i; picCache.set(id, Promise.resolve(p.data));
           flush('samplePics/' + id, () => ({sample: s.id, data: p.data, at: Date.now(), by: S.myName || ''})); return id; }) : [];
         s.picIds = [...keep, ...added]; if (!s.picIds.length) delete s.picIds;
+        // Raj (Dec 2026): the sample belongs to the client's file (lead), not just to the typed name
+        { const ln = leadOfName(s.client); if (ln) s.leadId = ln.id; else if (ex && ex.client !== s.client) delete s.leadId; else if (!s.leadId) delete s.leadId; }
+        if (!ex && s.resampleOf){ const o = S.samples.get(s.resampleOf); if (o && !o.resampledBy){ const y = clone(o); y.resampledBy = s.id; saveSample(y); } }
         saveSample(s); S.smpNew = false; S.smpEdit = null; S.smpOpen = s.id; S.smpTab = s.status === 'ready' ? S.smpTab : 'todo'; renderSamples();
         if (another){
           S.smpPrefill = {client: s.client, date: s.date, paid: s.paid, grp: s.grp, unit: s.unit};
@@ -9880,6 +9902,9 @@ function sampleRows(list, compact){
             s.special ? h('div',{class:'smptext'}, h('b',{}, s.special.ok ? 'Special pricing (approved by ' + s.special.ok.by + ')' : 'Special pricing asked'), ': ',
               [s.special.charge != null ? 'charge ' + rs(n0(s.special.charge)) : '', s.special.adjust != null ? 'adjust ' + rs(n0(s.special.adjust)) : ''].filter(Boolean).join(' · ') || 'see note', s.special.note ? ' — ' + s.special.note : '',
               !s.special.ok && own ? h('div',{class:'sub'}, 'Approve applies the amounts the client asked for. To give different amounts, press Edit first.') : null) : null,
+            s.resampleOf ? h('div',{class:'sub'}, 'Re-sample of ' + s.resampleOf) : null,
+            s.resampledBy ? h('div',{class:'sub'}, 'Re-sampled as ' + s.resampledBy) : null,
+            (s.talks || []).length ? h('div',{class:'smptext'}, h('b',{}, 'Discussion notes'), ...s.talks.map(t => h('div',{style:'margin-top:4px;white-space:pre-wrap'}, t.text, h('div',{class:'sub'}, (t.by ? t.by + ' · ' : '') + fmtWhen(t.at))))) : null,
             s.grp && smpGroup(s).length > 1 ? h('div',{class:'sub'}, 'Samples for the same client: ' + smpGroup(s).map(y => y.id + ' (' + (smpProd(y) === 'mono' ? 'mono carton' : 'rigid box') + ')').join(', ')) : null,
             money ? spfLine(s) : null,
             s.outcome ? h('div',{class:'smptext'}, h('b',{}, SMP_OUTCOMES.find(o => o[0] === s.outcome.k)?.[1] || ''), s.outcome.note ? ' — ' + s.outcome.note : '', h('div',{class:'sub'}, (s.outcome.by ? s.outcome.by + ' · ' : '') + fmtDate(s.outcome.date))) : null,
@@ -9912,6 +9937,7 @@ function sampleRows(list, compact){
           smpHeld(s) && s.spf && edit && !compact && !isRO() ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); S.smpOpen = s.id; S.smpPay = S.smpPay === s.id ? null : s.id; smpRedraw(); }}, 'Payment received') : null,
           smpHeld(s) && own && !compact && !isRO() ? h('button',{type:'button', class:'linkbtn', style:'font-size:12px', title:'Send it to the floor without waiting for payment', onclick:e => { e.stopPropagation(); const y = clone(s); y.payConf = {override: true, by: myName(), at: Date.now()}; saveSample(y); smpRedraw(); }}, 'Send to floor now') : null,
           money && s.spf ? h('button',{type:'button', class:'btn small', onclick:e => { e.stopPropagation(); downloadBill(isOwnerRole() && S.bills.get(s.spf.id) || s.spf, e.currentTarget); }}, '⬇ ' + s.spf.no) : null,
+          smpWantsNew(s) && !s.resampledBy && edit && !compact && !isRO() ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); startResample(s); }}, S.role === 'sales' ? 'Request re-sample' : 'Add re-sample') : null,
           s.status === 'ready' && edit && !compact ? h('button',{type:'button', class:'btn small' + (s.outcome ? '' : ' primary'), onclick:e => { e.stopPropagation(); S.smpOpen = s.id; S.smpResp = S.smpResp === s.id ? null : s.id; smpRedraw(); }}, s.outcome ? 'Change response' : 'Client response') : null,
           smpIsAsk(s) && !own ? null : h('button',{type:'button', class:'btn small', title:'Print-ready A6 sheet for the person making this sample', onclick:e => { e.stopPropagation(); downloadSamplePdf(s, e.currentTarget); }}, '⬇ A6 PDF'),
           // Edit and Delete on the line itself (Raj), next to Mark ready. Sales edit only their requests (Raj, Dec 2026).
@@ -10043,6 +10069,37 @@ function nameOthers(name, exceptId){
 }
 const dupMsg = d => d.mine ? 'You already have this client: ' + (d.name || '') + ' (same phone number).'
   : 'This client is already with ' + (d.owner || 'someone else') + (d.name ? ' (' + d.name + ')' : '') + ' — same phone number.' + (isOwnerRole() ? ' Open it, or move it, from Clients & leads.' : ' Ask Raj if it should move to you.');
+// Raj (Dec 2026): a client keeps every name it was known by (aka) — e.g. "Uditi" before the GST number gave "Uditi Cosmetics Pvt Ltd".
+const leadNames = l => [l.name, ...(l.aka || [])].filter(Boolean);
+const sameCo = (a, b) => { const ka = coNorm(a).join(''); return !!ka && ka === coNorm(b).join(''); };
+function leadOfName(name){ let best = null; if (!coNorm(name).join('')) return null;
+  for (const l of S.leads.values()) if (leadNames(l).some(n => sameCo(n, name))){ if (isMyLead(l)) return l; best = best || l; }
+  return best; }
+const smpLeadOf = s => (s.leadId && S.leads.get(s.leadId)) || leadOfName(s.client);
+const leadSamplesOf = l => [...S.samples.values()].filter(s => s.leadId ? s.leadId === l.id : leadNames(l).some(n => sameCo(n, s.client)));
+function smpStatusText(s){
+  if (s.status === 'asked') return 'Waiting for the owner’s approval';
+  if (s.status === 'declined') return 'Declined';
+  if (smpHeld(s)) return 'Waiting for payment';
+  if (s.status !== 'ready') return 'Being made';
+  const o = smpOut(s); return o === 'wait' ? 'Ready – waiting for the client' : smpWantsNew(s) && s.resampledBy ? 'Re-sampled as ' + s.resampledBy : SMP_OUT_SHORT[o] || 'Ready';
+}
+// Everything that happened with a client, newest first: talks & meeting notes (lead log) + each sample's steps.
+function clientTimeline(l){
+  const out = [], tAt = (at, date) => n0(at) > 1e11 ? n0(at) : (date ? Date.parse(String(date).slice(0, 10) + 'T12:00:00') || 0 : 0);
+  for (const e of l.log || []) out.push({at: tAt(e.at, e.date), k: e.kind === 'stage' ? 'Stage' : e.kind === 'quote' ? 'Quote' : (LOG_KINDS.find(x => x[0] === e.kind) || [, 'Note'])[1], text: e.text, by: e.by, ref: e.ref ? e.ref.id : '', stage: e.kind === 'stage'});
+  for (const s of leadSamplesOf(l)){
+    const what = [smpWhat(s), smpSpec(s)].filter(Boolean).join(' · ') || 'Sample';
+    out.push({at: tAt(s.ask && s.ask.at || s.createdAt, s.date), k:'Sample', ref: s.id, by: (s.ask && s.ask.by) || s.by,
+      text: (s.ask ? 'Sample requested' : 'Sample added') + (s.resampleOf ? ' (re-sample of ' + s.resampleOf + ')' : '') + ' — ' + what + (smpPaid(s) === 'free' ? ' · free' : n0(s.charge) ? ' · ' + rs(s.charge) : '')});
+    if (s.approved && s.ask) out.push({at: n0(s.approved.at), k:'Sample', ref: s.id, by: s.approved.by, text: 'Approved by the owner'});
+    if (s.declined) out.push({at: n0(s.declined.at), k:'Sample', ref: s.id, by: s.declined.by, text: 'Declined' + (s.declined.why ? ' — ' + s.declined.why : '')});
+    if (s.payConf) out.push({at: n0(s.payConf.at), k:'Payment', ref: s.id, by: s.payConf.by, text: s.payConf.override ? 'Sent to the floor without payment' : 'Sampling payment received ' + rs(s.payConf.amount)});
+    if (s.status === 'ready') out.push({at: tAt(s.readyTs, s.readyAt), k:'Sample', ref: s.id, by: s.readyBy, text: 'Sample ready'});
+    for (const o of [...(s.outHist || []), ...(s.outcome ? [s.outcome] : [])]) out.push({at: tAt(o.at, o.date), k:'Client', ref: s.id, by: o.by, text: (SMP_OUTCOMES.find(x => x[0] === o.k) || [, ''])[1] + (o.note ? ' — ' + o.note : '')});
+  }
+  return out.sort((a, b) => b.at - a.at);
+}
 function logLead(l, kind, text){ (l.log = l.log || []).push({id: uid(), at: Date.now(), date: today(), by: myName(), byId: S.myId || '', kind, text}); }
 function setStage(l, stage){
   if (l.stage === stage) return;
@@ -10150,10 +10207,11 @@ function leadForm(ex){
 
 // The opened client: everything said and sent, its samples and running orders.
 function leadDetail(l){
-  const own = isOwnerRole(), lc = String(l.name || '').trim().toLowerCase();
-  const st = {kind:'call', text:''};
-  const samples = [...S.samples.values()].filter(s => String(s.client || '').trim().toLowerCase() === lc);
-  const orders = [...S.orders.values()].filter(o => String(o.client || '').trim().toLowerCase() === lc);
+  const own = isOwnerRole();
+  const samples = leadSamplesOf(l).sort((a, b) => String(b.id).localeCompare(String(a.id), undefined, {numeric:true}));
+  const orders = [...S.orders.values()].filter(o => leadNames(l).some(n => sameCo(n, o.client)));
+  const st = S.crmNote && S.crmNote.lead === l.id ? S.crmNote : (S.crmNote = {lead: l.id, kind:'meeting', about:'', text:''});
+  const quotes = l.quotes || [];
   const ph = waNumber(l.phone);
   return h('div',{class:'leaddet', onclick:e => e.stopPropagation()},
     h('div',{class:'smpfacts'},
@@ -10169,7 +10227,7 @@ function leadDetail(l){
         saveLead(x); renderCrm(); }})) : null,
     h('div',{class:'row', style:'gap:8px;margin:8px 0'},
       h('button',{type:'button', class:'btn small primary', onclick:() => { S.qdraft = newQuote(l); S.crmTab = 'quote'; renderCrm(); window.scrollTo(0, 0); }}, isOwnerRole() ? '+ Quote' : 'Create a quotation'),
-      h('button',{type:'button', class:'btn small', onclick:() => { S.smpPrefill = {client: l.name}; S.crmTab = 'sample'; renderCrm(); window.scrollTo(0, 0); }}, '+ Sample'),
+      h('button',{type:'button', class:'btn small', onclick:() => { S.smpPrefill = {client: l.name, leadId: l.id}; S.crmTab = 'sample'; renderCrm(); window.scrollTo(0, 0); }}, '+ Sample'),
       l.phone ? h('a',{class:'btn small', href:'tel:' + String(l.phone).replace(/[^\d+]/g, '')}, 'Call') : null,
       ph ? h('a',{class:'btn small', href:'https://wa.me/' + ph, target:'_blank', rel:'noopener'}, 'WhatsApp') : null,
       h('button',{type:'button', class:'btn small', onclick:() => { S.crmEdit = l.id; S.crmNew = false; renderCrm(); window.scrollTo(0, 0); }}, 'Edit'),
@@ -10179,16 +10237,32 @@ function leadDetail(l){
         else { S.leads.set(l.id, l); S.crmOpen = l.id; renderCrm();
           alert('This client could not be deleted. ' + (own ? 'Please try again.' : 'The database needs a small update first — please tell Raj.')); return; }
         renderCrm(); }) : null),
-    h('h3',{class:'crmh'}, 'Talks & notes'),
-    h('div',{class:'lognew'},
-      sel(LOG_KINDS, st.kind, {'aria-label':'How', onchange:e => st.kind = e.target.value}),
-      h('input',{placeholder:'What was said? e.g. Wants 3000 pcs, sample by Monday', oninput:e => st.text = e.target.value, onkeydown:e => { if (e.key === 'Enter') e.target.nextSibling.click(); }}),
-      h('button',{type:'button', class:'btn small primary', onclick:() => { if (!st.text.trim()) return; const x = clone(l); logLead(x, st.kind, st.text.trim()); saveLead(x); renderCrm(); }}, 'Add')),
-    (l.log || []).length ? h('div',{class:'loglist'}, [...l.log].reverse().map(e => h('div',{class:'logrow' + (e.kind === 'stage' ? ' stage' : '')},
-      h('span',{class:'logk'}, e.kind === 'stage' ? '•' : e.kind === 'quote' ? '₹' : (LOG_KINDS.find(k => k[0] === e.kind) || [, 'Note'])[1]),
-      h('span',{class:'logt'}, e.text), h('span',{class:'sub'}, (e.by ? e.by + ' · ' : '') + fmtDate(e.date))))) : h('div',{class:'muted'}, 'Nothing written yet.'),
+    l.aka && l.aka.length ? h('div',{class:'sub', style:'margin:4px 0'}, 'Also known as: ' + l.aka.join(', ')) : null,
+    samples.length ? [h('h3',{class:'crmh'}, 'Samples'), h('div',{class:'leadsmps'}, samples.map(s => h('div',{class:'leadsmp'},
+      h('b',{}, s.id), h('span',{}, [smpWhat(s), smpSpec(s)].filter(Boolean).join(' · ') || 'Sample'), h('span',{class:'pill ' + (smpStage(s) === 'ok' ? 'Completed' : smpStage(s) === 'closed' || s.status === 'declined' ? 'Cancelled' : 'Pending')}, smpStatusText(s)),
+      smpWantsNew(s) && !s.resampledBy && canEditSamples() && !isRO() ? h('button',{type:'button', class:'btn small primary', onclick:() => startResample(s)}, S.role === 'sales' ? 'Request re-sample' : 'Add re-sample') : null)))] : null,
+    // Raj (Dec 2026): one place for everything about the client — meeting notes go here, tied to a sample or quote if it is about one.
+    h('h3',{class:'crmh'}, 'Client file — notes and updates'),
+    isRO() ? null : h('div',{class:'clientnote'},
+      h('div',{class:'row', style:'gap:8px;flex-wrap:wrap'},
+        sel(LOG_KINDS, st.kind, {'aria-label':'How', onchange:e => st.kind = e.target.value}),
+        sel([['', 'About: general'], ...samples.map(s => ['smp:' + s.id, 'About sample ' + s.id + ' · ' + (smpProd(s) === 'mono' ? 'mono carton' : smpProd(s) === 'rigid' ? 'rigid box' : 'sample')]),
+            ...quotes.slice().reverse().map(q => ['q:' + q.id, 'About the quote of ' + fmtDate(q.date) + (quoteLine(q) ? ' · ' + quoteLine(q) : '')])], st.about, {'aria-label':'About', onchange:e => st.about = e.target.value})),
+      h('textarea',{rows:3, style:'width:100%;margin-top:8px', placeholder:'What was discussed? e.g. Client wants the logo 5 mm bigger and the lid in matte black — re-sample needed by Friday', oninput:e => st.text = e.target.value}, st.text),
+      h('div',{class:'row', style:'gap:8px;margin-top:8px'}, h('button',{type:'button', class:'btn small primary', onclick:() => {
+        const text = String(st.text || '').trim(); if (!text) return;
+        const x = clone(l); logLead(x, st.kind, text);
+        const [t, id] = st.about ? [st.about.split(':')[0], st.about.slice(st.about.indexOf(':') + 1)] : ['', ''];
+        if (t){ x.log[x.log.length - 1].ref = {t, id}; }
+        saveLead(x);
+        if (t === 'smp'){ const smp = S.samples.get(id); if (smp){ const y = clone(smp); (y.talks = y.talks || []).push({at: Date.now(), by: myName(), kind: st.kind, text}); saveSample(y); } }
+        S.crmNote = {lead: l.id, kind: st.kind, about: st.about, text:''}; renderCrm(); }}, 'Add to client file'),
+        h('span',{class:'sub'}, 'A note about a sample also shows on that sample for the team.'))),
+    (() => { const tl = clientTimeline(l); return tl.length ? h('div',{class:'loglist'}, tl.map(e => h('div',{class:'logrow' + (e.stage ? ' stage' : '')},
+      h('span',{class:'logk'}, e.stage ? '•' : e.k === 'Quote' ? '₹' : e.k),
+      h('span',{class:'logt'}, e.ref && /^SM-/.test(e.ref) ? h('span',{class:'refchip'}, e.ref) : e.ref ? h('span',{class:'refchip'}, 'Quote') : null, e.text),
+      h('span',{class:'sub'}, (e.by ? e.by + ' · ' : '') + (e.at ? fmtWhen(e.at) : ''))))) : h('div',{class:'muted'}, 'Nothing written yet.'); })(),
     (l.quotes || []).length ? [h('h3',{class:'crmh'}, 'Quotations'), quoteTable([...l.quotes].reverse().map(q => ({q, l})), true)] : null,
-    samples.length ? [h('h3',{class:'crmh'}, 'Samples'), h('div',{}, samples.map(s => h('div',{class:'sub'}, s.id + ' · ' + (smpWhat(s) || 'Sample') + ' · ' + (s.status === 'ready' ? 'Ready' : 'To make'))))] : null,
     orders.length ? [h('h3',{class:'crmh'}, 'Orders'), h('div',{}, orders.map(o => { const st2 = poStats(o); return h('div',{class:'sub'}, (o.poNo ? 'PO ' + o.poNo : 'Order') + ' · ' + fmtDate(o.poDate) + ' · ' + Math.round(st2.pct) + '% delivered'); }))] : null);
 }
 
@@ -10287,7 +10361,7 @@ function leadTable(list){
       const toggle = () => { S.crmOpen = open ? null : l.id; renderCrm(); };
       const stop = e => e.stopPropagation();
       const row = h('tr',{tabindex:'0', class: open ? 'open' : '', 'aria-expanded': String(open), onclick:toggle, onkeydown:e => { if (e.key === 'Enter' && e.target === e.currentTarget) toggle(); }},
-        h('td',{style:'white-space:normal;min-width:150px'}, h('b',{}, l.name || '—'), h('div',{class:'sub'}, [l.contact, l.phone].filter(Boolean).join(' · '))),
+        h('td',{style:'white-space:normal;min-width:150px'}, h('b',{}, l.name || '—'), l.aka && l.aka.length ? h('div',{class:'sub'}, '(' + l.aka.join(', ') + ')') : null, h('div',{class:'sub'}, [l.contact, l.phone].filter(Boolean).join(' · '))),
         seesAllLeads() ? h('td',{}, leadOwnerName(l) || '—') : null,
         h('td',{}, sourceName(l.source), l.sourceNote ? h('div',{class:'sub'}, l.sourceNote) : null),
         h('td',{style:'white-space:normal;min-width:160px'}, [BOX[l.product], l.qty ? fmtN(l.qty) + ' pcs' : ''].filter(Boolean).join(' · ') || '', l.requirement ? h('div',{class:'sub clamp2'}, l.requirement) : null),
@@ -10883,7 +10957,7 @@ function renderCrm(){
     const q = String(S.crmQ || '').trim().toLowerCase();
     const list = all.filter(l => fs === 'all' || (fs === 'active' ? !LEAD_CLOSED.has(l.stage) && l.stage !== 'hold' : (l.stage || 'new') === fs))
       .filter(l => !S.crmSrc || l.source === S.crmSrc)
-      .filter(l => !q || [l.name, l.contact, l.phone, String(l.phone || '').replace(/\D/g, ''), l.city, l.requirement, l.sourceNote, l.email].join(' ').toLowerCase().includes(q))
+      .filter(l => !q || [l.name, ...(l.aka || []), l.contact, l.phone, String(l.phone || '').replace(/\D/g, ''), l.city, l.requirement, l.sourceNote, l.email].join(' ').toLowerCase().includes(q))
       .sort((a, b) => (followDue(a) ?? 1e9) - (followDue(b) ?? 1e9) || n0(b.updatedAt) - n0(a.updatedAt));
     tbox.replaceChildren(list.length ? leadTable(list) : h('div',{class:'card empty'}, all.length ? 'No clients match.' : 'No clients yet. Press “+ New client / lead” to add the first one.'));
   };
@@ -10927,6 +11001,34 @@ function syncLeadGstins(){
   if (!isOwnerRole() || !S.loaded.leads || !S.clients.size) return;
   clearTimeout(lgTimer);
   lgTimer = setTimeout(() => { for (const l of S.leads.values()){ if (okGst(l.gstin)) continue; const g = leadGstin(l); if (g){ l.gstin = g; saveLead(l); } } }, 2500);
+}
+// Raj (Dec 2026): when a client's GST number arrives (sample proforma, quote proforma, client book), the client takes the
+// registered name and keeps the old one as aka; its samples follow. Owner's app only (client book + GST lookup).
+const lnTried = new Set(); let lnTimer = null;
+function syncLeadNames(){
+  if (!isOwnerRole() || isRO() || !S.loaded.leads || !S.clients.size) return;
+  clearTimeout(lnTimer);
+  lnTimer = setTimeout(async () => {
+    for (const l of [...S.leads.values()]){
+      if (!okGst(l.gstin)) continue; const g = String(l.gstin).toUpperCase();
+      if (l.gstNamed === g || lnTried.has(l.id + g)) continue; lnTried.add(l.id + g);
+      let nm = (realClients().find(c => String(c.gstin || '').toUpperCase() === g) || {}).name || '';
+      if (!nm && gstLookupReady()){ try { nm = clientFromTaxpayer(await window.firstboxGst.lookup(g) || {}, g).name; } catch(e){} }
+      if (nm) renameLead(l.id, nm, g);
+    }
+  }, 3000);
+}
+function renameLead(id, nm, g){
+  const cur = S.leads.get(id); if (!cur) return;
+  const x = clone(cur), old = String(x.name || '').trim(); nm = String(nm).trim(); x.gstNamed = g;
+  if (nm && !sameCo(old, nm)){
+    for (const s of [...S.samples.values()]) if (s.leadId === id || (!s.leadId && leadNames(cur).some(n => sameCo(n, s.client)))){
+      const y = clone(s); y.clientWas = y.clientWas || y.client; y.client = nm; y.leadId = id; saveSample(y); }
+    x.aka = [...new Set([...(x.aka || []), old].filter(Boolean))]; x.name = nm;
+    for (const q of x.quotes || []) if (q.name && sameCo(q.name, old)) q.name = nm;
+    logLead(x, 'note', 'Name changed to ' + nm + ' from the GST number ' + g + ' (was ' + old + ')');
+  }
+  saveLead(x);
 }
 function syncPriceBook(){
   if (S.role !== 'owner' || !S.loaded.jobs || !S.loaded.priceBook) return;
@@ -14112,7 +14214,7 @@ async function boot(){
       for (const [id, x] of S.leads) if (!m.has(id) && busy('leads/' + id)) m.set(id, x);
       if (S.role === 'sales') for (const [id, x] of m) if (!isMyLead(x)) m.delete(id);   // Raj, Dec 2026: only their own clients (the database does this too)
       S.leads = m; if (!snap.metadata.fromCache) S.loaded.leads = true;
-      syncLeadGstins(); syncProformaCopies(); syncLeadOwners();
+      syncLeadGstins(); syncProformaCopies(); syncLeadOwners(); syncLeadNames();
       if (S.view === 'crm' && !$('#view-crm').contains(document.activeElement)) renderCrm();
       homeSoon();
     }, () => { S.loaded.leads = true; if (S.view === 'crm') renderCrm(); });
@@ -14179,7 +14281,7 @@ async function boot(){
         // Raj (Dec 2026): no saved transporters any more — the owner's app clears the old list.
         if (!snap.metadata.fromCache && isOwnerRole()) for (const t of transporters()){ S.clients.delete(t.id); removeDoc('clients/' + t.id); }
         if (S.view === 'clients' && !S.clientOpen && !S.clientBusy && !$('#view-clients').contains(document.activeElement)) renderClients();
-        syncLeadGstins();
+        syncLeadGstins(); syncLeadNames();
       }, () => {});
     }
     // Purchases (Raj, Dec 2026): owner/admin + accounts team
