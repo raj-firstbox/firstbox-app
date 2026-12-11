@@ -7718,7 +7718,11 @@ function nextSpfNo(){
   for (const b of S.bills.values()) if (b.fromSample) n = Math.max(n, n0(b.num));
   return n + 1;
 }
-const spfDesc = x => [('Sample ' + x.id + ': ' + (smpWhat(x) || '')).trim(), smpSpec(x), smpSize(x) ? (smpProd(x) === 'rigid' ? 'Tray size: ' : 'Dimension: ') + smpSize(x) : ''].filter(Boolean).join('\n');
+// Raj (Dec 2026): every detail of the sample on its own line (no sample no. or style), then the adjustment note.
+const spfDesc = x => [
+  ...smpFactList(x).filter(([k]) => !['photo', 'Product', 'Sample style', 'Printing file', 'Artwork', 'Photo of the product'].includes(k)).map(([k, v]) => k + ': ' + v),
+  n0(x.adjust) ? 'If the sample is approved, Rs ' + fmtN(x.adjust) + ' will be adjusted in the final bill.' : ''].filter(Boolean).join('\n');
+const spfItemName = x => 'Sampling charges – ' + (smpProd(x) === 'mono' ? 'Mono carton' : (BOX[x.boxType] || 'Rigid box'));
 function spfEditor(x){
   const c = billCfg(), lead = [...S.leads.values()].find(l => coNorm(l.name).join(' ') === coNorm(x.client).join(' '));
   const book = isOwnerRole() && S.clients.size ? findClient(x.client, '') : null;
@@ -7777,9 +7781,9 @@ function spfEditor(x){
         if (!multi) y.charge = n0(st.charge);
         y.spf = {id: 'spf-' + x.id, type:'proforma', no:'SPF-' + n, num: n, date: today(), fromSample: x.id,
           client: {name: String(st.name).trim(), address: String(st.address || '').trim(), state: st.state, pin: String(st.pin || '').trim(), gstin: st.noGst ? '' : st.gstin, pan: g && g.ok && !st.noGst ? g.pan : '', email:'', phone: String(st.phone || '').trim()},
-          items: (multi ? set : [y]).map(z => ({id: uid(), name:'Sampling charges', hsn: c.hsn, size:'', desc: spfDesc(z), qty: 1, unit: c.unit, rate: multi ? n0(z.charge) : n0(st.charge), gst: n0(st.gst)})),
+          items: (multi ? set : [y]).map(z => ({id: uid(), name: spfItemName(z), hsn: c.hsn, size:'', desc: spfDesc(z), qty: 1, unit: c.unit, rate: multi ? n0(z.charge) : n0(st.charge), gst: n0(st.gst)})),
           samples: multi ? set.map(z => z.id) : undefined,
-          roundOff: !!c.roundOff, terms: c.pfTerms, payTerms: [c.pfPayTerms, (multi ? adjAll : n0(y.adjust)) ? 'Rs ' + fmtN(multi ? adjAll : y.adjust) + ' of the sampling charge will be adjusted in the final bill if the sample is approved.' : ''].filter(Boolean).join('\n'),
+          roundOff: !!c.roundOff, terms: c.pfTerms, payTerms: [c.pfPayTerms, (multi ? adjAll : n0(y.adjust)) ? (multi ? 'Rs ' + fmtN(adjAll) + ' in total will be adjusted in the final bill for the samples that are approved (amount per sample in each line).' : 'Rs ' + fmtN(y.adjust) + ' of the sampling charge will be adjusted in the final bill if the sample is approved.') : ''].filter(Boolean).join('\n'),
           noGst: st.noGst || undefined, noGstWhy: st.noGst ? String(st.why).trim() : undefined, createdAt: Date.now(), by: myName()};
         if (lead && !st.noGst && !lead.gstin){ const l2 = clone(lead); l2.gstin = st.gstin; saveLead(l2); }
         for (const z of set) if (z.id !== x.id){ const z2 = clone(S.samples.get(z.id) || z); z2.spf = clone(y.spf); delete z2.spfAsk; saveSample(z2); }
