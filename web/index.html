@@ -533,6 +533,11 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .fupacts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
 .fupdone{grid-column:1/-1;display:grid;gap:8px}
 .quotecols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start;margin-top:10px}
+.quotecols.one{grid-template-columns:minmax(0,1fr)}
+.qspecs{display:grid;gap:10px;background:#fff;border:1px solid var(--line,#e8ded6);border-radius:12px;padding:12px}
+.qspec+.qspec{border-top:1px solid var(--line,#e8ded6);padding-top:10px}
+.quotetable tr.clickrow{cursor:pointer}
+.quotetable tr.clickrow:hover td{background:var(--accent-soft,#fff3ec)}
 .quoteright{position:sticky;top:calc(var(--barh,64px) + 12px);display:grid;gap:6px}
 .quotemsg{width:100%;font:14px/1.5 var(--font-body);min-height:420px;background:var(--sunk)}
 .qrows{display:grid;gap:8px}
@@ -10482,16 +10487,40 @@ const priceLines = it => it.rows.filter(r => r.qty).map(r => '• ' + fmtN(r.qty
 function newQuote(l){
   return {mode:'new', leadId: l ? l.id : '', name: l ? l.name : '', contact: l ? (l.contact || '') : '', phone: l ? (l.phone || '') : '', date: today(),
     items:[newQItem(l && l.product || '', l && l.qty ? l.qty : null)], askNote:'',
-    gst: n0(billCfg().gst) || 5, delivery:'15–20 working days after artwork approval', validity:15, note:'', msg:'', msgEdited:false};
+    gst: n0(billCfg().gst) || 5, delivery:'15–20 working days after artwork approval', validity: QUOTE_VALID, note:'', msg:'', msgEdited:false};
 }
+const QUOTE_VALID = 15;   // Raj (Dec 2026): every quote is valid for 15 days, not changeable
+// Raj (Dec 2026): a quotation request can only be sent with every box question answered (only "other details" / notes are optional).
+function quoteMissing(it){
+  const corr = it.product === 'corrugated', mono = it.product === 'mono', rig = qRigidLike(it.product);
+  if (!it.product) return 'the type of box';
+  if ((mono || corr) && !it.style) return mono ? 'the carton style' : 'the shape of the box';
+  if (!it.rows.some(r => n0(r.qty) > 0)) return 'the quantity';
+  if (![it.l, it.w, it.h].every(v => n0(v) > 0)) return RIGID.has(it.product) ? 'the tray size (length, width and height)' : 'the dimensions (length, width and height)';
+  if (corr){ if (!it.ply) return 'the number of ply'; if (!it.outPrint) return 'printed outside (yes / no)'; if (it.outPrint === 'yes' && !it.outPaper) return 'the paper on the outside';
+    if (!it.inPrint) return 'printed inside (yes / no)'; if (it.inPrint === 'yes' && !it.inPaper) return 'the paper on the inside'; }
+  else if (rig){ if (!it.board) return 'the board thickness'; }
+  else if (mono){ if (!it.paperType) return 'the paper'; if (!n0(it.gsm)) return 'the paper GSM'; }
+  else if (!String(it.paper || '').trim()) return 'the paper';
+  if ((!corr || it.outPrint === 'yes' || it.inPrint === 'yes') && (!(it.prints || []).length || it.prints.some(p => !p.print))) return 'the printing';
+  if (!it.lam) return 'the coating';
+  if (!(it.fx || []).length) return 'special effects (tick None if there are none)';
+  const ins = it.hasInsert || (it.insert ? 'yes' : ''); if (!ins) return 'inserts (Yes or None)'; if (ins === 'yes' && !String(it.insert || '').trim()) return 'what insert is needed';
+  if (it.product === 'mdf'){ const a = it.hasAcc || (it.acc ? 'yes' : ''); if (!a) return 'accessories (Yes or None)'; if (a === 'yes' && !String(it.acc || '').trim()) return 'which accessories'; }
+  if (!it.hasVars) return 'any variants (Yes or No)';
+  if (it.hasVars === 'yes' && !(it.vars || []).some(v => String(v.name || '').trim() && n0(v.qty) > 0)) return 'the variants (name and quantity)';
+  if (it.hasVars === 'yes' && (it.vars || []).some(v => (String(v.name || '').trim() || v.qty) && !(String(v.name || '').trim() && n0(v.qty) > 0))) return 'every variant’s name and quantity';
+  return '';
+}
+const moqText = it => it.moq ? 'MOQ ' + fmtN(it.moq) + ' pcs' + ((it.moqAsked || []).length ? ' (client asked ' + it.moqAsked.map(x => fmtN(x)).join(' / ') + ' pcs)' : '') : '';
 function quoteMessage(q, signer){
   const its = quoteItems(q), many = its.length > 1;
   const who = String(q.contact || '').trim() || String(q.name || '').trim();
   return [
     'Dear ' + (who || 'Sir/Madam') + ',', '', 'Greetings from FirstBox!', 'As discussed, here is our quotation for your requirement:', '',
-    ...its.flatMap((it, k) => [many ? '*Box ' + (k + 1) + '*' : null, ...itemSpec(it), ...(it.rows.some(r => r.qty) ? ['Price:', ...priceLines(it)] : []), '']),
+    ...its.flatMap((it, k) => [many ? '*Box ' + (k + 1) + '*' : null, ...itemSpec(it), it.moq ? 'Minimum order quantity: ' + fmtN(it.moq) + ' pcs' : null, ...(it.rows.some(r => r.qty) ? ['Price:', ...priceLines(it)] : []), '']),
     'GST ' + fmtN(q.gst, 1) + '% extra.', 'Transport charges extra, as actual (paid by the client).',
-    q.validity ? 'This quote is valid for ' + q.validity + ' days.' : null,   // Raj: no delivery line
+    'This quote is valid for ' + QUOTE_VALID + ' days.',   // Raj: no delivery line; always 15 days (Dec 2026)
     q.note ? q.note : null, '',
     'Regards,', signer || myName(), 'FirstBox'
   ].filter(x => x != null).join('\n').replace(/\n{3,}/g, '\n\n');
@@ -10529,7 +10558,9 @@ function quoteForm(){
   const msgBox = h('textarea',{rows:18, class:'quotemsg', oninput:e => { q.msg = e.target.value; q.msgEdited = true; }});
   const leads = [...S.leads.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
   // the right-hand box: the request for Raj while asking, the client's message once there is a price
-  const showClientMsg = own && mode !== 'pi' || mode === 'send' || mode === 'quoted';
+  // Raj (Dec 2026): the client message is for the sales team; the owner sees it only on a quote he makes himself.
+  const showClientMsg = (own && mode === 'new') || mode === 'send' || mode === 'quoted';
+  const specRight = mode === 'price' || mode === 'view';   // the owner pricing (or anyone viewing) sees the box specification on the right
   if (mode === 'pi'){ q.pi = q.pi || {gstin: leadGstin(S.leads.get(q.leadId)), noGst:false, reason:'', notes:''}; if (!q.pi.status && !q.pi.gstin && !q.pi.noGst) q.pi.gstin = leadGstin(S.leads.get(q.leadId)); }
   const piDone = mode === 'pi' && !!(q.pi && q.pi.status);   // already sent: show it, the owner makes the proforma
   const refresh = () => { if (mode === 'pi'){ msgBox.value = piText(q, S.leads.get(q.leadId)); return; }
@@ -10630,6 +10661,34 @@ function quoteForm(){
       own ? h('div',{class:'fld', style:'margin-top:12px'}, h('span',{class:'fl'}, mode === 'edit' ? 'Price given (per piece)' : 'Price per piece'), priceGrid(it, true)) : null,
       mode === 'edit' && qStatus(q) === 'sent' ? h('div',{class:'fld', style:'margin-top:12px'}, h('span',{class:'fl'}, 'Quoted to the client'), priceGrid(it, 'quoted')) : null);
   }
+  // Raj (Dec 2026): "MOQ needed" — e.g. client asks 2,000, MOQ is 5,000: quantities under the MOQ are replaced by the MOQ and priced for it.
+  function moqCtl(it){
+    if (it.moq) return h('div',{class:'row', style:'gap:8px;margin-top:8px'}, h('span',{class:'sub'}, moqText(it)),
+      h('button',{type:'button', class:'linkbtn', onclick:() => {
+        const back = (it.moqAsked || []).filter(x => !it.rows.some(r => n0(r.qty) === n0(x))).map(x => ({id: uid(), qty: x}));
+        if (it.moqRow && !(it.moqAsked || []).includes(it.moq)) it.rows = it.rows.filter(r => r.id !== it.moqRow);
+        it.rows = [...back, ...it.rows].sort((a, b) => n0(a.qty) - n0(b.qty)); delete it.moq; delete it.moqAsked; delete it.moqRow; refresh(); draw(); }}, 'Remove MOQ'));
+    if (!it._moqOpen) return h('button',{type:'button', class:'btn small', style:'margin-top:8px', onclick:() => { it._moqOpen = true; draw(); }}, 'MOQ needed');
+    let v = null; const inp = numIn(null, x => v = x, {placeholder:'e.g. 5000', 'aria-label':'Minimum order quantity'});
+    setTimeout(() => inp.focus(), 0);
+    return h('div',{class:'row', style:'gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap'}, h('span',{class:'sub'}, 'Minimum order quantity'), inp, h('span',{class:'sub'}, 'pcs'),
+      h('button',{type:'button', class:'btn small primary', onclick:() => { const m = Math.round(n0(v)); if (m <= 0) return;
+        const asked = it.rows.filter(r => n0(r.qty) > 0 && n0(r.qty) < m).map(r => n0(r.qty));
+        for (const r of it.rows) if (n0(r.qty) > 0 && n0(r.qty) < m) for (const p of it.prints) delete (it.prices || {})[p.id + '|' + r.id];
+        it.rows = it.rows.filter(r => n0(r.qty) >= m);
+        let row = it.rows.find(r => n0(r.qty) === m); if (!row){ row = {id: uid(), qty: m}; it.rows.unshift(row); it.moqRow = row.id; }
+        it.rows.sort((a, b) => n0(a.qty) - n0(b.qty)); it.moq = m; it.moqAsked = asked; delete it._moqOpen; refresh(); draw(); }}, 'Use this MOQ'),
+      h('button',{type:'button', class:'linkbtn', onclick:() => { delete it._moqOpen; draw(); }}, 'Cancel'));
+  }
+  const specPanel = () => h('div',{class:'qspecs'},
+    h('div',{class:'sub'}, 'Asked by ' + (q.askedBy || '—') + ' · ' + fmtDate(q.date || today())),
+    q.askNote ? h('div',{class:'banner', style:'margin:6px 0'}, 'Note: ' + q.askNote) : '',
+    ...q.items.map((it, k) => h('div',{class:'qspec'},
+      h('b',{}, (q.items.length > 1 ? 'Box ' + (k + 1) + ' · ' : '') + (qProdName(it.product) || 'Box')),
+      h('div',{class:'smpfacts', style:'margin-top:6px'}, [['Quantity asked', [...(it.moqAsked || []), ...it.rows.filter(r => r.qty && r.id !== it.moqRow).map(r => r.qty)].sort((a, b) => a - b).map(x => fmtN(x)).join(' / ') + ' pcs'],
+          ...itemSpec(it).filter(l => !/^Type of box:/.test(l)).map(l => { const i = l.indexOf(': '); return i > 0 ? [l.slice(0, i), l.slice(i + 2)] : ['', l]; })]
+        .map(([a, b]) => h('div',{class:'smpfact'}, h('span',{class:'sub'}, a), h('span',{}, b)))),
+      (it.picIds || []).length ? h('div',{style:'margin-top:8px'}, h('div',{class:'sub'}, 'Picture of the shape (tap to open)'), picThumbs(it.picIds.map(id => ({id})))) : '')));
   function draw(){
     if (mode === 'pi'){
       const pi = q.pi, g = gstinInfo(pi.gstin), gMsg = h('div',{class:'sub', style:'margin-top:6px'});
@@ -10654,16 +10713,17 @@ function quoteForm(){
       body.replaceChildren(
         h('div',{class:'quotesum'}, h('b',{}, q.name), q.contact ? ' · ' + q.contact : '',
           h('div',{class:'sub'}, 'Asked by ' + (q.askedBy || '—') + ' · ' + fmtDate(q.date || (q.askedAt ? ymd(new Date(q.askedAt)) : today()))),
-          q.askNote ? h('div',{class:'sub', style:'margin-top:6px'}, 'Note: ' + q.askNote) : null,
+          q.askNote && !specRight ? h('div',{class:'sub', style:'margin-top:6px'}, 'Note: ' + q.askNote) : null,
           q.rajNote && mode === 'send' ? h('div',{class:'banner', style:'margin-top:8px'}, 'Note: ' + q.rajNote) : null),
         ...q.items.map((it, k) => h('div',{class:'qbox'},
-          q.items.length > 1 ? h('div',{class:'qboxhead'}, h('b',{}, 'Box ' + (k + 1))) : null,
-          h('div',{class:'smptext'}, itemSpec(it).join('\n') || '—'),
-          (it.picIds || []).length ? h('div',{style:'margin-top:8px'}, h('div',{class:'sub'}, 'Picture of the shape (tap to open)'), picThumbs(it.picIds.map(id => ({id})))) : null,
-          h('div',{class:'fld', style:'margin-top:10px'}, h('span',{class:'fl'}, 'Price per piece'), priceGrid(it, mode === 'price' ? true : mode === 'send' || mode === 'quoted' ? 'quoted' : false)))),
+          h('div',{class:'qboxhead'}, h('b',{}, (q.items.length > 1 ? 'Box ' + (k + 1) + ' · ' : '') + (qProdName(it.product) || 'Box')), h('span',{class:'sub'}, itemSize(it))),
+          specRight ? '' : h('div',{class:'smptext'}, itemSpec(it).join('\n') || '—'),
+          !specRight && (it.picIds || []).length ? h('div',{style:'margin-top:8px'}, h('div',{class:'sub'}, 'Picture of the shape (tap to open)'), picThumbs(it.picIds.map(id => ({id})))) : '',
+          it.moq ? h('div',{class:'banner', style:'margin-top:8px'}, moqText(it) + ' — the price is for ' + fmtN(it.moq) + ' pcs.' + (mode === 'send' ? ' If the client needs fewer pieces, use “Request another quantity”.' : '')) : '',
+          h('div',{class:'fld', style:'margin-top:10px'}, h('span',{class:'fl'}, 'Price per piece'), priceGrid(it, mode === 'price' ? true : mode === 'send' || mode === 'quoted' ? 'quoted' : false)),
+          mode === 'price' ? moqCtl(it) : '')),
         mode === 'price' ? h('div',{class:'grid'},
-          fld('GST %', numIn(q.gst, x => { q.gst = x; refresh(); })),
-          fld('Valid for (days)', numIn(q.validity, x => { q.validity = x; refresh(); })),
+          h('div',{class:'fld'}, h('span',{class:'fl'}, 'Valid for'), h('div',{style:'padding:10px 0'}, QUOTE_VALID + ' days')),
           fld('Note for ' + (q.askedBy || 'the salesperson'), h('input',{value:q.rajNote || '', placeholder:'e.g. Can go to ₹46 for 5000+', oninput:e => q.rajNote = e.target.value}))) : '');   // '' not null: replaceChildren would print "null"
       return;
     }
@@ -10680,15 +10740,14 @@ function quoteForm(){
       ...q.items.map(boxQs),
       h('button',{type:'button', class:'btn', style:'margin:2px 0 14px', onclick:() => { q.items.push(newQItem('', null)); refresh(); draw(); }}, '+ Add another box'),
       own ? h('div',{class:'grid'},
-        fld('GST %', numIn(q.gst, x => { q.gst = x; refresh(); })),
-        fld('Valid for (days)', numIn(q.validity, x => { q.validity = x; refresh(); })),
         fld('Extra line (optional)', h('input',{value:q.note, placeholder:'e.g. Samples will be charged extra', oninput:e => { q.note = e.target.value; refresh(); }})))
         : fld('Note with the request (optional)', h('input',{value:q.askNote, placeholder:'e.g. Client says competitor quoted ₹40; needs reply today', oninput:e => { q.askNote = e.target.value; refresh(); }}), 'wide'));
   }
   // a new quote: a lead for the client (found by name, or made now) and the quote on it
-  const checkBoxes = () => {
+  const checkBoxes = strict => {
     for (const [k, it] of q.items.entries()){
       const b = q.items.length > 1 ? ' for box ' + (k + 1) : '';
+      if (strict){ const m = quoteMissing(it); if (m){ alert0(wrap, 'Fill in ' + m + b + ' before sending the request.'); return false; } }
       if (!it.product){ alert0(wrap, 'Choose the type of box' + b + '.'); return false; }
       if (!it.rows.some(r => r.qty)){ alert0(wrap, 'Enter the quantity' + b + '.'); return false; }
     }
@@ -10707,7 +10766,7 @@ function quoteForm(){
   const saveNew = status => {
     q.name = String(q.name || '').trim();
     if (!q.name){ alert0(wrap, 'Enter the client name.'); return null; }
-    if (!checkBoxes()) return null;
+    if (!checkBoxes(status === 'asked')) return null;
     if (status === 'sent' && !quoteHasPrice(q)){ alert0(wrap, 'Enter the price per piece.'); return null; }
     pickLead(q.name);
     if (!q.leadId){ const d = phoneOwner(q.phone); if (d && d.mine){ q.leadId = d.id; } else if (d){ alert0(wrap, dupMsg(d)); return null; } }   // same phone = same client (Raj, Dec 2026)
@@ -10728,21 +10787,22 @@ function quoteForm(){
   };
   // Owner/admin correct a quote already priced or sent (Raj: in case of a mistake). The status stays; the change is logged.
   const saveEdit = () => {
-    if (!checkBoxes()) return null;
+    if (!checkBoxes(qStatus(q) === 'asked')) return null;
     savePics(q.quoteId);
     const items = clone(q.items); tidyItems(items);
     return updQuote(q.leadId, q.quoteId, (x, l) => {
-      Object.assign(x, {items, contact: q.contact, phone: q.phone, date: q.date || x.date, gst: q.gst, validity: q.validity, note: q.note, askNote: q.askNote, editedAt: Date.now(), editedBy: myName()});
+      Object.assign(x, {items, contact: q.contact, phone: q.phone, date: q.date || x.date, gst: q.gst, validity: QUOTE_VALID, note: q.note, askNote: q.askNote, editedAt: Date.now(), editedBy: myName()});
       if (qStatus(x) === 'sent' && q.msgEdited === false) x.message = quoteMessage(x, x.askedBy);
       logLead(l, 'quote', (qStatus(x) === 'asked' ? 'Quotation request corrected by ' + myName() + ': ' + quoteQtyText(x) : 'Quote corrected by ' + myName() + ': ' + quoteLine(x)));
     });
   };
   const done = l => { S.qdraft = null; S.crmTab = 'quote'; renderCrm(); };
-  const title = mode === 'edit' ? (qStatus(q) === 'asked' ? 'Edit quotation request' : 'Check & edit quote') : mode === 'pi' ? (piDone ? 'Proforma invoice request' : 'Send for proforma invoice') : mode === 'price' ? 'Give the price' : mode === 'send' ? 'Price ready – send to the client' : mode === 'quoted' ? 'Quoted price' : own ? 'Quote' : 'Create a quotation';
+  const title = mode === 'edit' ? (qStatus(q) === 'asked' ? 'Edit quotation request' : 'Check & edit quote') : mode === 'pi' ? (piDone ? 'Proforma invoice request' : 'Send for proforma invoice') : mode === 'price' ? 'Give the price' : mode === 'send' ? 'Price ready – send to the client' : mode === 'quoted' ? 'Quoted price' : mode === 'view' ? 'Quotation · ' + (q.name || '') + ' · ' + QSTAT[qStatus(q)] : own ? 'Quote' : 'Create a quotation';
   const help = mode === 'edit' && qStatus(q) === 'asked' ? 'Correct anything in the request: box details, quantities or the note. Press “Save changes”; it stays waiting for price and the change is noted in the client’s history.'
     : mode === 'edit' ? 'Correct anything that was wrong: box details, quantities or prices. Press “Save changes”; the quote keeps its place and the change is noted in the client’s history.' + (qStatus(q) === 'sent' ? ' This quote was already sent: copy the updated message and send it again if the client needs it.' : '')
     : mode === 'pi' ? (piDone ? (q.pi.status === 'made' ? 'Proforma invoice ' + (q.pi.billNo || '') + ' has been made.' : 'Requested by ' + (q.pi.by || '—') + ' on ' + fmtDate(ymd(new Date(q.pi.at || Date.now()))) + '.') : 'The client has agreed. Enter the client’s GST number (or tick “not available” and give the reason), add any notes, and press “Send for proforma invoice”.')
-    : mode === 'price' ? 'Fill in the price per piece for each quantity' + (q.items.some(it => it.prints.length > 1) ? ' and printing option' : '') + ' and press “Send price”. ' + (q.askedBy || 'The salesperson') + ' then sends the ready message to the client.'
+    : mode === 'price' ? 'Fill in the price per piece for each quantity' + (q.items.some(it => it.prints.length > 1) ? ' and printing option' : '') + ' and press “Send price”. The box details are on the right. If the quantity is below your minimum, press “MOQ needed”.'
+    : mode === 'view' ? ''
     : mode === 'send' ? 'The price is ready. If you are quoting the client a different price, type it under “quoted to client” (leave it empty to use the price given). Check the message, then copy it or open WhatsApp to send it.'
     : mode === 'quoted' ? 'Type the price you quoted or agreed with the client for each quantity. Leave it empty to use the price given.'
     : own ? 'Fill in the details and the price per piece. The message on the right is ready to send to the client.'
@@ -10757,8 +10817,9 @@ function quoteForm(){
   } else if (mode === 'price'){
     btns.push(h('button',{type:'button', class:'btn primary', onclick:() => {
       if (!quoteHasPrice(q)){ alert0(wrap, 'Enter the price per piece.'); return; }
-      const r = updQuote(q.leadId, q.quoteId, (x, l) => { Object.assign(x, {items: clone(q.items), gst: q.gst, delivery: q.delivery, validity: q.validity, rajNote: q.rajNote || '', status:'priced', pricedAt: Date.now(), pricedBy: myName()});
-        logLead(l, 'quote', 'Price given: ' + quoteLine(x) + (q.rajNote ? ' (' + q.rajNote + ')' : '')); });
+      const items = clone(q.items); items.forEach(it => delete it._moqOpen);
+      const r = updQuote(q.leadId, q.quoteId, (x, l) => { Object.assign(x, {items, gst: q.gst, delivery: q.delivery, validity: QUOTE_VALID, rajNote: q.rajNote || '', status:'priced', pricedAt: Date.now(), pricedBy: myName()});
+        logLead(l, 'quote', 'Price given: ' + quoteLine(x) + (items.some(it => it.moq) ? ' · ' + items.filter(it => it.moq).map(moqText).join(', ') : '') + (q.rajNote ? ' (' + q.rajNote + ')' : '')); });
       if (r) done(r.l);
     }}, 'Send price to ' + (q.askedBy || 'sales')));
   } else if (mode === 'edit'){
@@ -10777,6 +10838,8 @@ function quoteForm(){
     }}, 'Send for proforma invoice'));
     else if (own && q.pi.status === 'requested') btns.push(h('button',{type:'button', class:'btn primary', onclick:() => { const l = S.leads.get(q.leadId), x = l && (l.quotes || []).find(z => z.id === q.quoteId); if (l && x){ S.qdraft = null; proformaFromQuote(l, x); } }}, 'Make proforma invoice'));
     else if (q.pi.status === 'made' && q.pi.billId && canView('bill')) btns.push(h('button',{type:'button', class:'btn primary', onclick:() => { S.qdraft = null; go('bill', q.pi.billId); }}, 'Open proforma ' + (q.pi.billNo || '')));
+  } else if (mode === 'view'){
+    // nothing to do: just look
   } else if (mode === 'quoted'){
     btns.push(h('button',{type:'button', class:'btn primary', onclick:() => {
       const r = updQuote(q.leadId, q.quoteId, (x, l) => { x.items = clone(q.items); logLead(l, 'quote', 'Quoted price updated: ' + quoteLine(x)); });
@@ -10787,11 +10850,12 @@ function quoteForm(){
     btns.push(h('button',{type:'button', class:'btn primary', onclick: async e => { const m = q.msg || quoteMessage(q, q.askedBy); await copyText(m); const r = markQuoteSent(q.leadId, q.quoteId, m, q.items); e.target.textContent = 'Copied · marked as sent'; if (r) setTimeout(() => done(r.l), 900); }}, 'Copy message & mark sent'),
       h('button',{type:'button', class:'btn', onclick:() => { const m = q.msg || quoteMessage(q, q.askedBy); const ph = waNumber(q.phone); const r = markQuoteSent(q.leadId, q.quoteId, m, q.items); window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(m), '_blank', 'noopener'); if (r) done(r.l); }}, 'Open WhatsApp & mark sent'));
   }
-  btns.push(h('button',{type:'button', class:'btn', onclick:() => { S.qdraft = null; renderCrm(); }}, 'Cancel'));
+  btns.push(h('button',{type:'button', class:'btn', onclick:() => { S.qdraft = null; renderCrm(); }}, mode === 'view' ? 'Close' : 'Cancel'));
   wrap.append(h('h2',{}, title), h('div',{class:'note'}, help),
-    h('div',{class:'quotecols'}, body,
-      h('div',{class:'quoteright'}, h('div',{class:'fl'}, showClientMsg ? 'Message for the client' : mode === 'pi' ? 'Proforma invoice request' : 'Quotation request'), msgBox,
-        showClientMsg ? h('button',{type:'button', class:'linkbtn', onclick:() => { q.msgEdited = false; refresh(); }}, 'Rebuild the message from the details') : null)),
+    h('div',{class:'quotecols' + (own && mode === 'edit' ? ' one' : '')}, body,
+      own && mode === 'edit' ? '' : specRight ? h('div',{class:'quoteright'}, h('div',{class:'fl'}, 'Box specification'), specPanel())
+      : h('div',{class:'quoteright'}, h('div',{class:'fl'}, showClientMsg ? 'Message for the client' : mode === 'pi' ? 'Proforma invoice request' : 'Quotation request'), msgBox,
+        showClientMsg ? h('button',{type:'button', class:'linkbtn', onclick:() => { q.msgEdited = false; refresh(); }}, 'Rebuild the message from the details') : '')),
     h('div',{class:'row', style:'margin-top:12px;gap:8px'}, btns));
   if (!showClientMsg) msgBox.readOnly = true;
   draw(); refresh();
@@ -10848,25 +10912,28 @@ function quoteTable(items, inLead){
   const own = isOwnerRole();
   return h('div',{class:'tablebox'}, h('table',{class:'jobs quotetable'},
     h('thead',{}, h('tr',{}, h('th',{},'Date'), inLead ? null : h('th',{},'Client'), h('th',{},'Product'), h('th',{},'Quantity & price'), h('th',{},'Asked by'), h('th',{},'Status'), h('th',{}, h('span',{class:'sr'}, 'Actions')))),
-    h('tbody',{}, items.map(({q, l}) => { const st = qStatus(q); return h('tr',{},
+    h('tbody',{}, items.map(({q, l}) => { const st = qStatus(q);
+      // Raj (Dec 2026): tapping the line opens the quote — the owner gives the price, sales sends a ready price, otherwise it opens to look at
+      const openMode = own ? (st === 'asked' ? 'price' : piOf(q) && q.pi.status === 'requested' ? 'pi' : 'view') : st === 'priced' ? 'send' : 'view';
+      return h('tr',{class:'clickrow', tabindex:'0', title:'Open', onclick:() => openQuote(l, q, openMode), onkeydown:e => { if (e.key === 'Enter' && e.target === e.currentTarget) openQuote(l, q, openMode); }},
       h('td',{}, fmtDate(q.date)),
       inLead ? null : h('td',{}, h('b',{}, l.name), l.contact ? h('div',{class:'sub'}, l.contact) : null),
       h('td',{style:'white-space:normal'}, quoteProducts(q) || '—', h('div',{class:'sub'}, quoteItems(q).length > 1 ? quoteItems(q).length + ' boxes' : itemSize(quoteItems(q)[0]))),
-      h('td',{style:'white-space:normal'}, st === 'asked' ? quoteQtyText(q) : quoteLine(q), q.rajNote ? h('div',{class:'sub'}, 'Note: ' + q.rajNote) : null),
+      h('td',{style:'white-space:normal'}, st === 'asked' ? quoteQtyText(q) : quoteLine(q), quoteItems(q).some(it => it.moq) ? h('div',{class:'sub'}, quoteItems(q).filter(it => it.moq).map(moqText).join(' · ')) : null, q.rajNote ? h('div',{class:'sub'}, 'Note: ' + q.rajNote) : null),
       h('td',{}, q.askedBy || q.by || ''),
       h('td',{}, h('span',{class:'qst qst-' + st}, QSTAT[st]), piOf(q) ? h('div',{class:'sub'}, q.pi.status === 'made' ? 'Proforma ' + (q.pi.billNo || 'made') : 'Proforma requested') : null),
       h('td',{}, h('div',{class:'row', style:'gap:6px;flex-wrap:wrap'},
         st === 'asked' && own ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'price'); }}, 'Give price') : null,
         st === 'priced' ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'send'); }}, 'Send to client') : null,
         st === 'sent' ? h('button',{type:'button', class:'btn small', onclick: async e => { e.stopPropagation(); const b = e.currentTarget; await copyText(q.message || ''); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy message', 1500); }}, 'Copy message') : null,
-        own || (S.role === 'sales' && st === 'asked') ? h('button',{type:'button', class:'btn small', title: st === 'asked' ? 'Correct this quotation request' : 'Check and correct this quote', onclick:e => { e.stopPropagation(); openQuote(l, q, 'edit'); }}, st === 'asked' ? 'Edit request' : 'Edit quote') : null,
+        (own && st !== 'asked') || (S.role === 'sales' && st === 'asked') ? h('button',{type:'button', class:'btn small', title: st === 'asked' ? 'Correct this quotation request' : 'Check and correct this quote', onclick:e => { e.stopPropagation(); openQuote(l, q, 'edit'); }}, st === 'asked' ? 'Edit request' : 'Edit quote') : null,
         st === 'sent' && !piOf(q) && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, 'Send for proforma invoice') : null,
         piOf(q) && q.pi.status === 'made' && (S.bills.get(q.pi.billId) || q.pi.pdf) ? h('button',{type:'button', class:'btn small primary', title:'Download proforma ' + (q.pi.billNo || ''), onclick:e => { e.stopPropagation(); downloadBill(S.bills.get(q.pi.billId) || q.pi.pdf, e.currentTarget); }}, '⬇ Proforma ' + (q.pi.billNo || 'PDF')) : null,
         piOf(q) ? h('button',{type:'button', class:'btn small' + (own && q.pi.status === 'requested' ? ' primary' : ''), onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, own && q.pi.status === 'requested' ? 'Make proforma' : 'Proforma request') : null,
         st === 'sent' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small', title:'The price you quoted or agreed with the client', onclick:e => { e.stopPropagation(); openQuote(l, q, 'quoted'); }}, 'Quoted price') : null,
         st !== 'asked' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small', title:'Same boxes, new quantities', onclick:e => { e.stopPropagation(); requoteQty(l, q); }}, 'Request another quantity') : null,
         st === 'sent' && waNumber(l.phone) ? h('a',{class:'btn small', href:'https://wa.me/' + waNumber(l.phone) + '?text=' + encodeURIComponent(q.message || ''), target:'_blank', rel:'noopener', onclick:e => e.stopPropagation()}, 'WhatsApp') : null,
-        inLead ? null : h('button',{type:'button', class:'linkbtn', onclick:() => { S.crmTab = 'leads'; S.crmOpen = l.id; renderCrm(); }}, 'Client')))); }))));
+        inLead ? null : h('button',{type:'button', class:'linkbtn', onclick:e => { e.stopPropagation(); S.crmTab = 'leads'; S.crmOpen = l.id; renderCrm(); }}, 'Client')))); }))));
 }
 function quotePage(root){
   const own = isOwnerRole(), all = allQuotes().sort((a, b) => n0(b.q.askedAt || 0) - n0(a.q.askedAt || 0) || String(b.q.date).localeCompare(String(a.q.date)));
