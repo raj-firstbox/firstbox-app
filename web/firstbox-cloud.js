@@ -446,7 +446,7 @@
       return data || { ready: false };
     },
     setup: (user, pass) => einvRpc('set_einv_api', { p_user: user, p_pass: pass }),
-    generate: (gstin, payload) => einvRpc('einv_generate', { p_gstin: gstin, p_payload: payload }),
+    generate: (gstin, payload, type) => einvRpc('einv_generate', { p_gstin: gstin, p_payload: payload, p_type: type || 'INV' }),
     cancel: (gstin, irn, reason, remark) => einvRpc('einv_cancel', { p_gstin: gstin, p_irn: irn, p_reason: reason, p_remark: remark }),
     details: (gstin, irn) => einvRpc('einv_details', { p_gstin: gstin, p_irn: irn }),
     test: gstin => einvRpc('einv_test', { p_gstin: gstin })

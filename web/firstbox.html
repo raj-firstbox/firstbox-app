@@ -422,8 +422,8 @@ select.sp-open{border-color:var(--brand);box-shadow:0 0 0 3px var(--accent-soft)
 .packopt span{display:grid;gap:2px}
 @media (max-width:700px){.fabopts,.packopts{grid-template-columns:1fr}}
 .saletabs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
-.saletabs.five{grid-template-columns:repeat(5,1fr)}
-@media (max-width:1100px){.saletabs.five{grid-template-columns:repeat(3,1fr)}}
+.saletabs.five{grid-template-columns:repeat(6,1fr)}
+@media (max-width:1300px){.saletabs.five{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:860px){.saletabs.five{grid-template-columns:1fr 1fr}}
 .saletab{display:grid;gap:3px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font:inherit;color:var(--fg);cursor:pointer}
 .saletab b{font-size:16px}
@@ -2553,6 +2553,8 @@ function docMissing(){
     if (!String((b.client || {}).name || '').trim()) m.push(b.type === 'challan' ? 'choose the consignee (client)' : 'choose a client');
     if (!(b.items || []).some(it => String(it.name || '').trim())) m.push('add at least one item');
     if (!String(b.no || '').trim()) m.push('enter its number');
+    if (isNote(b) && !String((b.against || {}).no || '').trim()) m.push('choose the tax invoice it is against');
+    if (isNote(b) && !b.reason) m.push('choose the reason');
     return m.length ? 'To save this ' + (BILL_TYPE[b.type] || 'bill').toLowerCase() + ', ' + m.join(' and ') + '.' : dupNoMsg(b, false); }
   if (S.view === 'pay' && S.paydraft){ const p = S.paydraft, m = [];
     if (!String((p.client || {}).name || '').trim()) m.push('choose the client');
@@ -4193,7 +4195,7 @@ function gstinInfo(g){
 }
 const BILL_DEFAULTS = {name:'Vintage Offset', address:'', state:'07', pin:'', gstin:'', pan:'', email:'', phone:'',
   accName:'Firstbox', accNo:'', ifsc:'', accType:'Current', bank:'',
-  invPrefix:'FB', invNext:1, pfPrefix:'', pfNext:1, dcPrefix:'DC-', dcNext:1, rcPrefix:'RCPT-', rcNext:1, hsn:'48191010', gst:5, unit:'NOS', roundOff:true, booksFrom:'2027-01-01',
+  invPrefix:'FB', invNext:1, pfPrefix:'', pfNext:1, dcPrefix:'DC-', dcNext:1, cnPrefix:'CN-', cnNext:1, dnPrefix:'DN-', dnNext:1, rcPrefix:'RCPT-', rcNext:1, hsn:'48191010', gst:5, unit:'NOS', roundOff:true, booksFrom:'2027-01-01',
   invTerms:'All disputes are subject to Delhi jurisdiction.\nGoods once sold will not be taken back or exchanged.\nInterest @24% p.a. will be charged if the bill is not cleared within 15 days.',
   pfTerms:'Final production will proceed based on the approved artwork/file shared by the client. Any errors or changes post-approval are the client’s responsibility and may incur additional charges.\nAny damage or loss during transit is not our liability. Buyers are requested to inspect packages at the time of delivery and raise claims directly with the transporter.\nOrders once confirmed and processed are non-cancellable. In case of unavoidable cancellation, any expenses incurred till that point will be chargeable.\nAll disputes are subject to the jurisdiction of Delhi Courts only.\nThe price is valid for 15 days only. Prices are subjected to increase if payment is not made.',
   pfPayTerms:'',
@@ -4201,9 +4203,17 @@ const BILL_DEFAULTS = {name:'Vintage Offset', address:'', state:'07', pin:'', gs
 // Raj (Dec 2026): the billing name is always Vintage Offset (FIRSTBOX is its trade name) — nothing can change it.
 const FIRM_NAME = 'Vintage Offset';
 const billCfg = () => ({...BILL_DEFAULTS, ...(S.billing || {}), name: FIRM_NAME});
-const BILL_TYPE = {proforma:'Proforma invoice', invoice:'Tax invoice', challan:'Delivery challan'};
-const BILL_TITLE = {proforma:'Proforma Invoice', invoice:'Tax Invoice', challan:'Delivery Challan'};
-const NUM_KEYS = {proforma:['pfPrefix','pfNext'], invoice:['invPrefix','invNext'], challan:['dcPrefix','dcNext']};
+const BILL_TYPE = {proforma:'Proforma invoice', invoice:'Tax invoice', challan:'Delivery challan', credit:'Credit note', debit:'Debit note'};
+const BILL_TITLE = {proforma:'Proforma Invoice', invoice:'Tax Invoice', challan:'Delivery Challan', credit:'Credit Note', debit:'Debit Note'};
+const NUM_KEYS = {proforma:['pfPrefix','pfNext'], invoice:['invPrefix','invNext'], challan:['dcPrefix','dcNext'], credit:['cnPrefix','cnNext'], debit:['dnPrefix','dnNext']};
+// Credit / debit notes (Raj, Dec 2026): issued to a client against a tax invoice. Credit note = the client owes less
+// (goods returned, rate reduced, discount, short supply); debit note = the client owes more (rate increased, extra supply, charges).
+// b.against {id, no, date} = the tax invoice; b.reason (key) + b.reasonNote.
+const isNote = b => !!b && (b.type === 'credit' || b.type === 'debit');
+const NOTE_WHY = {credit: [['return', 'Goods returned'], ['rate', 'Rate reduced / price difference'], ['disc', 'Discount after sale'], ['short', 'Short supply / damaged goods'], ['other', 'Other']],
+  debit: [['rate', 'Rate increased / price difference'], ['extra', 'Extra quantity supplied'], ['charges', 'Freight or other charges'], ['other', 'Other']]};
+const noteWhy = b => (((NOTE_WHY[b.type] || []).find(x => x[0] === b.reason) || [])[1] || '') + (b.reasonNote ? (b.reason ? ' — ' : '') + b.reasonNote : '');
+const notesAgainst = inv => [...S.bills.values()].filter(x => isNote(x) && x.against && x.against.id === inv.id && !NEWDOC.has(x.id));
 const r2 = v => Math.round((n0(v) + Number.EPSILON) * 100) / 100;
 const rsN = v => '₹' + new Intl.NumberFormat('en-IN',{maximumFractionDigits:2}).format(n0(v));
 const billInter = b => { const c = billCfg(); const cs = (b.client || {}).state || c.state; return String(cs) !== String(c.state); };
@@ -4244,7 +4254,7 @@ function nextBillNo(type){
 function newBill(type, extra){
   const c = billCfg(), id = uid(), nb = nextBillNo(type);
   const b = {id, type, no: nb.no, num: nb.num, date: today(), client: {name:'', address:'', state:'', pin:'', gstin:'', pan:'', email:'', phone:''},
-    items: [], roundOff: !!c.roundOff, terms: type === 'proforma' ? c.pfTerms : type === 'challan' ? c.dcTerms : c.invTerms, payTerms: type === 'proforma' ? c.pfPayTerms : '',
+    items: [], roundOff: !!c.roundOff, terms: type === 'proforma' ? c.pfTerms : type === 'challan' ? c.dcTerms : type === 'invoice' ? c.invTerms : '', payTerms: type === 'proforma' ? c.pfPayTerms : '',
     createdAt: Date.now(), by: S.myName || '', ...(extra || {})};
   if (!b.items.length) b.items = [blankItem()];
   return b;
@@ -4324,7 +4334,7 @@ async function deleteBill(b){
 // paid sample with an amount to adjust, ask once (b.smpAsked) whether to adjust it; yes → a minus adjustment per sample and
 // b.smpAdj = [sample ids]. A sample counts as adjusted once any saved bill lists it in smpAdj.
 function smpAdjFor(b){
-  if (!S.loaded.samples || !b || b.fromSample || b.type === 'challan' || (b.type === 'invoice' && b.fromId)) return [];
+  if (!S.loaded.samples || !b || b.fromSample || b.type === 'challan' || isNote(b) || (b.type === 'invoice' && b.fromId)) return [];
   const cl = b.client || {}, k = coNorm(cl.name || '').join(' '), g = String(cl.gstin || '').toUpperCase();
   if (!k && !g) return [];
   const used = new Set(); for (const x of S.bills.values()) if (x.id !== b.id) for (const id of x.smpAdj || []) used.add(id);
@@ -4655,6 +4665,46 @@ function saveFolderBar(sub){
   }
   return null;   // Raj (Dec 2026): no "PDFs are saved in your Downloads folder" bar any more
 }
+// Credit / debit notes list (Raj, Dec 2026)
+function cdnList(box){
+  const all = [...S.bills.values()].filter(b => isNote(b) && inPeriod(b.date)).map(b => ({b, c: billCalc(b)}));
+  const cr = all.filter(r => r.b.type === 'credit'), dr = all.filter(r => r.b.type === 'debit'), pl = periodLabel();
+  box.append(h('div',{class:'kpis'},
+    kpi('Credit notes', rs(cr.reduce((a, r) => a + r.c.total, 0)), cr.length + (cr.length === 1 ? ' note · ' : ' notes · ') + pl),
+    kpi('Debit notes', rs(dr.reduce((a, r) => a + r.c.total, 0)), dr.length + (dr.length === 1 ? ' note · ' : ' notes · ') + pl),
+    kpi('GST on notes', rs(cr.reduce((a, r) => a + r.c.tax, 0)) + ' / ' + rs(dr.reduce((a, r) => a + r.c.tax, 0)), 'credit / debit')));
+  const search = h('input',{type:'search', placeholder:'Search no., client, invoice no. or item', value:S.billQ, style:'flex:1 1 240px'});
+  const tbox = h('div',{class:'tablebox'});
+  box.append(h('div',{class:'row', style:'margin-bottom:10px'}, search), tbox);
+  const draw = () => {
+    tbox.replaceChildren();
+    if (!all.length){ tbox.append(h('div',{class:'empty'}, [...S.bills.values()].some(isNote) && (S.billPeriod || 'month') !== 'all' ? 'Nothing in this period. Choose another period above, or “All time”.' : 'No credit or debit notes yet. Press “+ Credit note” / “+ Debit note”, or open a tax invoice and use ⋮ › Make credit note.')); return; }
+    const q = S.billQ.trim().toLowerCase();
+    const rows = all.filter(r => !q || [r.b.no, (r.b.client || {}).name, (r.b.client || {}).gstin, (r.b.against || {}).no, ...(r.b.items || []).map(i => i.name)].join(' ').toLowerCase().includes(q))
+      .sort((a, b) => String(b.b.date || '').localeCompare(String(a.b.date || '')) || n0(b.b.createdAt) - n0(a.b.createdAt));
+    if (!rows.length){ tbox.append(h('div',{class:'empty'},'Nothing matches.')); return; }
+    tbox.append(h('table',{class:'jobs'},
+      h('thead',{}, h('tr',{}, h('th',{},'Note no.'), h('th',{},'Type'), h('th',{},'Date'), h('th',{},'Client'), h('th',{},'Against invoice'), h('th',{},'Reason'), h('th',{class:'n'},'Amount'), h('th',{class:'n'},'GST'), h('th',{class:'n'},'Total'))),
+      h('tbody',{}, rows.map(({b, c}) => h('tr',{tabindex:'0', onclick:() => go('bill', b.id), onkeydown:e => { if (e.key === 'Enter') go('bill', b.id); }},
+        h('td',{}, h('span',{class:'jcno'}, b.no || '—')),
+        h('td',{}, h('span',{class:'pill ' + (b.type === 'credit' ? 'Cancelled' : 'Quoted')}, b.type === 'credit' ? 'Credit note' : 'Debit note')),
+        h('td',{}, fmtDate(b.date)),
+        h('td',{class:'pcell'}, h('div',{class:'jobno'}, (b.client || {}).name || '(no client)')),
+        h('td',{}, b.against && b.against.no ? b.against.no : '—'),
+        h('td',{style:'white-space:normal'}, noteWhy(b) || '—'),
+        h('td',{class:'n'}, rs2(c.amount)), h('td',{class:'n'}, rs2(c.tax)), h('td',{class:'n'}, h('b',{}, (b.type === 'credit' ? '− ' : '+ ') + rs2(c.total))))))));
+  };
+  search.addEventListener('input', e => { S.billQ = e.target.value; draw(); });
+  draw();
+}
+// "Make credit note / debit note" from a tax invoice: same client and lines, linked to the invoice.
+function noteFromInvoice(inv, type){
+  { const miss = docMissing(); if (miss){ saveBlocked(miss); return; } }
+  saveAll();
+  const b = newBill(type, {client: clone(inv.client || {}), items: clone(inv.items || []).map(it => { const x = {...it, id: uid()}; delete x.po; return x; }),
+    roundOff: !!inv.roundOff, taxHalf: inv.taxHalf || undefined, against: {id: inv.id, no: inv.no, date: inv.date}, reason: '', reasonNote: ''});
+  S.bills.set(b.id, b); NEWDOC.add(b.id); go('bill', b.id); pageSave('invoices/' + b.id, () => clone(S.bdraft || b));
+}
 function renderBills(){
   // Raj: bills / receipts left empty (made before this rule) are cleared away — no client, no item or amount, nothing paid on them.
   if (isOwnerRole() && S.loaded.bills && S.loaded.payments){
@@ -4664,12 +4714,13 @@ function renderBills(){
     for (const p of [...S.payments.values()]) if (!NEWDOC.has(p.id) && blankName(p) && !(n0(p.amount) > 0) && !p.cancelled && !(p.log || []).length && n0(p.createdAt) < old && !busy('payments/' + p.id)){ S.payments.delete(p.id); removeDoc('payments/' + p.id); }
   }
   const root = $('#view-bills'); root.replaceChildren();
-  const own = isOwnerRole(), cfg = billCfg(), tab = ['proforma','invoice','challan','payments','reports'].includes(S.billTab) ? S.billTab : 'proforma';
+  const own = isOwnerRole(), cfg = billCfg(), tab = ['proforma','invoice','challan','payments','notes','reports'].includes(S.billTab) ? S.billTab : 'proforma';
   const mk = type => { const b = newBill(type); S.bills.set(b.id, b); NEWDOC.add(b.id); go('bill', b.id); pageSave('invoices/' + b.id, () => clone(S.bdraft || b)); };
   const NEW = {proforma:'+ Create proforma', invoice:'+ Create invoice', challan:'+ Create delivery challan', payments:'+ Record payment'};
   root.append(h('div',{class:'head'},
-    h('div',{}, billBack(), h('h1',{style:'margin-top:6px'},'Sale'), h('div',{class:'note'},'Proforma invoices, tax invoices, delivery challans, payment receipts and reports.')),
-    NEW[tab] ? h('button',{class:'btn primary', onclick:() => tab === 'payments' ? newPaymentFor(null) : mk(tab)}, NEW[tab]) : null));
+    h('div',{}, billBack(), h('h1',{style:'margin-top:6px'},'Sale'), h('div',{class:'note'},'Proforma invoices, tax invoices, delivery challans, payment receipts, credit / debit notes and reports.')),
+    tab === 'notes' ? h('div',{class:'row', style:'gap:8px'}, h('button',{class:'btn primary', onclick:() => mk('credit')}, '+ Credit note'), h('button',{class:'btn', onclick:() => mk('debit')}, '+ Debit note'))
+      : NEW[tab] ? h('button',{class:'btn primary', onclick:() => tab === 'payments' ? newPaymentFor(null) : mk(tab)}, NEW[tab]) : null));
   root.append(saveFolderBar('Invoices') || '');
   const optTab = (k, n, d) => h('button',{type:'button', class:'saletab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.billTab = k; S.billQ = ''; renderBills(); }}, h('b',{}, n), h('span',{}, d));
   root.append(h('nav',{class:'saletabs five', 'aria-label':'Sales documents'},
@@ -4677,6 +4728,7 @@ function renderBills(){
     optTab('invoice', 'Tax invoices', 'GST bills for goods sold'),
     optTab('challan', 'Delivery challans', 'Goods sent, no prices'),
     optTab('payments', 'Payment receipts', 'Advances and payments received'),
+    optTab('notes', 'Credit / debit notes', 'Returns, rate changes, extra charges'),
     optTab('reports', 'Reports', 'GST sales report (GSTR-1) for the month')));
   if (own && !cfg.gstin) root.append(h('div',{class:'banner'}, 'Fill in Firstbox’s GSTIN, address and bank details once in ', h('button',{class:'linkbtn', onclick:() => go('billing')}, '⚙ Billing details'), '. They print on every invoice.'));
   const box = h('div',{}); root.append(box);
@@ -4686,6 +4738,7 @@ function renderBills(){
   box.append(periodBar());
   if (tab === 'payments'){ paymentsList(box); return; }
   if (tab === 'challan'){ challanList(box); return; }
+  if (tab === 'notes'){ cdnList(box); return; }
   const all = [...S.bills.values()].filter(b => b.type === tab && inPeriod(b.date)).map(b => ({b, c: billCalc(b)}));
   const mon = all, pl = periodLabel();
   box.append(h('div',{class:'kpis'}, tab === 'invoice' ? [
@@ -4917,19 +4970,19 @@ function renderBill(){
   const root = $('#view-bill'); root.replaceChildren();
   const b = S.bdraft;
   if (!b){ root.append(h('div',{class:'empty'}, S.loaded.bills ? 'This invoice no longer exists.' : 'Loading…'), h('div',{class:'row', style:'justify-content:center'}, h('button',{class:'btn', onclick:() => go('bills')},'Back to invoices'))); return; }
-  const own = isOwnerRole(), cfg = billCfg(), pf = b.type === 'proforma', dc = b.type === 'challan';
+  const own = isOwnerRole(), cfg = billCfg(), pf = b.type === 'proforma', dc = b.type === 'challan', nt = isNote(b), cn = b.type === 'credit';
   b.client = b.client || {}; b.items = b.items || [];
   if (b.showBank == null) b.showBank = true;
   let lastInter = billInter(b);
   const touch = () => { b.updatedAt = Date.now(); S.bills.set(b.id, b); pageSave('invoices/' + b.id, () => clone(b)); refreshTotals(); smpAdjSoon(b); if (billInter(b) !== lastInter){ lastInter = billInter(b); drawItems(); } if (S.ewbOpen === b.id) drawEwb(); };
   const cl = b.client;
-  const editing = billEditing(b), kindWord = pf ? 'proforma' : dc ? 'challan' : 'invoice';
+  const editing = billEditing(b), kindWord = pf ? 'proforma' : dc ? 'challan' : nt ? (cn ? 'credit note' : 'debit note') : 'invoice';
   // PDFs started from the ⋮ menu show their progress here ("Making PDF…", "Downloaded"), next to the menu.
   const dlStat = h('span',{class:'note dlstat', role:'status', 'aria-live':'polite'});
   const pdfVia = async rec => { await downloadBill(b, dlStat, rec); setTimeout(() => { if (dlStat.textContent !== 'Making PDF…') dlStat.textContent = ''; }, 4000); };
   const to = b.toId && S.bills.get(b.toId), from = b.fromId && S.bills.get(b.fromId);
   root.append(h('div',{class:'head'},
-    h('div',{}, h('button',{class:'linkbtn', onclick:() => { S.billTab = b.type; go('bills'); }}, '← All ' + (pf ? 'proforma invoices' : dc ? 'delivery challans' : 'tax invoices')),
+    h('div',{}, h('button',{class:'linkbtn', onclick:() => { S.billTab = nt ? 'notes' : b.type; go('bills'); }}, '← All ' + (pf ? 'proforma invoices' : dc ? 'delivery challans' : nt ? 'credit / debit notes' : 'tax invoices')),
       h('div',{class:'note', style:'margin-top:6px'}, from ? ['Made from ' + BILL_TYPE[from.type].toLowerCase() + ' ', h('button',{class:'linkbtn', onclick:() => go('bill', from.id)}, from.no), '. '] : to ? ['Turned into tax invoice ', h('button',{class:'linkbtn', onclick:() => go('bill', to.id)}, to.no), '. '] : '', (editing ? 'Press Save to keep your changes.' : 'View only. Press “Edit ' + kindWord + '” to change anything.'))),
     h('div',{class:'row'}, ...(editing
         ? [h('button',{class:'btn primary', type:'button', title:'Save and finish editing (⌘S / Ctrl+S)', onclick:async e => {
@@ -4938,7 +4991,7 @@ function renderBill(){
             bt.disabled = true; bt.textContent = 'Saving…'; const ok = await saveAll(); if (!ok && bt.isConnected){ bt.disabled = false; bt.textContent = 'Save'; } }}, 'Save')]
         : [h('button',{class:'btn primary', onclick:() => { S.billEdit = b.id; renderBill(); }}, icon('edit'), ' Edit ' + kindWord), (() => { const x = saveBtn(); x.classList.add('viewsave'); return x; })()]),
       pf ? h('button',{class:'btn', onclick:() => convertToInvoice(b)}, to ? 'Open tax invoice ' + to.no : 'Convert to Tax Invoice') : null,
-      b.type === 'invoice' && (EINV_LIVE || einvOn(b)) ? h('button',{class:'btn', id:'einv-btn', onclick:() => { S.einvOpen = S.einvOpen === b.id ? null : b.id; drawEinv(); if (S.einvOpen) einvBox.scrollIntoView({block:'nearest'}); }}, einvOn(b) ? (b.einv.test ? 'e-Invoice (test)' : 'e-Invoice ✓') : 'Generate e-invoice') : null,
+      (b.type === 'invoice' || nt) && (EINV_LIVE || einvOn(b)) ? h('button',{class:'btn', id:'einv-btn', onclick:() => { S.einvOpen = S.einvOpen === b.id ? null : b.id; drawEinv(); if (S.einvOpen) einvBox.scrollIntoView({block:'nearest'}); }}, einvOn(b) ? (b.einv.test ? 'e-Invoice (test)' : 'e-Invoice ✓') : 'Generate e-invoice') : null,
       b.type === 'invoice' || dc ? h('button',{class:'btn', id:'ewb-btn', onclick:() => { S.ewbOpen = S.ewbOpen === b.id ? null : b.id; drawEwb(); if (S.ewbOpen) ewbBox.scrollIntoView({block:'nearest'}); }}, (b.transport || {}).eway ? 'E-way bill ' + b.transport.eway : 'Generate e-way bill') : null,
       h('button',{class:'btn', onclick:e => downloadBill(b, e.currentTarget)}, 'Download PDF'),
       h('button',{class:'btn', onclick:e => shareBill(b, e.currentTarget)}, 'Share on WhatsApp'),
@@ -4946,10 +4999,12 @@ function renderBill(){
       // Raj: these four live in the ⋮ menu at the end of the row
       dotsMenu([
         b.type === 'invoice' ? (b.challanId && S.bills.has(b.challanId) ? ['Open challan ' + S.bills.get(b.challanId).no, () => go('bill', b.challanId)] : ['Make delivery challan', () => challanFromInvoice(b)]) : null,
+        b.type === 'invoice' ? ['Make credit note', () => noteFromInvoice(b, 'credit')] : null,
+        b.type === 'invoice' ? ['Make debit note', () => noteFromInvoice(b, 'debit')] : null,
         b.type === 'invoice' || dc ? ['Get receiving copy', () => pdfVia(true)] : null,
         ['Print', async () => { await printBill(b, dlStat); setTimeout(() => { dlStat.textContent = ''; }, 4000); }],
-        !dc ? ['+ Record payment', () => newPaymentFor(b)] : null,
-        canDelBill() ? ['Delete ' + kindWord, async () => { if (await deleteBill(b)){ S.billTab = b.type; go('bills'); } }, {danger:true, confirm:'Tap again to delete this ' + kindWord}] : null], 'More actions'))));
+        !dc && !cn ? ['+ Record payment', () => newPaymentFor(b)] : null,
+        canDelBill() ? ['Delete ' + kindWord, async () => { if (await deleteBill(b)){ S.billTab = nt ? 'notes' : b.type; go('bills'); } }, {danger:true, confirm:'Tap again to delete this ' + kindWord}] : null], 'More actions'))));
   root.append(h('div',{id:'bill-alert'}));
   if (editing && b.type === 'invoice' && einvOn(b) && !b.einv.test) root.append(h('div',{class:'banner'}, 'This invoice has an e-invoice (IRN ' + b.einv.irn.slice(0, 12) + '…). Changes made here do not reach the GST system — to correct it, cancel the e-invoice first (within 24 hours, “e-Invoice ✓” button) and generate it again.'));
   smpAdjSoon(b);
@@ -4958,7 +5013,7 @@ function renderBill(){
   const einvBox = h('div',{}); root.append(einvBox);
   function drawEinv(){
     const btn = $('#einv-btn'); if (btn) btn.textContent = einvOn(b) ? 'e-Invoice ✓' : 'Generate e-invoice';
-    if (b.type !== 'invoice' || S.einvOpen !== b.id || !(EINV_LIVE || einvOn(b))){ einvBox.replaceChildren(); return; }
+    if (!(b.type === 'invoice' || nt) || S.einvOpen !== b.id || !(EINV_LIVE || einvOn(b))){ einvBox.replaceChildren(); return; }
     const api = window.firstboxEinv, msg = h('div',{class:'note', role:'status', 'aria-live':'polite'});
     const say = (t, bad) => { msg.textContent = t; msg.className = 'note' + (bad ? ' warnline' : ''); };
     if (api && S.einvApi === undefined){ S.einvApi = null; api.status().then(x => { S.einvApi = x || {ready:false}; drawEinv(); }).catch(() => { S.einvApi = {ready:false}; drawEinv(); }); }
@@ -5002,7 +5057,7 @@ function renderBill(){
           if (!t.classList.contains('armed')){ t.classList.add('armed'); t.textContent = test ? 'Yes, make a test e-invoice' : 'Yes, file this invoice with the GST system'; return; }
           t.disabled = true; t.textContent = 'Generating…'; say('');
           try {
-            const r = await api.generate(billCfg().gstin, einvPayload(b)) || {};
+            const r = await api.generate(billCfg().gstin, einvPayload(b), b.type === 'credit' ? 'CDN' : b.type === 'debit' ? 'DBN' : 'INV') || {};
             if (!r.success){ say(errText(r), true); return; }
             const e = {irn: r.irn, ackNo: String(r.ack_no || ''), ackDate: r.ack_date || '', qr: r.qr_code_image || r.signed_qr_code || '', at: Date.now(), by: S.myName || ''};
             if (r.test_mode){ S.einvTry = {id: b.id, einv: {...e, test: true}}; drawEinv(); return; }
@@ -5176,10 +5231,10 @@ function renderBill(){
     h('div',{},
       h('div',{class:'inv-title'}, BILL_TITLE[b.type]),
       h('div',{class:'inv-meta'},
-        h('label',{for:'bill-no-in'}, (pf ? 'Proforma Invoice No' : dc ? 'Challan No' : 'Invoice No'), h('span',{class:'req'},'*')),
+        h('label',{for:'bill-no-in'}, (pf ? 'Proforma Invoice No' : dc ? 'Challan No' : nt ? BILL_TITLE[b.type] + ' No' : 'Invoice No'), h('span',{class:'req'},'*')),
         h('input',{id:'bill-no-in', value:b.no || '', oninput:e => { b.no = e.target.value.trim(); const m = /(\d+)$/.exec(b.no); b.num = m ? +m[1] : null; touch(); noWarn(); }}),
         noWarnEl,
-        h('label',{for:'bill-date-in'}, (pf ? 'Proforma Invoice Date' : dc ? 'Challan Date' : 'Invoice Date'), h('span',{class:'req'},'*')),
+        h('label',{for:'bill-date-in'}, (pf ? 'Proforma Invoice Date' : dc ? 'Challan Date' : nt ? BILL_TITLE[b.type] + ' Date' : 'Invoice Date'), h('span',{class:'req'},'*')),
         h('input',{id:'bill-date-in', type:'date', value:String(b.date || '').slice(0, 10), onchange:e => { b.date = e.target.value; touch(); }}),
         // Raj: the e-way bill number shows on the invoice itself (as on the PDF), once there is one.
         b.type === 'invoice' || dc ? h('span',{class:'ewb-lab', style:'color:var(--muted)'}, 'E-Way Bill No') : null,
@@ -5188,6 +5243,32 @@ function renderBill(){
   showEwbNo = () => { const v = String((b.transport || {}).eway || '').trim(), on = !!v;
     paper.querySelectorAll('.ewb-lab, .ewb-val').forEach(e => e.style.display = on ? '' : 'none'); const el = paper.querySelector('#bill-ewb'); if (el) el.textContent = v; };
   showEwbNo();
+  // Credit / debit note: which tax invoice it is against, and why (Raj, Dec 2026).
+  let agRedraw = null;
+  if (nt){
+    const box = h('section',{class:'inv-party'});
+    const drawAg = () => {
+      const cl0 = b.client || {}, k = coNorm(cl0.name).join(' '), g = String(cl0.gstin || '').toUpperCase();
+      const invs = [...S.bills.values()].filter(x => x.type === 'invoice' && !NEWDOC.has(x.id) && ((g && String((x.client || {}).gstin || '').toUpperCase() === g) || (k && coNorm((x.client || {}).name).join(' ') === k)))
+        .sort((a, c) => String(c.date || '').localeCompare(String(a.date || '')));
+      const ag = b.against || {}, manual = !ag.id && (ag.no || S.noteManual === b.id);
+      const opts = [['', invs.length ? 'Choose the tax invoice…' : (k ? 'No tax invoices for this client yet' : 'Pick the client first')], ...invs.map(x => [x.id, x.no + ' · ' + fmtDate(x.date) + ' · ' + rs(billCalc(x).total)]), ['_manual', 'An older invoice (type its no. and date)']];
+      const pick = sel(opts, ag.id || (manual ? '_manual' : ''), {onchange:e => { const v = e.target.value;
+        if (v === '_manual'){ S.noteManual = b.id; b.against = {id: '', no: '', date: ''}; }
+        else { const x = S.bills.get(v); b.against = x ? {id: x.id, no: x.no, date: x.date} : null; S.noteManual = null; }
+        touch(); drawAg(); }});
+      const why = NOTE_WHY[b.type];
+      box.replaceChildren(h('h2',{}, 'Against invoice ', h('span',{}, '& reason')),
+        h('div',{class:'inv-pbox', style:'gap:10px'},
+          fld('Tax invoice', pick),
+          manual ? h('div',{class:'grid'}, fld('Invoice no.', h('input',{value: ag.no || '', oninput:e => { b.against = {...(b.against || {}), id:'', no: e.target.value.trim()}; touch(); }})),
+            fld('Invoice date', h('input',{type:'date', value: ag.date || '', onchange:e => { b.against = {...(b.against || {}), id:'', date: e.target.value}; touch(); }}))) : null,
+          fld('Reason', sel([['', 'Choose…'], ...why], b.reason || '', {onchange:e => { b.reason = e.target.value; touch(); }})),
+          fld('Details (optional)', h('input',{value: b.reasonNote || '', placeholder: cn ? 'e.g. 200 boxes returned, damaged in transit' : 'e.g. Board rate increase agreed on 5 Dec', oninput:e => { b.reasonNote = e.target.value; touch(); }})),
+          h('div',{class:'note'}, cn ? 'A credit note lowers what the client owes. It is taken off the invoice’s balance and shows in the client’s ledger and the GST report.' : 'A debit note raises what the client owes. It shows in the client’s ledger and the GST report; payments can be recorded against it.')));
+    };
+    drawAg(); agRedraw = drawAg; S._agBox = box;
+  }
 
   // Billed To
   const party = h('section',{class:'inv-party'});
@@ -5196,7 +5277,7 @@ function renderBill(){
     const opts = realClients().sort((a, c) => String(a.name).localeCompare(String(c.name)));
     // Raj: hundreds of saved clients — type to search (name or GSTIN) instead of scrolling a drop-down.
     const choose = c => { Object.assign(cl, {name:c.name, address:c.address || '', state:c.state || '', pin:c.pin || '', gstin:c.gstin || '', pan:c.pan || '', email:c.email || '', phone:c.phone || ''});
-      S.clientEdit = false; touch(); drawParty(); };
+      S.clientEdit = false; touch(); drawParty(); if (agRedraw) agRedraw(); };
     const addNew = () => { S.clientEdit = true; drawParty(); const g = party.querySelector('#cl-gstin'); if (g) g.focus(); };
     const pick = comboPick({options: opts.map(c => ({value:c.id, label:c.name, sub:[c.gstin, GST_STATES[c.state], c.tag === 'prospect' ? 'Prospect' : ''].filter(Boolean).join(' · '), find:c.address})),
       placeholder:'Select a client', label:'Select a client — type the name or GSTIN',
@@ -5269,8 +5350,9 @@ function renderBill(){
         cfg.email ? [h('span',{class:'note'},'Email'), h('span',{}, cfg.email)] : null))
       : h('div',{class:'note'}, own ? ['Your business details aren’t saved yet. ', h('button',{class:'linkbtn', onclick:() => go('billing')}, 'Add them in Billing details'), '.'] : 'Business details aren’t saved yet.'));
   paper.append(h('div',{class:'inv-two'}, byBox, party));
+  if (nt && S._agBox){ paper.append(S._agBox); S._agBox = null; }   // after the client, so the invoice list fits the client
   // Raj (Dec 2026): no empty "Add shipping details" card when viewing; while editing a small tick shows the Shipped To card.
-  if (!pf){
+  if (!pf && !nt){
     b.ship = b.ship || {on:false, same:true};
     const shipWrap = h('div',{});
     const drawShip = () => shipWrap.replaceChildren(
@@ -5444,8 +5526,8 @@ function renderBill(){
   const refreshTotals = () => {
     { const c = billCalc(b), st = dc ? null : billPaid(b), q = b.items.reduce((a, it) => a + n0(it.qty), 0);
       topSum.replaceChildren(h('span',{class:'inv-sum-l'}, dc ? 'Total quantity' : 'Total (INR)'), h('span',{class:'inv-sum-v'}, dc ? fmtN(q, 3) : rs2(c.total)),
-        h('span',{class:'inv-sum-s'}, dc ? (b.items.length + (b.items.length === 1 ? ' item' : ' items')) : pf ? (st.got > 0 ? 'Advance ' + rs(st.got) + ' · balance ' + rs(Math.max(0, st.bal)) : 'No advance yet') : st.status === 'paid' ? 'Fully paid' : st.got > 0 ? 'Balance due ' + rs(st.bal) : 'Not paid yet'),
-        (b.client || {}).name ? h('span',{class:'inv-sum-c'}, b.client.name) : null); }
+        h('span',{class:'inv-sum-s'}, dc ? (b.items.length + (b.items.length === 1 ? ' item' : ' items')) : cn ? ('Credit note' + (b.against && b.against.no ? ' against ' + b.against.no : '')) : pf ? (st.got > 0 ? 'Advance ' + rs(st.got) + ' · balance ' + rs(Math.max(0, st.bal)) : 'No advance yet') : st.status === 'paid' ? 'Fully paid' : st.got > 0 ? 'Balance due ' + rs(st.bal) : 'Not paid yet'),
+        (b.client || {}).name ? h('span',{class:'inv-sum-c'}, b.client.name) : ''); }
     if (dc){ const q = b.items.reduce((a, it) => a + n0(it.qty), 0); totBox.replaceChildren(h('div',{class:'row inv-tline big', style:'justify-content:space-between;border:0;padding:0'}, h('span',{}, 'Total quantity'), h('span',{}, fmtN(q, 3)))); return; }
     const c = billCalc(b), half = r => r2(r / 2);
     const line = (l, v, cls) => h('div',{class:'row inv-tline' + (cls ? ' ' + cls : ''), style:'justify-content:space-between'}, h('span',{}, l), h('span',{}, v));
@@ -5461,11 +5543,12 @@ function renderBill(){
       h('label',{class:'row', style:'gap:8px'}, h('input',{type:'checkbox', checked: b.roundOff ? true : null, onchange:e => { b.roundOff = e.target.checked; touch(); }}), 'Round off to the nearest rupee'),
       line('Total (INR)', rs2(c.total), 'big'),
       h('div',{class:'note'}, 'Total in words: ' + amountWords(c.total)),
-      ...(() => { const st = billPaid(b); if (st.got <= 0) return [];
+      ...(() => { const st = billPaid(b); if (st.got <= 0 && !st.cn) return [];
         const ps = st.ps.length > 3 ? [{sum: true}] : st.ps;
         return [...ps.map(p => line(h('span',{}, p.sum || pf || p.kind === 'advance' ? 'Advance received' : 'Amount received',
             p.sum ? null : h('span',{class:'note', style:'display:block'}, [p.date ? fmtD(p.date) : '', p.mode || ''].filter(Boolean).join(' · '))),
             '− ' + rs2(p.sum ? st.got : paySettled(p)), 'sub2')),
+          ...(st.cns || []).map(x => line(h('span',{}, 'Credit note ' + x.no, h('span',{class:'note', style:'display:block'}, fmtD(x.date))), '− ' + rs2(billCalc(x).total), 'sub2')),
           line('Balance payable (INR)', rs2(Math.max(0, st.bal)), 'big')]; })(),
       noRate ? h('div',{class:'warnline'}, noRate === 1 ? 'One item has no rate yet.' : noRate + ' items have no rate yet.') : null].filter(Boolean));
   };
@@ -5477,8 +5560,8 @@ function renderBill(){
       h('div',{class:'row', style:'justify-content:space-between'}, h('b',{}, cfg.accName || cfg.name || 'Bank account'), own ? linkBtn('edit', 'Edit', () => go('billing')) : null),
       h('div',{class:'row', style:'gap:18px'}, bankRows.map(([k, v]) => h('span',{}, h('b',{}, k + ': '), v))))
       : h('div',{class:'note'}, own ? ['No bank account saved yet. ', h('button',{class:'linkbtn', onclick:() => go('billing')}, 'Add it in Billing details'), '.'] : 'No bank account saved yet.'));
-  paper.append(h('div',{class:'inv-two'}, dc ? h('div',{}) : bank, totBox));
-  if (!dc){ const pp = paymentsPanel(b); pp.dataset.viewOk = '1'; paper.append(pp); }   // payments stay usable in view mode
+  paper.append(h('div',{class:'inv-two'}, dc || nt ? h('div',{}) : bank, totBox));
+  if (!dc && !cn){ const pp = paymentsPanel(b); pp.dataset.viewOk = '1'; paper.append(pp); }   // payments stay usable in view mode
 
   // Terms and conditions, payment terms / additional info: one line each
   paper.append(termsBox('Terms and Conditions', b.terms, v => { b.terms = v; touch(); }, 'Write a term'));
@@ -5527,6 +5610,7 @@ function renderBilling(){
   root.append(card('Numbers and GST',
     h('div',{class:'grid'}, t('Tax invoice prefix', 'invPrefix', 'e.g. FB'), nm('Next tax invoice no.', 'invNext'), t('Proforma prefix', 'pfPrefix', 'Optional'), nm('Next proforma no.', 'pfNext'),
       t('Delivery challan prefix', 'dcPrefix', 'e.g. DC-'), nm('Next challan no.', 'dcNext'), t('Payment receipt prefix', 'rcPrefix', 'e.g. RCPT-'), nm('Next receipt no.', 'rcNext'),
+      t('Credit note prefix', 'cnPrefix', 'e.g. CN-'), nm('Next credit note no.', 'cnNext'), t('Debit note prefix', 'dnPrefix', 'e.g. DN-'), nm('Next debit note no.', 'dnNext'),
       t('Default HSN/SAC', 'hsn'), fld('Default unit', sel(UNITS.map(u => [u, u]), d.unit || 'NOS', {onchange:e => { d.unit = e.target.value; save(); }})),
       fld('GST % for new lines', sel(gstOpts(d.gst), String(n0(d.gst)), {onchange:e => { d.gst = +e.target.value; save(); }})),
       fld('Books start on (accounts)', h('input',{type:'date', value: d.booksFrom || '2027-01-01', onchange:e => { d.booksFrom = e.target.value; save(); }}))),
@@ -5624,7 +5708,7 @@ async function downloadBill(b, btn, receiving){
     if (!dl){ say('Downloading isn’t available in this view.'); return; }
     let bytes;
     try { bytes = await buildBillPdf(b, receiving ? {receiving: true} : undefined); } catch(e){ console.error(e); say('Couldn’t make the PDF. Check your internet connection and try again.'); return; }
-    const name = ((b.type === 'proforma' ? 'Proforma ' : b.type === 'challan' ? 'Delivery challan ' : 'Tax invoice ') + (b.no || '') + ' ' + ((b.client || {}).name || '') + (receiving ? ' - Receiving copy' : '')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
+    const name = ((b.type === 'proforma' ? 'Proforma ' : b.type === 'challan' ? 'Delivery challan ' : isNote(b) ? BILL_TYPE[b.type] + ' ' : 'Tax invoice ') + (b.no || '') + ' ' + ((b.client || {}).name || '') + (receiving ? ' - Receiving copy' : '')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
     try { const res = await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; setTimeout(() => btn.textContent = label, 2000); return; }
     catch(e){ if (e && e.code === 'declined') return; say('The download didn’t work here. Try again.'); }
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
@@ -5636,9 +5720,9 @@ async function downloadBill(b, btn, receiving){
 // Phones / browsers that can share files = the share sheet with the PDF (pick WhatsApp, then the client).
 // Anything else = download the PDF and open the client's chat with the message.
 const pdfName = t => String(t).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
-function billFileName(b, receiving){ return pdfName((b.type === 'proforma' ? 'Proforma ' : b.type === 'challan' ? 'Delivery challan ' : 'Tax invoice ') + (b.no || '') + ' ' + ((b.client || {}).name || '') + (receiving ? ' - Receiving copy' : '')); }
+function billFileName(b, receiving){ return pdfName((b.type === 'proforma' ? 'Proforma ' : b.type === 'challan' ? 'Delivery challan ' : isNote(b) ? BILL_TYPE[b.type] + ' ' : 'Tax invoice ') + (b.no || '') + ' ' + ((b.client || {}).name || '') + (receiving ? ' - Receiving copy' : '')); }
 function billMessage(b){
-  const cl = b.client || {}, what = b.type === 'proforma' ? 'proforma invoice' : b.type === 'challan' ? 'delivery challan' : 'tax invoice';
+  const cl = b.client || {}, what = b.type === 'proforma' ? 'proforma invoice' : b.type === 'challan' ? 'delivery challan' : isNote(b) ? BILL_TYPE[b.type].toLowerCase() + (b.against && b.against.no ? ' (against invoice ' + b.against.no + ')' : '') : 'tax invoice';
   const amt = b.type === 'challan' ? '' : ' for ' + rsN(billCalc(b).total);
   return 'Dear ' + (cl.name || 'Sir/Madam') + ',\nPlease find attached our ' + what + ' no. ' + (b.no || '') + (b.date ? ' dated ' + fmtDate(b.date) : '') + amt + '.\nThank you!\nRegards,\nFirstBox';
 }
@@ -5706,7 +5790,13 @@ function gstReport(ym){
   const tot = arr => ({amt: sum(arr, 'amt'), qty: sum(arr, 'qty'), cgst: sum(arr, 'cgst'), sgst: sum(arr, 'sgst'), igst: sum(arr, 'igst'), total: sum(arr, 'total')});
   const hsnRows = [...hsn.values()].sort((a, c) => (c.amt - a.amt));
   const all = [...intra, ...inter], T = tot(all);
-  return {ym, bills, intra, inter, rates: [...rates].sort((a, c) => c - a), sumR, tIntra: tot(intra), tInter: tot(inter), T, hsnRows, round, value, warn: [...new Set(warn)]};
+  // Credit / debit notes issued in the month (GSTR-1 table 9B, CDNR) — Raj, Dec 2026
+  const notes = [...S.bills.values()].filter(b => isNote(b) && !NEWDOC.has(b.id) && String(b.date || '').slice(0, 7) === ym && String((b.client || {}).name || '').trim())
+    .sort((a, c) => String(a.date).localeCompare(String(c.date)) || String(a.no).localeCompare(String(c.no), undefined, {numeric:true}))
+    .map(b => { const c = billCalc(b), cg = c.inter ? 0 : r2(c.tax / 2); return {b, amt: c.amount, cgst: cg, sgst: c.inter ? 0 : r2(c.tax - cg), igst: c.inter ? c.tax : 0, total: c.total, sign: b.type === 'credit' ? -1 : 1}; });
+  const nt = f => r2(notes.reduce((a, x) => a + x.sign * n0(x[f]), 0));
+  const tNotes = {amt: nt('amt'), cgst: nt('cgst'), sgst: nt('sgst'), igst: nt('igst'), total: nt('total')};
+  return {ym, bills, intra, inter, rates: [...rates].sort((a, c) => c - a), sumR, tIntra: tot(intra), tInter: tot(inter), T, hsnRows, round, value, warn: [...new Set(warn)], notes, tNotes};
 }
 async function buildGstReportPdf(ym){
   const R = gstReport(ym), cfg = billCfg();
@@ -5759,7 +5849,7 @@ async function buildGstReportPdf(ym){
     const need = 30 + groups.reduce((a, g) => a + g.rows.length * 15, 0) + 30;
     if (need < H - 120 && y - need < FOOT) newPage();
     head();
-    if (!groups.length){ T('No invoices in this part for ' + monthName(ym) + '.', M + 5, y - 13, F, 8.5, GREY); y -= 22; return; }
+    if (!groups.length){ T((title.startsWith('4.') ? 'No credit or debit notes in ' : 'No invoices in this part for ') + monthName(ym) + '.', M + 5, y - 13, F, 8.5, GREY); y -= 22; return; }
     const RH = 15;
     groups.forEach((g, gi) => {
       if (y - g.rows.length * RH < FOOT + (gi === groups.length - 1 ? 22 : 4)){ newPage(); T(title + ' (continued)', M, y - 2, FB, 10, GREY); y -= 12; 
@@ -5793,6 +5883,15 @@ async function buildGstReportPdf(ym){
   sc[7].w = BW - fixedW(sc);
   table('3. Summary by HSN/SAC and GST rate', '', sc, R.hsnRows.map(x => ({rows: [[x.hsn, (x.rate ? x.rate + '%' : 'Nil'), num(x.amt), num(x.qty), tax(x.cgst), tax(x.sgst), tax(x.igst), num(x.total)]]})),
     ['Total', '', num(R.T.amt), num(R.T.qty), num(R.T.cgst), num(R.T.sgst), num(R.T.igst), num(R.T.total)]);
+  // 4. Credit / debit notes
+  { const nc = [{n:'Note No.', w: 64, b: true}, {n:'Type', w: 62}, {n:'Date', w: 52}, {n:'Client · GSTIN', w: 0}, {n:'Against invoice', w: 92}, {n:'Taxable value', w: 82, r: true}, {n:'CGST', w: 64, r: true}, {n:'SGST', w: 64, r: true}, {n:'IGST', w: 64, r: true}, {n:'Total', w: 80, r: true, b: true}];
+    nc[3].w = BW - fixedW(nc);
+    const sg = x => (x.sign < 0 ? '- ' : '+ ');
+    table('4. Credit / debit notes (GSTR-1 table 9B)', 'Credit notes lower, debit notes raise the tax', nc,
+      R.notes.map(x => ({rows: [[x.b.no || '', x.b.type === 'credit' ? 'Credit note' : 'Debit note', dshort(x.b.date), [((x.b.client || {}).name || ''), (x.b.client || {}).gstin || 'No GSTIN'].join(' · '),
+        ((x.b.against || {}).no || '') + ((x.b.against || {}).date ? ' · ' + dshort(x.b.against.date) : ''), sg(x) + num(x.amt), x.cgst ? sg(x) + num(x.cgst) : '–', x.sgst ? sg(x) + num(x.sgst) : '–', x.igst ? sg(x) + num(x.igst) : '–', sg(x) + num(x.total)]]})),
+      ['Net', '', '', R.notes.length + (R.notes.length === 1 ? ' note' : ' notes'), '', num(R.tNotes.amt), num(R.tNotes.cgst), num(R.tNotes.sgst), num(R.tNotes.igst), num(R.tNotes.total)]);
+    if (R.notes.length){ if (y < FOOT + 30) newPage(); T('After notes — taxable value: ' + num(r2(R.T.amt + R.tNotes.amt)) + '   ·   GST: ' + num(r2(R.T.cgst + R.T.sgst + R.T.igst + R.tNotes.cgst + R.tNotes.sgst + R.tNotes.igst)), M, y, FB, 9); y -= 18; } }
   if (R.round){ if (y < FOOT + 30) newPage(); T('Round-off on invoices: ' + num(R.round) + '   ·   Invoice value (incl. round-off): ' + num(R.value), M, y, FB, 9); y -= 16; }
   if (R.warn.length){ if (y < FOOT + 30) newPage(); T('Check: ' + R.warn.slice(0, 6).join('; ') + (R.warn.length > 6 ? ' and ' + (R.warn.length - 6) + ' more' : ''), M, y, F, 8, OR); }
   // Footers
@@ -6038,18 +6137,22 @@ async function buildBillPdf(b, opt){
   const rateTxt = v => v == null ? '' : '₹' + new Intl.NumberFormat('en-IN',{maximumFractionDigits:2}).format(n0(v));
 
   // Header: title, number, date; logo on the right.
-  text(pf ? 'Proforma Invoice' : dc ? 'DELIVERY CHALLAN' : 'TAX INVOICE', M, H - 60, F, 24, BLUE);
+  const nt = isNote(b);
+  text(pf ? 'Proforma Invoice' : dc ? 'DELIVERY CHALLAN' : nt ? (b.type === 'credit' ? 'CREDIT NOTE' : 'DEBIT NOTE') : 'TAX INVOICE', M, H - 60, F, 24, BLUE);
   if (rc){ const tx = M + tw(dc ? 'DELIVERY CHALLAN' : 'TAX INVOICE', F, 24) + 14, lab = 'RECEIVING COPY', lw = tw(lab, FB, 10) + 16;
     page.drawRectangle({x: tx, y: H - 63, width: lw, height: 20, borderColor: BLUE, borderWidth: 1.2}); text(lab, tx + 8, H - 56, FB, 10, BLUE); }
-  text(dc ? 'Challan No' : 'Invoice No', M + 1, H - 90, F, 9, GREY); text(b.no || '', M + 70, H - 90, FB, 9);
-  text(dc ? 'Challan Date' : 'Invoice Date', M + 1, H - 108, F, 9, GREY); text(billDate(b.date), M + 70, H - 108, FB, 9);
+  text(dc ? 'Challan No' : nt ? 'Note No' : 'Invoice No', M + 1, H - 90, F, 9, GREY); text(b.no || '', M + 70, H - 90, FB, 9);
+  text(dc ? 'Challan Date' : nt ? 'Note Date' : 'Invoice Date', M + 1, H - 108, F, 9, GREY); text(billDate(b.date), M + 70, H - 108, FB, 9);
+  if (nt){ const ag = b.against || {};
+    text('Against Invoice', M + 190, H - 108, F, 9, GREY); text((ag.no || '') + (ag.date ? ' dated ' + billDate(ag.date) : ''), M + 270, H - 108, FB, 9);
+    const why = noteWhy(b); if (why){ text('Reason', M + 1, H - 126, F, 9, GREY); text(why.length > 95 ? why.slice(0, 92) + '…' : why, M + 70, H - 126, FB, 9); } }
   const pos = GST_STATES[cl.state] ? GST_STATES[cl.state] + ' (' + cl.state + ')' : '';
   const ewb = !pf && b.transport && b.transport.on ? String(b.transport.eway || '').trim() : '';
   if (pos) { text('Place of Supply', M + 190, H - 90, F, 9, GREY); text(pos, M + 270, H - 90, FB, 9); }
   if (ewb) { text('E-Way Bill No', M + 190, H - 108, F, 9, GREY); text(ewb, M + 270, H - 108, FB, 9); }
   // Raj (Dec 2026): with an e-way bill, the vehicle no. goes in the header under the date; no Transport Details box.
-  const veh = ewb ? String((b.transport || {}).vehicle || '').trim().toUpperCase() : '';
-  if (veh){ text('Vehicle No', M + 1, H - 126, F, 9, GREY); text(veh, M + 70, H - 126, FB, 9); }
+  const veh = ewb ? String((b.transport || {}).vehicle || '').trim().toUpperCase() : nt && noteWhy(b) ? ' ' : '';
+  if (veh && !nt){ text('Vehicle No', M + 1, H - 126, F, 9, GREY); text(veh, M + 70, H - 126, FB, 9); }
   try {
     const src = ($('#logo') || {}).src || '';
     if (src.startsWith('data:image/')){
@@ -6178,8 +6281,9 @@ async function buildBillPdf(b, opt){
   text('Total (INR)', sumX, sy - 22, FB, 14); textR(money(calc.total), sumR, sy - 22, FB, 14);
   page.drawLine({start: {x: sumX, y: sy - 32}, end: {x: W - M, y: sy - 32}, thickness: 1, color: INK});
   let py = sy - 32;
-  if (paid.got > 0){
+  if (paid.got > 0 || paid.cn > 0){
     py -= 16;
+    (paid.cns || []).forEach(x => { text('Credit note ' + x.no, sumX, py, F, 9.5); textR('- ' + money(billCalc(x).total), sumR, py, F, 9.5); text(fmtD(x.date), sumX, py - 11, F, 7.5, GREY); py -= 28; });
     pays.forEach(p => {
       const lab = p.sum ? (pf ? 'Advance received' : 'Amount received') : (pf || p.kind === 'advance' ? 'Advance received' : 'Amount received');
       text(lab, sumX, py, F, 9.5); textR('- ' + money(p.sum ? paid.got : paySettled(p)), sumR, py, F, 9.5);
@@ -6197,7 +6301,7 @@ async function buildBillPdf(b, opt){
   let ly = y - words.length * 13 - 16;
   // Bank details
   const bankRows = [['Account Name', cfg.accName], ['Account Number', cfg.accNo], ['IFSC', cfg.ifsc], ['Account Type', cfg.accType], ['Bank', cfg.bank]].filter(r => r[1]);
-  if (!rc && cfg.accNo && bankRows.length){   // always shown (Raj), except on the receiving copy
+  if (!rc && !nt && cfg.accNo && bankRows.length){   // always shown (Raj), except on the receiving copy and credit / debit notes
     const bh = 30 + bankRows.length * 15 + 8, bw = sumX - M - 24;
     rrect(M, ly, bw, bh, SOFT);
     text('Bank Details', M + 18, ly - 20, F, 11, BLUE);
@@ -6365,6 +6469,7 @@ function einvProblems(b){
   const no = String(b.no || '').trim();
   if (!no) out.push('Invoice no.'); else if (no.length > 16 || !/^[A-Za-z0-9/-]+$/.test(no) || /^[0/-]/.test(no)) out.push('Invoice no. — up to 16 letters, numbers, / or -, not starting with 0, / or -');
   if (!b.date) out.push('Invoice date');
+  if (isNote(b) && !(String((b.against || {}).no || '').trim() && (b.against || {}).date)) out.push('The tax invoice this note is against (number and date)');
   if (!(gstinInfo(cl.gstin) || {}).ok) out.push('Client GSTIN (an e-invoice is only for registered clients)');
   if (String(cl.name || '').trim().length < 3) out.push('Client name');
   if (String(cl.address || '').trim().length < 3) out.push('Client address');
@@ -6379,7 +6484,7 @@ function einvProblems(b){
   return out;
 }
 function einvPayload(b){
-  const cfg = billCfg(), cl = b.client || {}, calc = billCalc(b), inter = calc.inter, sh = ewbShip(b);
+  const cfg = billCfg(), cl = b.client || {}, calc = billCalc(b), inter = calc.inter, sh = isNote(b) ? null : ewbShip(b);
   const me = ewbAddr(cfg.address), to = ewbAddr(cl.address), half = v => r2(v / 2);
   const loc = (a, fb) => (a.place && a.place.length >= 3 ? a.place : fb || 'Delhi').slice(0, 50);
   const rows = calc.rows.filter(r => r.it.name || n0(r.it.qty));
@@ -6396,12 +6501,13 @@ function einvPayload(b){
   const pay = {
     Version: '1.1',
     TranDtls: {TaxSch: 'GST', SupTyp: 'B2B', RegRev: 'N', IgstOnIntra: 'N'},
-    DocDtls: {Typ: 'INV', No: String(b.no).trim(), Dt: ewbDate(b.date)},
+    DocDtls: {Typ: b.type === 'credit' ? 'CRN' : b.type === 'debit' ? 'DBN' : 'INV', No: String(b.no).trim(), Dt: ewbDate(b.date)},
     SellerDtls: party({name: cfg.name, address: cfg.address, pin: cfg.pin, state: cfg.state, gstin: cfg.gstin}, me, cfg.gstin),
     BuyerDtls: {...party(cl, to, cl.gstin), Pos: einvSt(ewbState(cl))},
     ItemList: items,
     ValDtls: {AssVal: sum('AssAmt'), CgstVal: sum('CgstAmt'), SgstVal: sum('SgstAmt'), IgstVal: sum('IgstAmt'), CesVal: 0, StCesVal: 0, Discount: disc, OthChrg: oth, RndOffAmt: r2(n0(calc.round)), TotInvVal: calc.total}
   };
+  if (isNote(b) && b.against) pay.RefDtls = {PrecDocDtls: [{InvNo: String(b.against.no || '').trim(), InvDt: ewbDate(b.against.date)}]};
   if (sh) pay.ShipDtls = {...((gstinInfo(sh.gstin) || {}).ok ? {Gstin: String(sh.gstin).toUpperCase()} : {}), LglNm: ewbTxt(sh.name || cl.name, '/. -&,()', 100), ...(() => { const a = ewbAddr(sh.address); return {Addr1: (a.a1 || 'NA').slice(0, 100), ...(a.a2 ? {Addr2: a.a2.slice(0, 100)} : {}), Loc: loc(a, GST_STATES[sh.state])}; })(), Pin: ewbPin(sh.pin), Stcd: einvSt(ewbState(sh) || ewbState(cl))};
   return pay;
 }
@@ -6632,8 +6738,11 @@ function paymentsFor(b){
 }
 function billPaid(b, exceptId){
   if (b._paid && !exceptId) return b._paid;   // a proforma copy kept on a quote for the sales team (they can't read payments)
-  const ps = paymentsFor(b).filter(p => p.id !== exceptId), got = r2(ps.reduce((a, p) => a + paySettled(p), 0)), total = billCalc(b).total, bal = r2(total - got);
-  return {ps, got, total, bal, status: got <= 0 ? 'unpaid' : bal <= 0.5 ? 'paid' : 'part'};
+  const ps = b.type === 'credit' ? [] : paymentsFor(b).filter(p => p.id !== exceptId), got = r2(ps.reduce((a, p) => a + paySettled(p), 0)), total = billCalc(b).total;
+  // Raj (Dec 2026): credit notes against a tax invoice reduce what is still to receive on it.
+  const cns = b.type === 'invoice' ? notesAgainst(b).filter(x => x.type === 'credit') : [], cn = r2(cns.reduce((a, x) => a + billCalc(x).total, 0));
+  const bal = r2(total - got - cn);
+  return {ps, got, cn, cns, total, bal, status: got + cn <= 0 ? 'unpaid' : bal <= 0.5 ? 'paid' : 'part'};
 }
 const PAID_PILL = {unpaid:['Unpaid','Quoted'], part:['Part paid','Confirmed'], paid:['Paid','Completed']};
 const paidPill = (b, st) => b.type === 'proforma' ? (st.got > 0 ? h('span',{class:'pill Confirmed'}, 'Advance ' + rs(st.got)) : null) : h('span',{class:'pill ' + PAID_PILL[st.status][1]}, PAID_PILL[st.status][0]);
@@ -7833,6 +7942,10 @@ function ledParties(kind){
     for (const c of realClients()) get(c.name, c.gstin, c);
     for (const b of S.bills.values()){ if (b.type !== 'invoice' || NEWDOC.has(b.id)) continue; const cl = b.client || {}; if (!String(cl.name || '').trim()) continue;
       const e = get(cl.name, cl.gstin); const t = billCalc(b).total; e.rows.push({date: b.date, at: n0(b.createdAt), doc: 'Tax invoice', no: b.no, dr: t, cr: 0, open: () => go('bill', b.id)}); }
+    // Credit notes lower what the client owes, debit notes raise it (Raj, Dec 2026).
+    for (const b of S.bills.values()){ if (!isNote(b) || NEWDOC.has(b.id)) continue; const cl = b.client || {}; if (!String(cl.name || '').trim()) continue;
+      const e = get(cl.name, cl.gstin), t = billCalc(b).total, cr = b.type === 'credit';
+      e.rows.push({date: b.date, at: n0(b.createdAt), doc: (cr ? 'Credit note' : 'Debit note') + (b.against && b.against.no ? ' · against ' + b.against.no : ''), no: b.no, dr: cr ? 0 : t, cr: cr ? t : 0, open: () => go('bill', b.id)}); }
     for (const p of S.payments.values()){ if (p.cancelled || NEWDOC.has(p.id)) continue; const cl = p.client || {}; if (!String(cl.name || '').trim() || !(n0(p.amount) > 0)) continue;
       const e = get(cl.name, cl.gstin); e.rows.push({date: p.date, at: n0(p.createdAt), doc: 'Payment received' + (p.mode ? ' · ' + p.mode : ''), no: p.no, dr: 0, cr: r2(n0(p.amount)), open: () => go('pay', p.id)});
       if (n0(p.tds)) e.rows.push({date: p.date, at: n0(p.createdAt) + 1, doc: 'TDS deducted by client', no: p.no, dr: 0, cr: r2(n0(p.tds)), open: () => go('pay', p.id)}); }
@@ -8372,6 +8485,8 @@ function plFor(from, to){
   const P = {sales: 0, salesN: 0, purch: 0, purchN: 0, dexp: new Map(), iexp: new Map(), iinc: new Map()};
   const addTo = (m, k, v) => m.set(k, r2((m.get(k) || 0) + v));
   for (const b of S.bills.values()){ if (b.type !== 'invoice' || NEWDOC.has(b.id) || !inR(b.date) || !String((b.client || {}).name || '').trim()) continue; P.sales = r2(P.sales + billCalc(b).amount); P.salesN++; }
+  // Credit notes reduce sales, debit notes add to them (before GST) — Raj, Dec 2026
+  for (const b of S.bills.values()){ if (!isNote(b) || NEWDOC.has(b.id) || !inR(b.date) || !String((b.client || {}).name || '').trim()) continue; P.sales = r2(P.sales + (b.type === 'credit' ? -1 : 1) * billCalc(b).amount); }
   for (const p of S.purchases.values()){ if (NEWDOC.has(p.id) || !inR(p.date)) continue; const c = purCalc(p); P.purch = r2(P.purch + c.amount + (p.itc === false ? c.tax : 0)); P.purchN++; }
   for (const x of S.expenses.values()){ if (!inR(x.date)) continue; const a = S.accounts.get(x.head), c = expCalc(x), v = c.amt + (x.itc === false ? c.tax : 0);
     addTo(a && a.group === 'dexp' ? P.dexp : P.iexp, a ? a.name : 'Other expenses', v); }
@@ -8639,7 +8754,7 @@ const SIDE_ICONS = {
 };
 const sideSvg = (d, cls) => { const s = h('span',{class: cls || 'sico', 'aria-hidden':'true'}); s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; return s; };
 const crmSub = k => ({view:'crm', set:() => { S.crmTab = k; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; }, on:() => S.view === 'crm' && (S.crmTab || (seesAllLeads() ? 'team' : 'leads')) === k});
-const billSub = k => ({view:'bills', set:() => { S.billTab = k; S.billQ = ''; }, on:() => (S.view === 'bills' && (S.billTab || 'proforma') === k) || (k === 'payments' && S.view === 'pay') || (S.view === 'bill' && S.bdraft && S.bdraft.type === k)});
+const billSub = k => ({view:'bills', set:() => { S.billTab = k; S.billQ = ''; }, on:() => (S.view === 'bills' && (S.billTab || 'proforma') === k) || (k === 'payments' && S.view === 'pay') || (S.view === 'bill' && S.bdraft && (S.bdraft.type === k || (k === 'notes' && isNote(S.bdraft))))});
 const purSub = k => ({view:'purch', set:() => { S.purTab = k; S.purQ = ''; S.spEdit = null; S.supOpen = null; }, on:() => (S.view === 'purch' && (S.purTab || 'bills') === k) || (k === 'bills' && S.view === 'purchase')});
 const acctSub = k => ({view:'acct', when: () => acctOK(), set:() => { S.acctTab = k; S.accOpenId = null; S.accEdit = null; S.expEdit = null; S.jvEdit = null; }, on:() => S.view === 'acct' && (S.acctTab || 'bank') === k});
 const SIDE = [
@@ -8653,7 +8768,7 @@ const SIDE = [
     {n:'Running orders', view:'orders', on:() => S.view === 'orders'}, {n:'Client POs & dispatches', view:'pos', on:() => ['pos', 'order'].includes(S.view)}]},
   {key:'bills', n:'Billing', icon: () => ICONS.bills, view:'billhub', subs:[
     {n:'Billing home', view:'billhub'},
-    {key:'b-sale', n:'Sale', subs:[{n:'Proforma invoices', ...billSub('proforma')}, {n:'Tax invoices', ...billSub('invoice')}, {n:'Delivery challans', ...billSub('challan')}, {n:'Payment receipts', ...billSub('payments')}, {n:'Reports', ...billSub('reports')}]},
+    {key:'b-sale', n:'Sale', subs:[{n:'Proforma invoices', ...billSub('proforma')}, {n:'Tax invoices', ...billSub('invoice')}, {n:'Delivery challans', ...billSub('challan')}, {n:'Payment receipts', ...billSub('payments')}, {n:'Credit / debit notes', ...billSub('notes')}, {n:'Reports', ...billSub('reports')}]},
     {key:'b-pur', n:'Purchase', subs:[{n:'Bills', ...purSub('bills')}, {n:'Payments made', ...purSub('pay')}, {n:'Suppliers & dues', ...purSub('sup')}, {n:'GSTR-2B check', ...purSub('2b')}]},
     {n:'Ledger', view:'ledger'},
     {key:'b-acct', n:'Accounts', when: () => acctOK(), subs:[{n:'Bank & cash', ...acctSub('bank')}, {n:'Expenses', ...acctSub('exp')}, {n:'Journal entries', ...acctSub('jv')}, {n:'List of accounts', ...acctSub('coa')}, {n:'Profit & loss', ...acctSub('pl')}]}]},

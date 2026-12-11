@@ -81,10 +81,12 @@ begin
   return v_j || jsonb_build_object('http_status', v_res.status, 'test_mode', coalesce((v_j->>'test_mode')::boolean, v_test));
 end $$;
 
-create or replace function public.einv_generate(p_gstin text, p_payload jsonb)
+-- p_type: INV (tax invoice), CDN (credit note), DBN (debit note)
+create or replace function public.einv_generate(p_gstin text, p_payload jsonb, p_type text default 'INV')
 returns jsonb
 language sql security definer set search_path = public as $$
-  select public.einv_call('/v1/einvoice', jsonb_build_object('gstin', upper(trim(p_gstin)), 'payload', p_payload, 'txn_type', 'INV'));
+  select public.einv_call('/v1/einvoice', jsonb_build_object('gstin', upper(trim(p_gstin)), 'payload', p_payload,
+    'txn_type', case when upper(coalesce(p_type, '')) in ('CDN', 'DBN') then upper(p_type) else 'INV' end));
 $$;
 
 -- reason: 1 duplicate, 2 data entry mistake, 3 order cancelled, 4 other. The portal allows it only within 24 hours.
@@ -110,13 +112,13 @@ $$;
 revoke all on function public.set_einv_api(text, text) from public, anon;
 revoke all on function public.einv_api_status() from public, anon;
 revoke all on function public.einv_call(text, jsonb) from public, anon, authenticated;
-revoke all on function public.einv_generate(text, jsonb) from public, anon;
+revoke all on function public.einv_generate(text, jsonb, text) from public, anon;
 revoke all on function public.einv_cancel(text, text, text, text) from public, anon;
 revoke all on function public.einv_details(text, text) from public, anon;
 revoke all on function public.einv_test(text) from public, anon;
 grant execute on function public.set_einv_api(text, text) to authenticated;
 grant execute on function public.einv_api_status() to authenticated;
-grant execute on function public.einv_generate(text, jsonb) to authenticated;
+grant execute on function public.einv_generate(text, jsonb, text) to authenticated;
 grant execute on function public.einv_cancel(text, text, text, text) to authenticated;
 grant execute on function public.einv_details(text, text) to authenticated;
 grant execute on function public.einv_test(text) to authenticated;
