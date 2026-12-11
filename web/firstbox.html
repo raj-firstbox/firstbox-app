@@ -9422,7 +9422,11 @@ function sampleForm(ex){
     const rows = [h('div',{class:'smpql'}, h('span',{class:'smpqn'}, '4'), 'Paid or free sample?'),
       h('div',{class:'smpchoice', role:'group'}, [['paid','Paid sample'], ['free','Free sample']].map(([k, lab]) =>
         h('button',{type:'button', class:'jctab', 'aria-pressed': String(st.paid === k), onclick:() => { st.paid = k; if (k === 'free'){ st.charge = st.adjust = null; delete st.chargeManual; } drawMoney(); }}, lab)))];
-    if (st.paid === 'paid'){
+    // Raj (Dec 2026): the sales team never types the amounts for fixed-rate samples — before the style is picked, just say where the charge comes from.
+    const styled = !!st.make && (SMP_MAKE_FOR[st.prod] || []).includes(st.make);
+    if (st.paid === 'paid' && !styled && !st.chargeManual && !(ex && n0(st.charge))){
+      rows.push(h('div',{class:'note', style:'margin-top:6px'}, 'The sampling charge fills in by itself once you choose the sample style below.'));
+    } else if (st.paid === 'paid'){
       if (r && !st.chargeManual){ st.charge = r.charge; st.adjust = r.adjust; }
       if (r && !st.chargeManual) rows.push(h('div',{class:'smpfixed'},
         h('div',{}, h('b',{}, 'Sampling charge ' + rs(r.charge)), ' · ', rs(r.adjust) + ' adjusted in the final bill if the client approves the sample'),
