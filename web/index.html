@@ -7866,7 +7866,7 @@ function sampleForm(ex){
     if (!smpMoney() || !st.prod) return;
     const r = smpRate(st), boss = isOwnerRole();
     const num = (k, ph) => h('input',{type:'number', min:'0', step:'1', inputmode:'decimal', value: st[k] ?? '', placeholder: ph, style:'max-width:180px', oninput:e => { st[k] = e.target.value === '' ? null : Number(e.target.value); if (r) st.chargeManual = true; }});
-    const rows = [h('div',{class:'smpql'}, h('span',{class:'smpqn'}, '₹'), 'Paid or free sample?'),
+    const rows = [h('div',{class:'smpql'}, h('span',{class:'smpqn'}, '4'), 'Paid or free sample?'),
       h('div',{class:'smpchoice', role:'group'}, [['paid','Paid sample'], ['free','Free sample']].map(([k, lab]) =>
         h('button',{type:'button', class:'jctab', 'aria-pressed': String(st.paid === k), onclick:() => { st.paid = k; if (k === 'free'){ st.charge = st.adjust = null; delete st.chargeManual; } drawMoney(); }}, lab)))];
     if (st.paid === 'paid'){
@@ -7889,6 +7889,7 @@ function sampleForm(ex){
     drawMoney();
     const parts = [];
     parts.push(q('3', 'Product', choice([['mono','Mono carton'], ['rigid','Rigid box']], st.prod, v => { st.prod = v; if (!SMP_MAKE_FOR[v].includes(st.make)) st.make = ''; st.boxType = v === 'mono' ? 'mono' : (RIGID.has(st.boxType) ? st.boxType : ''); })));
+    if (st.prod && smpMoney()) parts.push(moneyBox);   // Raj (Dec 2026): paid or free is question 4
     if (st.prod) parts.push(q('4', 'Sample style', choice(Object.entries(SMP_MAKE).filter(([k]) => (SMP_MAKE_FOR[st.prod] || []).includes(k) || (ex && k === smpMake(ex) && st.make === k)), st.make, v => st.make = v)));
     if (st.prod === 'mono'){
       parts.push(sizeQ('5'));
@@ -7927,9 +7928,9 @@ function sampleForm(ex){
       if (st.make === 'die') parts.push(q('11', 'Inserts', h('div',{}, choice([['yes','Yes'], ['no','None']], insY, v => { st.hasInsert = v; if (v === 'no') st.insert = ''; }),
         insY === 'yes' ? h('input',{value:st.insert || '', placeholder:'e.g. EVA foam, 3 cavities, black velvet covering', style:'margin-top:8px;width:100%', oninput:e => st.insert = e.target.value}) : null), true));
     }
-    if (st.prod && smpMoney()) parts.push(moneyBox);
     if (st.prod) parts.push(q('✎', 'Notes for the team', h('textarea',{rows:3, placeholder:'Anything else the team should know', style:'width:100%', oninput:e => st.notes = e.target.value}, st.notes || ''), true));
     body.replaceChildren(h('div',{class:'smpqs'}, parts));
+    let qn = 3; body.querySelectorAll('.smpqn').forEach(x => { if (/^\d+$/.test(x.textContent)) x.textContent = String(qn++); });
   }
   wrap.append(h('h2',{}, S.role === 'sales' ? (ex ? 'Edit request ' + ex.id : 'Request a sample') : ex ? 'Edit sample ' + ex.id : 'New sample'),
     S.role === 'sales' ? h('div',{class:'note', style:'margin:-6px 0 10px'}, 'The sample goes to the team once the owner approves it.') : null,
