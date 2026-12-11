@@ -356,6 +356,13 @@ select:not([multiple]){appearance:none;-webkit-appearance:none;padding-right:30p
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231F1A16' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 10px center;background-size:12px 8px}
 select:disabled{cursor:default;opacity:.75}
+/* Type-or-pick boxes (Raj, Dec 2026: no browser datalist list anywhere — same panel as the client picker) */
+input[list],input[data-dl]{padding-right:30px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231F1A16' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;background-size:12px 8px}
+input[list]::-webkit-calendar-picker-indicator{display:none!important;opacity:0}
+input.dl-open{border-color:var(--brand);box-shadow:0 0 0 3px var(--accent-soft)}
+.combo-opt .dl-sub{display:block;font-size:12px;color:var(--muted)}
 select.sp-open{border-color:var(--brand);box-shadow:0 0 0 3px var(--accent-soft)}
 .sp-panel{position:fixed;z-index:400;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(31,26,22,.14);display:flex;flex-direction:column;overflow:hidden}
 .sp-find{margin:8px 8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px}
@@ -2474,6 +2481,81 @@ document.addEventListener('keydown', e => {
 window.addEventListener('scroll', e => { if (SP.panel && !SP.panel.contains(e.target)) spPlace(); }, true);
 window.addEventListener('resize', () => spClose());
 window.addEventListener('blur', () => spClose());
+// ---- Type-or-pick boxes (Raj, Dec 2026): every <input list="…"> (client names, papers, boards…) gets the client-picker panel
+// instead of the browser's own datalist list. The input keeps its value and events; the list is read from its <datalist>.
+const DL = {inp: null, panel: null, list: null, act: -1, opts: [], picking: false};
+function dlAll(inp){
+  const d = inp.dataset.dl && document.getElementById(inp.dataset.dl);
+  const seen = new Set(), out = [];
+  if (d) for (const o of d.options){ const v = String(o.value || '').trim(); if (!v || seen.has(v.toLowerCase())) continue; seen.add(v.toLowerCase()); out.push({value: v, sub: o.label && o.label !== o.value ? o.label : ''}); }
+  return out;
+}
+function dlClose(){ if (DL.panel) DL.panel.remove(); if (DL.inp) DL.inp.classList.remove('dl-open'); DL.panel = DL.list = DL.inp = null; DL.opts = []; DL.act = -1; }
+function dlPlace(){
+  if (!DL.panel || !DL.inp) return;
+  const r = DL.inp.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+  if (r.bottom < 0 || r.top > vh){ dlClose(); return; }
+  const w = Math.min(Math.max(r.width, 220), vw - 16), left = Math.max(8, Math.min(r.left, vw - w - 8));
+  const below = vh - r.bottom - 12, above = r.top - 12, up = below < 200 && above > below;
+  Object.assign(DL.panel.style, {left: left + 'px', width: w + 'px', maxHeight: Math.max(140, Math.min(360, up ? above : below)) + 'px', top: up ? '' : (r.bottom + 6) + 'px', bottom: up ? (vh - r.top + 6) + 'px' : ''});
+}
+function dlDraw(){
+  if (!DL.inp) return;
+  const all = dlAll(DL.inp), q = DL.inp.value.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
+  // A box already holding one exact choice shows the whole list again, so another can be picked.
+  const exact = all.some(o => o.value.toLowerCase() === q);
+  const hit = exact ? all : all.filter(o => words.every(w => (o.value + ' ' + o.sub).toLowerCase().includes(w)));
+  if (!all.length || (!hit.length && !q)){ if (DL.panel){ DL.panel.remove(); DL.panel = DL.list = null; DL.inp.classList.remove('dl-open'); } return; }
+  if (!DL.panel){
+    DL.list = h('div',{class:'combo-list', role:'listbox'});
+    DL.panel = h('div',{class:'sp-panel', onmousedown:e => e.preventDefault()}, DL.list);
+    document.body.append(DL.panel); DL.inp.classList.add('dl-open');
+  }
+  DL.opts = hit.slice(0, 60);
+  if (DL.act >= DL.opts.length) DL.act = DL.opts.length - 1;
+  const cur = DL.inp.value.trim().toLowerCase();
+  DL.list.replaceChildren(...DL.opts.map((o, k) => h('button',{type:'button', class:'combo-opt' + (k === DL.act ? ' active' : '') + (o.value.toLowerCase() === cur ? ' cur' : ''), role:'option',
+      onmousemove:() => { if (DL.act !== k){ DL.act = k; dlMark(); } }, onclick:() => dlPick(o)}, o.value, o.sub ? h('span',{class:'dl-sub'}, o.sub) : null)),
+    ...(hit.length > DL.opts.length ? [h('div',{class:'combo-more'}, (hit.length - DL.opts.length) + ' more — keep typing')] : []),
+    ...(!hit.length ? [h('div',{class:'combo-none'}, 'Nothing matches — what you typed will be used.')] : []));
+  dlPlace();
+}
+const dlMark = () => { if (!DL.list) return; const bs = [...DL.list.querySelectorAll('.combo-opt')]; bs.forEach((b, i) => b.classList.toggle('active', i === DL.act)); if (bs[DL.act]) bs[DL.act].scrollIntoView({block:'nearest'}); };
+function dlPick(o){
+  const i = DL.inp; if (!i) return;
+  dlClose(); DL.picking = true;
+  i.value = o.value; i.dispatchEvent(new Event('input', {bubbles:true})); i.dispatchEvent(new Event('change', {bubbles:true}));
+  DL.picking = false; i.focus({preventScroll:true});
+}
+function dlOpen(inp){
+  if (inp.hasAttribute('list')){ inp.dataset.dl = inp.getAttribute('list'); inp.removeAttribute('list'); }
+  inp.setAttribute('autocomplete', 'off');
+  if (DL.inp !== inp) dlClose();
+  DL.inp = inp; DL.act = -1; dlDraw();
+}
+// Take the list off every such box as soon as it appears, so the browser never shows its own list.
+new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes){ if (n.nodeType !== 1) continue;
+  const els = n.matches && n.matches('input[list]') ? [n] : n.querySelectorAll ? n.querySelectorAll('input[list]') : [];
+  for (const el of els){ el.dataset.dl = el.getAttribute('list'); el.removeAttribute('list'); el.setAttribute('autocomplete', 'off'); } } })
+  .observe(document.documentElement, {childList: true, subtree: true});
+document.addEventListener('focusin', e => { const t = e.target; if (t && t.tagName === 'INPUT' && (t.dataset.dl || t.hasAttribute('list')) && !t.readOnly && !t.disabled) dlOpen(t); }, true);
+document.addEventListener('mousedown', e => { const t = e.target;
+  if (DL.panel && !DL.panel.contains(t) && t !== DL.inp) dlClose();
+  else if (t && t.tagName === 'INPUT' && t.dataset.dl && t === document.activeElement && !DL.panel && !t.readOnly) dlOpen(t); }, true);
+document.addEventListener('input', e => { if (DL.picking) return; const t = e.target;
+  if (t && t.dataset && t.dataset.dl && t === document.activeElement){ if (DL.inp !== t) dlOpen(t); else { DL.act = -1; dlDraw(); } } }, true);
+document.addEventListener('keydown', e => {
+  const t = e.target; if (!t || !t.dataset || !t.dataset.dl) return;
+  if (!DL.panel && (e.key === 'ArrowDown' || (e.altKey && e.key === 'ArrowDown'))){ e.preventDefault(); dlOpen(t); DL.act = 0; dlMark(); return; }
+  if (!DL.panel) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); const n = DL.opts.length; if (!n) return; DL.act = e.key === 'ArrowDown' ? Math.min(n - 1, DL.act + 1) : Math.max(0, DL.act - 1); dlMark(); }
+  else if (e.key === 'Enter' && DL.act >= 0 && DL.opts[DL.act]){ e.preventDefault(); dlPick(DL.opts[DL.act]); }
+  else if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); dlClose(); }
+  else if (e.key === 'Tab') dlClose();
+}, true);
+document.addEventListener('focusout', e => { if (e.target === DL.inp) setTimeout(() => { if (DL.inp && document.activeElement !== DL.inp) dlClose(); }, 120); }, true);
+window.addEventListener('scroll', e => { if (DL.panel && !DL.panel.contains(e.target)) dlPlace(); }, true);
+window.addEventListener('resize', () => dlClose());
 // Raj: Firstbox uses only three GST rates — none, 5 % and 18 %. An older bill with another rate keeps it in its own list.
 const GST_RATES = [0, 5, 18];
 const gstOpts = cur => [...new Set([...GST_RATES, n0(cur)])].sort((a, c) => a - c).map(v => [String(v), v ? v + '%' : 'None']);
@@ -9531,8 +9613,8 @@ function sampleForm(ex){
     let qn = 3; body.querySelectorAll('.smpqn').forEach(x => { if (/^\d+$/.test(x.textContent)) x.textContent = String(qn++); });
   }
   wrap.append(h('h2',{}, S.role === 'sales' ? (ex ? 'Edit request ' + ex.id : 'Request a sample') : ex ? 'Edit sample ' + ex.id : 'New sample'),
-    S.role === 'sales' ? h('div',{class:'note', style:'margin:-6px 0 10px'}, 'The sample goes to the team once the owner approves it.') : null,
-    !ex && st.grp ? h('div',{class:'smpfixed', style:'margin:0 0 10px'}, h('b',{}, 'Another sample for ' + st.client), ' — goes with ' + smpGroup(st).map(x => x.id).join(', ') + '. One proforma can cover all of them.') : null,
+    S.role === 'sales' ? h('div',{class:'note', style:'margin:-6px 0 10px'}, 'The sample goes to the team once the owner approves it.') : '',
+    !ex && st.grp ? h('div',{class:'smpfixed', style:'margin:0 0 10px'}, h('b',{}, 'Another sample for ' + st.client), ' — goes with ' + smpGroup(st).map(x => x.id).join(', ') + '. One proforma can cover all of them.') : '',
     h('datalist',{id:listId}, knownClients().map(c => h('option',{value:c}))),
     h('div',{class:'smpqs'},
       q('1', 'Client name', h('input',{value:st.client || '', list:listId, placeholder:'e.g. Bombay Musk', oninput:e => st.client = e.target.value})),
