@@ -9410,9 +9410,16 @@ function sampleForm(ex){
     h('div',{class:'smpql'}, 'Artwork received?'), yesNo(st.artGot, v => st.artGot = v),
     h('input',{value:st.artNote || '', placeholder:'File name or where it is (e.g. WhatsApp from client, Drive folder)', style:'margin-top:8px;width:100%', oninput:e => st.artNote = e.target.value}));
   const lamQ = n => q(n, 'Lamination', sel(st.lam && !SMP_LAM_S.some(x => x[0] === st.lam) ? [[st.lam, coatName(st.lam)], ...SMP_LAM_S] : SMP_LAM_S, st.lam || 'none', {onchange:e => st.lam = e.target.value}));
+  // Raj (Dec 2026): the updated sampling charge also shows right under the special effects, not only at question 4.
+  const fxPrice = h('div',{class:'smpfixed', style:'margin-top:8px', 'aria-live':'polite'});
+  const drawFxPrice = () => {
+    const r = st.paid === 'paid' && smpMoney() && !st.chargeManual ? smpRate(st) : null;
+    fxPrice.hidden = !r;
+    if (r) fxPrice.replaceChildren(h('b',{}, 'Sampling charge now ' + rs(r.charge)), ' · ' + rs(r.adjust) + ' adjusted in the final bill if approved', h('div',{class:'sub'}, r.why));
+  };
   const fxQ = n => q(n, 'Special effects (if any)', h('div',{},
     fxBoxes(() => st.fx, v => { st.fx = v; drawMoney(); }),
-    h('input',{value:st.fxNote || '', placeholder:'e.g. gold foil on logo, spot UV on name', style:'margin-top:8px;width:100%', oninput:e => st.fxNote = e.target.value})), true);
+    h('input',{value:st.fxNote || '', placeholder:'e.g. gold foil on logo, spot UV on name', style:'margin-top:8px;width:100%', oninput:e => st.fxNote = e.target.value}), fxPrice), true);
   const moneyBox = h('div',{class:'smpq wide'});
   if (ex && !st.paid && n0(st.charge)){ st.paid = 'paid'; const r = smpRate(st); if (!r || r.charge !== n0(st.charge) || r.adjust !== n0(st.adjust)) st.chargeManual = true; }   // older samples keep their amounts
   function drawMoney(){
@@ -9454,6 +9461,7 @@ function sampleForm(ex){
       }
     }
     moneyBox.replaceChildren(...rows);
+    drawFxPrice();
   }
   function draw(){
     drawMoney();
