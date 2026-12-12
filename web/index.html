@@ -3045,10 +3045,13 @@ function calcLine(l, j, byId){
     // front plates and only needs a new text plate (changed: the back now pays a plate per unit). Pantone ink (front only): per Pantone, sheets × coverage ÷ sheets per kg,
     // rounded up to whole kg, × ₹ per kg.
     // Raj (Dec 2026): the back is charged a plate for every colour and Pantone on the back, like the front.
-    const k = Math.ceil(sh / 1000), plateN = c;
-    const plates = plateN * n0(l.plate), run = dieCutAmt(k, l);
+    // Raj (Dec 2026): lots of 1000 are counted on the sheets the order needs, before wastage (wastage never pushes the job into
+    // the next 1000): 2000 sheets + 150 wastage = 2 lots. First 1000 at the first rate, every further 1000 at the further rate.
+    const need = Math.max(1, baseSheets(src, qty) + Math.max(0, Math.round(n0(src.extraSheets)))), plateN = c;
+    const k = Math.ceil(need / 1000);
+    const plates = plateN * n0(l.plate), run = n0(l.first) + (k - 1) * n0(l.next);
     let amt = plates + run;
-    let d = (pn ? colourText(n0(l.colours), pn) + ' = ' + c + ' units (' + c + '-colour rate)  ·  ' : '') + (l.back ? 'Back: ' + c + ' plate' + (c > 1 ? 's' : '') : c + ' plate' + (c > 1 ? 's' : '')) + ' × ₹' + fmtN(n0(l.plate)) + ' = ₹' + fmtN(plates) + '  ·  ' + fmtN(sh) + ' sheets = ' + k + ' × 1000  ·  ' + (k > 2 ? k + ' × ₹' + fmtN(n0(l.next)) + ' (over 2000 sheets: every 1000 at the lower rate)' : '₹' + fmtN(n0(l.first)) + ' first 1000' + (k > 1 ? ' + ₹' + fmtN(n0(l.next)) : ''));
+    let d = (pn ? colourText(n0(l.colours), pn) + ' = ' + c + ' units (' + c + '-colour rate)  ·  ' : '') + (l.back ? 'Back: ' + c + ' plate' + (c > 1 ? 's' : '') : c + ' plate' + (c > 1 ? 's' : '')) + ' × ₹' + fmtN(n0(l.plate)) + ' = ₹' + fmtN(plates) + '  ·  ' + fmtN(sh) + ' sheets printed (' + fmtN(need) + ' before wastage = ' + k + ' × 1000)  ·  ₹' + fmtN(n0(l.first)) + ' first 1000' + (k > 1 ? ' + ' + (k - 1) + ' × ₹' + fmtN(n0(l.next)) : '');
     if (k > 1 && l.next == null) d += '  ·  rate for each further 1000 not set';
     let qd = colourText(n0(l.colours), pn) + '  ·  ' + fmtN(sh) + ' sheets' + (pn && l.pantone ? '  ·  ' + l.pantone : '');
     if (n0(l.minCharge) && amt < n0(l.minCharge)){ amt = n0(l.minCharge); d += '  ·  minimum ₹' + fmtN(amt) + ' applied'; qd += '  ·  minimum charge applied'; }
@@ -3190,7 +3193,10 @@ function packEditor(l){
 }
 
 // Copies the colour-wise printing rate into the line, so later rate changes don't alter old costings.
-const printTable = () => S.settings.printing || S.printDefaults;
+// Raj (Dec 2026): 1 colour ₹1,000 for the first 1000 sheets, 2 / 3 / 4 colours ₹1,600; every further 1000 ₹600; plates ₹350.
+// A saved table from before (no v:3) gets these rows once; rows 5–8 and anything typed later are kept.
+const PRINT_V3 = {'1':{first:1000,next:600,min:null}, '2':{first:1600,next:600,min:null}, '3':{first:1600,next:600,min:null}, '4':{first:1600,next:600,min:null}};
+const printTable = () => { const P = S.settings.printing || S.printDefaults; return P.v === 3 ? P : {...P, v:3, plate:350, rows:{...(P.rows || {}), ...clone(PRINT_V3)}}; };
 // Raj (Nov 2026): cutting ₹1,000 for the first 1000 sheets (was ₹1,200). A saved table still on the old ₹1,200 reads as ₹1,000 until he saves it again (v:2).
 const dieTable = () => { const t = {...S.diecutDefaults, ...(S.settings.diecut || {})}; if (!t.v && t.first === 1200) t.first = 1000; return t; };
 function snapDie(l){ const D = dieTable(); l.setup = D.die ?? null; l.first = D.first ?? null; l.next = D.next ?? null; }
@@ -14136,7 +14142,7 @@ function printRatesCard(){
   }
   return h('div',{class:'card', style:'margin-bottom:16px;display:grid;gap:10px'},
     h('h3',{},'Printing rates'),
-    h('div',{class:'note'},'Printing = plates (₹ per colour × colours) + the printing run. Up to 2000 sheets: first 1000 + the next 1000. More than 2000 sheets: every 1000 at the further rate (e.g. 7500 sheets = 8 × ₹800). A part 1000 counts as a full 1000. If the total is below the minimum, the minimum is charged.'),
+    h('div',{class:'note'},'Printing = plates (₹350 × number of plates) + the printing run: the first 1000 sheets at the first rate, then every further 1000 at the further rate. The 1000s are counted on the sheets the order needs before wastage (2000 sheets + 150 wastage = 2 × 1000); a part 1000 counts as full. If the total is below the minimum, the minimum is charged.'),
     h('div',{class:'defaults'}, fld('Plate ₹ per colour', numIn(P.plate, v => { P.plate = v; save(); }, {id:'pr-plate'}))),
     h('div',{class:'tablebox'}, h('table',{class:'rates'},
       h('thead',{}, h('tr',{}, h('th',{},'Colours'), h('th',{class:'n'},'First 1000 ₹'), h('th',{class:'n'},'Each further 1000 ₹'), h('th',{class:'n'},'Minimum ₹ (total)'))), tb)),
