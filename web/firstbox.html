@@ -779,6 +779,32 @@ body.has-side .side{display:flex}
   table.jobs td.act{position:absolute;top:8px;right:8px;padding:0}
   table.jobs td:empty{display:none}
   table.jobs .sub{max-width:none}
+  table.pcard,table.pcard tbody{display:block}
+  table.pcard thead{display:none}
+  table.pcard tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  table.pcard tbody tr:last-child{border-bottom:0}
+  table.pcard td{display:block;padding:0;border:0;white-space:normal;min-width:0!important;max-width:none!important;width:auto;text-align:left!important}
+  table.pcard td[data-lab]::before{content:attr(data-lab);display:block;font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:1px}
+  table.pcard td.lead{grid-column:1/-1;font-weight:600}
+  table.pcard td:empty{display:none}
+  table.pcard.signrows td{height:auto;min-height:0}
+  table.pcard.signrows td:empty{display:block;min-height:26px;border-bottom:1px solid var(--line)}
+  table.pcard.signrows td:empty::before{content:attr(data-lab);display:block;font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+  table.pcard td input,table.pcard td select{width:100%}
+  table.pcard tfoot{display:block}
+  table.pcard tfoot tr{background:var(--sunk)}
+  table.pcard tfoot td{text-align:left!important}
+  /* section tabs: one scrolling row of chips, no orange fill */
+  .saletabs,.saletabs.five{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 14px;padding:2px 16px}
+  .saletabs::-webkit-scrollbar{display:none}
+  nav.jump[aria-label="Period"]{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;max-width:100%}
+  nav.jump[aria-label="Period"] .jctab{flex:none;white-space:nowrap}
+  .saletab{flex:none;padding:9px 14px;border-radius:999px}
+  .saletab b{font-size:14px;white-space:nowrap}
+  .saletab span{display:none}
+  .saletab[aria-current="page"]{background:var(--fg);border-color:var(--fg);box-shadow:none}
+  .saletab[aria-current="page"] b{color:#fff}
+  .kpi{border-top:1px solid var(--line)}
   .hgrid.work,.hgrid.set{grid-template-columns:1fr 1fr;gap:10px}
   .htile,.htile.small{flex-direction:column;align-items:flex-start;gap:10px;min-height:0;padding:14px}
   .htitle{font-size:16px}
@@ -793,6 +819,42 @@ body.has-side .side{display:flex}
   .hhero .hacts .hsignout{grid-column:3;grid-row:1;justify-self:end;align-self:center;white-space:nowrap}
   .hhero>h1,.hhero>.note{grid-column:1/-1}
   .hhero>h1{margin-top:16px}
+}
+/* Phones (Raj, Dec 2026: "orange backgrounds on some sections look very bad"): section panels are a quiet grey on phones;
+   orange stays only for buttons, active tabs, pills and highlights. */
+@media (max-width:640px){
+  :root{--sunk:#F5F5F6;--soft:#F5F5F6}
+  .sheetgrp{background:#FAFAFA}
+  .tsdrow:nth-child(odd),.pendtbl tr.pprod td,.pendtbl tr.ptot td,.tmstat{background:#F5F5F6}
+  .assignbox,.smpresp,.clientnote,.smpfixed{background:#F7F7F8;border-color:var(--line)}
+  .hicon{background:#F5F5F6}
+  /* Bills seen on a phone (Raj's Refrens example): each line is a card — "1. Item name" on top, then one row per figure,
+     label on the left and value on the right, description under it. Only when viewing; editing keeps the form. */
+  .inv{padding:12px 10px;border-radius:14px}
+  .inv.viewonly .inv-row{background:#fff;border:1px solid var(--line);border-radius:12px;padding:0;gap:0;overflow:hidden;margin-top:10px}
+  .inv.viewonly .inv-head+.inv-row{margin-top:10px;border-radius:12px}
+  .inv.viewonly .inv-cols{display:block!important;min-width:0;width:auto}
+  .inv.viewonly .inv-row>*{min-width:0}
+  .inv .inv-head,.inv.viewonly .inv-cols.inv-head{display:none!important}
+  .inv.viewonly .inv-cols>.c-item{padding:12px 14px;background:#F5F5F6;border-bottom:1px solid var(--line);font-weight:700;font-size:15px}
+  .inv.viewonly .inv-cols>.c-item input{font-weight:700;font-size:15px;color:var(--fg)}
+  .inv.viewonly .inv-cols>[data-l]:not(.c-item){display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 14px;border-bottom:1px solid #F0EEEC;font-size:15px;text-align:right;min-height:0}
+  .inv.viewonly .inv-cols>[data-l]:not(.c-item):last-child{border-bottom:0}
+  .inv.viewonly .inv-cols>[data-l]:not(.c-item)::before{margin:0;font-size:14px;color:var(--muted);text-align:left;flex:none}
+  .inv.viewonly .inv-cols>[data-l]:not(.c-item) input,.inv.viewonly .inv-cols>[data-l]:not(.c-item) select{flex:1 1 auto;width:auto;min-width:0;text-align:right;text-align-last:right;border:0;background:none;padding:0;height:auto;font-size:15px;box-shadow:none;color:var(--fg);opacity:1;-webkit-text-fill-color:var(--fg)}
+  .inv.viewonly .inv-cols>[data-l="Total"]{font-weight:700;background:#FAFAFA}
+  .inv.viewonly .inv-extra{padding:10px 14px 12px;border-top:1px solid var(--line)}
+  .inv.viewonly .inv-extra .fl{font-size:11px;letter-spacing:.05em}
+  .inv.viewonly .inv-extra textarea{border:0;background:none;padding:4px 0 0;resize:none;overflow:hidden;font-size:15px;line-height:1.45;color:var(--fg);-webkit-text-fill-color:var(--fg)}
+  .inv.viewonly .inv-links{padding:0 14px 10px}
+  .inv.viewonly .inv-links:empty{display:none}
+  .inv.viewonly .viewhide{display:none}
+}
+/* Touch screens keep a "hover" after a tap, which left rows and buttons orange (Raj, Dec 2026) — no hover colours there. */
+@media (hover:none){
+  .jobs tbody tr:hover,.adds .btn:hover,.jump button:not([aria-current="page"]):hover,.setmenu button:hover,.noteitem:hover,.sidei:hover,.combo-add:hover{background:transparent}
+  .quotetable tr.clickrow:hover td{background:transparent}
+  .iconbtn:hover{background:transparent;color:inherit}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:420px){.bar nav{gap:0!important}.bar nav .tab{padding:6px 0 5px;font-size:10.5px;letter-spacing:-.01em}}
@@ -2520,7 +2582,8 @@ function dlAll(inp){
 function dlClose(){ if (DL.panel) DL.panel.remove(); if (DL.inp) DL.inp.classList.remove('dl-open'); DL.panel = DL.list = DL.inp = null; DL.opts = []; DL.act = -1; }
 function dlPlace(){
   if (!DL.panel || !DL.inp) return;
-  const r = DL.inp.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+  // phones: keep the list in the part of the screen the keyboard leaves free (visualViewport)
+  const vv = window.visualViewport, r = DL.inp.getBoundingClientRect(), vw = window.innerWidth, vh = vv ? vv.height + vv.offsetTop : window.innerHeight;
   if (r.bottom < 0 || r.top > vh){ dlClose(); return; }
   const w = Math.min(Math.max(r.width, 320), vw - 16), left = Math.max(8, Math.min(r.left, vw - w - 8));
   const below = vh - r.bottom - 12, above = r.top - 12, up = below < 200 && above > below;
@@ -2585,7 +2648,10 @@ document.addEventListener('keydown', e => {
 }, true);
 document.addEventListener('focusout', e => { if (e.target === DL.inp) setTimeout(() => { if (DL.inp && document.activeElement !== DL.inp) dlClose(); }, 120); }, true);
 window.addEventListener('scroll', e => { if (DL.panel && !DL.panel.contains(e.target)) dlPlace(); }, true);
-window.addEventListener('resize', () => dlClose());
+// Phones (Raj, Dec 2026: lists "opened twice"): the on-screen keyboard changes only the height, which used to close the list
+// right after it opened — so only a real width change (turning the phone, resizing the window) closes it.
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (DL.panel) dlPlace(); });
+{ let dlW = window.innerWidth; window.addEventListener('resize', () => { if (window.innerWidth !== dlW){ dlW = window.innerWidth; dlClose(); } else if (DL.panel) dlPlace(); }); }
 // Number columns of the bill / purchase line tables: right-aligned headings (inp = over an input, sel = over a dropdown).
 const INV_NUMH = {'Quantity':'num inp', 'Rate':'num inp', 'GST %':'num sel', 'Amount':'num', 'CGST':'num', 'SGST':'num', 'IGST':'num', 'Total':'num'};
 // Raj: Firstbox uses only three GST rates — none, 5 % and 18 %. An older bill with another rate keeps it in its own list.
@@ -4824,7 +4890,8 @@ function periodBar(rd){
 
 // Opens the calendar of a date box (browsers that allow it); clicking anywhere in a date box opens it too.
 function openPicker(el){ if (!el) return; try { el.focus(); if (el.showPicker) el.showPicker(); } catch(e){} }
-document.addEventListener('click', e => { const t = e.target; if (t instanceof HTMLInputElement && t.type === 'date' && !t.disabled && !t.readOnly) openPicker(t); });
+// Phones open their own date wheel on a tap; opening it again from here showed it twice (Raj, Dec 2026) — so only with a mouse.
+document.addEventListener('click', e => { const t = e.target; if (t instanceof HTMLInputElement && t.type === 'date' && !t.disabled && !t.readOnly && SP.fine()) openPicker(t); });
 
 // ----- List: Proforma invoices | Tax invoices | Saved items -----
 // Desktop app only: where its PDFs are saved, with Change / Open (Raj). The picker needs the app from v1.0.3;
@@ -5137,6 +5204,8 @@ function lockView(root){
       if (el.closest('[data-view-ok]')) continue;
       if (el.classList.contains('combo') || el.tagName === 'BUTTON' || el.tagName === 'LABEL'){ el.style.setProperty('display', 'none', 'important'); continue; }
       if (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox','radio','file','color','range'].includes(el.type))) el.readOnly = true; else el.disabled = true;
+      // a viewed description shows in full (no cut-off box), on phones too
+      if (el.tagName === 'TEXTAREA') requestAnimationFrame(() => { if (el.isConnected && el.scrollHeight){ el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; } });
       el.tabIndex = -1;
     } };
   run(root); new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(run))).observe(root, {childList:true, subtree:true});
@@ -5674,7 +5743,7 @@ function renderBill(){
         dc ? h('div',{}) : h('button',{type:'button', class:'inv-add', onclick:() => { b.items.push({...blankItem(), name:'Freight Charges', hsn:'9965', qty:1}); touch(); drawItems(); }}, icon('plus'), ' Add freight charges')));
   };
   drawItems();
-  paper.append(h('section',{class:'inv-items'}, itemsBox, h('div',{class:'note', style:'margin-top:8px'}, dc ? 'A delivery challan lists goods and quantities only, no prices.' : 'GST % can be changed on each line. New lines start at ' + n0(cfg.gst) + '%' + (own ? ' (change in ⚙ Billing details)' : '') + '.')));
+  paper.append(h('section',{class:'inv-items'}, itemsBox, h('div',{class:'note' + (editing ? '' : ' viewhide'), style:'margin-top:8px'}, dc ? 'A delivery challan lists goods and quantities only, no prices.' : 'GST % can be changed on each line. New lines start at ' + n0(cfg.gst) + '%' + (own ? ' (change in ⚙ Billing details)' : '') + '.')));
 
   // Bank details (left) and totals (right)
   const totBox = h('div',{class:'inv-tot'});
@@ -5715,7 +5784,7 @@ function renderBill(){
       ...(editing ? [] : c.adj.map(a => line(adjLabel(a), (a.amt < 0 ? '− ' : '+ ') + rs2(Math.abs(a.amt)), 'sub2')))].filter(Boolean));
     botEl.replaceChildren(...[
       c.round ? line(c.round > 0 ? 'Round up' : 'Round down', rs2(Math.abs(c.round)), 'sub2') : null,
-      h('label',{class:'row', style:'gap:8px'}, h('input',{type:'checkbox', checked: b.roundOff ? true : null, onchange:e => { b.roundOff = e.target.checked; touch(); }}), 'Round off to the nearest rupee'),
+      editing ? h('label',{class:'row', style:'gap:8px'}, h('input',{type:'checkbox', checked: b.roundOff ? true : null, onchange:e => { b.roundOff = e.target.checked; touch(); }}), 'Round off to the nearest rupee') : null,
       line('Total (INR)', rs2(c.total), 'big'),
       h('div',{class:'note'}, 'Total in words: ' + amountWords(c.total)),
       ...(() => { const st = billPaid(b); if (st.got <= 0 && !st.cn) return [];
@@ -6943,7 +7012,7 @@ function paymentsPanel(b){
       kpi(b.type === 'proforma' ? 'Proforma total' : 'Invoice total', rs2(st.total), 'incl. GST'),
       kpi(b.type === 'proforma' ? 'Advance received' : 'Received', rs2(st.got), st.ps.length + (st.ps.length === 1 ? ' payment' : ' payments')),
       kpi('Balance due', rs2(Math.max(0, st.bal)), st.bal < -0.5 ? 'Received ' + rs2(-st.bal) + ' more than the total' : st.status === 'paid' ? 'Fully paid' : 'still to receive')),
-    st.ps.length ? h('div',{class:'tablebox'}, h('table',{},
+    st.ps.length ? h('div',{class:'tablebox'}, h('table',{class:'jobs'},
       h('thead',{}, h('tr',{}, h('th',{},'Date'), h('th',{},'Receipt no.'), h('th',{},'For'), h('th',{},'Mode / reference'), h('th',{class:'n'},'Amount'))),
       h('tbody',{}, st.ps.map(p => h('tr',{},
         h('td',{}, fmtDate(p.date)), h('td',{}, h('button',{class:'linkbtn', onclick:() => go('pay', p.id)}, p.no || 'Receipt')),
@@ -9023,8 +9092,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') document.bod
     b.innerHTML = '<svg class="tico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[v] || '') + '</svg>';
     b.append(h('span',{class:'tabfull'}, full), h('span',{class:'tabshort', 'aria-hidden':'true'}, SHORT[v] || full)); b.setAttribute('aria-label', full); }); }
 // Phones: list tables show as cards, so each cell gets its column name as a small label.
+// Phones (Raj, Dec 2026: "check everything on mobile"): any other wide table (4+ columns) gets the same card layout as the lists.
+const PHONE = window.matchMedia ? matchMedia('(max-width:640px)') : {matches:false};
 function labelListRows(){
-  document.querySelectorAll('table.jobs tbody tr:not([data-lab])').forEach(tr => {
+  if (PHONE.matches) document.querySelectorAll('main table:not(.jobs):not(.pcard):not(.nocard)').forEach(t => { const hs = t.querySelectorAll(':scope > thead th'); if (hs.length >= 4) t.classList.add('pcard'); });
+  document.querySelectorAll('table.jobs tbody tr:not([data-lab]), table.pcard tbody tr:not([data-lab])').forEach(tr => {
     tr.dataset.lab = '1'; const heads = [...tr.closest('table').querySelectorAll('thead th')].map(th => th.classList.contains('act') ? '' : th.textContent.trim());
     let col = 0; [...tr.children].forEach((td, i) => { if (i === 0) td.classList.add('lead'); else if (heads[col] && !td.classList.contains('act')) td.dataset.lab = heads[col]; col += td.colSpan || 1; });
   });
