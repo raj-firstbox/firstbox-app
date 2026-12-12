@@ -3017,22 +3017,19 @@ function calcLine(l, j, byId){
     const sh = sheetsOf(src, qty), pn = pmsN(l), c = n0(l.colours) + pn;
     if (!c) return {amount:0, detail:'Choose the number of colours'};
     if (!sh) return {amount:0, detail:'No sheets yet'};
-    // Raj (Dec 2026): a Pantone job is priced differently — plates for every colour (CMYK + each Pantone) and the whole run at
-    // ₹800 per 1000 sheets for 1 Pantone, + ₹200 for every more Pantone (2 = ₹1,000, 3 = ₹1,200). No Pantone ink charge.
-    if (pn){
-      const k = Math.ceil(sh / 1000), per = pmsRunRate(pn), plates = c * n0(l.plate), run = k * per;
-      return {amount: plates + run,
-        detail: colourText(n0(l.colours), pn) + ' = ' + c + ' plate' + (c > 1 ? 's' : '') + ' × ₹' + fmtN(n0(l.plate)) + ' = ₹' + fmtN(plates) + '  ·  Pantone job: ' + fmtN(sh) + ' sheets = ' + k + ' × 1000 × ₹' + fmtN(per) + ' (' + pn + ' Pantone) = ₹' + fmtN(run),
-        qd: colourText(n0(l.colours), pn) + '  ·  ' + fmtN(sh) + ' sheets  ·  ₹' + fmtN(per) + ' / 1000 (Pantone job)' + (l.pantone ? '  ·  ' + l.pantone : '')};
-    }
     if (l.first == null) return {amount:0, detail:'No printing rate saved for ' + c + ' colour' + (c > 1 ? 's' : '') + (pn ? ' (' + colourText(n0(l.colours), pn) + ')' : '') + '. Type it here, or add it in Rate list → Printing rates.'};
-    const k = Math.ceil(sh / 1000);
-    const plates = c * n0(l.plate), run = n0(l.first) + (k - 1) * n0(l.next);
+    // Raj (Dec 2026): the machine has units (CMYK + Pantone); every normal colour and every Pantone takes one unit, so
+    // 2 colour + 2 Pantone runs as a 4-colour job at the 4-colour rate. Plates: one per unit — but the back side reuses the
+    // front plates and only needs a new text plate. Pantone ink (front only): per Pantone, sheets × coverage ÷ sheets per kg,
+    // rounded up to whole kg, × ₹ per kg.
+    const k = Math.ceil(sh / 1000), plateN = l.back ? 1 : c;
+    const plates = plateN * n0(l.plate), run = n0(l.first) + (k - 1) * n0(l.next);
     let amt = plates + run;
-    let d = (pn ? colourText(n0(l.colours), pn) + ' = ' : '') + c + ' plate' + (c > 1 ? 's' : '') + ' × ₹' + fmtN(n0(l.plate)) + ' = ₹' + fmtN(plates) + '  ·  ' + fmtN(sh) + ' sheets = ' + k + ' × 1000  ·  ₹' + fmtN(n0(l.first)) + ' first 1000' + (k > 1 ? ' + ' + (k - 1) + ' × ₹' + fmtN(n0(l.next)) : '');
+    let d = (pn ? colourText(n0(l.colours), pn) + ' = ' + c + ' units (' + c + '-colour rate)  ·  ' : '') + (l.back ? '1 new text plate (front plates reused)' : c + ' plate' + (c > 1 ? 's' : '')) + ' × ₹' + fmtN(n0(l.plate)) + ' = ₹' + fmtN(plates) + '  ·  ' + fmtN(sh) + ' sheets = ' + k + ' × 1000  ·  ₹' + fmtN(n0(l.first)) + ' first 1000' + (k > 1 ? ' + ' + (k - 1) + ' × ₹' + fmtN(n0(l.next)) : '');
     if (k > 1 && l.next == null) d += '  ·  rate for each further 1000 not set';
     let qd = colourText(n0(l.colours), pn) + '  ·  ' + fmtN(sh) + ' sheets' + (pn && l.pantone ? '  ·  ' + l.pantone : '');
     if (n0(l.minCharge) && amt < n0(l.minCharge)){ amt = n0(l.minCharge); d += '  ·  minimum ₹' + fmtN(amt) + ' applied'; qd += '  ·  minimum charge applied'; }
+    if (pn && !l.back){ const ink = pmsInk(l, sh); amt += ink.cost; d += '  ·  Pantone ink: ' + ink.text + ' = ₹' + fmtN(ink.cost); }
     return {amount:amt, detail:d, qd};
   }
   if (l.calc === 'piece'){
@@ -3186,7 +3183,19 @@ function snapUv(l, r){
 // Pantone (Raj, Dec 2026): each Pantone needs its own plate; the run is ₹800 per 1000 sheets for 1 Pantone + ₹200 for each more
 // Pantone (settings pmsRun / pmsStep, Rate list › Printing rates). No ink charge any more (the old pmsInk* helpers stay unused).
 const pmsN = l => l.pms === 'yes' ? Math.max(1, n0(l.pmsCount) || 1) : 0;
-const pmsRunRate = pn => n0(S.settings.pmsRun ?? 800) + Math.max(0, pn - 1) * n0(S.settings.pmsStep ?? 200);
+const pmsRunRate = pn => n0(S.settings.pmsRun ?? 800) + Math.max(0, pn - 1) * n0(S.settings.pmsStep ?? 200);   // old rule, unused
+// Pantone ink (Raj, Dec 2026): ₹ per kg and sheets 1 kg prints when the Pantone covers the whole sheet (Rate list › Printing rates);
+// each Pantone's coverage is chosen on the costing (full / half / quarter sheet); every Pantone's ink is rounded up to whole kg.
+const PMS_COV = [['1','Full sheet'], ['0.5','Half sheet'], ['0.25','Quarter sheet']];
+const pmsKgRate = () => n0(S.settings.pmsKgRate ?? 1000);
+const pmsKgSheets = () => n0(S.settings.pmsKgSheets ?? 3500) || 3500;
+const pmsCovOf = (l, i) => { const v = n0((l.pmsCov || [])[i]); return v > 0 ? v : 1; };
+function pmsInk(l, sh){
+  const n = pmsN(l), per = pmsKgSheets(), parts = [];
+  let kg = 0;
+  for (let i = 0; i < n; i++){ const cov = pmsCovOf(l, i), k = Math.ceil(sh * cov / per - 1e-9); kg += k; parts.push(k + ' kg' + (cov < 1 ? ' (' + (cov === 0.5 ? '½' : '¼') + ' sheet)' : '')); }
+  return {kg, cost: kg * pmsKgRate(), text: (n > 1 ? parts.join(' + ') + ' = ' : '') + kg + ' kg × ₹' + fmtN(pmsKgRate())};
+}
 const pmsInkRate = l => l.pmsInk ?? S.settings.pmsInkRate ?? 1500;
 const pmsInkSheets = l => n0(l.pmsSheets ?? S.settings.pmsInkSheets ?? 3000) || 3000;
 const colourText = (c, p) => c + (c === 1 ? ' colour' : ' colours') + (p ? ' + ' + p + ' Pantone' : '');
@@ -11831,7 +11840,6 @@ function needsRate(l){
   if (l.fx) return !l.fxKind || (l.fxKind !== 'spotuv' && l.passes == null) || l.rate == null;
   if (l.calc === 'diecut' && partOf(l) === 'die' && l.dies == null) return true;
   if (['sheet','area','impression','perup','piece'].includes(l.calc)) return l.rate == null;
-  if (l.calc === 'printing' && pmsN(l)) return false;   // Pantone jobs use the Pantone rate
   if (l.calc === 'printing' || l.calc === 'diecut') return l.first == null;
   if (l.calc === 'mdf') return l.mode === 'total' ? l.total == null : l.rate == null;
   if (l.calc === 'fab') return l.sideRate == null || (l.euro && l.euroRate == null) || (l.window && l.winRate == null) || (l.neck && l.neckRate == null);
@@ -12120,8 +12128,9 @@ function renderLinesInner(){
         l.pms === 'yes' ? fld('No. of Pantones', sel(['1','2','3','4'].map(n => [n, n + ' Pantone']), String(pmsN(l)), {onchange:e => { l.pmsCount = +e.target.value; snapPrint(l); touch(); renderLines(); }})) : null,
         l.pms === 'yes' ? fld('Pantone code', h('input',{value:l.pantone || '', placeholder:'e.g. PMS 186 C, 7621 C', style:'width:190px', oninput:e => upd('pantone', e.target.value)})) : null,
         fld('Plate ₹ / colour', numIn(l.plate, v => upd('plate', v))),
-        ...(l.pms === 'yes' ? [h('div',{class:'note', style:'align-self:end;max-width:320px'}, 'Pantone job: ₹' + fmtN(pmsRunRate(pmsN(l))) + ' per 1000 sheets for ' + pmsN(l) + ' Pantone (set in Rate list › Printing rates), plus a plate for every colour.')]
-          : [fld('First 1000 ₹', numIn(l.first, v => upd('first', v))), fld('Each further 1000 ₹', numIn(l.next, v => upd('next', v))), fld('Minimum ₹', numIn(l.minCharge, v => upd('minCharge', v)))]));
+        fld('First 1000 ₹', numIn(l.first, v => upd('first', v))), fld('Each further 1000 ₹', numIn(l.next, v => upd('next', v))), fld('Minimum ₹', numIn(l.minCharge, v => upd('minCharge', v))),
+        ...(l.pms === 'yes' && !l.back ? Array.from({length: pmsN(l)}, (_, i) => fld('Pantone ' + (i + 1) + ' covers', sel(PMS_COV, String(pmsCovOf(l, i)), {onchange:e => { const a = [...(l.pmsCov || [])]; while (a.length < pmsN(l)) a.push(1); a[i] = +e.target.value; l.pmsCov = a; touch(); renderLines(); }}))) : []),
+        l.pms === 'yes' ? h('div',{class:'note', style:'align-self:end;max-width:340px'}, n0(l.colours) + ' colour' + (n0(l.colours) === 1 ? '' : 's') + ' + ' + pmsN(l) + ' Pantone = ' + (n0(l.colours) + pmsN(l)) + ' units on the machine, so the ' + (n0(l.colours) + pmsN(l)) + '-colour rate is used. ' + (l.back ? 'Back side: front plates are reused, 1 new text plate; no extra Pantone ink.' : 'Pantone ink: ₹' + fmtN(pmsKgRate()) + ' a kg, 1 kg ≈ ' + fmtN(pmsKgSheets()) + ' sheets at full coverage, rounded up to whole kg.')) : null);
     } else if (l.calc === 'area' || l.calc === 'impression' || l.calc === 'perup'){
 
       const linkOk = l.link && sheetLines.some(s => s.id === l.link);
@@ -14066,7 +14075,7 @@ function printRatesCard(){
   const save = () => { S.settings.printing = clone(P); saveSettings(); };
   const setRow = (c, k, v) => { P.rows[c] = {...(P.rows[c] || {}), [k]: v}; save(); };
   const tb = h('tbody');
-  for (const c of ['1','2','3','4','5','6']){
+  for (const c of ['1','2','3','4','5','6','7','8']){
     const row = P.rows[c] || {};
     tb.append(h('tr',{},
       h('td',{}, c + (c === '1' ? ' colour' : ' colours')),
@@ -14081,10 +14090,10 @@ function printRatesCard(){
     h('div',{class:'tablebox'}, h('table',{class:'rates'},
       h('thead',{}, h('tr',{}, h('th',{},'Colours'), h('th',{class:'n'},'First 1000 ₹'), h('th',{class:'n'},'Each further 1000 ₹'), h('th',{class:'n'},'Minimum ₹ (total)'))), tb)),
     h('h3',{style:'margin-top:6px'},'Pantone jobs'),
-    h('div',{class:'note'},'A job with Pantone is priced as: a plate for every colour (normal colours + each Pantone) + every 1000 sheets at the Pantone rate. 1 Pantone = the rate below; each more Pantone adds the step. A part 1000 counts as a full 1000. No charge for Pantone ink.'),
+    h('div',{class:'note'},'Each normal colour and each Pantone takes one unit on the machine, so 2 colours + 2 Pantone is charged at the 4-colour rate above, with a plate for every unit. The back side reuses the front plates: 1 new text plate + the run, no extra ink. Pantone ink is added for the front: sheets × the part of the sheet each Pantone covers (chosen on the costing) ÷ sheets per kg, rounded up to whole kg.'),
     h('div',{class:'defaults'},
-      fld('1 Pantone: ₹ per 1000 sheets', numIn(S.settings.pmsRun ?? 800, v => { S.settings.pmsRun = v; saveSettings(); }, {id:'pr-pms-run'})),
-      fld('Each more Pantone adds ₹', numIn(S.settings.pmsStep ?? 200, v => { S.settings.pmsStep = v; saveSettings(); }, {id:'pr-pms-step'}))),
+      fld('Pantone ink ₹ per kg', numIn(S.settings.pmsKgRate ?? 1000, v => { S.settings.pmsKgRate = v; saveSettings(); }, {id:'pr-pms-kg'})),
+      fld('Sheets 1 kg prints (full sheet)', numIn(S.settings.pmsKgSheets ?? 3500, v => { S.settings.pmsKgSheets = v; saveSettings(); }, {id:'pr-pms-sheets'}))),
     h('div',{class:'note'},'New costings copy these rates. To update an older costing, open it and press “Use latest rates”.'));
 }
 
