@@ -3010,16 +3010,19 @@ function calcLine(l, j, byId){
   }
   if (l.calc === 'diecut' && partOf(l) === 'die'){
     // Dies × rate per die, plus die cutting on the TOTAL of all printed sheets: first 1000, then each further 1000 (a part 1000 counts as full).
-    const dies = n0(l.dies), dieCost = dies * n0(l.setup);
+    // Raj (Dec 2026): new die or repeat die? Repeat = the old die is reused, no die charge, only cutting.
+    // New = number of dies × rate per die (typed each time) + cutting. Older costings (no dieNew) count as new.
+    const rep = l.dieNew === 'repeat';
+    const dies = rep ? 0 : n0(l.dies), dieCost = dies * n0(l.setup);
     const printed = (j.lines || []).filter(x => x.calc === 'sheet' && partOf(x) === 'print');
     const counts = printed.map(x => sheetsOf(x, qty));
     const tot = counts.reduce((t, n) => t + n, 0), k = Math.ceil(tot / 1000);
     const cut = tot ? dieCutAmt(k, l) : 0;
-    const dieTxt = dies + (dies === 1 ? ' die' : ' dies') + ' × ₹' + fmtN(n0(l.setup)) + ' = ₹' + fmtN(dieCost);
+    const dieTxt = rep ? 'Repeat die (old die reused, no die charge)' : l.dieNew === 'new' && l.setup == null ? 'New die: rate per die not typed yet' : dies + (dies === 1 ? ' new die' : ' new dies') + ' × ₹' + fmtN(n0(l.setup)) + ' = ₹' + fmtN(dieCost);
     const totTxt = (counts.filter(n => n > 0).length > 1 ? counts.filter(n => n > 0).map(n => fmtN(n)).join(' + ') + ' = ' : '') + fmtN(tot) + ' printed sheets';
     return {amount: dieCost + cut,
       detail: dieTxt + '  ·  cutting: ' + (tot ? totTxt + ' = ' + k + ' × 1000 → ' + dieCutTxt(k, l) + ' = ₹' + fmtN(cut) : 'no printed sheets yet'),
-      qd: dies + (dies === 1 ? ' die' : ' dies') + '  ·  cutting ' + (tot ? totTxt : '—')};
+      qd: (rep ? 'Repeat die' : dies + (dies === 1 ? ' new die' : ' new dies')) + '  ·  cutting ' + (tot ? totTxt : '—')};
   }
   if (l.calc === 'diecut'){
     const linked = l.link && byId.get(l.link);
@@ -3119,7 +3122,7 @@ function makeLine(calc, o){
   if (r) applyRate(l, r, !o.name);
   if (o.thick){ l.thick = o.thick; l.gsm = gsmFor(l) || l.gsm; }
   if (calc === 'printing'){ l.colours = o.colours ?? 4; snapPrint(l); }
-  if (calc === 'diecut'){ l.dies = 'dies' in o ? o.dies : 1; snapDie(l); }
+  if (calc === 'diecut'){ l.dies = 'dies' in o ? o.dies : 1; snapDie(l); if (o.part === 'die' || !o.part){ l.dieNew = ''; l.dies = null; l.setup = null; } }
   if (calc === 'area') l.coat = o.coat || null;
   if (o.corr){ l.corr = true; l.ply = 3; l.flute = 'B'; l.linerGsm = 150; l.fluteGsm = 120; l.gsm = corrGsm(l); }
   l.part = o.part || inferPart(l); l.pv = 2;
@@ -11860,7 +11863,11 @@ function needsRate(l){
   if (l.making) return l.rate == null;
   if (l.fx && l.uvSlab && l.fxKind === 'spotuv') return false;
   if (l.fx) return !l.fxKind || (l.fxKind !== 'spotuv' && l.passes == null) || l.rate == null;
-  if (l.calc === 'diecut' && partOf(l) === 'die' && l.dies == null) return true;
+  if (l.calc === 'diecut' && partOf(l) === 'die'){
+    if ('dieNew' in l && !l.dieNew) return true;
+    if (l.dieNew === 'repeat') return l.first == null;
+    if (l.dies == null || (l.dieNew === 'new' && l.setup == null)) return true;
+  }
   if (['sheet','area','impression','perup','piece'].includes(l.calc)) return l.rate == null;
   if (l.calc === 'printing' && l.pms === 'yes' && !l.back && pmsN(l) && l.pmsKg == null) return true;
   if (l.calc === 'printing' || l.calc === 'diecut') return l.first == null;
@@ -12137,8 +12144,11 @@ function renderLinesInner(){
       const linkOk = l.link && sheetLines.some(s => s.id === l.link);
       f.push(fld('Sheets from', sel([['','Own count'], ...sheetLines.map(s => [s.id, s.name || 'Unnamed sheet'])], linkOk ? l.link : '', {onchange:e => { upd('link', e.target.value || null); renderLines(); }})));
       if (!linkOk) f.push(...ownCount());
-      f.push(fld('No. of dies', numIn(l.dies, v => upd('dies', v), {inputmode:'numeric', placeholder: partOf(l) === 'die' ? 'enter' : null, class: partOf(l) === 'die' ? 'bigin' : null})),
-        fld('₹ per die', numIn(l.setup, v => upd('setup', v))),
+      const isDie = partOf(l) === 'die';
+      if (isDie) f.push(fld('New die or repeat die?', sel([['','Choose…'],['new','New die'],['repeat','Repeat die (old die)']], l.dieNew === undefined ? 'new' : l.dieNew, {onchange:e => { l.dieNew = e.target.value; if (l.dieNew === 'new'){ l.setup = null; if (!n0(l.dies)) l.dies = null; } touch(); renderLines(); }})));
+      if (!isDie || l.dieNew !== 'repeat') f.push(fld('No. of dies', numIn(l.dies, v => upd('dies', v), {inputmode:'numeric', placeholder: isDie ? 'enter' : null, class: isDie ? 'bigin' : null})),
+        fld('₹ per die', numIn(l.setup, v => upd('setup', v), isDie && l.dieNew === 'new' ? {placeholder:'type the rate', class:'bigin'} : undefined)));
+      f.push(
         fld('First 1000 ₹', numIn(l.first, v => upd('first', v))),
         fld('Each further 1000 ₹', numIn(l.next, v => upd('next', v))));
     } else if (l.calc === 'printing'){
@@ -12206,7 +12216,7 @@ function renderLinesInner(){
     for (const el of f){
       const t = el && el.querySelector && el.querySelector('.fl');
       if (!t) continue;
-      if (ADV.has(t.textContent) || (t.textContent === 'GSM' && l.thick && gsmFor(l))) el.classList.add('adv');
+      if ((ADV.has(t.textContent) && !(t.textContent === '₹ per die' && l.dieNew === 'new' && partOf(l) === 'die')) || (t.textContent === 'GSM' && l.thick && gsmFor(l))) el.classList.add('adv');
       if (nested && t.textContent === 'Sheets from') el.hidden = true;
       if (isIns && !l.insType) el.hidden = true;
       if (l.calc === 'diecut' && partOf(l) === 'die' && ['Sheets from','Ups / sheet','Wastage %'].includes(t.textContent)) el.hidden = true;
@@ -12251,7 +12261,7 @@ function renderLinesInner(){
       l.calc === 'sheet' && partOf(l) !== 'board' && RIGID.has(j.boxType) ? pastelEditor(l, upd) : null,
       l.calc === 'sheet' && partOf(l) === 'print' && !RIGID.has(j.boxType) ? varsEditor(l) : null,
       l.calc === 'sheet' && partOf(l) === 'board' && j.boxType === 'corrugated' ? corrEditor(l) : null,
-      needsRate(l) ? h('div',{class:'note warnline', 'data-warn':l.id}, (lr && lr.askRate) || (l.corr && !lr) ? (l.corr ? 'Type the corrugated board rate per kg above.' : 'This paper has no fixed rate. Type this job’s rate per kg above.') : isPrintSheet && !l.rateId ? 'Choose the paper for this sheet in “Paper”.' : l.calc === 'printing' && l.pms === 'yes' && !l.back && l.pmsKg == null && l.first != null ? 'Type today’s Pantone ink price per kg above; the ink cost is worked out from it.' : l.fx && !l.fxKind ? 'Choose the special effect.' : l.fx && l.fxKind !== 'spotuv' && l.passes == null ? 'Enter the number of blocks.' : l.calc === 'diecut' && partOf(l) === 'die' && l.dies == null ? 'Enter the number of dies.' : isCoat && !l.coat ? 'Choose the coating: Lamination, Varnish or Hybrid.' : isIns && !l.insType ? 'Choose the insert type: Foam, Paper cavity or Kappa board tray.' : l.making ? 'Type the making charge per box for this job.' : l.jobRate ? 'Type the cost per piece for this job.' : isIns && l.insType === 'foam' && !l.foamMat ? 'Choose the foam material.' : isIns ? 'No rate saved yet for this insert. Add it in Rate list → Inserts, or press “Show rates” to type it.' : isCoat && !l.rateId ? 'Now choose the type.' : 'No rate set for this line. Choose one in “Rate from list”, or press “Show rates” at the top to type it.') : null,
+      needsRate(l) ? h('div',{class:'note warnline', 'data-warn':l.id}, (lr && lr.askRate) || (l.corr && !lr) ? (l.corr ? 'Type the corrugated board rate per kg above.' : 'This paper has no fixed rate. Type this job’s rate per kg above.') : isPrintSheet && !l.rateId ? 'Choose the paper for this sheet in “Paper”.' : l.calc === 'printing' && l.pms === 'yes' && !l.back && l.pmsKg == null && l.first != null ? 'Type today’s Pantone ink price per kg above; the ink cost is worked out from it.' : l.fx && !l.fxKind ? 'Choose the special effect.' : l.fx && l.fxKind !== 'spotuv' && l.passes == null ? 'Enter the number of blocks.' : l.calc === 'diecut' && partOf(l) === 'die' && 'dieNew' in l && !l.dieNew ? 'Choose New die or Repeat die.' : l.calc === 'diecut' && partOf(l) === 'die' && l.dieNew !== 'repeat' && l.dies == null ? 'Enter the number of dies.' : l.calc === 'diecut' && partOf(l) === 'die' && l.dieNew === 'new' && l.setup == null ? 'Type the rate per die.' : isCoat && !l.coat ? 'Choose the coating: Lamination, Varnish or Hybrid.' : isIns && !l.insType ? 'Choose the insert type: Foam, Paper cavity or Kappa board tray.' : l.making ? 'Type the making charge per box for this job.' : l.jobRate ? 'Type the cost per piece for this job.' : isIns && l.insType === 'foam' && !l.foamMat ? 'Choose the foam material.' : isIns ? 'No rate saved yet for this insert. Add it in Rate list → Inserts, or press “Show rates” to type it.' : isCoat && !l.rateId ? 'Now choose the type.' : 'No rate set for this line. Choose one in “Rate from list”, or press “Show rates” at the top to type it.') : null,
       h('div',{class:'line-foot'},
         h('div',{class:'detail', 'data-detail':l.id}),
         h('div',{class:'row', style:'gap:16px;align-items:flex-end'},
