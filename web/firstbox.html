@@ -3023,14 +3023,13 @@ function calcLine(l, j, byId){
     if (l.first == null) return {amount:0, detail:'No printing rate saved for ' + c + ' colour' + (c > 1 ? 's' : '') + (pn ? ' (' + colourText(n0(l.colours), pn) + ')' : '') + '. Type it here, or add it in Rate list → Printing rates.'};
     // Raj (Dec 2026): the machine has units (CMYK + Pantone); every normal colour and every Pantone takes one unit, so
     // 2 colour + 2 Pantone runs as a 4-colour job at the 4-colour rate. Plates: one per unit — but the back side reuses the
-    // front plates and only needs a new text plate. Pantone ink (front only): per Pantone, sheets × coverage ÷ sheets per kg,
+    // front plates and only needs a new text plate (changed: the back now pays a plate per unit). Pantone ink (front only): per Pantone, sheets × coverage ÷ sheets per kg,
     // rounded up to whole kg, × ₹ per kg.
-    // Back: same Pantone as the front = no new plate; a Pantone only on the back needs its own plate.
-    const fr = l.back ? frontOf(l, j) : null, ownP = l.back ? Math.max(0, pn - (fr ? pmsN(fr) : 0)) : 0;
-    const k = Math.ceil(sh / 1000), plateN = l.back ? 1 + ownP : c;
+    // Raj (Dec 2026): the back is charged a plate for every colour and Pantone on the back, like the front.
+    const k = Math.ceil(sh / 1000), plateN = c;
     const plates = plateN * n0(l.plate), run = dieCutAmt(k, l);
     let amt = plates + run;
-    let d = (pn ? colourText(n0(l.colours), pn) + ' = ' + c + ' units (' + c + '-colour rate)  ·  ' : '') + (l.back ? (ownP ? '1 new text plate + ' + ownP + ' plate' + (ownP > 1 ? 's' : '') + ' for Pantone not on the front' : '1 new text plate (front plates' + (pn ? ' and Pantone plates' : '') + ' reused)') : c + ' plate' + (c > 1 ? 's' : '')) + ' × ₹' + fmtN(n0(l.plate)) + ' = ₹' + fmtN(plates) + '  ·  ' + fmtN(sh) + ' sheets = ' + k + ' × 1000  ·  ' + (k > 2 ? k + ' × ₹' + fmtN(n0(l.next)) + ' (over 2000 sheets: every 1000 at the lower rate)' : '₹' + fmtN(n0(l.first)) + ' first 1000' + (k > 1 ? ' + ₹' + fmtN(n0(l.next)) : ''));
+    let d = (pn ? colourText(n0(l.colours), pn) + ' = ' + c + ' units (' + c + '-colour rate)  ·  ' : '') + (l.back ? 'Back: ' + c + ' plate' + (c > 1 ? 's' : '') : c + ' plate' + (c > 1 ? 's' : '')) + ' × ₹' + fmtN(n0(l.plate)) + ' = ₹' + fmtN(plates) + '  ·  ' + fmtN(sh) + ' sheets = ' + k + ' × 1000  ·  ' + (k > 2 ? k + ' × ₹' + fmtN(n0(l.next)) + ' (over 2000 sheets: every 1000 at the lower rate)' : '₹' + fmtN(n0(l.first)) + ' first 1000' + (k > 1 ? ' + ₹' + fmtN(n0(l.next)) : ''));
     if (k > 1 && l.next == null) d += '  ·  rate for each further 1000 not set';
     let qd = colourText(n0(l.colours), pn) + '  ·  ' + fmtN(sh) + ' sheets' + (pn && l.pantone ? '  ·  ' + l.pantone : '');
     if (n0(l.minCharge) && amt < n0(l.minCharge)){ amt = n0(l.minCharge); d += '  ·  minimum ₹' + fmtN(amt) + ' applied'; qd += '  ·  minimum charge applied'; }
@@ -12163,7 +12162,7 @@ function renderLinesInner(){
         fld('First 1000 ₹', numIn(l.first, v => upd('first', v))), fld('Each further 1000 ₹', numIn(l.next, v => upd('next', v))), fld('Minimum ₹', numIn(l.minCharge, v => upd('minCharge', v))),
         l.pms === 'yes' && (!l.back || backOwnPms(l)) ? fld('Pantone ink ₹ per kg', numIn(l.pmsKg, v => upd('pmsKg', v), {placeholder:'type today’s price', class: l.pmsKg == null ? 'miss' : ''})) : null,
         ...(l.pms === 'yes' ? Array.from({length: pmsN(l)}, (_, i) => fld('Pantone ' + (i + 1) + (l.back ? ' on the back covers' : ' covers'), sel(PMS_COV, String(pmsCovOf(l, i)), {onchange:e => { const a = [...(l.pmsCov || [])]; while (a.length < pmsN(l)) a.push(1); a[i] = +e.target.value; l.pmsCov = a; touch(); renderLines(); }}))) : []),
-        l.pms === 'yes' ? h('div',{class:'note', style:'align-self:end;max-width:340px'}, n0(l.colours) + ' colour' + (n0(l.colours) === 1 ? '' : 's') + ' + ' + pmsN(l) + ' Pantone = ' + (n0(l.colours) + pmsN(l)) + ' units on the machine, so the ' + (n0(l.colours) + pmsN(l)) + '-colour rate is used. ' + (l.back ? 'Back side: front plates are reused, 1 new text plate. Pantone ink for the same Pantone is worked out together with the front (front + back coverage) on the front line.' : 'Pantone ink: type the price per kg for this job; 1 kg ≈ ' + fmtN(pmsKgSheets()) + ' sheets at full coverage, rounded up to whole kg.')) : null);
+        l.pms === 'yes' ? h('div',{class:'note', style:'align-self:end;max-width:340px'}, n0(l.colours) + ' colour' + (n0(l.colours) === 1 ? '' : 's') + ' + ' + pmsN(l) + ' Pantone = ' + (n0(l.colours) + pmsN(l)) + ' units on the machine, so the ' + (n0(l.colours) + pmsN(l)) + '-colour rate is used. ' + (l.back ? 'Back side: a plate for every colour and Pantone on the back. Pantone ink for the same Pantone is worked out together with the front (front + back coverage) on the front line.' : 'Pantone ink: type the price per kg for this job; 1 kg ≈ ' + fmtN(pmsKgSheets()) + ' sheets at full coverage, rounded up to whole kg.')) : null);
     } else if (l.calc === 'area' || l.calc === 'impression' || l.calc === 'perup'){
 
       const linkOk = l.link && sheetLines.some(s => s.id === l.link);
@@ -14123,7 +14122,7 @@ function printRatesCard(){
     h('div',{class:'tablebox'}, h('table',{class:'rates'},
       h('thead',{}, h('tr',{}, h('th',{},'Colours'), h('th',{class:'n'},'First 1000 ₹'), h('th',{class:'n'},'Each further 1000 ₹'), h('th',{class:'n'},'Minimum ₹ (total)'))), tb)),
     h('h3',{style:'margin-top:6px'},'Pantone jobs'),
-    h('div',{class:'note'},'Each normal colour and each Pantone takes one unit on the machine, so 2 colours + 2 Pantone is charged at the 4-colour rate above, with a plate for every unit. The back side reuses the front plates: 1 new text plate + the run, no extra ink. Pantone ink is added for the front: sheets × the part of the sheet each Pantone covers (chosen on the costing) ÷ sheets per kg, rounded up to whole kg, × the ink price per kg typed on each costing.'),
+    h('div',{class:'note'},'Each normal colour and each Pantone takes one unit on the machine, so 2 colours + 2 Pantone is charged at the 4-colour rate above, with a plate for every unit. Back printing is charged a plate for every colour and Pantone on the back, like the front. Pantone ink: sheets × the part of the sheet each Pantone covers on the front and back (chosen on the costing; the same Pantone on both sides is added together) ÷ sheets per kg, rounded up to whole kg, × the ink price per kg typed on each costing.'),
     h('div',{class:'defaults'},
       fld('Sheets 1 kg prints (full sheet)', numIn(S.settings.pmsKgSheets ?? 3500, v => { S.settings.pmsKgSheets = v; saveSettings(); }, {id:'pr-pms-sheets'}))),
     h('div',{class:'note'},'New costings copy these rates. To update an older costing, open it and press “Use latest rates”.'));
