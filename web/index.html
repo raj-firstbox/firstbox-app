@@ -3051,7 +3051,7 @@ function calcLine(l, j, byId){
     if (k > 1 && l.next == null) d += '  ·  rate for each further 1000 not set';
     let qd = colourText(n0(l.colours), pn) + '  ·  ' + fmtN(sh) + ' sheets' + (pn && l.pantone ? '  ·  ' + l.pantone : '');
     if (n0(l.minCharge) && amt < n0(l.minCharge)){ amt = n0(l.minCharge); d += '  ·  minimum ₹' + fmtN(amt) + ' applied'; qd += '  ·  minimum charge applied'; }
-    if (pn && !l.back){ const ink = pmsInk(l, sh); amt += ink.cost; d += '  ·  Pantone ink: ' + ink.text + ' = ₹' + fmtN(ink.cost); }
+    if (pn){ const ink = pmsInk(l, sh, j); if (!ink.none){ amt += ink.cost; d += '  ·  Pantone ink' + (l.back ? ' (Pantones not on the front)' : '') + ': ' + ink.text + ' = ₹' + fmtN(ink.cost); } else if (l.back) d += '  ·  same Pantone as the front: ink counted on the front line'; }
     return {amount:amt, detail:d, qd};
   }
   if (l.calc === 'piece'){
@@ -3212,13 +3212,28 @@ const PMS_COV = [['1','Full sheet'], ['0.5','Half sheet'], ['0.25','Quarter shee
 const pmsKgRate = () => n0(S.settings.pmsKgRate ?? 1000);
 const pmsKgSheets = () => n0(S.settings.pmsKgSheets ?? 3500) || 3500;
 const pmsCovOf = (l, i) => { const v = n0((l.pmsCov || [])[i]); return v > 0 ? v : 1; };
-function pmsInk(l, sh){
-  const n = pmsN(l), per = pmsKgSheets(), parts = [];
+// Raj (Dec 2026): the back can use the same Pantone(s) as the front. Back Pantone i = front Pantone i, so their ink is
+// worked out together for the whole job: per Pantone, sheets × (front coverage + back coverage) ÷ sheets per kg, rounded
+// up to whole kg — counted on the front line. Back Pantones the front doesn't have get their own ink on the back line.
+const backOwnPms = l => { const f = frontOf(l, S.draft); return Math.max(0, pmsN(l) - (f ? pmsN(f) : 0)); };
+const frontOf = (l, j) => (j && j.lines || []).find(x => x.calc === 'printing' && !x.back && x.link && x.link === l.link) || null;
+const backOf = (l, j) => (j && j.lines || []).find(x => x.calc === 'printing' && x.back && x.link && x.link === l.link) || null;
+const covTxt = c => c === 1 ? 'full' : c === 0.5 ? '½' : c === 0.25 ? '¼' : c === 1.5 ? '1½' : c === 1.25 ? '1¼' : c === 0.75 ? '¾' : fmtN(c, 2);
+function pmsInk(l, sh, j){
+  const per = pmsKgSheets(), parts = [];
+  let from = 0, to = pmsN(l), other = null, rate = l.pmsKg;
+  if (l.back){ const f = frontOf(l, j); from = f ? pmsN(f) : 0; if (f && rate == null) rate = f.pmsKg; }
+  else other = backOf(l, j);
   let kg = 0;
-  for (let i = 0; i < n; i++){ const cov = pmsCovOf(l, i), k = Math.ceil(sh * cov / per - 1e-9); kg += k; parts.push(k + ' kg' + (cov < 1 ? ' (' + (cov === 0.5 ? '½' : '¼') + ' sheet)' : '')); }
+  for (let i = from; i < to; i++){
+    const cf = pmsCovOf(l, i), cb = other && i < pmsN(other) ? pmsCovOf(other, i) : 0, k = Math.ceil(sh * (cf + cb) / per - 1e-9);
+    kg += k; parts.push(k + ' kg' + (cb ? ' (front ' + covTxt(cf) + ' + back ' + covTxt(cb) + ' sheet)' : cf < 1 ? ' (' + covTxt(cf) + ' sheet)' : ''));
+  }
+  const n = parts.length;
   // Raj (Dec 2026): the ink price is asked on every costing (l.pmsKg); not typed = not counted, and the line shows as missing.
-  const rate = l.pmsKg, kgTxt = (n > 1 ? parts.join(' + ') + ' = ' : '') + kg + ' kg';
-  if (rate == null) return {kg, cost: 0, text: kgTxt + ' × ink price not typed yet'};
+  const kgTxt = (n > 1 ? parts.join(' + ') + ' = ' : '') + (n === 1 && parts[0].includes('(') ? parts[0].replace(/^\d+ kg/, kg + ' kg') : kg + ' kg');
+  if (!n) return {kg: 0, cost: 0, text: '', none: true};
+  if (rate == null) return {kg, cost: 0, text: kgTxt + ' × ink price not typed yet', noRate: true};
   return {kg, cost: kg * n0(rate), text: kgTxt + ' × ₹' + fmtN(n0(rate))};
 }
 const pmsInkRate = l => l.pmsInk ?? S.settings.pmsInkRate ?? 1500;
@@ -11870,6 +11885,7 @@ function needsRate(l){
   }
   if (['sheet','area','impression','perup','piece'].includes(l.calc)) return l.rate == null;
   if (l.calc === 'printing' && l.pms === 'yes' && !l.back && pmsN(l) && l.pmsKg == null) return true;
+  if (l.calc === 'printing' && l.back && backOwnPms(l) && l.pmsKg == null && (frontOf(l, S.draft) || {}).pmsKg == null) return true;
   if (l.calc === 'printing' || l.calc === 'diecut') return l.first == null;
   if (l.calc === 'mdf') return l.mode === 'total' ? l.total == null : l.rate == null;
   if (l.calc === 'fab') return l.sideRate == null || (l.euro && l.euroRate == null) || (l.window && l.winRate == null) || (l.neck && l.neckRate == null);
@@ -12157,14 +12173,14 @@ function renderLinesInner(){
       if (!linkOk) f.push(...ownCount());
       f.push(fld(l.pms === 'yes' ? 'Colours (without Pantone)' : 'Colours', sel(['1','2','3','4','5','6'].map(c => [c, c + (c === '1' ? ' colour' : ' colours')]), String(n0(l.colours) || 4), {onchange:e => { l.colours = +e.target.value; snapPrint(l); touch(); renderLines(); }})),
         // Pantone (Raj): yes / no, and the shade codes when yes. Goes onto the job card; doesn't change the cost.
-        fld('Pantone colour?', sel([['no','No'], ['yes','Yes']], l.pms === 'yes' ? 'yes' : 'no', {onchange:e => { l.pms = e.target.value; if (l.pms === 'yes' && !l.pmsCount) l.pmsCount = 1; snapPrint(l); touch(); renderLines(); }})),
+        fld(l.back ? 'Pantone on the back?' : 'Pantone colour?', sel([['no','No'], ['yes', l.back && frontOf(l, S.draft) && pmsN(frontOf(l, S.draft)) ? 'Yes (same Pantone as the front)' : 'Yes']], l.pms === 'yes' ? 'yes' : 'no', {onchange:e => { l.pms = e.target.value; if (l.pms === 'yes' && !l.pmsCount) l.pmsCount = 1; snapPrint(l); touch(); renderLines(); }})),
         l.pms === 'yes' ? fld('No. of Pantones', sel(['1','2','3','4'].map(n => [n, n + ' Pantone']), String(pmsN(l)), {onchange:e => { l.pmsCount = +e.target.value; snapPrint(l); touch(); renderLines(); }})) : null,
         l.pms === 'yes' ? fld('Pantone code', h('input',{value:l.pantone || '', placeholder:'e.g. PMS 186 C, 7621 C', style:'width:190px', oninput:e => upd('pantone', e.target.value)})) : null,
         fld('Plate ₹ / colour', numIn(l.plate, v => upd('plate', v))),
         fld('First 1000 ₹', numIn(l.first, v => upd('first', v))), fld('Each further 1000 ₹', numIn(l.next, v => upd('next', v))), fld('Minimum ₹', numIn(l.minCharge, v => upd('minCharge', v))),
-        l.pms === 'yes' && !l.back ? fld('Pantone ink ₹ per kg', numIn(l.pmsKg, v => upd('pmsKg', v), {placeholder:'type today’s price', class: l.pmsKg == null ? 'miss' : ''})) : null,
-        ...(l.pms === 'yes' && !l.back ? Array.from({length: pmsN(l)}, (_, i) => fld('Pantone ' + (i + 1) + ' covers', sel(PMS_COV, String(pmsCovOf(l, i)), {onchange:e => { const a = [...(l.pmsCov || [])]; while (a.length < pmsN(l)) a.push(1); a[i] = +e.target.value; l.pmsCov = a; touch(); renderLines(); }}))) : []),
-        l.pms === 'yes' ? h('div',{class:'note', style:'align-self:end;max-width:340px'}, n0(l.colours) + ' colour' + (n0(l.colours) === 1 ? '' : 's') + ' + ' + pmsN(l) + ' Pantone = ' + (n0(l.colours) + pmsN(l)) + ' units on the machine, so the ' + (n0(l.colours) + pmsN(l)) + '-colour rate is used. ' + (l.back ? 'Back side: front plates are reused, 1 new text plate; no extra Pantone ink.' : 'Pantone ink: type the price per kg for this job; 1 kg ≈ ' + fmtN(pmsKgSheets()) + ' sheets at full coverage, rounded up to whole kg.')) : null);
+        l.pms === 'yes' && (!l.back || backOwnPms(l)) ? fld('Pantone ink ₹ per kg', numIn(l.pmsKg, v => upd('pmsKg', v), {placeholder:'type today’s price', class: l.pmsKg == null ? 'miss' : ''})) : null,
+        ...(l.pms === 'yes' ? Array.from({length: pmsN(l)}, (_, i) => fld('Pantone ' + (i + 1) + (l.back ? ' on the back covers' : ' covers'), sel(PMS_COV, String(pmsCovOf(l, i)), {onchange:e => { const a = [...(l.pmsCov || [])]; while (a.length < pmsN(l)) a.push(1); a[i] = +e.target.value; l.pmsCov = a; touch(); renderLines(); }}))) : []),
+        l.pms === 'yes' ? h('div',{class:'note', style:'align-self:end;max-width:340px'}, n0(l.colours) + ' colour' + (n0(l.colours) === 1 ? '' : 's') + ' + ' + pmsN(l) + ' Pantone = ' + (n0(l.colours) + pmsN(l)) + ' units on the machine, so the ' + (n0(l.colours) + pmsN(l)) + '-colour rate is used. ' + (l.back ? 'Back side: front plates are reused, 1 new text plate. Pantone ink for the same Pantone is worked out together with the front (front + back coverage) on the front line.' : 'Pantone ink: type the price per kg for this job; 1 kg ≈ ' + fmtN(pmsKgSheets()) + ' sheets at full coverage, rounded up to whole kg.')) : null);
     } else if (l.calc === 'area' || l.calc === 'impression' || l.calc === 'perup'){
 
       const linkOk = l.link && sheetLines.some(s => s.id === l.link);
@@ -12261,7 +12277,7 @@ function renderLinesInner(){
       l.calc === 'sheet' && partOf(l) !== 'board' && RIGID.has(j.boxType) ? pastelEditor(l, upd) : null,
       l.calc === 'sheet' && partOf(l) === 'print' && !RIGID.has(j.boxType) ? varsEditor(l) : null,
       l.calc === 'sheet' && partOf(l) === 'board' && j.boxType === 'corrugated' ? corrEditor(l) : null,
-      needsRate(l) ? h('div',{class:'note warnline', 'data-warn':l.id}, (lr && lr.askRate) || (l.corr && !lr) ? (l.corr ? 'Type the corrugated board rate per kg above.' : 'This paper has no fixed rate. Type this job’s rate per kg above.') : isPrintSheet && !l.rateId ? 'Choose the paper for this sheet in “Paper”.' : l.calc === 'printing' && l.pms === 'yes' && !l.back && l.pmsKg == null && l.first != null ? 'Type today’s Pantone ink price per kg above; the ink cost is worked out from it.' : l.fx && !l.fxKind ? 'Choose the special effect.' : l.fx && l.fxKind !== 'spotuv' && l.passes == null ? 'Enter the number of blocks.' : l.calc === 'diecut' && partOf(l) === 'die' && 'dieNew' in l && !l.dieNew ? 'Choose New die or Repeat die.' : l.calc === 'diecut' && partOf(l) === 'die' && l.dieNew !== 'repeat' && l.dies == null ? 'Enter the number of dies.' : l.calc === 'diecut' && partOf(l) === 'die' && l.dieNew === 'new' && l.setup == null ? 'Type the rate per die.' : isCoat && !l.coat ? 'Choose the coating: Lamination, Varnish or Hybrid.' : isIns && !l.insType ? 'Choose the insert type: Foam, Paper cavity or Kappa board tray.' : l.making ? 'Type the making charge per box for this job.' : l.jobRate ? 'Type the cost per piece for this job.' : isIns && l.insType === 'foam' && !l.foamMat ? 'Choose the foam material.' : isIns ? 'No rate saved yet for this insert. Add it in Rate list → Inserts, or press “Show rates” to type it.' : isCoat && !l.rateId ? 'Now choose the type.' : 'No rate set for this line. Choose one in “Rate from list”, or press “Show rates” at the top to type it.') : null,
+      needsRate(l) ? h('div',{class:'note warnline', 'data-warn':l.id}, (lr && lr.askRate) || (l.corr && !lr) ? (l.corr ? 'Type the corrugated board rate per kg above.' : 'This paper has no fixed rate. Type this job’s rate per kg above.') : isPrintSheet && !l.rateId ? 'Choose the paper for this sheet in “Paper”.' : l.calc === 'printing' && l.pms === 'yes' && l.pmsKg == null && l.first != null && (!l.back || backOwnPms(l)) ? 'Type today’s Pantone ink price per kg above; the ink cost is worked out from it.' : l.fx && !l.fxKind ? 'Choose the special effect.' : l.fx && l.fxKind !== 'spotuv' && l.passes == null ? 'Enter the number of blocks.' : l.calc === 'diecut' && partOf(l) === 'die' && 'dieNew' in l && !l.dieNew ? 'Choose New die or Repeat die.' : l.calc === 'diecut' && partOf(l) === 'die' && l.dieNew !== 'repeat' && l.dies == null ? 'Enter the number of dies.' : l.calc === 'diecut' && partOf(l) === 'die' && l.dieNew === 'new' && l.setup == null ? 'Type the rate per die.' : isCoat && !l.coat ? 'Choose the coating: Lamination, Varnish or Hybrid.' : isIns && !l.insType ? 'Choose the insert type: Foam, Paper cavity or Kappa board tray.' : l.making ? 'Type the making charge per box for this job.' : l.jobRate ? 'Type the cost per piece for this job.' : isIns && l.insType === 'foam' && !l.foamMat ? 'Choose the foam material.' : isIns ? 'No rate saved yet for this insert. Add it in Rate list → Inserts, or press “Show rates” to type it.' : isCoat && !l.rateId ? 'Now choose the type.' : 'No rate set for this line. Choose one in “Rate from list”, or press “Show rates” at the top to type it.') : null,
       h('div',{class:'line-foot'},
         h('div',{class:'detail', 'data-detail':l.id}),
         h('div',{class:'row', style:'gap:16px;align-items:flex-end'},
