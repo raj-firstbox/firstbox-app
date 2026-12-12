@@ -3058,9 +3058,11 @@ function calcLine(l, j, byId){
     // Raj (Dec 2026): the machine has 5 units, so up to 5 colours (colours + Pantones) print in ONE run — the Pantone charge is
     // added once per run, not per Pantone (each Pantone still has its own plate). More than 5 = another run.
     const runs = Math.ceil(c / 5);
-    const plates = plateN * n0(l.plate), colRun = cn ? n0(fst) + (k - 1) * n0(nxt) : 0, pmsRun = pn ? runs * (pF + (k - 1) * pX) : 0;
+    // Raj (Dec 2026): new plates or repeat plates? Repeat = the old plates are used again, no plate charge.
+    const repPl = l.plateNew === 'repeat';
+    const plates = repPl ? 0 : plateN * n0(l.plate), colRun = cn ? n0(fst) + (k - 1) * n0(nxt) : 0, pmsRun = pn ? runs * (pF + (k - 1) * pX) : 0;
     let amt = plates + colRun + pmsRun;
-    let d = (l.back ? 'Back: ' : '') + c + ' plate' + (c > 1 ? 's' : '') + (pn ? ' (' + (cn ? cn + ' colour + ' : '') + pn + ' Pantone)' : '') + ' × ₹' + fmtN(n0(l.plate)) + ' = ₹' + fmtN(plates) + '  ·  ' + fmtN(sh) + ' sheets printed (' + fmtN(need) + ' before wastage = ' + k + ' × 1000)'
+    let d = (l.back ? 'Back: ' : '') + (repPl ? 'repeat plates (old plates, no charge)' : c + ' new plate' + (c > 1 ? 's' : '') + (pn ? ' (' + (cn ? cn + ' colour + ' : '') + pn + ' Pantone)' : '') + ' × ₹' + fmtN(n0(l.plate)) + ' = ₹' + fmtN(plates)) + '  ·  ' + fmtN(sh) + ' sheets printed (' + fmtN(need) + ' before wastage = ' + k + ' × 1000)'
       + (cn ? '  ·  ' + cn + ' colour' + (cn > 1 ? 's' : '') + ': ₹' + fmtN(n0(fst)) + ' first 1000' + (k > 1 ? ' + ' + (k - 1) + ' × ₹' + fmtN(n0(nxt)) : '') + ' = ₹' + fmtN(colRun) : '')
       + (pn ? '  ·  Pantone' + (runs > 1 ? ' (' + c + ' colours = ' + runs + ' runs on the 5-colour machine)' : ' (one run on the 5-colour machine)') + ': ' + (runs > 1 ? runs + ' × ' : '') + '(₹' + fmtN(pF) + ' first 1000' + (k > 1 ? ' + ' + (k - 1) + ' × ₹' + fmtN(pX) : '') + ') = ₹' + fmtN(pmsRun) : '');
     if (cn && k > 1 && nxt == null) d += '  ·  rate for each further 1000 not set';
@@ -3140,7 +3142,7 @@ function makeLine(calc, o){
   const r = o.rateObj || (o.cat ? findRate(o.cat, calc, o.hint) : null);
   if (r) applyRate(l, r, !o.name);
   if (o.thick){ l.thick = o.thick; l.gsm = gsmFor(l) || l.gsm; }
-  if (calc === 'printing'){ l.colours = o.colours ?? 4; snapPrint(l); }
+  if (calc === 'printing'){ l.colours = o.colours ?? 4; snapPrint(l); l.plateNew = ''; }
   if (calc === 'diecut'){ l.dies = 'dies' in o ? o.dies : 1; snapDie(l); if (o.part === 'die' || !o.part){ l.dieNew = ''; l.dies = null; l.setup = null; } }
   if (calc === 'area') l.coat = o.coat || null;
   if (o.corr){ l.corr = true; l.ply = 3; l.flute = 'B'; l.linerGsm = 150; l.fluteGsm = 120; l.gsm = corrGsm(l); }
@@ -11908,6 +11910,7 @@ function needsRate(l){
   }
   if (['sheet','area','impression','perup','piece'].includes(l.calc)) return l.rate == null;
   if (l.calc === 'printing' && l.pms === 'yes' && pmsN(l) && inkHere(l, S.draft) && l.pmsInkTotal == null) return true;
+  if (l.calc === 'printing' && 'plateNew' in l && !l.plateNew) return true;
   if (l.calc === 'printing' && pmsN(l) && !n0(l.colours)) return false;
   if (l.calc === 'printing' && pmsN(l) && l.pmsV !== 3) return ((printTable().rows || {})[String(n0(l.colours))] || {}).first == null;
   if (l.calc === 'printing' || l.calc === 'diecut') return l.first == null;
@@ -12200,7 +12203,8 @@ function renderLinesInner(){
         fld(l.back ? 'Pantone on the back?' : 'Pantone colour?', sel([['no','No'], ['yes', l.back && frontOf(l, S.draft) && pmsN(frontOf(l, S.draft)) ? 'Yes (same Pantone as the front)' : 'Yes']], l.pms === 'yes' ? 'yes' : 'no', {onchange:e => { l.pms = e.target.value; if (l.pms === 'yes' && !l.pmsCount) l.pmsCount = 1; snapPrint(l); touch(); renderLines(); }})),
         l.pms === 'yes' ? fld('No. of Pantones', sel(['1','2','3','4'].map(n => [n, n + ' Pantone']), String(pmsN(l)), {onchange:e => { l.pmsCount = +e.target.value; snapPrint(l); touch(); renderLines(); }})) : null,
         l.pms === 'yes' ? fld('Pantone code', h('input',{value:l.pantone || '', placeholder:'e.g. PMS 186 C, 7621 C', style:'width:190px', oninput:e => upd('pantone', e.target.value)})) : null,
-        fld('Plate ₹ / colour', numIn(l.plate, v => upd('plate', v))),
+        fld('New plates or repeat plates?', sel([['','Choose…'],['new','New plates'],['repeat','Repeat plates (old plates)']], l.plateNew === undefined ? 'new' : l.plateNew, {onchange:e => { l.plateNew = e.target.value; touch(); renderLines(); }})),
+        l.plateNew === 'repeat' ? null : fld('Plate ₹ / colour', numIn(l.plate, v => upd('plate', v))),
         fld('First 1000 ₹', numIn(l.first, v => upd('first', v))), fld('Each further 1000 ₹', numIn(l.next, v => upd('next', v))), fld('Minimum ₹', numIn(l.minCharge, v => upd('minCharge', v))),
         l.pms === 'yes' && inkHere(l, S.draft) ? fld('Pantone ink cost for the job ₹', numIn(l.pmsInkTotal, v => upd('pmsInkTotal', v), {placeholder:'must fill', class:'bigin'})) : null,
         l.pms === 'yes' ? h('div',{class:'note', style:'align-self:end;max-width:340px'}, 'Colours are charged at the ' + (n0(l.colours) || 0) + '-colour rate. Up to 5 colours in all is one run on the machine: the Pantone printing (₹' + fmtN(n0(S.settings.pmsFirst ?? 800)) + ' first 1000 + ₹' + fmtN(n0(S.settings.pmsNext ?? 600)) + ' every further 1000) is added once, with 1 plate per Pantone. ' + (l.back ? 'Back side: a plate for every colour and Pantone on the back. ' + (inkHere(l, S.draft) ? 'Type the Pantone ink cost here.' : 'Pantone ink is typed on the front line, for front and back together.') : 'Type the Pantone ink cost for the whole job (front and back together).')) : null);
@@ -12300,7 +12304,7 @@ function renderLinesInner(){
       l.calc === 'sheet' && partOf(l) !== 'board' && RIGID.has(j.boxType) ? pastelEditor(l, upd) : null,
       l.calc === 'sheet' && partOf(l) === 'print' && !RIGID.has(j.boxType) ? varsEditor(l) : null,
       l.calc === 'sheet' && partOf(l) === 'board' && j.boxType === 'corrugated' ? corrEditor(l) : null,
-      needsRate(l) ? h('div',{class:'note warnline', 'data-warn':l.id}, (lr && lr.askRate) || (l.corr && !lr) ? (l.corr ? 'Type the corrugated board rate per kg above.' : 'This paper has no fixed rate. Type this job’s rate per kg above.') : isPrintSheet && !l.rateId ? 'Choose the paper for this sheet in “Paper”.' : l.calc === 'printing' && l.pms === 'yes' && l.pmsInkTotal == null && inkHere(l, S.draft) ? 'Type the Pantone ink cost for the job (must be filled).' : l.fx && !l.fxKind ? 'Choose the special effect.' : l.fx && l.fxKind !== 'spotuv' && l.passes == null ? 'Enter the number of blocks.' : l.calc === 'diecut' && partOf(l) === 'die' && 'dieNew' in l && !l.dieNew ? 'Choose New die or Repeat die.' : l.calc === 'diecut' && partOf(l) === 'die' && l.dieNew !== 'repeat' && l.dies == null ? 'Enter the number of dies.' : l.calc === 'diecut' && partOf(l) === 'die' && l.dieNew === 'new' && l.setup == null ? 'Type the rate per die.' : isCoat && !l.coat ? 'Choose the coating: Lamination, Varnish or Hybrid.' : isIns && !l.insType ? 'Choose the insert type: Foam, Paper cavity or Kappa board tray.' : l.making ? 'Type the making charge per box for this job.' : l.jobRate ? 'Type the cost per piece for this job.' : isIns && l.insType === 'foam' && !l.foamMat ? 'Choose the foam material.' : isIns ? 'No rate saved yet for this insert. Add it in Rate list → Inserts, or press “Show rates” to type it.' : isCoat && !l.rateId ? 'Now choose the type.' : 'No rate set for this line. Choose one in “Rate from list”, or press “Show rates” at the top to type it.') : null,
+      needsRate(l) ? h('div',{class:'note warnline', 'data-warn':l.id}, (lr && lr.askRate) || (l.corr && !lr) ? (l.corr ? 'Type the corrugated board rate per kg above.' : 'This paper has no fixed rate. Type this job’s rate per kg above.') : isPrintSheet && !l.rateId ? 'Choose the paper for this sheet in “Paper”.' : l.calc === 'printing' && 'plateNew' in l && !l.plateNew ? 'Choose New plates or Repeat plates.' : l.calc === 'printing' && l.pms === 'yes' && l.pmsInkTotal == null && inkHere(l, S.draft) ? 'Type the Pantone ink cost for the job (must be filled).' : l.fx && !l.fxKind ? 'Choose the special effect.' : l.fx && l.fxKind !== 'spotuv' && l.passes == null ? 'Enter the number of blocks.' : l.calc === 'diecut' && partOf(l) === 'die' && 'dieNew' in l && !l.dieNew ? 'Choose New die or Repeat die.' : l.calc === 'diecut' && partOf(l) === 'die' && l.dieNew !== 'repeat' && l.dies == null ? 'Enter the number of dies.' : l.calc === 'diecut' && partOf(l) === 'die' && l.dieNew === 'new' && l.setup == null ? 'Type the rate per die.' : isCoat && !l.coat ? 'Choose the coating: Lamination, Varnish or Hybrid.' : isIns && !l.insType ? 'Choose the insert type: Foam, Paper cavity or Kappa board tray.' : l.making ? 'Type the making charge per box for this job.' : l.jobRate ? 'Type the cost per piece for this job.' : isIns && l.insType === 'foam' && !l.foamMat ? 'Choose the foam material.' : isIns ? 'No rate saved yet for this insert. Add it in Rate list → Inserts, or press “Show rates” to type it.' : isCoat && !l.rateId ? 'Now choose the type.' : 'No rate set for this line. Choose one in “Rate from list”, or press “Show rates” at the top to type it.') : null,
       h('div',{class:'line-foot'},
         h('div',{class:'detail', 'data-detail':l.id}),
         h('div',{class:'row', style:'gap:16px;align-items:flex-end'},
