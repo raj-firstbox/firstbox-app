@@ -3044,10 +3044,12 @@ function calcLine(l, j, byId){
     // 2 colour + 2 Pantone runs as a 4-colour job at the 4-colour rate. Plates: one per unit — but the back side reuses the
     // front plates and only needs a new text plate. Pantone ink (front only): per Pantone, sheets × coverage ÷ sheets per kg,
     // rounded up to whole kg, × ₹ per kg.
-    const k = Math.ceil(sh / 1000), plateN = l.back ? 1 : c;
+    // Back: same Pantone as the front = no new plate; a Pantone only on the back needs its own plate.
+    const fr = l.back ? frontOf(l, j) : null, ownP = l.back ? Math.max(0, pn - (fr ? pmsN(fr) : 0)) : 0;
+    const k = Math.ceil(sh / 1000), plateN = l.back ? 1 + ownP : c;
     const plates = plateN * n0(l.plate), run = dieCutAmt(k, l);
     let amt = plates + run;
-    let d = (pn ? colourText(n0(l.colours), pn) + ' = ' + c + ' units (' + c + '-colour rate)  ·  ' : '') + (l.back ? '1 new text plate (front plates reused)' : c + ' plate' + (c > 1 ? 's' : '')) + ' × ₹' + fmtN(n0(l.plate)) + ' = ₹' + fmtN(plates) + '  ·  ' + fmtN(sh) + ' sheets = ' + k + ' × 1000  ·  ' + (k > 2 ? k + ' × ₹' + fmtN(n0(l.next)) + ' (over 2000 sheets: every 1000 at the lower rate)' : '₹' + fmtN(n0(l.first)) + ' first 1000' + (k > 1 ? ' + ₹' + fmtN(n0(l.next)) : ''));
+    let d = (pn ? colourText(n0(l.colours), pn) + ' = ' + c + ' units (' + c + '-colour rate)  ·  ' : '') + (l.back ? (ownP ? '1 new text plate + ' + ownP + ' plate' + (ownP > 1 ? 's' : '') + ' for Pantone not on the front' : '1 new text plate (front plates' + (pn ? ' and Pantone plates' : '') + ' reused)') : c + ' plate' + (c > 1 ? 's' : '')) + ' × ₹' + fmtN(n0(l.plate)) + ' = ₹' + fmtN(plates) + '  ·  ' + fmtN(sh) + ' sheets = ' + k + ' × 1000  ·  ' + (k > 2 ? k + ' × ₹' + fmtN(n0(l.next)) + ' (over 2000 sheets: every 1000 at the lower rate)' : '₹' + fmtN(n0(l.first)) + ' first 1000' + (k > 1 ? ' + ₹' + fmtN(n0(l.next)) : ''));
     if (k > 1 && l.next == null) d += '  ·  rate for each further 1000 not set';
     let qd = colourText(n0(l.colours), pn) + '  ·  ' + fmtN(sh) + ' sheets' + (pn && l.pantone ? '  ·  ' + l.pantone : '');
     if (n0(l.minCharge) && amt < n0(l.minCharge)){ amt = n0(l.minCharge); d += '  ·  minimum ₹' + fmtN(amt) + ' applied'; qd += '  ·  minimum charge applied'; }
