@@ -10492,6 +10492,7 @@ function newQuote(l){
     items:[newQItem(l && l.product || '', l && l.qty ? l.qty : null)], askNote:'',
     gst: n0(billCfg().gst) || 5, delivery:'15–20 working days after artwork approval', validity: QUOTE_VALID, note:'', msg:'', msgEdited:false};
 }
+const QUOTE_LAM = ['Gloss lamination', 'Matte lamination', 'Anti-scratch lamination', 'Velvet lamination', 'Metallized lamination'];
 const QUOTE_VALID = 15;   // Raj (Dec 2026): every quote is valid for 15 days, not changeable
 // Raj (Dec 2026): a quotation request can only be sent with every box question answered (only "other details" / notes are optional).
 function quoteMissing(it){
@@ -10651,7 +10652,8 @@ function quoteForm(){
               h('div',{class:'qrow', style:'margin-top:8px;max-width:240px'}, numIn(it.gsm, x => { it.gsm = x; refresh(); }, {placeholder:'GSM', 'aria-label':'Paper GSM'}), h('span',{class:'sub'}, 'GSM'))), true)
           : Q('Paper', txt(it.paper, 'e.g. 350 GSM SBS', v => it.paper = v)),
         Q('Printing', prints, true)]),
-        Q('Coating', sel([['', 'Choose…'], ...(it.lam && it.lam !== 'none' && !coatNames().includes(it.lam) ? [[it.lam, coatName(it.lam)]] : []), ...coatNames().map(x => [x, x]), ['none', 'None']], it.lam || '', {onchange:e => { it.lam = e.target.value; refresh(); }})),
+        // Raj (Dec 2026): the quotation offers only these five laminations, then None (no Normal / Thermal); an older quote keeps its own value
+        Q('Coating', sel([['', 'Choose…'], ...(it.lam && it.lam !== 'none' && !QUOTE_LAM.includes(it.lam) ? [[it.lam, coatName(it.lam)]] : []), ...QUOTE_LAM.map(x => [x, x]), ['none', 'None']], it.lam || '', {onchange:e => { it.lam = e.target.value; refresh(); }})),
         Q('Special effects (if any)', h('div',{},
           fxBoxes(() => it.fx || [], v => it.fx = v, refresh),
           h('input',{value:it.fxNote || '', placeholder:'e.g. gold foil on logo', style:'margin-top:8px;width:100%', oninput:e => { it.fxNote = e.target.value; refresh(); }})), true),
