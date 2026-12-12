@@ -3036,11 +3036,14 @@ function calcLine(l, j, byId){
     const need = Math.max(1, baseSheets(src, qty) + Math.max(0, Math.round(n0(src.extraSheets)))), plateN = c;
     const k = Math.ceil(need / 1000);
     const pF = n0(S.settings.pmsFirst ?? 800), pX = n0(S.settings.pmsNext ?? 600);
-    const plates = plateN * n0(l.plate), colRun = cn ? n0(fst) + (k - 1) * n0(nxt) : 0, pmsRun = pn * (pF + (k - 1) * pX);
+    // Raj (Dec 2026): the machine has 5 units, so up to 5 colours (colours + Pantones) print in ONE run — the Pantone charge is
+    // added once per run, not per Pantone (each Pantone still has its own plate). More than 5 = another run.
+    const runs = Math.ceil(c / 5);
+    const plates = plateN * n0(l.plate), colRun = cn ? n0(fst) + (k - 1) * n0(nxt) : 0, pmsRun = pn ? runs * (pF + (k - 1) * pX) : 0;
     let amt = plates + colRun + pmsRun;
     let d = (l.back ? 'Back: ' : '') + c + ' plate' + (c > 1 ? 's' : '') + (pn ? ' (' + (cn ? cn + ' colour + ' : '') + pn + ' Pantone)' : '') + ' × ₹' + fmtN(n0(l.plate)) + ' = ₹' + fmtN(plates) + '  ·  ' + fmtN(sh) + ' sheets printed (' + fmtN(need) + ' before wastage = ' + k + ' × 1000)'
       + (cn ? '  ·  ' + cn + ' colour' + (cn > 1 ? 's' : '') + ': ₹' + fmtN(n0(fst)) + ' first 1000' + (k > 1 ? ' + ' + (k - 1) + ' × ₹' + fmtN(n0(nxt)) : '') + ' = ₹' + fmtN(colRun) : '')
-      + (pn ? '  ·  Pantone: ' + (pn > 1 ? pn + ' × ' : '') + '(₹' + fmtN(pF) + ' first 1000' + (k > 1 ? ' + ' + (k - 1) + ' × ₹' + fmtN(pX) : '') + ') = ₹' + fmtN(pmsRun) : '');
+      + (pn ? '  ·  Pantone' + (runs > 1 ? ' (' + c + ' colours = ' + runs + ' runs on the 5-colour machine)' : ' (one run on the 5-colour machine)') + ': ' + (runs > 1 ? runs + ' × ' : '') + '(₹' + fmtN(pF) + ' first 1000' + (k > 1 ? ' + ' + (k - 1) + ' × ₹' + fmtN(pX) : '') + ') = ₹' + fmtN(pmsRun) : '');
     if (cn && k > 1 && nxt == null) d += '  ·  rate for each further 1000 not set';
     let qd = colourText(n0(l.colours), pn) + '  ·  ' + fmtN(sh) + ' sheets' + (pn && l.pantone ? '  ·  ' + l.pantone : '');
     if (n0(l.minCharge) && amt < n0(l.minCharge)){ amt = n0(l.minCharge); d += '  ·  minimum ₹' + fmtN(amt) + ' applied'; qd += '  ·  minimum charge applied'; }
@@ -12181,7 +12184,7 @@ function renderLinesInner(){
         fld('Plate ₹ / colour', numIn(l.plate, v => upd('plate', v))),
         fld('First 1000 ₹', numIn(l.first, v => upd('first', v))), fld('Each further 1000 ₹', numIn(l.next, v => upd('next', v))), fld('Minimum ₹', numIn(l.minCharge, v => upd('minCharge', v))),
         l.pms === 'yes' && inkHere(l, S.draft) ? fld('Pantone ink cost for the job ₹', numIn(l.pmsInkTotal, v => upd('pmsInkTotal', v), {placeholder:'must fill', class:'bigin'})) : null,
-        l.pms === 'yes' ? h('div',{class:'note', style:'align-self:end;max-width:340px'}, 'Colours are charged at the ' + (n0(l.colours) || 0) + '-colour rate; each Pantone adds 1 plate + ₹' + fmtN(n0(S.settings.pmsFirst ?? 800)) + ' for the first 1000 sheets + ₹' + fmtN(n0(S.settings.pmsNext ?? 600)) + ' for every further 1000. ' + (l.back ? 'Back side: a plate for every colour and Pantone on the back. ' + (inkHere(l, S.draft) ? 'Type the Pantone ink cost here.' : 'Pantone ink is typed on the front line, for front and back together.') : 'Type the Pantone ink cost for the whole job (front and back together).')) : null);
+        l.pms === 'yes' ? h('div',{class:'note', style:'align-self:end;max-width:340px'}, 'Colours are charged at the ' + (n0(l.colours) || 0) + '-colour rate. Up to 5 colours in all is one run on the machine: the Pantone printing (₹' + fmtN(n0(S.settings.pmsFirst ?? 800)) + ' first 1000 + ₹' + fmtN(n0(S.settings.pmsNext ?? 600)) + ' every further 1000) is added once, with 1 plate per Pantone. ' + (l.back ? 'Back side: a plate for every colour and Pantone on the back. ' + (inkHere(l, S.draft) ? 'Type the Pantone ink cost here.' : 'Pantone ink is typed on the front line, for front and back together.') : 'Type the Pantone ink cost for the whole job (front and back together).')) : null);
     } else if (l.calc === 'area' || l.calc === 'impression' || l.calc === 'perup'){
 
       const linkOk = l.link && sheetLines.some(s => s.id === l.link);
@@ -14141,7 +14144,7 @@ function printRatesCard(){
     h('div',{class:'tablebox'}, h('table',{class:'rates'},
       h('thead',{}, h('tr',{}, h('th',{},'Colours'), h('th',{class:'n'},'First 1000 ₹'), h('th',{class:'n'},'Each further 1000 ₹'), h('th',{class:'n'},'Minimum ₹ (total)'))), tb)),
     h('h3',{style:'margin-top:6px'},'Pantone jobs'),
-    h('div',{class:'note'},'Normal colours are charged at the colour rate above by their own count. Each Pantone is added on top: 1 plate + the Pantone rates below (first 1000 sheets, then every further 1000, counted before wastage like the colours). Back printing is charged a plate for every colour and Pantone on the back, like the front. The Pantone ink cost for the job is typed on each costing (it must be filled).'),
+    h('div',{class:'note'},'Normal colours are charged at the colour rate above by their own count. The machine has 5 units, so up to 5 colours in all (colours + Pantones) print in one run: the Pantone rates below are added once per run (not per Pantone), plus 1 plate for each Pantone. More than 5 colours = a second run. Back printing is charged a plate for every colour and Pantone on the back, like the front. The Pantone ink cost for the job is typed on each costing (it must be filled).'),
     h('div',{class:'defaults'},
       fld('Pantone: first 1000 sheets ₹', numIn(S.settings.pmsFirst ?? 800, v => { S.settings.pmsFirst = v; saveSettings(); }, {id:'pr-pms-first'})),
       fld('Pantone: each further 1000 ₹', numIn(S.settings.pmsNext ?? 600, v => { S.settings.pmsNext = v; saveSettings(); }, {id:'pr-pms-next'}))),
