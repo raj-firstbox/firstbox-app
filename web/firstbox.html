@@ -6515,17 +6515,21 @@ async function buildBillPdf(b, opt){
   }
 
   // Items table
-  const cols = dc ? [['#',22,'l'],['Item',300,'l'],['HSN/SAC',72,'c'],['Quantity',75,'c'],['Unit',70,'c']] : pf
+  // Raj (Dec 2026, Refrens look): HSN/SAC goes after the item name "(HSN/SAC: 48191010)", not in its own column;
+  // GST Rate before Amount; thin separators between the columns.
+  const cols = dc ? [['#',22,'l'],['Item',372,'l'],['Quantity',75,'c'],['Unit',70,'c']] : pf
     ? (inter ? [['#',22,'l'],['Item',190,'l'],['Quantity',45,'c'],['Rate',45,'c'],['GST Rate',35,'c'],['Amount',70,'c'],['IGST',62,'c'],['Total',70,'c']]
              : [['#',22,'l'],['Item',160,'l'],['Quantity',42,'c'],['Rate',42,'c'],['GST Rate',33,'c'],['Amount',66,'c'],['CGST',54,'c'],['SGST',54,'c'],['Total',66,'c']])
-    : (inter ? [['#',22,'l'],['Item',140,'l'],['HSN/SAC',50,'c'],['Quantity',45,'c'],['Unit',32,'c'],['Rate',40,'c'],['Amount',65,'c'],['GST Rate',32,'c'],['IGST',50,'c'],['Total',63,'c']]
-             : [['#',20,'l'],['Item',120,'l'],['HSN/SAC',46,'c'],['Quantity',42,'c'],['Unit',28,'c'],['Rate',38,'c'],['Amount',62,'c'],['GST Rate',30,'c'],['CGST',48,'c'],['SGST',48,'c'],['Total',57,'c']]);
+    : (inter ? [['#',22,'l'],['Item',150,'l'],['Quantity',46,'c'],['Unit',32,'c'],['Rate',42,'c'],['GST Rate',34,'c'],['Amount',72,'c'],['IGST',60,'c'],['Total',81,'c']]
+             : [['#',20,'l'],['Item',122,'l'],['Quantity',40,'c'],['Unit',28,'c'],['Rate',38,'c'],['GST Rate',30,'c'],['Amount',68,'c'],['CGST',56,'c'],['SGST',56,'c'],['Total',81,'c']]);
+  const seps = (top, hgt, color, op) => { for (let i = 1; i < cols.length; i++) page.drawLine({start: {x: xs[i], y: top}, end: {x: xs[i], y: top - hgt}, thickness: 0.6, color, opacity: op}); };
   const xs = []; { let x = M; for (const c of cols){ xs.push(x); x += c[1]; } }
   const FS = 8.5;
   const headerRow = () => {
     const hh = 38;
     rrect(M, y, BW, hh, HEAD, 6); page.drawRectangle({x: M, y: y - hh, width: BW, height: 8, color: HEAD});
     cols.forEach(([lab, w, al], i) => { if (lab === '#') return; const ls = wrap(lab, FB, FS, w - 6); ls.forEach((l, j) => { const yy = y - 16 - j * 11; if (al === 'l') text(l, xs[i] + 4, yy, FB, FS, WHITE); else textC(l, xs[i] + w / 2, yy, FB, FS, WHITE); }); });
+    seps(y, hh, WHITE, 0.35);
     y -= hh;
   };
   // One tall page, fitted to A4 at the end. newPage() only notes a place where the page may be cut if a second A4 sheet is needed.
@@ -6536,6 +6540,10 @@ async function buildBillPdf(b, opt){
   calc.rows.forEach((r, i) => {
     const it = r.it, itemW = cols[1][1] - 8;
     const nameLines = wrap(it.name || '', F, 9, itemW);
+    // HSN/SAC in small type after the name (on its own line when it doesn't fit) — tax invoices, challans and notes.
+    const hsnT = !pf && it.hsn ? '(HSN/SAC: ' + it.hsn + ')' : '';
+    const last = nameLines[nameLines.length - 1] || '', hsnSame = hsnT && tw(last + ' ', F, 9) + tw(hsnT, F, 7.5) <= itemW;
+    if (hsnT && !hsnSame) nameLines.push('');
     const extra = [];
     if (it.size) extra.push({k: 'Dimensions: ', t: it.size});
     for (const ln of wrap(it.desc || '', F, 8.5, itemW)) if (ln) extra.push({t: ln});
@@ -6545,11 +6553,13 @@ async function buildBillPdf(b, opt){
     const top = y - 16;
     text((i + 1) + '.', M + 6, top, F, 9);
     nameLines.forEach((l, j) => text(l, xs[1] + 4, top - j * 12, F, 9));
+    if (hsnT){ const li = nameLines.length - 1, lx = hsnSame ? xs[1] + 4 + tw(nameLines[li] + ' ', F, 9) : xs[1] + 4; text(hsnT, lx, top - li * 12, F, 7.5, GREY); }
     let ey = top - nameLines.length * 12 - 8;
     for (const e of extra){ let cx = xs[1] + 4; if (e.k) cx = text(e.k, cx, ey, FB, 8.5); text(e.t, cx, ey, F, 8.5); ey -= 12; }
     const vals = {'Quantity': fmtN(it.qty, 3), 'Unit': it.unit || '', 'HSN/SAC': it.hsn || '', 'Rate': rateTxt(it.rate), 'GST Rate': n0(it.gst) + '%', 'Amount': money(r.amt),
       'IGST': money(r.tax), 'CGST': money(half(r.tax)), 'SGST': money(r.tax - half(r.tax)), 'Total': money(r.total)};
     cols.forEach(([lab, w], k) => { if (vals[lab] != null && k > 1) textC(vals[lab], xs[k] + w / 2, top, F, FS); });
+    seps(y, rowH, HEAD, 0.2);
     y -= rowH;
   });
   y -= 18;
