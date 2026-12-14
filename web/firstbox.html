@@ -11503,7 +11503,6 @@ function renderHome(){
     tile('cards', 'cards', 'Job cards', 'Instructions for the team, master sheet, PDFs'),
     tile('samples', 'samples', 'Samples', 'Samples to be made for clients; the team marks them ready'),
     tile('crm', 'crm', 'Sales & marketing', 'Clients & leads, create a quotation, create sample'),
-    waOK() ? tile('crm', 'wa', 'WhatsApp leads', waNeeds().length ? waNeeds().length + ' chat' + (waNeeds().length === 1 ? '' : 's') + ' need you · reply to clients' : 'Chats from the WhatsApp bot, reply to clients') : null,
     tile('stock', 'stock', 'Stock', 'Materials in stock, what to buy for upcoming jobs'),
     own ? null : tile('past', 'past', 'Database', 'Boxes made before and their selling prices')));
   // Live running orders (Raj): updates by itself whenever an order or dispatch changes.
