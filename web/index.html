@@ -2795,6 +2795,7 @@ async function saveAll(){
     if (S.view === 'purchase' && S.pdraft){ syncPurchaseStock(S.pdraft); ED.restore = makeRestore('purchase', S.pdraft.id); renderPurchase(); }
     // Raj (Dec 2026): pressing Save on a bill means editing is done — it locks back to view only
     if (S.view === 'bill' && S.bdraft && invPoOK(S.bdraft)) syncInvoicePO(S.bdraft);   // Raj: an invoice against a PO deducts from the PO
+    if (S.view === 'bill' && S.bdraft && !S.bdraft.fromSample) (S.bdraft.items || []).forEach(it => { if (String(it.name || '').trim()) rememberItem(it); });
     if (S.view === 'bill' && S.bdraft){ S.billEdit = null; (S.billDone = S.billDone || new Set()).add(S.bdraft.id); renderBill(); }
   } else items.forEach(([p, g]) => { if (!ED.q.has(p)) ED.q.set(p, g); });
   updateSaveUi(); if (ok) setSave('saved');
@@ -4943,6 +4944,27 @@ function rememberItem(it){
     S.billItems.set(id, {...doc, id}); flush('billItems/' + id, () => doc);
   }, 1500);
 }
+// Raj (Dec 2026): saved items used to be saved on every letter typed ("PRINTING OF R", "PRINTING OF RA" …).
+// Keep only items that are on a saved bill (any kind) or on a client PO (part or variant); the rest are removed once per session.
+let pruneTimer = 0, pruneDone = false;
+function pruneItemsSoon(){
+  if (pruneDone || !isOwnerRole() || isRO()) return;
+  clearTimeout(pruneTimer);
+  pruneTimer = setTimeout(() => {
+    if (pruneDone || !S.loaded.bills || !S.loaded.orders || !S.loaded.billItems) return;
+    const used = new Set();
+    for (const b of S.bills.values()) if (!NEWDOC.has(b.id)) for (const it of (b.items || [])) if (String(it.name || '').trim()) used.add(normC(it.name));
+    for (const o of S.orders.values()){
+      if (o.item) used.add(normC(o.item));
+      for (const pt of partsOf(o)){ if (pt.name) used.add(normC(pt.name)); for (const v of (pt.variants || [])) if (v.name){ used.add(normC(v.name)); used.add(normC(pt.name + ' – ' + v.name)); } }
+      for (const v of (o.variants || [])) if (v.name) used.add(normC(v.name));
+    }
+    pruneDone = true;
+    const junk = [...S.billItems.values()].filter(x => !used.has(normC(x.name)));
+    for (const x of junk){ S.billItems.delete(x.id); removeDoc('billItems/' + x.id); }
+    if (junk.length && S.view === 'items') renderItems();
+  }, 15000);
+}
 const fmtWhen = t => t ? new Date(t).toLocaleString('en-IN',{day:'numeric', month:'short', year:'numeric', hour:'numeric', minute:'2-digit'}) : '—';
 const UNITS = ['NOS','PCS','SET','BOX','SHEETS','KG','PKT','ROLL','JOB'];
 
@@ -5792,7 +5814,7 @@ function renderBill(){
       let rateEl = null;
       const packChanged = () => { if (qtyEl) qtyEl.value = it.qty ?? ''; if (name && name.value !== (it.name || '')) name.value = it.name || ''; if (rateEl && String(rateEl.value) !== String(it.rate ?? '')) rateEl.value = it.rate ?? ''; if (descEl){ descEl.value = it.desc || ''; descEl.rows = Math.min(12, Math.max(2, String(it.desc || '').split('\n').length)); } upd(); touch(); };
       const poBox = h('div',{style:'width:100%'}), drawPo = () => poBox.replaceChildren(...(invPoOK(b) ? [poLink(it, packChanged)] : []).filter(Boolean));
-      const set = (k, v) => { it[k] = v; upd(); touch(); if (it.name) rememberItem(it); };
+      const set = (k, v) => { it[k] = v; upd(); touch(); };   // Raj (Dec 2026): items are remembered when the bill is saved, not on every letter
       const name = h('input',{value: it.name || '', placeholder:'Item name', list:listId, 'aria-label':'Item ' + (i + 1) + ' name',
         oninput:e => set('name', e.target.value),
         // Raj (Dec 2026): picking one of the client's proforma / PO lines fills the line with that client's rate; a saved item only HSN / unit / GST.
@@ -14646,7 +14668,7 @@ async function boot(){
         const m = new Map();
         for (const d of snap.docs){ const path = 'invoices/' + d.id; m.set(d.id, busy(path) && S.bills.has(d.id) ? S.bills.get(d.id) : {...d.data(), id:d.id}); }
         for (const [id, x] of S.bills) if (!m.has(id) && (busy('invoices/' + id) || NEWDOC.has(id))) m.set(id, x);
-        S.bills = m; if (!snap.metadata.fromCache) S.loaded.bills = true; ledSoon(); syncProformaCopies(); syncSampleProformas();
+        S.bills = m; if (!snap.metadata.fromCache) S.loaded.bills = true; ledSoon(); pruneItemsSoon(); syncProformaCopies(); syncSampleProformas();
         if (S.view === 'bills' && !$('#view-bills').contains(document.activeElement)) renderBills();
         else if (S.view === 'bill'){
           const fresh = S.bills.get(S.billId);
@@ -14676,7 +14698,7 @@ async function boot(){
         const m = new Map();
         for (const d of snap.docs){ const path = 'billItems/' + d.id; m.set(d.id, busy(path) && S.billItems.has(d.id) ? S.billItems.get(d.id) : {...d.data(), id:d.id}); }
         for (const [id, x] of S.billItems) if (!m.has(id) && busy('billItems/' + id)) m.set(id, x);
-        S.billItems = m;
+        S.billItems = m; if (!snap.metadata.fromCache) S.loaded.billItems = true; pruneItemsSoon();
         if (S.view === 'items' && !$('#view-items').contains(document.activeElement)) renderItems();
       }, () => {});
       db.collection('clients').onSnapshot(snap => {
@@ -14750,7 +14772,7 @@ async function boot(){
       const m = new Map();
       for (const d of snap.docs){ const path = 'orders/' + d.id; m.set(d.id, busy(path) && S.orders.has(d.id) ? S.orders.get(d.id) : {...d.data(), id:d.id}); }
       for (const [id, x] of S.orders) if (!m.has(id) && busy('orders/' + id)) m.set(id, x);
-      S.orders = m; if (!snap.metadata.fromCache) S.loaded.orders = true;
+      S.orders = m; if (!snap.metadata.fromCache) S.loaded.orders = true; pruneItemsSoon();
       notifySoon();
       if (S.view === 'orders' && !$('#view-orders').contains(document.activeElement)) renderOrders();
       if (S.view === 'pos' && !$('#view-pos').contains(document.activeElement)) renderPos();
