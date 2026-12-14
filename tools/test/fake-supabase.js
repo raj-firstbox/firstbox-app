@@ -122,6 +122,11 @@
           const i = d.docs.findIndex(r => r.col === h.col && r.id === h.id); const row = {col: h.col, id: h.id, data: h.data}; if (i < 0) d.docs.push(row); else d.docs[i] = row; save(d); notify('docs', {eventType: i < 0 ? 'INSERT' : 'UPDATE', new: row, old: {}}); return {data:null, error:null}; }
         if (name === 'set_member_password'){ if (!isAdm()) return {error:{message:'no'}}; const us = d.users.find(x => x.id === args.p_user); us.password = args.p_password; save(d); return {data:null, error:null}; }
         if (name === 'delete_member'){ if (!isAdm()) return {error:{message:'no'}}; d.users = d.users.filter(x => x.id !== args.p_user); d.members = d.members.filter(x => x.user_id !== args.p_user); save(d); notify('members', {eventType:'DELETE', new:{}, old:{}}); return {data:null, error:null}; } const m = d.members.find(x => session && x.user_id === session.user.id); if (m && ['removed','pending'].includes(m.role)){ m.role = 'pending'; if (args.p_name) m.name = args.p_name; save(d); notify('members', {eventType:'UPDATE', new:m, old:{}}); } return {data:null, error:null}; },
+      // WhatsApp bot (Dec 2026): manual reply goes through the Edge Function; photos come from Storage.
+      functions: { async invoke(name, opt){ const b = (opt && opt.body) || {}; window.__waSent = (window.__waSent || []).concat([b]);
+        if (name !== 'whatsapp-webhook') return {data:null, error:{message:'Function not found', context:{json: async () => ({})}}};
+        return {data:{ok:true, id:'wamid.test' + Date.now()}, error:null}; } },
+      storage: { from(){ return { async createSignedUrl(path){ return {data:{signedUrl:'data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%2280%22><rect width=%22120%22 height=%2280%22 fill=%22%23f0a%22/></svg>'}, error:null}; } }; } },
       channel(){ const ch = { on(kind, opt, fn){ handlers.push({table: opt.table, fn}); return ch; }, subscribe(cb){ setTimeout(() => cb('SUBSCRIBED'), 5); return ch; } }; return ch; }
     };
   } };

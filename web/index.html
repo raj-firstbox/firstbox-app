@@ -884,6 +884,16 @@ body.has-side .side{display:flex}
 .dupnote{margin-top:6px;padding:8px 10px;border-radius:8px;background:#FDECEC;color:#9B1C1C;font-size:13px;line-height:1.35}
 .dupnote.soft{background:#FFF6E8;color:#7A4B00}
 .tmgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:14px}
+.wagrid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;margin-top:14px;align-items:start}
+@media (max-width:820px){.wagrid{grid-template-columns:1fr}}
+.wachat{background:#EFEAE2;border-radius:14px;padding:12px;height:56vh;min-height:300px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.wamsg{max-width:78%;padding:7px 10px;border-radius:10px;background:#fff;box-shadow:0 1px 1px rgba(0,0,0,.08);align-self:flex-start;overflow-wrap:anywhere}
+.wamsg.out{align-self:flex-end;background:#D9FDD3}
+.watext{white-space:pre-wrap;font-size:14px}
+.wameta{font-size:11px;color:var(--muted);text-align:right;margin-top:2px}
+.wapic{max-width:220px;max-height:220px;border-radius:8px;display:block;cursor:zoom-in}
+.wafacts{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}
+.wafacts dt{color:var(--muted);font-size:13px}.wafacts dd{margin:0;font-size:14px}
 .tmcard{display:block;text-align:left;background:#fff;border:1px solid var(--line,#E8E1DA);border-radius:14px;padding:16px;cursor:pointer;font:inherit;color:inherit;transition:box-shadow .15s,border-color .15s}
 .tmcard:hover,.tmcard:focus-visible{border-color:#EB6123;box-shadow:0 4px 16px rgba(235,97,35,.12)}
 .tmhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
@@ -968,6 +978,7 @@ body.has-side .side{display:flex}
   <section id="view-ledger" hidden></section>
   <section id="view-acct" hidden></section>
   <section id="view-safety" hidden></section>
+  <section id="view-wa" hidden></section>
   <section id="view-purchase" hidden></section>
   <section id="view-bill" hidden></section>
   <section id="view-billing" hidden></section>
@@ -988,7 +999,7 @@ body.has-side .side{display:flex}
 <script src="vendor/supabase.js"></script>
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="config.js?v=df28e7afb3"></script>
-<script src="firstbox-cloud.js?v=d734bbdc5e"></script>
+<script src="firstbox-cloud.js?v=fcea854f02"></script>
 <script>
 /* QRCode for JavaScript — Copyright (c) 2009 Kazuhiko Arase, MIT license (http://www.d-project.com/). "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
    Bundled from qrcode-terminal 0.12.0 vendor/QRCode for the Firstbox app (e-invoice QR codes). */
@@ -2430,7 +2441,7 @@ const partOf = l => l.fx ? 'fx' : l.calc === 'diecut' && (l.part === 'print' || 
 
 // ---------- state ----------
 const S = {db:null, rates:new Map(), jobs:new Map(), settings:{overheadPct:12, marginPct:25, wastagePct:5},
-  loaded:{rates:false, jobs:false, hist:false, cards:false, stock:false, shared:false, past:false, orders:false, bills:false, payments:false, purchases:false, supPays:false, gst2b:false, accounts:false, expenses:false, journals:false, samples:false, leads:false, leadIndex:false, team:false, priceBook:false}, samples:new Map(), leads:new Map(), leadIndex:new Map(), priceBook:new Map(), crmTab:null, smpTab:null, smpQ:'', smpNew:false, smpEdit:null, smpOpen:null, bills:new Map(), clients:new Map(), billItems:new Map(), payments:new Map(), suppliers:new Map(), purchases:new Map(), accounts:new Map(), expenses:new Map(), journals:new Map(), supPays:new Map(), gst2b:new Map(), pdraft:null, purId:null, purTab:'bills', purQ:'', paydraft:null, payId:null, billTab:'proforma', clientEdit:false, billing:null, bdraft:null, billQ:'', billFilter:'all', orders:new Map(), poRates:new Map(), orderId:null, ordQ:'', ordFilter:'open', ordNew:false, ordEdit:false, dispEdit:null, dispOpen:false, hist:new Map(), cards:new Map(), cardId:null, cdraft:null, newCardOpen:false, cardQ:'', past:new Map(), pq:null, pastNew:false, pastEdit:null, role:null, myId:null, myRequest:null, user:null, team:new Map(), requests:new Map(), shared:{}, cardTab:'master', printAll:false, stock:new Map(), slog:new Map(), stockCat:'all', stockQ:'', stockOpen:null, stockNew:false, issue:null,
+  loaded:{rates:false, jobs:false, hist:false, cards:false, stock:false, shared:false, past:false, orders:false, bills:false, payments:false, purchases:false, supPays:false, gst2b:false, accounts:false, expenses:false, journals:false, samples:false, leads:false, leadIndex:false, team:false, priceBook:false}, samples:new Map(), leads:new Map(), leadIndex:new Map(), waChats:new Map(), waMsgs:new Map(), waOpen:null, waFilter:'all', priceBook:new Map(), crmTab:null, smpTab:null, smpQ:'', smpNew:false, smpEdit:null, smpOpen:null, bills:new Map(), clients:new Map(), billItems:new Map(), payments:new Map(), suppliers:new Map(), purchases:new Map(), accounts:new Map(), expenses:new Map(), journals:new Map(), supPays:new Map(), gst2b:new Map(), pdraft:null, purId:null, purTab:'bills', purQ:'', paydraft:null, payId:null, billTab:'proforma', clientEdit:false, billing:null, bdraft:null, billQ:'', billFilter:'all', orders:new Map(), poRates:new Map(), orderId:null, ordQ:'', ordFilter:'open', ordNew:false, ordEdit:false, dispEdit:null, dispOpen:false, hist:new Map(), cards:new Map(), cardId:null, cdraft:null, newCardOpen:false, cardQ:'', past:new Map(), pq:null, pastNew:false, pastEdit:null, role:null, myId:null, myRequest:null, user:null, team:new Map(), requests:new Map(), shared:{}, cardTab:'master', printAll:false, stock:new Map(), slog:new Map(), stockCat:'all', stockQ:'', stockOpen:null, stockNew:false, issue:null,
   hs:{cat:null, sel:null, slots:{}, mode:'rs', range:'all', focus:null}, slow:false, view:'jobs', jobId:null, draft:null,
   filters:{q:'', status:'all', month:'all'},
   diecutDefaults:{die:1500, first:1000, next:800},
@@ -3301,6 +3312,7 @@ const hashFor = (view, id) => view === 'job' ? '#job-' + id : view === 'card' ? 
 function go(view, id, force){
   if (view === 'acct' && !acctOK()) view = 'billhub';
   if (view === 'safety' && !acctOK()) view = homeView();
+  if (view === 'wa' && !isOwnerRole()) view = homeView();
   if (S.role && S.role !== 'owner' && ROLES[S.role] && !canView(view)){ view = homeView(); id = null; }
   const same = view === S.view && (id ?? null) === curId(), leavingId = curId(), leavingView = S.view;
   // A new bill / receipt that still has no client or item: leave without asking, it is dropped below.
@@ -3332,7 +3344,7 @@ function fromHash(){
   else if (hsh.startsWith('bill-')) go('bill', hsh.slice(5));
   else if (hsh.startsWith('pay-')) go('pay', hsh.slice(4));
   else if (hsh.startsWith('purchase-')) go('purchase', hsh.slice(9));
-  else go(['home','jobs','rates','history','cards','stock','team','past','orders','pos','samples','crm','bills','billing','clients','items','purch','billhub','ledger','acct','safety'].includes(hsh) ? hsh : homeView());
+  else go(['home','jobs','rates','history','cards','stock','team','past','orders','pos','samples','crm','bills','billing','clients','items','purch','billhub','ledger','acct','safety','wa'].includes(hsh) ? hsh : homeView());
 }
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { closeSettings(); go(b.dataset.go); }));
 // Settings menu (top-left gear): Rate list and Price history.
@@ -3353,7 +3365,7 @@ function render(){
   renderSide();
   const ready = S.role === 'owner' || !!ROLES[S.role];
   $('#view-access').hidden = ready;
-  if (!ready){ ['home','past','jobs','job','rates','history','cards','stock','card','team','orders','order','pos','samples','crm','bills','bill','billing','clients','items','pay','purch','purchase','billhub','ledger','acct','safety'].forEach(v => $('#view-' + v).hidden = true); renderAccess(); return; }
+  if (!ready){ ['home','past','jobs','job','rates','history','cards','stock','card','team','orders','order','pos','samples','crm','bills','bill','billing','clients','items','pay','purch','purchase','billhub','ledger','acct','safety','wa'].forEach(v => $('#view-' + v).hidden = true); renderAccess(); return; }
   $('#view-team').hidden = S.view !== 'team';
   $('#tab-team').setAttribute('aria-current', S.view === 'team' ? 'page' : 'false');
   $('#view-home').hidden = S.view !== 'home';
@@ -3381,6 +3393,7 @@ function render(){
   $('#view-ledger').hidden = S.view !== 'ledger';
   $('#view-acct').hidden = S.view !== 'acct';
   $('#view-safety').hidden = S.view !== 'safety';
+  $('#view-wa').hidden = S.view !== 'wa';
   $('#view-purchase').hidden = S.view !== 'purchase';
   $('#view-billing').hidden = S.view !== 'billing';
   $('#view-clients').hidden = S.view !== 'clients';
@@ -3421,6 +3434,7 @@ function render(){
   else if (S.view === 'ledger') renderLedger();
   else if (S.view === 'acct') renderAcct();
   else if (S.view === 'safety') renderSafety();
+  else if (S.view === 'wa') renderWa();
   else if (S.view === 'purchase') renderPurchase();
   else if (S.view === 'billing') renderBilling();
   else if (S.view === 'clients') renderClients();
@@ -9010,6 +9024,102 @@ function autoBkCard(){
   d.backupInfo().then(i => { line.textContent = i && i.count ? i.count + (i.count === 1 ? ' backup' : ' backups') + ' on this computer · latest: ' + i.last.replace('Firstbox backup ', '').replace('.json', '') + (i.lastAt ? ' (' + fmtWhen(i.lastAt) + ')' : '') + ' · ' + i.folder : 'No backup on this computer yet — the first one is made in a minute.'; }).catch(() => { line.textContent = ''; });
   return box;
 }
+// ---------- WhatsApp leads (Raj, Dec 2026) ----------
+// The whatsapp-webhook function (supabase/functions/whatsapp-webhook) answers clients with Claude and writes
+// waChats/<phone> {name, leadId, status collecting|ready|below_moq|handover, paused, flag {reason, at}, lastAt, lastText, lastDir, unread}
+// and waMsgs/<id> {phone, dir in|out, by client|bot|<name>, type, text, media {path, mime}, at}. The client itself is a normal lead
+// (source 'whatsapp', details in l.wa). Owner / admins only. Replies by hand go out through the same function (firstboxWa.send).
+const WA_STATUS = {collecting:['Collecting details',''], ready:['Ready for quote','Completed'], below_moq:['Below MOQ','Lost'], handover:['Handed over','Confirmed']};
+const waName = c => { const l = c.leadId && S.leads.get(c.leadId); return (l && l.name) || c.name || ('+' + (c.phone || c.id)); };
+const waPhone = c => '+' + (c.phone || c.id);
+const waPill = c => { const st = WA_STATUS[c.status] || WA_STATUS.collecting; return h('span',{class:'pill ' + st[1]}, st[0]); };
+// needs Raj: flagged (handed over / bot error) or ready for a quotation and not yet quoted
+const waNeedsYou = c => !!c.flag || (c.status === 'ready' && !c.quoted);
+const waNeeds = () => [...S.waChats.values()].filter(waNeedsYou).sort((a, b) => n0(b.flag ? b.flag.at : b.lastAt) - n0(a.flag ? a.flag.at : a.lastAt));
+const waWhen = t => { if (!t) return ''; const d = new Date(t), now = new Date(); return d.toDateString() === now.toDateString() ? d.toLocaleTimeString('en-IN',{hour:'numeric', minute:'2-digit'}) : d.toLocaleDateString('en-IN',{day:'numeric', month:'short'}) + ' ' + d.toLocaleTimeString('en-IN',{hour:'numeric', minute:'2-digit'}); };
+function waSaveChat(c){ const snap = clone(c); delete snap.id; S.waChats.set(c.id, c); flush('waChats/' + c.id, () => snap); }
+function waTable(list){
+  if (!list.length) return h('div',{class:'empty'}, 'No WhatsApp chats here yet.');
+  return h('table',{class:'jobs'},
+    h('thead',{}, h('tr',{}, h('th',{}, 'Client'), h('th',{}, 'Status'), h('th',{}, 'Bot'), h('th',{}, 'Last message'), h('th',{class:'n'}, 'When'))),
+    h('tbody',{}, list.map(c => h('tr',{class:'clickrow', onclick:() => { S.waOpen = c.id; go('wa'); }},
+      h('td',{class:'pcell'}, h('div',{class:'jobno'}, waName(c), c.unread ? h('span',{class:'pill Quoted', style:'margin-left:6px'}, String(c.unread)) : ''), h('div',{class:'sub'}, waPhone(c))),
+      h('td',{}, waPill(c), c.flag ? h('div',{class:'sub', style:'color:var(--bad)'}, '⚑ ' + c.flag.reason) : ''),
+      h('td',{}, c.paused ? h('span',{class:'pill'}, 'Paused') : h('span',{class:'pill Completed'}, 'On')),
+      h('td',{class:'pcell'}, h('div',{class:'sub'}, (c.lastDir === 'out' ? 'Firstbox: ' : '') + String(c.lastText || '').slice(0, 90))),
+      h('td',{class:'n'}, waWhen(c.lastAt))))));
+}
+function renderWa(){
+  const root = $('#view-wa'); root.replaceChildren();
+  if (!isOwnerRole()){ root.append(h('div',{class:'empty'}, 'Only the owner sees WhatsApp leads.')); return; }
+  const c = S.waOpen && S.waChats.get(S.waOpen);
+  if (c) return waChatView(root, c);
+  S.waOpen = null;
+  const all = [...S.waChats.values()].sort((a, b) => n0(b.lastAt) - n0(a.lastAt));
+  const F = [['all','All', () => true], ['need','Needs you', waNeedsYou], ['ready','Ready for quote', x => x.status === 'ready'], ['collecting','Collecting details', x => !x.status || x.status === 'collecting'], ['below_moq','Below MOQ', x => x.status === 'below_moq'], ['handover','Handed over', x => x.status === 'handover']];
+  const cur = F.find(f => f[0] === S.waFilter) || F[0];
+  root.append(
+    h('div',{class:'head'}, h('div',{}, h('h1',{}, 'WhatsApp leads'), h('div',{class:'note'}, 'Clients who message Firstbox on WhatsApp. The bot answers, collects the box details into the client (Sales & marketing › Clients & leads, source WhatsApp) and hands the chat to you when needed. Test mode: it answers only the numbers set as TEST_NUMBERS.'))),
+    h('div',{class:'kpis'}, kpi('Chats', String(all.length), 'on WhatsApp'), kpi('Needs you', String(all.filter(waNeedsYou).length), 'handed over or ready for quote', all.some(x => x.flag) ? 'bad' : ''),
+      kpi('Ready for quote', String(all.filter(x => x.status === 'ready').length), 'details complete'), kpi('Below MOQ', String(all.filter(x => x.status === 'below_moq').length), 'quantity too small')),
+    h('nav',{class:'jump', 'aria-label':'WhatsApp chats', style:'margin:14px 0 10px;position:static'}, F.map(f => h('button',{type:'button', class:'jctab', 'aria-current': f === cur ? 'page' : 'false', onclick:() => { S.waFilter = f[0]; renderWa(); }}, f[1] + ' (' + all.filter(f[2]).length + ')'))),
+    S.loaded.waChats ? waTable(all.filter(cur[2])) : h('div',{class:'empty'}, 'Loading…'));
+}
+function waChatView(root, c){
+  const l = c.leadId && S.leads.get(c.leadId), w = (l && l.wa) || {};
+  if (c.unread){ c.unread = 0; c.seenAt = Date.now(); waSaveChat(c); }
+  const toggle = h('input',{type:'checkbox', checked: !c.paused, onchange:e => { c.paused = !e.target.checked; if (!c.paused && c.status === 'handover') c.status = 'collecting'; waSaveChat(c); renderWa(); }});
+  const box = h('textarea',{rows:3, placeholder:'Type a reply to send on WhatsApp…', style:'width:100%'});
+  const msgEl = h('div',{class:'note', 'aria-live':'polite'});
+  const send = h('button',{class:'btn primary', onclick: async () => {
+    const text = box.value.trim(); if (!text) return;
+    if (!window.firstboxWa){ msgEl.textContent = 'Replies work in the online app (not here).'; return; }
+    send.disabled = true; msgEl.textContent = 'Sending…';
+    try { await window.firstboxWa.send(c.phone || c.id, text); box.value = ''; msgEl.textContent = 'Sent. The bot is paused for this chat — turn it back on when you are done.'; c.paused = true; S.waChats.set(c.id, c); }
+    catch (e){ msgEl.textContent = 'Not sent: ' + (e.message || e); }
+    send.disabled = false;
+  }}, 'Send on WhatsApp');
+  const facts = [['Company / client', l && l.name], ['Contact', l && l.contact], ['City', l && l.city], ['Product', l && l.product ? boxName(l.product) : ''], ['Product note', w.productNote],
+    ['Size', w.size ? [w.size.l, w.size.w, w.size.h].filter(x => x != null).join(' × ') + ' ' + (w.size.unit || '') : ''], ['Quantity', l && l.qty], ['Printing', w.printing], ['Finish', w.finish],
+    ['Inserts', w.inserts], ['Needed by', w.neededBy], ['Photos', (w.photos || []).length ? String(w.photos.length) : ''], ['Notes', w.notes], ['Summary', w.summary]].filter(([, v]) => v != null && String(v).trim() !== '');
+  root.append(
+    h('button',{class:'linkbtn', onclick:() => { S.waOpen = null; renderWa(); }}, '← All WhatsApp leads'),
+    h('div',{class:'row', style:'justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px'},
+      h('div',{}, h('h1',{style:'margin:0'}, waName(c)), h('div',{class:'sub'}, waPhone(c), ' · ', waPill(c))),
+      h('label',{class:'row', style:'gap:8px;align-items:center;font-weight:600'}, toggle, c.paused ? 'Bot paused — you are replying' : 'Bot is replying')),
+    c.flag ? h('div',{class:'banner err', style:'margin:10px 0 0'}, '⚑ ' + c.flag.reason + ' · ' + waWhen(c.flag.at), ' ',
+      h('button',{class:'linkbtn', onclick:() => { delete c.flag; waSaveChat(c); renderWa(); }}, 'Mark done')) : '',
+    c.status === 'ready' ? h('div',{class:'row', style:'gap:10px;align-items:center;margin-top:8px'}, h('label',{class:'row', style:'gap:6px;align-items:center'},
+      h('input',{type:'checkbox', checked: !!c.quoted, onchange:e => { c.quoted = e.target.checked; waSaveChat(c); renderWa(); }}), 'Quotation sent (takes it off your Today list)')) : '',
+    h('div',{class:'wagrid'},
+      h('div',{},
+        h('div',{class:'wachat', id:'wa-msgs'}),
+        h('div',{style:'margin-top:10px'}, box, h('div',{class:'row', style:'gap:10px;align-items:center;margin-top:6px'}, send, msgEl)),
+        h('div',{class:'note', style:'margin-top:4px'}, 'Sending a reply pauses the bot for this chat. WhatsApp lets you reply freely only within 24 hours of the client\'s last message.')),
+      h('div',{class:'card'}, h('h3',{style:'margin-top:0'}, 'What the bot collected'),
+        facts.length ? h('dl',{class:'wafacts'}, facts.flatMap(([k, v]) => [h('dt',{}, k), h('dd',{}, String(v))])) : h('div',{class:'note'}, 'Nothing yet.'),
+        l ? h('button',{class:'btn ghost', style:'margin-top:10px', onclick:() => { S.crmOpen = l.id; S.crmTab = 'leads'; go('crm'); }}, 'Open in Clients & leads') : '')));
+  waDrawMsgs();
+}
+const waPics = new Map();   // storage path → signed URL (or a promise of one)
+function waDrawMsgs(){
+  const el = $('#wa-msgs'); if (!el || !S.waOpen) return;
+  const c = S.waChats.get(S.waOpen) || {id: S.waOpen}, phone = c.phone || c.id;
+  const ms = [...S.waMsgs.values()].filter(m => m.phone === phone).sort((a, b) => n0(a.at) - n0(b.at));
+  const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  el.replaceChildren(...(ms.length ? ms.map(m => {
+    const pic = m.media && /^image\//.test(m.media.mime || '') ? h('img',{class:'wapic', alt:'Photo from the client'}) : null;
+    if (pic && window.firstboxWa){
+      const p = waPics.get(m.media.path) || window.firstboxWa.mediaUrl(m.media.path).catch(() => '');
+      waPics.set(m.media.path, p); Promise.resolve(p).then(u => { if (u){ pic.src = u; pic.onclick = () => window.open(u, '_blank'); } });
+    }
+    const file = m.media && !pic ? h('div',{class:'sub'}, m.type === 'audio' ? '🎤 Voice note (saved)' : '📎 File (saved)') : null;
+    return h('div',{class:'wamsg ' + (m.dir === 'in' ? 'in' : 'out')},
+      pic, file, m.text ? h('div',{class:'watext'}, m.text) : (!pic && !file ? h('div',{class:'sub'}, '[' + (m.type || 'message') + ']') : null),
+      h('div',{class:'wameta'}, (m.dir === 'in' ? '' : m.by === 'bot' ? 'Bot · ' : (m.by || 'You') + ' · ') + waWhen(m.at)));
+  }) : [h('div',{class:'empty'}, 'No messages yet.')]));
+  if (atEnd || !el.dataset.done){ el.scrollTop = el.scrollHeight; el.dataset.done = '1'; }
+}
 function renderSafety(){
   const root = $('#view-safety'); root.replaceChildren();
   const msg = h('div',{}), say = t => msg.replaceChildren(t ? h('div',{class:'banner', style:'background:var(--accent-soft);color:var(--fg)'}, t) : '');
@@ -9091,7 +9201,7 @@ const SIDE = [
   {key:'jobs', n:'Cost calculator', icon: () => ICONS.jobs, view:'jobs', on:() => ['jobs', 'job'].includes(S.view)},
   {key:'cards', n:'Job cards', icon: () => ICONS.cards, view:'cards', on:() => ['cards', 'card'].includes(S.view)},
   {key:'crm', n:'Sales & marketing', icon: () => ICONS.crm, view:'crm', subs:[
-    {n:'Team', ...crmSub('team'), when:() => seesAllLeads()}, {n:'Clients & leads', ...crmSub('leads')}, {n:'Quotations and pricing', ...crmSub('quote'), badge:() => { const qs = allQuotes(); return isOwnerRole() ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => qStatus(x.q) === 'priced').length; }}, {n:'Create sample', ...crmSub('sample'), hideFor:['manager']}]},
+    {n:'Team', ...crmSub('team'), when:() => seesAllLeads()}, {n:'Clients & leads', ...crmSub('leads')}, {n:'Quotations and pricing', ...crmSub('quote'), badge:() => { const qs = allQuotes(); return isOwnerRole() ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => qStatus(x.q) === 'priced').length; }}, {n:'Create sample', ...crmSub('sample'), hideFor:['manager']}, {n:'WhatsApp leads', view:'wa', when:() => isOwnerRole(), badge:() => waNeeds().length}]},
   {key:'samples', n:'Samples', icon: () => ICONS.samples, view:'samples', hideFor:['sales']},
   {key:'orders', n:'Orders', icon: () => ICONS.orders, view:'orders', subs:[
     {n:'Running orders', view:'orders', on:() => S.view === 'orders'}, {n:'Client POs & dispatches', view:'pos', on:() => ['pos', 'order'].includes(S.view)}]},
@@ -9242,6 +9352,11 @@ function notesAll(){
       if (n) add('fu-' + today(), new Date(new Date().toDateString()).getTime() + 1, n + (n === 1 ? ' client follow-up' : ' client follow-ups') + ' due today' + (f.over.length ? ' (' + f.over.length + ' overdue)' : ''),
         'Call or WhatsApp them from Clients & leads', () => { S.crmTab = 'leads'; go('crm'); }, true);
     }
+  }
+  if (own && S.loaded.waChats) for (const c of S.waChats.values()){
+    const open = () => { S.waOpen = c.id; go('wa'); };
+    if (c.flag && c.flag.at) add('waf-' + c.id + '-' + c.flag.at, c.flag.at, 'WhatsApp: ' + c.flag.reason, waName(c), open);
+    else if (c.status === 'ready' && c.lastAt) add('war-' + c.id, c.lastAt, 'WhatsApp lead ready for quote', waName(c), open);
   }
   if (own && S.loaded.payments) for (const p of S.payments.values()){
     if (p.cancelled || !p.createdAt || !n0(p.amount) || p.by === me) continue;
@@ -10156,7 +10271,7 @@ function renderSamples(){
 const LEAD_STAGES = [['new','New enquiry'], ['req','Requirement taken'], ['quote','Quote sent'], ['nego','Negotiating'], ['pf','Proforma sent'], ['won','Won – order received'], ['hold','On hold'], ['lost','Lost']];
 const LEAD_CLOSED = new Set(['won', 'lost']);
 const STAGE_FOLLOW = {new:1, req:2, quote:3, nego:2, pf:3, hold:15};   // automatic next follow-up, in days, when the stage changes
-const LEAD_SOURCES = [['online','Online enquiry'], ['indiamart','IndiaMART'], ['reference','Reference'], ['other','Other']];
+const LEAD_SOURCES = [['online','Online enquiry'], ['indiamart','IndiaMART'], ['whatsapp','WhatsApp'], ['reference','Reference'], ['other','Other']];
 const LOG_KINDS = [['call','Call'], ['whatsapp','WhatsApp'], ['meeting','Meeting'], ['visit','Visit'], ['email','Email'], ['note','Note']];
 const QUOTE_PRINT = [['none','No printing'], ['1c','1 colour'], ['2c','2 colour'], ['4c','4 colour (CMYK)'], ['4c+p','4 colour + Pantone'], ['pantone','Pantone only']];
 const stageName = k => (LEAD_STAGES.find(s => s[0] === k) || [k, k || '—'])[1];
@@ -11322,6 +11437,14 @@ function renderHome(){
       [sampleRows(todo.slice(0, 5), true)])));
     root.append(...foldSec('running', true, h('h2',{class:'hsub', style:'margin:0'}, 'Running orders' + (rows.length ? ' (' + rows.length + ')' : '')),
       h('button',{class:'linkbtn', onclick:() => { S.runGroup = 'all'; go('orders'); }}, 'All running orders →'), inner, 'margin-top:22px'));
+  }
+  // WhatsApp leads that need Raj: handed over / flagged by the bot, or ready for a quotation (Raj, Dec 2026: his Today list).
+  if (S.db && own && S.loaded.waChats){
+    const need = waNeeds();
+    if (need.length) root.append(h('div',{class:'row', style:'justify-content:space-between;align-items:baseline;margin-top:26px'},
+        h('h2',{class:'hsub', style:'margin:0'}, 'WhatsApp leads for you today (' + need.length + ')'),
+        h('button',{class:'linkbtn', onclick:() => { S.waOpen = null; S.waFilter = 'need'; go('wa'); }}, 'WhatsApp leads →')),
+      waTable(need.slice(0, 8)));
   }
   // Proforma invoice requests from the sales team (Raj): client agreed, make the proforma.
   if (S.db && own && S.loaded.leads){
@@ -14458,6 +14581,15 @@ async function boot(){
       if (S.view === 'crm' && !$('#view-crm').contains(document.activeElement)) renderCrm();
       homeSoon();
     }, () => { S.loaded.leads = true; if (S.view === 'crm') renderCrm(); });
+    // WhatsApp lead bot (Raj, Dec 2026): chats + every message, owner / admins only (written by the whatsapp-webhook function)
+    if (isOwnerRole()) for (const [col, key] of [['waChats', 'waChats'], ['waMsgs', 'waMsgs']]) db.collection(col).onSnapshot(snap => {
+      const m = new Map();
+      for (const d of snap.docs){ const path = col + '/' + d.id; m.set(d.id, busy(path) && S[key].has(d.id) ? S[key].get(d.id) : {...d.data(), id:d.id}); }
+      S[key] = m; S.loaded[key] = true;
+      if (S.view === 'wa' && !$('#view-wa').contains(document.activeElement)) renderWa();
+      else if (S.view === 'wa' && key === 'waMsgs') waDrawMsgs();
+      homeSoon(); renderSide && renderSide();
+    }, () => { S.loaded[key] = true; });
     // Client names + owners for the whole sales team (no details): duplicate check and "who has this client"
     if ((S.role === 'owner' || canView('crm')) && !isRO()) db.collection('leadIndex').onSnapshot(snap => {
       const m = new Map(); for (const d of snap.docs) m.set(d.id, {...d.data(), id:d.id});

@@ -386,6 +386,25 @@
       if (error) rpcErr(error);
     }
   });
+  // WhatsApp leads (Raj, Dec 2026): manual replies go out through the whatsapp-webhook Edge Function (it checks the login is the
+  // owner / an admin); client photos sit in the private Storage bucket "whatsapp-media" (supabase/whatsapp.sql).
+  window.firstboxWa = Object.freeze({
+    async send(phone, text) {
+      const { data, error } = await sb.functions.invoke('whatsapp-webhook', { body: { action: 'send', phone, text } });
+      if (error) {
+        let msg = error.message || 'Could not send';
+        try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* keep the message */ }
+        if (/Failed to send a request|not found|404/i.test(msg)) msg = 'The WhatsApp function is not set up yet (deploy whatsapp-webhook).';
+        throw new Error(msg);
+      }
+      return data;
+    },
+    async mediaUrl(path) {
+      const { data, error } = await sb.storage.from('whatsapp-media').createSignedUrl(path, 3600);
+      if (error) throw error;
+      return data.signedUrl;
+    }
+  });
   window.firstboxGst = Object.freeze({
     async lookup(gstin) {
       const { data, error } = await sb.rpc('gst_lookup', { p_gstin: gstin });
