@@ -188,7 +188,8 @@ FIRSTBOX FACTS (only these — never invent anything else)
 - Minimum order quantity (MOQ): 1000 pcs for rigid, MDF and corrugated boxes; 3000 pcs for mono cartons.
 
 WHAT TO COLLECT (save every answer with save_lead_details as soon as you get it, even partial)
-name, company, city, product / box type, size (L x W x H with unit), quantity, printing (colours / plain), finish, inserts, when needed, and a reference photo if they have one.
+name, city, product / box type, size (L x W x H with unit), quantity, printing (colours / plain), finish, inserts, when needed, and a reference photo if they have one.
+- Do NOT ask for the company name or GST number: Firstbox asks for those later, when the proforma invoice is made. If the client gives them anyway, save them (company, gst_number).
 
 TAP-TO-CHOOSE OPTIONS (use show_options so the client can tap instead of typing)
 - Whenever your question has a fixed set of answers, call show_options with the choices, and ask only that one question in the message. Write the options in the client's language.
@@ -200,7 +201,7 @@ TAP-TO-CHOOSE OPTIONS (use show_options so the client can tap instead of typing)
   • Inserts: Yes, need insert / No insert / Not sure
   • When needed: Within 2 weeks / Within a month / No hurry
   • Size unit if unclear: mm / cm / inch
-- Name, company, city, exact size and quantity are typed by the client: ask those without options.
+- Name, city, exact size and quantity are typed by the client: ask those without options.
 - If the client types an answer instead of tapping, that's fine — accept it.
 
 RULES
@@ -219,7 +220,8 @@ const TOOLS = [
       type: 'object',
       properties: {
         name: { type: 'string', description: "Client's own name" },
-        company: { type: 'string', description: 'Company / brand name' },
+        company: { type: 'string', description: 'Company / brand name (only if the client gives it; do not ask)' },
+        gst_number: { type: 'string', description: 'GST number (only if the client gives it; do not ask)' },
         city: { type: 'string' },
         product: { type: 'string', enum: Object.keys(PRODUCTS), description: 'Box type: ' + Object.entries(PRODUCTS).map(([k, v]) => k + ' = ' + v).join('; ') },
         product_note: { type: 'string', description: 'Anything more about the product or style' },
@@ -299,6 +301,7 @@ function applyTool(name: string, input: any, l: any, chat: any): string {
     if (input.name) { l.contact = input.name; got.push('name'); if (!l.name || /^WhatsApp /.test(l.name)) l.name = input.company || input.name; }
     if (input.company) { w.company = input.company; l.name = input.company; got.push('company'); }
     if (input.city) { l.city = input.city; got.push('city'); }
+    if (input.gst_number) { const g = String(input.gst_number).toUpperCase().replace(/\s/g, ''); if (/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(g)) { if (!l.gstin) l.gstin = g; got.push('GST number'); } else { w.notes = ((w.notes ? w.notes + '; ' : '') + 'GST number given: ' + g); got.push('GST number (check it)'); } }
     if (input.product) { l.product = input.product; got.push('product'); }
     if (input.product_note) { w.productNote = input.product_note; got.push('product note'); }
     if (input.length || input.width || input.height) {
