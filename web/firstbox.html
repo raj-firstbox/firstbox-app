@@ -9042,6 +9042,7 @@ function renderWa(){
   const F = [['all','All', () => true], ['need','Needs you', waNeedsYou], ['ready','Ready for quote', x => x.status === 'ready'], ['collecting','Collecting details', x => !x.status || x.status === 'collecting'], ['below_moq','Below MOQ', x => x.status === 'below_moq'], ['handover','Handed over', x => x.status === 'handover']];
   const cur = F.find(f => f[0] === S.waFilter) || F[0];
   root.append(
+    h('button',{class:'linkbtn', style:'margin-bottom:6px', onclick:() => go('crm')}, '← Sales & marketing'),
     h('div',{class:'head'}, h('div',{}, h('h1',{}, 'WhatsApp leads'), h('div',{class:'note'}, 'Clients who message Firstbox on WhatsApp. The bot answers, collects the box details into the client (Sales & marketing › Clients & leads, source WhatsApp) and hands the chat to you when needed. Test mode: it answers only the numbers set as TEST_NUMBERS.'))),
     h('div',{class:'kpis'}, kpi('Chats', String(all.length), 'on WhatsApp'), kpi('Needs you', String(all.filter(waNeedsYou).length), 'handed over or ready for quote', all.some(x => x.flag) ? 'bad' : ''),
       kpi('Ready for quote', String(all.filter(x => x.status === 'ready').length), 'details complete'), kpi('Below MOQ', String(all.filter(x => x.status === 'below_moq').length), 'quantity too small')),
@@ -11224,7 +11225,9 @@ function renderCrm(){
   const waiting = own ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => qStatus(x.q) === 'priced').length;
   const t = (k, n, badge) => h('button',{type:'button', class:'jctab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.crmTab = k; if (k === 'team') S.crmMember = null; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; S.smpPrefill = null; renderCrm(); }}, n, badge ? h('span',{class:'tabbadge'}, String(badge)) : null);
   root.append(h('nav',{class:'jump crmtabs', 'aria-label':'Sales & marketing sections', style:'position:static;margin-bottom:14px'},
-    seesAllLeads() ? t('team', 'Team') : null, t('leads', seesAllLeads() ? 'All clients & leads' : 'My clients & leads'), t('quote', 'Quotations and pricing', waiting), isRO() ? null : t('sample', S.role === 'sales' ? 'Request a sample' : 'Create sample', S.loaded.samples ? [...S.samples.values()].filter(x => x.status === 'declined' && firstWord(x.by) === firstWord(myName())).length : 0)));
+    seesAllLeads() ? t('team', 'Team') : null, t('leads', seesAllLeads() ? 'All clients & leads' : 'My clients & leads'), t('quote', 'Quotations and pricing', waiting), isRO() ? null : t('sample', S.role === 'sales' ? 'Request a sample' : 'Create sample', S.loaded.samples ? [...S.samples.values()].filter(x => x.status === 'declined' && firstWord(x.by) === firstWord(myName())).length : 0),
+    // Raj (Dec 2026): WhatsApp leads reachable from here too (owner only); opens its own page.
+    own ? h('button',{type:'button', class:'jctab', onclick:() => { S.waOpen = null; go('wa'); }}, 'WhatsApp leads', waNeeds().length ? h('span',{class:'tabbadge'}, String(waNeeds().length)) : null) : null));
   if (tab === 'team'){ teamPage(root); return; }
   if (tab === 'sample'){
     if (S.crmSampleDone && S.samples.has(S.crmSampleDone)){
@@ -11399,6 +11402,7 @@ function renderHome(){
     tile('cards', 'cards', 'Job cards', 'Instructions for the team, master sheet, PDFs'),
     tile('samples', 'samples', 'Samples', 'Samples to be made for clients; the team marks them ready'),
     tile('crm', 'crm', 'Sales & marketing', 'Clients & leads, create a quotation, create sample'),
+    isOwnerRole() ? tile('crm', 'wa', 'WhatsApp leads', waNeeds().length ? waNeeds().length + ' chat' + (waNeeds().length === 1 ? '' : 's') + ' need you · reply to clients' : 'Chats from the WhatsApp bot, reply to clients') : null,
     tile('stock', 'stock', 'Stock', 'Materials in stock, what to buy for upcoming jobs'),
     own ? null : tile('past', 'past', 'Database', 'Boxes made before and their selling prices')));
   // Live running orders (Raj): updates by itself whenever an order or dispatch changes.
