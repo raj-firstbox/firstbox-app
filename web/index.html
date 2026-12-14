@@ -891,6 +891,7 @@ body.has-side .side{display:flex}
 .wamsg.out{align-self:flex-end;background:#D9FDD3}
 .watext{white-space:pre-wrap;font-size:14px}
 .wameta{font-size:11px;color:var(--muted);text-align:right;margin-top:2px}
+.waaud{display:block;width:260px;max-width:100%;height:36px;margin-top:4px}
 .waopts{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .waopts span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 8px;background:var(--bg)}
 .wapic{max-width:220px;max-height:220px;border-radius:8px;display:block;cursor:zoom-in}
@@ -9116,7 +9117,19 @@ function waDrawMsgs(){
       const p = waPics.get(m.media.path) || window.firstboxWa.mediaUrl(m.media.path).catch(() => '');
       waPics.set(m.media.path, p); Promise.resolve(p).then(u => { if (u){ pic.src = u; pic.onclick = () => window.open(u, '_blank'); } });
     }
-    const file = m.media && !pic ? h('div',{class:'sub'}, m.type === 'audio' ? '🎤 Voice note (saved)' : '📎 File (saved)') : null;
+    // Raj (Dec 2026): voice notes play right here; other files open / download.
+    let file = null;
+    if (m.media && !pic){
+      const isAud = m.type === 'audio' || /^audio\//.test(m.media.mime || '');
+      const link = h('a',{href:'#', target:'_blank', rel:'noopener', class:'sub', style:'display:inline-block;margin-top:4px'}, isAud ? '⬇ Download voice note' : '📎 Open file');
+      const aud = isAud ? h('audio',{controls:'', preload:'none', class:'waaud'}) : null;
+      file = h('div',{}, isAud ? h('div',{class:'sub'}, '🎤 Voice note') : null, aud, link);
+      if (window.firstboxWa){
+        const p = waPics.get(m.media.path) || window.firstboxWa.mediaUrl(m.media.path).catch(() => '');
+        waPics.set(m.media.path, p);
+        Promise.resolve(p).then(u => { if (!u) { link.textContent = isAud ? 'Voice note could not be loaded' : 'File could not be loaded'; return; } link.href = u; if (aud){ aud.src = u; aud.onerror = () => { aud.remove(); link.textContent = '⬇ Download voice note (this browser can\'t play it here)'; }; } });
+      }
+    } else if (m.type === 'audio' && !m.media) file = h('div',{class:'sub'}, '🎤 Voice note (not saved)');
     return h('div',{class:'wamsg ' + (m.dir === 'in' ? 'in' : 'out')},
       pic, file, m.text ? h('div',{class:'watext'}, m.text) : (!pic && !file ? h('div',{class:'sub'}, '[' + (m.type || 'message') + ']') : null),
       Array.isArray(m.options) && m.options.length ? h('div',{class:'waopts'}, ...m.options.map(o => h('span',{}, o))) : null,
