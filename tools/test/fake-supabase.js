@@ -23,7 +23,7 @@
   // Raj, Dec 2026 (= supabase/whatsapp-sales.sql): a salesperson reads the WhatsApp chat / messages of clients assigned to them.
   const waMine = r => { const id = r && r.data && r.data.leadId; if (!id) return false; const l = load().docs.find(x => x.col === 'leads' && x.id === id); return !!(l && l.data && l.data.ownerId === uidNow()); };
   const canRead = (r) => isAdm() || (role() === 'sales' && (r.col === 'waChats' || r.col === 'waMsgs') && waMine(r)) || ((READ[role()] || []).includes(r.col) && !(role() === 'sales' && r.col === 'leads' && !mine(r)));
-  const canWrite = (col) => isAdm() || (WRITE[role()] || []).includes(col);
+  const canWrite = (col, id) => isAdm() || (WRITE[role()] || []).includes(col) || (role() === 'jobcards' && col === 'shared' && id === 'billing');   // = supabase/accounts-billing.sql
   // Delete rules (= docs_delete in setup.sql): a refused delete removes nothing and gives no error, like Postgres row-level security.
   const DEL = {jobcards:['podPics','invoices','purchases'], sales:['samplePics','leads','leadIndex'], inventory:['stock','samplePics']};
   const canDel = (col) => isAdm() || (DEL[role()] || []).includes(col);
@@ -51,7 +51,7 @@
         return {data: st.single ? (out[0] || null) : out, error: null};
       }
       if (table === 'docs' && st.op === 'delete' && !canDel((st.filters.find(f => f[0] === 'col') || [])[1])) return {data:[], error:null};
-      if (table === 'docs' && !canWrite(st.op === 'upsert' ? st.row.col : (st.filters.find(f => f[0] === 'col') || [])[1])) return {data:null, error:{message:'new row violates row-level security policy'}};
+      if (table === 'docs' && !canWrite(st.op === 'upsert' ? st.row.col : (st.filters.find(f => f[0] === 'col') || [])[1], st.op === 'upsert' ? st.row.id : (st.filters.find(f => f[0] === 'id') || [])[1])) return {data:null, error:{message:'new row violates row-level security policy'}};
       if (table === 'docs' && st.op === 'upsert' && ownedCol(st.row.col)){ const old = rows.find(r => r.col === st.row.col && r.id === st.row.id);
         if (!mine(st.row) || (old && !mine(old))) return {data:null, error:{message:'new row violates row-level security policy'}}; }
       if (table === 'docs' && st.op === 'delete' && ownedCol((st.filters.find(f => f[0] === 'col') || [])[1])){ const gone = rows.filter(match); if (gone.some(r => !mine(r))) return {data:[], error:null}; }

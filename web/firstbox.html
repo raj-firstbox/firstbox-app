@@ -4827,7 +4827,7 @@ function clientsList(box){
   box.append(h('div',{class:'note', style:'margin-bottom:10px'}, 'Clients are added only from a bill: when a client’s GSTIN is fetched on a proforma, tax invoice or challan, the client is saved here, so the GSTIN, address and state fill in by themselves next time. Clients without a GSTIN are not saved. Tap a client to correct details or add delivery addresses.'),
     h('div',{class:'row', style:'margin-bottom:10px'}, search,
       h('button',{class:'btn', onclick:() => file.click()}, 'Import from CSV'), file,
-      h('button',{class:'btn', onclick:async e => { const bt = e.currentTarget, n = tallyImported().length;
+      !own ? null : h('button',{class:'btn', onclick:async e => { const bt = e.currentTarget, n = tallyImported().length;
         if (!n){ S.clientMsg = 'Nothing from a Tally import was found to undo — no client in the book has an opening balance or Tally name from an import.'; S.clientMsgAt = Date.now(); renderClients(); return; }
         if (!bt.dataset.sure){ bt.dataset.sure = '1'; bt.textContent = 'Tap again to undo (' + n + ' client' + (n === 1 ? '' : 's') + ')'; setTimeout(() => { if (bt.isConnected){ bt.dataset.sure = ''; bt.textContent = 'Undo Tally import'; } }, 5000); return; }
         bt.disabled = true; bt.textContent = 'Undoing…';
@@ -6035,6 +6035,8 @@ function renderBilling(){
       h('div',{class:'row'}, ib, it), ist));
     einv.status().then(ishow).catch(() => {});
   }
+  // Raj (Dec 2026): the accounts team edits Billing details too, but the gstinapi.in connections (keys, passwords) stay owner / admin only
+  if (!isOwnerRole()) [...root.querySelectorAll('section.card')].filter(x => /gstinapi\.in/.test((x.querySelector('h2') || {}).textContent || '')).forEach(x => x.remove());
   root.append(saveFoot());   // Save button at the bottom too
 }
 
@@ -9244,7 +9246,7 @@ const SIDE = [
     {key:'b-acct', n:'Accounts', when: () => acctOK(), subs:[{n:'Bank & cash', ...acctSub('bank')}, {n:'Expenses', ...acctSub('exp')}, {n:'Journal entries', ...acctSub('jv')}, {n:'List of accounts', ...acctSub('coa')}, {n:'Profit & loss', ...acctSub('pl')}]}]},
   {key:'stock', n:'Stock', icon: () => ICONS.stock, view:'stock'},
   {key:'db', n:'Database', icon: () => ICONS.past, view:'past', staffOnly:true},
-  {key:'set', n:'Settings', icon: SIDE_ICONS.set, ownerOnly:true, subs:[
+  {key:'set', n:'Settings', icon: SIDE_ICONS.set, when: () => isOwnerRole() || S.role === 'jobcards', subs:[
     {n:'Rate list', view:'rates'}, {n:'Price history', view:'history'}, {n:'Database', view:'past'}, {n:'Billing details', view:'billing'}, {n:'Clients', view:'clients'}, {n:'Suppliers', ...purSub('sup')}, {n:'Saved items', view:'items'}, {n:'Team & access', view:'team'}, {n:'Backups & history', view:'safety', when: () => acctOK()}]}
 ];
 S.sideOpen = S.sideOpen || {};
@@ -11657,7 +11659,7 @@ function rowDelete(what, onConfirm){
 // job cards, stock and the shared lists are open to people the page is shared with for editing.
 // Logins (Raj, Nov 2026). The owner and admins (role 'admin' in the database) have full control: the page treats an admin like the owner.
 const ROLES = {
-  jobcards:{n:'Accounts team', d:'Job cards, running orders, client POs & dispatches, billing (sale: proforma, tax invoices, challans, payment receipts; purchase: supplier bills, payments to suppliers, GSTR-2B check; ledger) and stock: view, add and edit', views:['home','cards','card','orders','pos','order','billhub','bills','bill','pay','purch','purchase','ledger','stock']},
+  jobcards:{n:'Accounts team', d:'Job cards, running orders, client POs & dispatches, billing (sale: proforma, tax invoices, challans, payment receipts; purchase: supplier bills, payments to suppliers, GSTR-2B check; ledger), Billing details, Clients, Suppliers and stock: view, add and edit', views:['home','cards','card','orders','pos','order','billhub','bills','bill','pay','purch','purchase','ledger','stock','billing','clients']},
   sales:{n:'Sales team', d:'Sales & marketing (clients & leads, quotations, WhatsApp chats of their own clients) and samples: view, add and edit. Running orders and the Database (selling prices, no costs): view only', views:['home','crm','orders','past','samples','wa']},
   manager:{n:'Manager', d:'View only: running orders, job cards, samples, Sales & marketing, stock and the Database. No cost calculator, client POs or billing', views:['home','orders','cards','card','samples','crm','stock','past'], ro:true},
   inventory:{n:'Stock team', d:'Stock: add materials, record purchases when they arrive, correct counts, see what to buy; see running orders; see samples and mark them ready', views:['home','stock','orders','samples']}
