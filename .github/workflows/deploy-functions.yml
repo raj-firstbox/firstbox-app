@@ -25,4 +25,4 @@ jobs:
           version: latest
       - name: Deploy whatsapp-webhook (Meta calls it without a login, so no JWT check; it checks Meta's signature itself)
         if: steps.tok.outputs.ok == 'yes'
-        run: supabase functions deploy whatsapp-webhook --project-ref "$PROJECT_REF" --no-verify-jwt
+        run: supabase functions deploy whatsapp-webhook --project-ref "$PROJECT_REF" --no-verify-jwt --yes
