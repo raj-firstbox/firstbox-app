@@ -15,12 +15,14 @@
   const isAdm = () => ['owner','admin'].includes(role());
   const READ = {jobcards:['jobcards','stock','stockLog','shared','orders','poRates','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'], sales:['leads','samples','samplePics','orders','jobcards','pastwork','priceBook','shared','leadIndex'],
     manager:['jobcards','stock','stockLog','shared','orders','samples','samplePics','leads','pastwork','priceBook'], inventory:['jobcards','stock','stockLog','shared','orders','samples','samplePics']};
-  const WRITE = {jobcards:['jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'], sales:['leads','samples','samplePics','leadIndex'], inventory:['stock','stockLog','samples','samplePics']};
+  const WRITE = {jobcards:['jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'], sales:['leads','samples','samplePics','leadIndex','waChats'], inventory:['stock','stockLog','samples','samplePics']};
   // Raj, Dec 2026 (= setup.sql): a salesperson reads / writes / deletes only their own leads (data.ownerId = their login); leadIndex: reads all, writes own.
   const uidNow = () => session ? session.user.id : '';
   const ownedCol = c => role() === 'sales' && (c === 'leads' || c === 'leadIndex');
   const mine = r => !r || !r.data || r.data.ownerId === uidNow();
-  const canRead = (r) => isAdm() || ((READ[role()] || []).includes(r.col) && !(role() === 'sales' && r.col === 'leads' && !mine(r)));
+  // Raj, Dec 2026 (= supabase/whatsapp-sales.sql): a salesperson reads the WhatsApp chat / messages of clients assigned to them.
+  const waMine = r => { const id = r && r.data && r.data.leadId; if (!id) return false; const l = load().docs.find(x => x.col === 'leads' && x.id === id); return !!(l && l.data && l.data.ownerId === uidNow()); };
+  const canRead = (r) => isAdm() || (role() === 'sales' && (r.col === 'waChats' || r.col === 'waMsgs') && waMine(r)) || ((READ[role()] || []).includes(r.col) && !(role() === 'sales' && r.col === 'leads' && !mine(r)));
   const canWrite = (col) => isAdm() || (WRITE[role()] || []).includes(col);
   // Delete rules (= docs_delete in setup.sql): a refused delete removes nothing and gives no error, like Postgres row-level security.
   const DEL = {jobcards:['podPics','invoices','purchases'], sales:['samplePics','leads','leadIndex'], inventory:['stock','samplePics']};

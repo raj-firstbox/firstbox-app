@@ -490,11 +490,16 @@ async function manualSend(req: Request, body: any) {
   const { data: u } = await sb.auth.getUser(token);
   if (!u?.user) return json({ error: 'Please sign in again.' }, 401);
   const { data: mem } = await sb.from('members').select('role,name,email').eq('user_id', u.user.id).maybeSingle();
-  if (!mem || !['owner', 'admin'].includes(mem.role)) return json({ error: 'Only the owner or an admin can reply on WhatsApp.' }, 403);
+  if (!mem || !['owner', 'admin', 'sales'].includes(mem.role)) return json({ error: 'Only the owner, an admin or the client\'s salesperson can reply on WhatsApp.' }, 403);
   const phone = String(body.phone || '').replace(/\D/g, ''), text = String(body.text || '').trim();
   if (!phone || !text) return json({ error: 'Nothing to send.' }, 400);
   if (!isTestNumber(phone)) return json({ error: 'Test mode: this number is not in TEST_NUMBERS.' }, 400);
   const chat: any = (await getDoc('waChats', phone)) || { phone };
+  // Raj (Dec 2026): a salesperson may reply only to clients assigned to them
+  if (mem.role === 'sales') {
+    const lead: any = chat.leadId ? await getDoc('leads', chat.leadId) : null;
+    if (!lead || lead.ownerId !== u.user.id) return json({ error: 'This client is not assigned to you.' }, 403);
+  }
   try {
     const id = await waSend(phone, text);
     const by = mem.name || (mem.email || '').split('@')[0] || 'Firstbox';
