@@ -927,8 +927,14 @@ body.has-side .side{display:flex}
 .spfline{background:#F3FAF5;border-color:#CBE8D3}
 /* ===== Phones, clean-up (Raj, Dec 2026: "all these orange backgrounds are unnecessary — make it easier to move around and more organised").
    Last in the sheet on purpose, so it wins over the older warm colours. Neutral greys, flat cards, compact figures. ===== */
+/* Raj (Dec 2026, bill lines on the computer still peach): the neutral greys apply on every screen size */
+:root{--line:#E6E6E9;--sunk:#F5F5F6;--soft:#F5F5F6;--accent-soft:#F1F1F3}
+.pendtbl tr.pprod td,.pendtbl tr.ptot td,.tmstat,.tsdrow:nth-child(odd),.hicon{background:#F5F5F6}
+.sheetgrp{background:#FAFAFA}
+.assignbox,.smpresp,.clientnote,.smpfixed{background:#F7F7F8;border-color:var(--line)}
+.tmav{background:#F1F1F3;color:var(--fg)}
+.kpi{border-top:1px solid var(--line)}
 @media (max-width:640px){
-  :root{--line:#E6E6E9;--sunk:#F5F5F6;--soft:#F5F5F6;--accent-soft:#F1F1F3}
   .head .note{display:none}
   .head h1{font-size:23px}
   .card{padding:14px;border-radius:12px}
