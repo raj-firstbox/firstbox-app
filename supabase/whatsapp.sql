@@ -11,3 +11,12 @@ create policy wa_media_read on storage.objects for select to authenticated
 
 -- 2. Chats (waChats) and messages (waMsgs) live in the same docs table as everything else. The owner and admins already
 --    read and write every collection (supabase/setup.sql), so nothing else is needed. The bot writes with the service key.
+
+-- The bot runs as Supabase's service_role. This project's tables were not
+-- shared with that role by default ("permission denied for table docs"), so allow it.
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;

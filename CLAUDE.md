@@ -49,6 +49,7 @@ explain changes in plain words, never ask him to run commands, and test before p
 - `web/index.html` — generated from `web/firstbox.html` by `python3 tools/make-index.py` (adds the script tags). Regenerate after editing; CI also regenerates it.
 - `web/config.js` — Supabase project URL and publishable key (public by design; access is enforced by the database rules).
 - `supabase/safety.sql` (Raj, Dec 2026; replaces the earlier purchases(-accounts).sql) — `docs_history` + trigger `docs_keep_history` (before update/delete keeps the old version with who/when; photos skipped; one copy per 10 min per person while editing; deletes always), `restore_doc(hid)` (owner only), history readable by the owner only; plus the docs rules (= setup.sql): purchases collections for the accounts team, accounts / expenses / journals owner/admin only.
+- `supabase/whatsapp.sql` — WhatsApp bot: private `whatsapp-media` bucket + grants on public tables to `service_role` (the project did not grant them by default; the Edge Function failed with "permission denied for table docs").
 - `supabase/ewaybill-api.sql` — e-way bill through gstinapi.in (secrets + RPCs); needs the `http` extension like gst-lookup.sql.
 - `supabase/einvoice-api.sql` — e-invoice (IRN) through gstinapi.in, same key / test switch; own API username/password.
 - `supabase/setup.sql` — tables `docs` (col, id, data jsonb) and `members` (role: owner / inventory / jobcards / pending / removed), row-level security, realtime. Re-runnable.
