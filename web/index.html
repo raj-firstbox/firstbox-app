@@ -21,7 +21,7 @@
 /* Layout: white app with a Halloween-orange brand bar; a costing is a column of five numbered calculators with a sticky jump bar, beside a sticky totals panel (stacks on phones). Single light theme by design: Firstbox brand is white + orange. */
 :root{
   --bg:#FFFFFF; --surface:#FFFFFF; --sunk:#FFF4ED; --line:#EEE2DA; --fg:#1F1A16; --muted:#6B6058;
-  --brand:#EB6123; --brand-strong:#D4531A; --accent:#B8470F; --accent-ink:#FFFFFF; --accent-soft:#FDEBDF;
+  --brand:#EB6123; --brand-strong:#EB6123; --accent:#EB6123; --accent-ink:#FFFFFF; --accent-soft:#FDEBDF;
   --good:#1C7743; --good-soft:#E0F1E7; --bad:#B3322A; --bad-soft:#F7E3E1; --warn:#7A5A00; --warn-soft:#FBF1D2;
   --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300;
   --font-display:"Archivo","Helvetica Neue",Arial,sans-serif;
@@ -175,7 +175,7 @@ button{font:inherit;cursor:pointer}
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:7px 12px;border-radius:6px;font-weight:500}
 .btn:hover{border-color:var(--muted)}
 .btn.primary{background:var(--brand-strong);border-color:var(--brand-strong);color:var(--accent-ink);font-weight:600}
-.btn.primary:hover{background:var(--brand);border-color:var(--brand)}
+.btn.primary:hover{background:#D4531A;border-color:#D4531A}
 .btn.danger{color:var(--bad)}
 .btn.danger.armed{background:var(--bad);border-color:var(--bad);color:#fff}
 .btn.small{padding:4px 9px;font-size:13px}
@@ -900,7 +900,7 @@ body.has-side .side{display:flex}
 .tmcard{display:block;text-align:left;background:#fff;border:1px solid var(--line,#E8E1DA);border-radius:14px;padding:16px;cursor:pointer;font:inherit;color:inherit;transition:box-shadow .15s,border-color .15s}
 .tmcard:hover,.tmcard:focus-visible{border-color:#EB6123;box-shadow:0 4px 16px rgba(235,97,35,.12)}
 .tmhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
-.tmav{flex:0 0 38px;height:38px;border-radius:50%;background:#FDEBDF;color:#C24E15;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px}
+.tmav{flex:0 0 38px;height:38px;border-radius:50%;background:#FDEBDF;color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px}
 .tmname{display:flex;flex-direction:column;min-width:0;flex:1}
 .tmname b{font-size:16px}
 .tmalert{background:#FDECEC;color:#9B1C1C;border-radius:20px;padding:3px 9px;font-size:12px;font-weight:600;white-space:nowrap}
@@ -909,7 +909,7 @@ body.has-side .side{display:flex}
 .tmstat b{font-size:18px}
 .tmstat span{font-size:11.5px;color:#6B625B;line-height:1.25}
 .tmstat.bad b{color:#C0262D}.tmstat.warn b{color:#B45309}.tmstat.good b{color:#15803D}
-.tmmore{display:block;margin-top:12px;color:#C24E15;font-weight:600;font-size:13.5px}
+.tmmore{display:block;margin-top:12px;color:var(--accent);font-weight:600;font-size:13.5px}
 .actrow .logt .linkbtn{font-weight:600}
 .whocard{margin-bottom:14px}.whocard summary{cursor:pointer;font-weight:600}
 .whores{margin-top:8px}.whorow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #F1ECE7}
