@@ -891,6 +891,8 @@ body.has-side .side{display:flex}
 .wamsg.out{align-self:flex-end;background:#D9FDD3}
 .watext{white-space:pre-wrap;font-size:14px}
 .wameta{font-size:11px;color:var(--muted);text-align:right;margin-top:2px}
+.waopts{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.waopts span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 8px;background:var(--bg)}
 .wapic{max-width:220px;max-height:220px;border-radius:8px;display:block;cursor:zoom-in}
 .wafacts{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}
 .wafacts dt{color:var(--muted);font-size:13px}.wafacts dd{margin:0;font-size:14px}
@@ -9116,6 +9118,7 @@ function waDrawMsgs(){
     const file = m.media && !pic ? h('div',{class:'sub'}, m.type === 'audio' ? '🎤 Voice note (saved)' : '📎 File (saved)') : null;
     return h('div',{class:'wamsg ' + (m.dir === 'in' ? 'in' : 'out')},
       pic, file, m.text ? h('div',{class:'watext'}, m.text) : (!pic && !file ? h('div',{class:'sub'}, '[' + (m.type || 'message') + ']') : null),
+      Array.isArray(m.options) && m.options.length ? h('div',{class:'waopts'}, ...m.options.map(o => h('span',{}, o))) : null,
       h('div',{class:'wameta'}, (m.dir === 'in' ? '' : m.by === 'bot' ? 'Bot · ' : (m.by || 'You') + ' · ') + waWhen(m.at)));
   }) : [h('div',{class:'empty'}, 'No messages yet.')]));
   if (atEnd || !el.dataset.done){ el.scrollTop = el.scrollHeight; el.dataset.done = '1'; }

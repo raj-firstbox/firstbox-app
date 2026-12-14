@@ -81,6 +81,25 @@ async function waSend(to: string, text: string): Promise<string> {
   if (!r.ok) throw new Error((j?.error?.message || 'WhatsApp send failed') + (j?.error?.code ? ' (code ' + j.error.code + ')' : ''));
   return j?.messages?.[0]?.id || 'out-' + uid();
 }
+// Tap-to-choose: up to 3 short options = reply buttons, else a list (up to 10).
+const cut = (t: string, k: number) => { t = String(t || '').trim(); return t.length > k ? t.slice(0, k - 1).trimEnd() + '…' : t; };
+function interactiveBody(text: string, options: string[], listLabel = '') {
+  const opts = options.map(o => String(o || '').trim()).filter(Boolean).slice(0, 10);
+  const body = { text: cut(text, 1024) };
+  if (opts.length <= 3 && opts.every(o => o.length <= 20))
+    return { type: 'button', body, action: { buttons: opts.map((o, i) => ({ type: 'reply', reply: { id: 'o' + i, title: o } })) } };
+  return { type: 'list', body, action: { button: cut(listLabel || 'Choose', 20), sections: [{ title: 'Options', rows: opts.map((o, i) => ({ id: 'o' + i, title: cut(o, 24), ...(o.length > 24 ? { description: cut(o, 72) } : {}) })) }] } };
+}
+async function waSendOptions(to: string, text: string, options: string[], listLabel = ''): Promise<string> {
+  const r = await fetch(GRAPH + '/' + PHONE_ID + '/messages', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + env('WHATSAPP_TOKEN'), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to, type: 'interactive', interactive: interactiveBody(text, options, listLabel) }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j?.error?.message || 'WhatsApp send failed') + (j?.error?.code ? ' (code ' + j.error.code + ')' : ''));
+  return j?.messages?.[0]?.id || 'out-' + uid();
+}
 async function waMarkRead(id: string) {
   await fetch(GRAPH + '/' + PHONE_ID + '/messages', {
     method: 'POST',
@@ -171,6 +190,19 @@ FIRSTBOX FACTS (only these — never invent anything else)
 WHAT TO COLLECT (save every answer with save_lead_details as soon as you get it, even partial)
 name, company, city, product / box type, size (L x W x H with unit), quantity, printing (colours / plain), finish, inserts, when needed, and a reference photo if they have one.
 
+TAP-TO-CHOOSE OPTIONS (use show_options so the client can tap instead of typing)
+- Whenever your question has a fixed set of answers, call show_options with the choices, and ask only that one question in the message. Write the options in the client's language.
+- Good uses (adapt the wording; leave out what you already know):
+  • Type of product: Rigid box / Mono carton / Corrugated box / MDF box / Printing / Something else (list button "Choose product")
+  • Rigid box style: Top & bottom / Shoulder neck / Magnetic / Collapsible / Slider / Not sure (list)
+  • Printing: Printed / Plain (no print) / Not sure
+  • Finish: Gloss lamination / Matte lamination / Soft touch / Anti-scratch / Foiling / Spot UV / Embossing / Debossing / None / Not sure (list; tell them they can type if they want more than one)
+  • Inserts: Yes, need insert / No insert / Not sure
+  • When needed: Within 2 weeks / Within a month / No hurry
+  • Size unit if unclear: mm / cm / inch
+- Name, company, city, exact size and quantity are typed by the client: ask those without options.
+- If the client types an answer instead of tapping, that's fine — accept it.
+
 RULES
 - NEVER give prices, rates, estimates or price ranges, and NEVER promise delivery dates or timelines. If asked, say the Firstbox team will share the quotation.
 - If the quantity is below the MOQ for that product: politely explain the MOQ, call mark_below_moq, and don't push further (answer their questions if any, but don't keep collecting).
@@ -200,6 +232,18 @@ const TOOLS = [
         needed_by: { type: 'string', description: 'When they need it, in their words' },
         notes: { type: 'string', description: 'Anything else useful for the quotation' },
       },
+    },
+  },
+  {
+    name: 'show_options',
+    description: 'Show tap-to-choose options under your reply (WhatsApp buttons or a list). Use it whenever the question you are asking has a fixed set of answers. Options in the client\'s language, short (up to 20 letters for 3 or fewer options, up to 24 for a list), 2 to 10 of them. Your reply text must end with the question.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        options: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 10 },
+        list_button: { type: 'string', description: 'Label of the list button when more than 3 options, e.g. "Choose box type" (max 20 letters)' },
+      },
+      required: ['options'],
     },
   },
   {
@@ -269,6 +313,12 @@ function applyTool(name: string, input: any, l: any, chat: any): string {
     const moq = MOQ[l.product];
     return 'Saved.' + (moq && n(l.qty) && n(l.qty) < moq ? ' Note: quantity ' + l.qty + ' is below the MOQ of ' + moq + ' pcs for this product.' : '');
   }
+  if (name === 'show_options') {
+    const o = (Array.isArray(input.options) ? input.options : []).map((x: unknown) => String(x || '').trim()).filter(Boolean).slice(0, 10);
+    if (o.length < 2) return 'Need at least 2 options.';
+    chat._opts = { options: o, list: String(input.list_button || '') };
+    return 'The options will be shown under your reply. Do not repeat them as a numbered list in your text.';
+  }
   if (name === 'mark_below_moq') {
     w.status = 'below_moq'; chat.status = 'below_moq';
     log(l, 'whatsapp', 'Below MOQ: ' + (input.quantity || l.qty) + ' pcs' + (input.note ? ' — ' + input.note : '') + '.');
@@ -316,6 +366,7 @@ function history(msgs: any[]) {
     if (m.type === 'image') t = '[Client sent a photo' + (m.text ? ' with caption: ' + m.text : '') + ' — saved for the team]';
     else if (m.type === 'document') t = '[Client sent a file' + (m.text ? ': ' + m.text : '') + ' — saved for the team]';
     else if (m.type && m.type !== 'text' && !t) t = '[Client sent a ' + m.type + ']';
+    if (role === 'assistant' && m.options?.length) t += '\n[Options shown: ' + m.options.join(' / ') + ']';
     if (role === 'assistant' && m.by && m.by !== 'bot') t = '(Reply from the Firstbox team, ' + m.by + '): ' + t;
     if (!t) continue;
     const prev = out[out.length - 1];
@@ -347,16 +398,23 @@ async function runAgent(phone: string, extraNote = '') {
     }
   } catch (e) {
     console.error(e);
+    delete chat._opts;
     chat.flag = { reason: 'Bot error — please reply by hand', at: Date.now() };
     await putDoc('waChats', phone, chat); await putDoc('leads', chat.leadId, lead);
     return;
   }
   lead.updatedAt = Date.now();
   await putDoc('leads', chat.leadId, lead);
+  const opts = chat._opts; delete chat._opts;
   if (reply) {
     try {
-      const id = await waSend(phone, reply);
-      await addDocOnce('waMsgs', id, { phone, leadId: chat.leadId, dir: 'out', by: 'bot', type: 'text', text: reply, at: Date.now() });
+      let id = '', options: string[] | null = null;
+      if (opts) {
+        try { id = await waSendOptions(phone, reply, opts.options, opts.list); options = opts.options; }
+        catch (e) { console.error('options', e); }
+      }
+      if (!id) id = await waSend(phone, opts && !options ? reply + '\n\n' + opts.options.map((o: string, i: number) => (i + 1) + '. ' + o).join('\n') : reply);
+      await addDocOnce('waMsgs', id, { phone, leadId: chat.leadId, dir: 'out', by: 'bot', type: options ? 'interactive' : 'text', text: reply, ...(options ? { options } : {}), at: Date.now() });
       chat.lastAt = Date.now(); chat.lastText = reply; chat.lastDir = 'out';
     } catch (e) { console.error(e); chat.flag = { reason: 'Could not send the bot reply: ' + (e as Error).message, at: Date.now() }; }
   }
