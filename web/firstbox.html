@@ -4048,7 +4048,7 @@ function poFromPdf(po, name){
   const parts = (po.parts || []).filter(p => p && (p.variants || []).length).map(p => ({id: uid(), name: String(p.name || '').trim(), rate: n0(p.rate) > 0 ? +n0(p.rate).toFixed(4) : null,
     variants: (p.variants || []).map(v => ({id: uid(), name: String(v.name || '').trim(), qty: Math.round(n0(v.qty)) || null}))}));
   const d = x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? x : '';
-  return {_pdf: {name, clientNote}, client, poNo: String(po.poNo || '').trim(), poDate: d(po.poDate), due: d(po.due), notes: String(po.notes || '').trim(),
+  return {_pdf: {name, clientNote}, client, poNo: String(po.poNo || '').trim(), poDate: d(po.poDate), due: d(po.due), notes: '',   // Raj (Dec 2026): no notes from the PO
     parts: parts.length ? parts : [{id: uid(), name: '', rate: null, variants: [{id: uid(), name: '', qty: null}]}]};
 }
 function renderPos(){

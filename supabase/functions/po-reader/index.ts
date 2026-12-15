@@ -25,9 +25,9 @@ Call record_po once with what the PO says. Rules:
 - poNo: the PO / order number. poDate and due (delivery date) as YYYY-MM-DD; "" when not printed. Indian dates are day/month/year.
 - parts: one part per different product ordered (e.g. "Rigid box", "Foam insert", "Sleeve", "Thank you card"). When the same product comes in several
   colours / fragrances / designs / sizes / languages, make ONE part with one variant per colour etc. A product with a single line = one part with one variant whose name is "".
-  Keep the PO's own product and variant names, short (drop long specification text; put useful specs in notes).
+  Keep the PO's own product and variant names, short (drop long specification text).
 - qty: pieces ordered (a number). rate: price per piece BEFORE GST in rupees when printed, else null. If only a line amount is given, rate = amount ÷ qty.
-- notes: one short line with anything important for production (delivery address if not the buyer's, packing, payment terms). "" if nothing.
+- notes: always "" (Firstbox does not want notes from the PO).
 Do not invent anything that is not on the PO.`;
 
 const TOOL = {
