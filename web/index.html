@@ -5538,7 +5538,8 @@ function renderBill(){
         Object.assign(b.transport, {on: true, eway: String(r.ewaybill_no || '').replace(/\D/g, ''), ewbDate: r.ewaybill_date || '', ewbValid: r.valid_upto || '', ewbAt: Date.now(), ewbBy: S.myName || ''});
         S.ewbConfirm = null; touch(); await saveAll(); refreshTr(); drawEwb();
         say((r.already_existed ? '✓ This ' + (dc ? 'challan' : 'invoice') + ' already had an e-way bill; its number is now saved: ' : '✓ E-way bill made and saved on the ' + (dc ? 'challan' : 'invoice') + ': ') + b.transport.eway + '.');
-      } catch(e){ say('Couldn’t make the e-way bill: ' + (e && e.message ? e.message : 'try again') + '.', true); }
+      } catch(e){ const m = e && e.message ? e.message : '';
+        say(/status 50[234]/.test(m) ? 'The government e-way bill system (through gstinapi.in) isn’t answering right now — this happens when the portal is busy or down. Nothing was made. Wait a few minutes and press Generate again; trying again never makes a second e-way bill for this invoice.' : 'Couldn’t make the e-way bill: ' + (m || 'try again') + '.', true); }
       finally { if (t.isConnected){ t.disabled = false; t.textContent = 'Yes, generate e-way bill'; } }
     };
     // PDF copy from gstinapi.in (portal print layout). Named like the invoice so the desktop app files it with the invoices.
