@@ -956,23 +956,21 @@ body.has-side .side{display:flex}
   .tmstat b{font-size:16px}
   .tmstat span{font-size:11px}
 }
-.fbload{display:grid;justify-items:center;gap:10px;margin:12vh auto 40px;text-align:center}
-.fbl-mark{width:120px;height:138px;overflow:visible}
-.fbl-mark path{fill:none;stroke-linecap:butt;stroke-linejoin:miter;stroke-width:26;stroke-dasharray:1 2;stroke-dashoffset:1}
-.fbl-c{stroke:#1F1A16;animation:fblDraw 2.8s cubic-bezier(.6,0,.3,1) infinite}
-.fbl-c2{animation-delay:.15s}
-.fbl-one{stroke:#EB6123;stroke-width:30;animation:fblOne 2.8s cubic-bezier(.5,0,.2,1) infinite}
-.fbl-word{font-family:var(--font-display);font-weight:800;font-size:30px;letter-spacing:.02em;color:#1F1A16;line-height:1;margin-top:8px;animation:fblIn 2.8s ease infinite}
-.fbl-word .o{color:#EB6123}
-.fbl-tag{font-size:12px;color:var(--muted);letter-spacing:.04em;animation:fblIn 2.8s ease infinite;animation-delay:.1s}
+.fbload{display:grid;justify-items:center;gap:10px;margin:14vh auto 40px;text-align:center}
+.fbl-mark{width:112px;height:auto;overflow:visible}
+.fbl-c{fill:#242424;fill-opacity:0;stroke:#242424;stroke-width:3;stroke-dasharray:1 2;stroke-dashoffset:1;animation:fblDraw 3s ease-in-out infinite}
+.fbl-c2{animation-delay:.12s}
+.fbl-one{fill:#F15F25;opacity:0;transform-box:fill-box;transform-origin:50% 100%;animation:fblOne 3s cubic-bezier(.3,1.4,.5,1) infinite}
+.fbl-word{font-family:var(--font-display);font-weight:800;font-size:28px;letter-spacing:.02em;color:#242424;line-height:1;margin-top:10px;animation:fblIn 3s ease infinite}
+.fbl-word .o{color:#F15F25}
+.fbl-tag{font-size:12px;color:var(--muted);letter-spacing:.04em;animation:fblIn 3s ease infinite;animation-delay:.1s}
 .fbl-bar{width:140px;height:3px;border-radius:3px;background:#F1F1F3;overflow:hidden;margin-top:14px}
-.fbl-bar i{display:block;height:100%;width:40%;background:#EB6123;border-radius:3px;animation:fblBar 1.4s ease-in-out infinite}
-.fbl-msg{font-size:13px;color:var(--muted)}
-@keyframes fblDraw{0%{stroke-dashoffset:1}40%,82%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
-@keyframes fblOne{0%,30%{stroke-dashoffset:1}55%,82%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
-@keyframes fblIn{0%,40%{opacity:0;transform:translateY(6px)}58%,84%{opacity:1;transform:none}100%{opacity:0}}
+.fbl-bar i{display:block;height:100%;width:40%;background:#F15F25;border-radius:3px;animation:fblBar 1.4s ease-in-out infinite}
+@keyframes fblDraw{0%{stroke-dashoffset:1;fill-opacity:0;opacity:1}32%{stroke-dashoffset:0;fill-opacity:0}46%{fill-opacity:1;stroke-dashoffset:0}86%{opacity:1;fill-opacity:1;stroke-dashoffset:0}100%{opacity:0;fill-opacity:1;stroke-dashoffset:0}}
+@keyframes fblOne{0%,40%{opacity:0;transform:translateY(30%) scaleY(.6)}58%{opacity:1;transform:none}86%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+@keyframes fblIn{0%,50%{opacity:0;transform:translateY(6px)}64%,86%{opacity:1;transform:none}100%{opacity:0}}
 @keyframes fblBar{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
-@media (prefers-reduced-motion:reduce){.fbl-mark path,.fbl-word,.fbl-tag{animation:none;stroke-dashoffset:0;opacity:1}.fbl-bar i{animation-duration:3s}}
+@media (prefers-reduced-motion:reduce){.fbl-c,.fbl-one,.fbl-word,.fbl-tag{animation:none;stroke-dashoffset:0;fill-opacity:1;opacity:1;transform:none}.fbl-bar i{animation-duration:3s}}
 </style>
 
 <header class="bar">
@@ -11803,24 +11801,23 @@ function applyRoleChrome(){
   if (chip){ chip.hidden = !r; chip.textContent = r ? r.n + ' access' : ''; }
 }
 
-// Animated Firstbox mark for the loading screen (Raj, Dec 2026): the cube draws itself, the orange "1" follows, the name fades in.
-function loadingLogo(msg){
-  const w = document.createElement('div'); w.className = 'fbload'; w.setAttribute('role','status');
-  w.innerHTML = '<svg class="fbl-mark" viewBox="0 0 330 380" aria-hidden="true">'
-    + '<path class="fbl-c" pathLength="1" d="M150 352 L16 284 L16 98 L165 14 L314 98 L314 286 L226 332"/>'
-    + '<path class="fbl-c fbl-c2" pathLength="1" d="M16 98 L165 182 L314 98"/>'
-    + '<path class="fbl-one" pathLength="1" d="M126 236 L168 210 L168 332 L206 312"/></svg>'
+// Animated Firstbox mark for the loading screen (Raj, Dec 2026: his logo file traced; no "Checking your access" text): the cube's outline draws itself and fills, the orange "1" rises in, the name fades in.
+function loadingLogo(){
+  const w = document.createElement('div'); w.className = 'fbload'; w.setAttribute('role','status'); w.setAttribute('aria-label','Loading');
+  w.innerHTML = '<svg class="fbl-mark" viewBox="0 0 313.3 364.9" aria-hidden="true">'
+    + '<path class="fbl-c" pathLength="1" fill-rule="evenodd" d="M157.6 4.0 L82.9 45.4 L4.0 90.2 L4.1 272.2 L136.0 349.1 L135.6 327.3 L22.4 260.6 L23.1 193.0 L22.8 106.4 L157.2 184.8 L232.5 139.4 L308.3 90.8Z M157.3 26.3 L251.8 79.4 L273.5 93.7 L156.5 163.0 L40.7 96.1 L88.8 67.9Z"/>'
+    + '<path class="fbl-c fbl-c2" pathLength="1" d="M308.5 107.5 L291.5 117.9 L291.3 260.3 L212.3 306.2 L212.2 328.7 L309.3 271.2Z"/>'
+    + '<path class="fbl-one" d="M179.6 201.2 L155.9 201.2 L153.0 205.8 L149.1 210.7 L140.4 219.0 L135.7 222.4 L130.6 225.4 L122.0 228.8 L122.2 234.4 L123.5 240.7 L125.6 245.7 L127.9 249.3 L149.5 240.0 L150.8 239.8 L151.3 356.8 L151.9 358.2 L153.4 359.7 L156.8 360.9 L158.6 360.6 L201.3 335.3 L201.1 313.5 L178.9 326.5 L178.5 326.3Z"/></svg>'
     + '<div class="fbl-word"><b>FIRST</b><b class="o">BOX</b></div>'
     + '<div class="fbl-tag">Packaging That Builds Brands</div>'
     + '<div class="fbl-bar"><i></i></div>';
-  const n = document.createElement('div'); n.className = 'fbl-msg'; n.textContent = msg; w.append(n);
   return w;
 }
 // Shown instead of the app while checking, or to someone without a role yet.
 function renderAccess(){
   const root = $('#view-access'); root.replaceChildren();
   const card = (...k) => h('div',{class:'card', style:'max-width:560px;margin:40px auto;display:grid;gap:12px;text-align:left'}, ...k);
-  if (!S.role){ root.append(loadingLogo('Checking your access…')); return; }
+  if (!S.role){ root.append(loadingLogo()); return; }
   if (S.role === 'noid'){ root.append(card(h('h1',{},'You can’t use this page yet'),
     h('div',{}, window.FIRSTBOX_CLOUD ? 'Your account couldn’t be identified. Sign out and sign in again.' : 'This page couldn’t identify your Claude account. Make sure you are signed in to Claude, and ask the owner to share the page with you by adding your email in the Share menu.'))); return; }
   const req = S.myRequest;
