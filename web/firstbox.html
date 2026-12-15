@@ -10027,12 +10027,12 @@ function spfEditor(x){
 }
 function spfLine(x){
   const b = x.spf; if (!b) return null;
-  const tot = billCalc(b).total, paid = billPaid(b), say = t => { const a = document.getElementById('spf-msg-' + x.id); if (a) a.textContent = t; };
+  const tot = billCalc(b).total, paid = n0((billPaid(b) || {}).got), say = t => { const a = document.getElementById('spf-msg-' + x.id); if (a) a.textContent = t; };
   return h('div',{class:'smptext spfline', onclick:e => e.stopPropagation()},
-    h('b',{}, 'Proforma ' + b.no), ' · ' + rs(tot) + (paid ? ' · ' + (paid >= tot - 0.5 ? 'Paid' : rs(paid) + ' received') : ''),
+    h('b',{}, 'Proforma ' + b.no), ' · ' + rs(tot) + ' · ' + (paid >= tot - 0.5 ? 'Paid' : paid ? rs(paid) + ' received' : 'Not paid yet'),
     h('div',{class:'sub'}, (b.by ? b.by + ' · ' : '') + fmtDate(b.date) + (isOwnerRole() && !S.bills.has(b.id) ? ' · being filed in Billing…' : '')),
     h('div',{class:'row', style:'gap:6px;margin-top:6px;flex-wrap:wrap'},
-      h('button',{type:'button', class:'btn small', onclick:e => downloadBill(isOwnerRole() && S.bills.get(b.id) || b, e.currentTarget)}, '⬇ Proforma ' + b.no),
+      // the PDF download sits in the row's ⋮ menu (Raj, Dec 2026: not twice)
       h('button',{type:'button', class:'btn small', onclick:e => sharePdf(() => buildBillPdf(isOwnerRole() && S.bills.get(b.id) || b), billFileName(b), billMessage(b), (b.client || {}).phone, e.currentTarget, say)}, 'Share on WhatsApp'),
       isOwnerRole() && S.bills.has(b.id) ? h('button',{type:'button', class:'btn small', onclick:() => go('bill', b.id)}, 'Open in Billing') : null),
     h('div',{class:'sub', id:'spf-msg-' + x.id}));
