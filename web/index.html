@@ -11071,7 +11071,7 @@ const quoteQtyText = q => quoteItems(q).map(it => it.rows.map(r => r.qty ? fmtN(
 // Size with the other unit in brackets (Raj): inches → "(… mm)", mm → "(… inch)", so the client can double-check.
 const qSizeIn = (it, unit) => { const k = it.unit === 'in' ? (unit === 'in' ? 1 : 25.4) : (unit === 'in' ? 1 / 25.4 : 1);
   return [it.l, it.w, it.h].map(v => v == null || v === '' ? '?' : fmtN(n0(v) * k, unit === 'in' ? 2 : 1)).join(' × ') + (unit === 'in' ? ' inch' : ' mm'); };
-const itemSize = it => [it.l, it.w, it.h].some(v => v != null && v !== '') ? qSizeIn(it, it.unit === 'in' ? 'in' : 'mm') + ' (' + qSizeIn(it, it.unit === 'in' ? 'mm' : 'in') + ')' : '';
+const itemSize = it => it.sizeBy === 'product' ? 'As per product received' : [it.l, it.w, it.h].some(v => v != null && v !== '') ? qSizeIn(it, it.unit === 'in' ? 'in' : 'mm') + ' (' + qSizeIn(it, it.unit === 'in' ? 'mm' : 'in') + ')' : '';
 // What one box is, one line each (in the client message and in the request to Raj).
 function itemSpec(it){
   const lines = [], add = (k, v) => { if (v) lines.push(k + ': ' + v); };
@@ -11136,7 +11136,7 @@ function quoteMissing(it){
   if (!it.product) return 'the type of box';
   if ((mono || corr) && !it.style) return mono ? 'the carton style' : 'the shape of the box';
   if (!it.rows.some(r => n0(r.qty) > 0)) return 'the quantity';
-  if (![it.l, it.w, it.h].every(v => n0(v) > 0)) return RIGID.has(it.product) ? 'the tray size (length, width and height)' : 'the dimensions (length, width and height)';
+  if (it.sizeBy !== 'product' && ![it.l, it.w, it.h].every(v => n0(v) > 0)) return RIGID.has(it.product) ? 'the tray size (length, width and height)' : 'the dimensions (length, width and height)';
   if (corr){ if (!it.ply) return 'the number of ply'; if (!it.outPrint) return 'printed outside (yes / no)'; if (it.outPrint === 'yes' && !it.outPaper) return 'the paper on the outside';
     if (!it.inPrint) return 'printed inside (yes / no)'; if (it.inPrint === 'yes' && !it.inPaper) return 'the paper on the inside'; }
   else if (rig){ if (!it.board) return 'the board thickness'; }
@@ -11226,10 +11226,10 @@ function quoteForm(){
             numIn(qQuoted(it, p, r), v => { it.quoted = it.quoted || {}; it.quoted[p.id + '|' + r.id] = v; refresh(); }, {placeholder: qPrice(it, p, r) != null ? String(qPrice(it, p, r)) : '₹ / pc', 'aria-label':'Quoted to client, ' + lab}))
         : priceTxt(it, p, r)); }))))));
   // Custom-shape cartons (Raj): up to 3 pictures of the shape, shrunk like sample photos; saved in samplePics when the quote is saved.
-  const shapePics = it => {
+  const shapePics = (it, what) => {
     it.newPics = it.newPics || [];
     const items = [...(it.picIds || []).map(id => ({id})), ...it.newPics];
-    const add = h('label',{class:'btn small smpaddpic'}, '📷 ' + (items.length ? 'Add another picture' : 'Upload picture of the shape'),
+    const add = h('label',{class:'btn small smpaddpic'}, '📷 ' + (items.length ? 'Add another picture' : 'Upload picture of the ' + (what || 'shape')),
       h('input',{type:'file', accept:'image/*', multiple:true, class:'sr', onchange: async e => {
         const files = [...e.target.files].slice(0, SMP_MAX_PICS - items.length); e.target.value = '';
         for (const f of files){ try { it.newPics.push({id:'new' + Date.now() + Math.random().toString(36).slice(2, 6), data: await shrinkPhoto(f)}); } catch(err){ alert0(wrap, 'That file is not a picture.'); } }
@@ -11270,12 +11270,17 @@ function quoteForm(){
             h('input',{value:it.styleNote || '', placeholder:'Describe the shape (optional)', style:'width:100%', oninput:e => { it.styleNote = e.target.value; refresh(); }}),
             shapePics(it)) : null), true) : null,
         Q('Quantity', qtys),
-        Q(RIGID.has(it.product) ? 'Tray size' : 'Dimensions of the box', h('div',{class:'grid'},
+        // Raj (Dec 2026): type the size, or "As per product received" (+ optional pictures of the product)
+        Q(RIGID.has(it.product) ? 'Tray size' : 'Dimensions of the box', h('div',{},
+          choice([['input','Enter size'], ['product','As per product received']], it.sizeBy || 'input', v => it.sizeBy = v),
+          it.sizeBy === 'product' ? h('div',{class:'smpsub'}, h('div',{class:'sub'}, 'The size will be taken from the product the client sends. Add pictures of the product if you have them (optional).'),
+              (it.product === 'mono' || it.product === 'corrugated') && it.style === 'custom' ? h('div',{class:'sub', style:'margin-top:6px'}, 'Use the pictures box above.') : shapePics(it, 'product'))
+            : h('div',{class:'smpsub'}, h('div',{class:'grid'},
           fld('Size in', sel([['mm','mm'], ['in','inches']], it.unit, {onchange:e => { it.unit = e.target.value; try { localStorage.setItem('fb-smpUnit', it.unit); } catch(err){} refresh(); draw(); }})),
           fld('Length (' + u + ')', numIn(it.l, x => { it.l = x; refresh(); }, {placeholder:'L'})),
           fld('Width (' + u + ')', numIn(it.w, x => { it.w = x; refresh(); }, {placeholder:'W'})),
           fld('Height (' + u + ')', numIn(it.h, x => { it.h = x; refresh(); }, {placeholder:'H'})),
-          h('div',{class:'sub qconv', 'data-conv':it.id}, [it.l, it.w, it.h].some(v => v != null && v !== '') ? '= ' + qSizeIn(it, it.unit === 'in' ? 'mm' : 'in') : '')), true),
+          h('div',{class:'sub qconv', 'data-conv':it.id}, [it.l, it.w, it.h].some(v => v != null && v !== '') ? '= ' + qSizeIn(it, it.unit === 'in' ? 'mm' : 'in') : '')))), true),
         ...(it.product === 'corrugated' ? [
           Q('Number of ply', choice(CORR_PLY, it.ply, v => it.ply = v), true),
           Q('Printed outside?', h('div',{}, choice([['yes','Yes'], ['no','No']], it.outPrint, v => it.outPrint = v),
@@ -11334,7 +11339,7 @@ function quoteForm(){
       h('div',{class:'smpfacts', style:'margin-top:6px'}, [['Quantity asked', [...(it.moqAsked || []), ...it.rows.filter(r => r.qty && r.id !== it.moqRow).map(r => r.qty)].sort((a, b) => a - b).map(x => fmtN(x)).join(' / ') + ' pcs'],
           ...itemSpec(it).filter(l => !/^Type of box:/.test(l)).map(l => { const i = l.indexOf(': '); return i > 0 ? [l.slice(0, i), l.slice(i + 2)] : ['', l]; })]
         .map(([a, b]) => h('div',{class:'smpfact'}, h('span',{class:'sub'}, a), h('span',{}, b)))),
-      (it.picIds || []).length ? h('div',{style:'margin-top:8px'}, h('div',{class:'sub'}, 'Picture of the shape (tap to open)'), picThumbs(it.picIds.map(id => ({id})))) : '')));
+      (it.picIds || []).length ? h('div',{style:'margin-top:8px'}, h('div',{class:'sub'}, (it.sizeBy === 'product' && it.style !== 'custom' ? 'Pictures of the product' : 'Pictures') + ' (tap to open)'), picThumbs(it.picIds.map(id => ({id})))) : '')));
   function draw(){
     if (mode === 'pi'){
       const pi = q.pi, g = gstinInfo(pi.gstin), gMsg = h('div',{class:'sub', style:'margin-top:6px'});
@@ -11364,7 +11369,7 @@ function quoteForm(){
         ...q.items.map((it, k) => h('div',{class:'qbox'},
           h('div',{class:'qboxhead'}, h('b',{}, (q.items.length > 1 ? 'Box ' + (k + 1) + ' · ' : '') + (qProdName(it.product) || 'Box')), h('span',{class:'sub'}, itemSize(it))),
           specRight ? '' : h('div',{class:'smptext'}, itemSpec(it).join('\n') || '—'),
-          !specRight && (it.picIds || []).length ? h('div',{style:'margin-top:8px'}, h('div',{class:'sub'}, 'Picture of the shape (tap to open)'), picThumbs(it.picIds.map(id => ({id})))) : '',
+          !specRight && (it.picIds || []).length ? h('div',{style:'margin-top:8px'}, h('div',{class:'sub'}, (it.sizeBy === 'product' && it.style !== 'custom' ? 'Pictures of the product' : 'Pictures') + ' (tap to open)'), picThumbs(it.picIds.map(id => ({id})))) : '',
           it.moq ? h('div',{class:'banner', style:'margin-top:8px'}, moqText(it) + ' — the price is for ' + fmtN(it.moq) + ' pcs.' + (mode === 'send' ? ' If the client needs fewer pieces, use “Request another quantity”.' : '')) : '',
           h('div',{class:'fld', style:'margin-top:10px'}, h('span',{class:'fl'}, 'Price per piece'), priceGrid(it, mode === 'price' ? true : mode === 'send' || mode === 'quoted' ? 'quoted' : false)),
           mode === 'price' ? moqCtl(it) : '')),
@@ -11401,13 +11406,13 @@ function quoteForm(){
   };
   // Custom-shape pictures go to samplePics when the quote is saved; the box keeps their ids.
   const savePics = qid => q.items.forEach((it, k) => {
-    const mono = (it.product === 'mono' || it.product === 'corrugated') && it.style === 'custom';
+    const mono = ((it.product === 'mono' || it.product === 'corrugated') && it.style === 'custom') || it.sizeBy === 'product';
     const added = mono ? (it.newPics || []).map((p, i) => { const id = 'Q-' + qid + '-' + k + '-' + Date.now().toString(36) + i; picCache.set(id, Promise.resolve(p.data));
       flush('samplePics/' + id, () => ({quote: qid, data: p.data, at: Date.now(), by: myName()})); return id; }) : [];
     it.picIds = [...(mono ? it.picIds || [] : []), ...added]; if (!it.picIds.length) delete it.picIds;
     delete it.newPics;
   });
-  const tidyItems = items => items.forEach(it => { it.rows = it.rows.filter(r => r.qty); if (it.hasVars !== 'yes') it.vars = []; else it.vars = (it.vars || []).filter(v => v.name || v.qty); });
+  const tidyItems = items => items.forEach(it => { if (it.sizeBy === 'product'){ it.l = it.w = it.h = null; } it.rows = it.rows.filter(r => r.qty); if (it.hasVars !== 'yes') it.vars = []; else it.vars = (it.vars || []).filter(v => v.name || v.qty); });
   // a new quote: a lead for the client (found by name, or made now) and the quote on it
   const saveNew = status => {
     q.name = String(q.name || '').trim();
@@ -11538,7 +11543,7 @@ function proformaFromQuote(l, q){
       it.lam ? coatName(fixCoat({lam: it.lam, fx: []}).lam) : '', fxList(it.fx).join(', ')].filter(Boolean);
     for (const r of it.rows.filter(r => r.qty)) for (const p of it.prints)
       items.push({id: uid(), name: qProdName(it.product), hsn: c.hsn, size: '',
-        desc: [[it.l, it.w, it.h].some(v => v != null && v !== '') ? (RIGID.has(it.product) ? 'Dimensions (tray size): ' : 'Dimensions: ') + qSizeIn(it, it.unit === 'in' ? 'in' : 'mm') : '', [printName(p), ...base].filter(Boolean).join(' · ')].filter(Boolean).join('\n'), qty: n0(r.qty), unit: c.unit, rate: qClient(it, p, r), gst: n0(c.gst)});
+        desc: [it.sizeBy === 'product' ? (RIGID.has(it.product) ? 'Dimensions (tray size): ' : 'Dimensions: ') + 'As per product received' : [it.l, it.w, it.h].some(v => v != null && v !== '') ? (RIGID.has(it.product) ? 'Dimensions (tray size): ' : 'Dimensions: ') + qSizeIn(it, it.unit === 'in' ? 'in' : 'mm') : '', [printName(p), ...base].filter(Boolean).join(' · ')].filter(Boolean).join('\n'), qty: n0(r.qty), unit: c.unit, rate: qClient(it, p, r), gst: n0(c.gst)});
   }
   const b = newBill('proforma', {client: cl, items, leadId: l.id, quoteId: q.id});
   if (pi.notes) b.payTerms = (b.payTerms ? b.payTerms + '\n' : '') + pi.notes;
