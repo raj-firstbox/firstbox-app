@@ -64,18 +64,23 @@ Deno.serve(async (req: Request) => {
     method: 'POST',
     headers: { 'x-api-key': env('ANTHROPIC_API_KEY'), 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({
-      model: MODEL, max_tokens: 4000, system: SYSTEM, tools: [TOOL], tool_choice: { type: 'tool', name: 'record_po' },
+      model: MODEL, max_tokens: 4000, system: SYSTEM, tools: [TOOL],   // no forced tool_choice: some models refuse it (Dec 2026); the prompt asks for record_po
       messages: [{ role: 'user', content: [
         { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdf } },
-        { type: 'text', text: 'Read this purchase order' + (body.name ? ' (file "' + String(body.name).slice(0, 120) + '")' : '') + ' and call record_po.' },
+        { type: 'text', text: 'Read this purchase order' + (body.name ? ' (file "' + String(body.name).slice(0, 120) + '")' : '') + ' and call record_po once with what it says. Do not write anything else.' },
       ] }],
     }),
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) return json({ error: 'The reading service answered: ' + (j?.error?.message || r.status) }, 502);
-  const use = (j.content || []).find((c: any) => c.type === 'tool_use');
-  if (!use) return json({ error: 'The PO could not be read.' }, 502);
-  const po = use.input || {};
+  const use = (j.content || []).find((c: any) => c.type === 'tool_use' && c.name === 'record_po');
+  let po: any = use ? use.input || {} : null;
+  if (!po) {   // the model answered in text instead: take the JSON object out of it
+    const txt = (j.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('\n');
+    const m = txt.match(/\{[\s\S]*\}/);
+    try { po = m ? JSON.parse(m[0]) : null; } catch { po = null; }
+  }
+  if (!po) return json({ error: 'The PO could not be read.' }, 502);
   if (po.readable === false) return json({ error: 'This does not look like a purchase order, or it could not be read. Add the PO by hand.' }, 422);
   return json({ ok: true, po });
 });
