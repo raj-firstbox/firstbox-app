@@ -9659,9 +9659,10 @@ setInterval(() => { if (S.role) notesRun(); }, 5 * 60000);   // the follow-ups o
 //   print ('yes'|'no', rigid only; mono is always printed), artGot ('yes'|'no'), artNote, lam, fx [foil/spotuv/emboss/deboss/hybrid], fxNote,
 //   laser ('yes'|'no', mono + basic only), insert (rigid, text), notes, status ('todo'|'ready'), readyBy, readyAt, by, createdAt, updatedAt}.
 // Older samples may also carry item / kind / details / needBy / urgent — still shown. Owner + job cards add/edit; every login can mark ready; owner deletes.
-const SMP_MAKE = {basic:'Basic (no dies)', die:'With insert and dies', laser:'Laser cut', proof:'Die cut proofing'};   // Raj (Dec 2026) renamed the rigid ones
+const SMP_MAKE = {basic:'Basic (no dies)', die:'With insert and dies', laser:'Laser cut', proof:'Die cut proofing', corrdie:'Die cut'};   // corrdie: corrugated samples are always die cut (Raj, Dec 2026)   // Raj (Dec 2026) renamed the rigid ones
 // Raj (Dec 2026): mono cartons = Laser cut or Die cut proofing; rigid boxes = Basic or Die made. An older sample keeps its own style.
-const SMP_MAKE_FOR = {mono:['laser', 'proof'], rigid:['basic', 'die']};
+const SMP_MAKE_FOR = {mono:['laser', 'proof'], rigid:['basic', 'die'], corr:['corrdie']};
+const SMP_PLY = [['3','3 ply'], ['5','5 ply'], ['7','7 ply']];   // corrugated samples (Raj, Dec 2026)
 // Older mono samples: Basic + "Laser cut: yes" = Laser cut.
 const smpMake = s => s.make === 'basic' && s.laser === 'yes' ? 'laser' : s.make;
 // Coating (Raj: lamination, varnish and hybrid are all coatings, so one choice) and special effects (foiling, spot UV, embossing, debossing).
@@ -9696,7 +9697,8 @@ const SMP_PAPERS = [['sbs','SBS'], ['duplex','Duplex'], ['kraft','Kraft'], ['imp
 const smpVars = s => s.hasVars === 'yes' ? (s.vars || []).filter(v => v.name || v.qty) : [];
 const SMP_KIND = {plain:'Plain dummy (no printing)', printed:'Printed sample'};   // older samples
 const canEditSamples = () => isOwnerRole() || S.role === 'sales';
-const smpProd = s => s.prod || (s.boxType === 'mono' ? 'mono' : RIGID.has(s.boxType) ? 'rigid' : '');
+const smpProd = s => s.prod || (s.boxType === 'mono' ? 'mono' : s.boxType === 'corrugated' ? 'corr' : RIGID.has(s.boxType) ? 'rigid' : '');
+const smpProdName = s => ({mono:'mono carton', rigid:'rigid box', corr:'corrugated box'})[smpProd(s)] || 'sample';
 const smpLate = s => s.status !== 'ready' && s.needBy && daysTo(s.needBy) < 0;   // older samples only
 const smpOrder = (a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || String(a.date || '').localeCompare(String(b.date || '')) || n0(a.createdAt) - n0(b.createdAt);
 // Raj (Dec 2026): the sales team can't add samples — they ask (status 'asked'); the owner approves (→ 'todo') or declines ('declined').
@@ -9825,6 +9827,7 @@ function smpSpec(s){
   if (!s.make && !s.prod) return SMP_KIND[s.kind] || '';
   const out = [];
   if (smpProd(s) === 'rigid' && s.board) out.push(s.board + ' mm board');
+  if (smpProd(s) === 'corr' && s.ply) out.push(s.ply + ' ply');
   if (smpProd(s) === 'mono' && (s.paper || s.gsm)) out.push([s.gsm ? fmtN(s.gsm) + ' GSM' : '', optName(SMP_PAPERS, s.paper)].filter(Boolean).join(' '));
   if (smpVars(s).length > 1) out.push(smpVars(s).length + ' designs');
   if (n0(s.qty)) out.push(fmtN(s.qty) + ' sample' + (n0(s.qty) === 1 ? '' : 's'));
@@ -10109,7 +10112,7 @@ function sampleForm(ex){
         smpProof(st) ? h('div',{class:'note warnline'}, isOwnerRole() ? 'Die cut proofing: type the price you agreed. Saving it marks the price approved.' : 'Die cut proofing has no fixed rate: discuss the price with the owner and type what was agreed. It needs the owner’s approval before a proforma can be made.') :
         r ? h('div',{class:'note'}, 'Fixed rate for ' + r.why.toLowerCase() + ': ' + rs(r.charge) + ' / ' + rs(r.adjust) + '. ',
           h('button',{type:'button', class:'linkbtn', onclick:() => { delete st.chargeManual; drawMoney(); }}, 'Use the fixed rate')) :
-          h('div',{class:'note'}, 'No fixed rate for this sample — type what the client pays.'));
+          h('div',{class:'note'}, st.prod === 'corr' ? 'Corrugated samples have no fixed rate: type the sampling charge and the amount to adjust for this sample.' : 'No fixed rate for this sample — type what the client pays.'));
     } else if (st.paid === 'free') rows.push(h('div',{class:'note', style:'margin-top:6px'}, 'No charge to the client.'));
     // Raj (Dec 2026): some clients want a bigger adjustment or a special sample price — the salesperson writes it here, the owner decides.
     if (st.paid === 'paid'){
@@ -10130,9 +10133,10 @@ function sampleForm(ex){
   function draw(){
     drawMoney();
     const parts = [];
-    parts.push(q('3', 'Product', choice([['mono','Mono carton'], ['rigid','Rigid box']], st.prod, v => { st.prod = v; if (!SMP_MAKE_FOR[v].includes(st.make)) st.make = ''; st.boxType = v === 'mono' ? 'mono' : (RIGID.has(st.boxType) ? st.boxType : ''); })));
+    parts.push(q('3', 'Product', choice([['mono','Mono carton'], ['rigid','Rigid box'], ['corr','Corrugated box']], st.prod, v => { st.prod = v; if (!SMP_MAKE_FOR[v].includes(st.make)) st.make = v === 'corr' ? 'corrdie' : ''; st.boxType = v === 'mono' ? 'mono' : v === 'corr' ? 'corrugated' : (RIGID.has(st.boxType) ? st.boxType : ''); })));
     if (st.prod && smpMoney()) parts.push(moneyBox);   // Raj (Dec 2026): paid or free is question 4
-    if (st.prod) parts.push(q('4', 'Sample style', choice(Object.entries(SMP_MAKE).filter(([k]) => (SMP_MAKE_FOR[st.prod] || []).includes(k) || (ex && k === smpMake(ex) && st.make === k)), st.make, v => st.make = v)));
+    if (st.prod === 'corr') parts.push(q('4', 'Sample style', h('div',{class:'note'}, 'Die cut — corrugated samples are always die cut.')));
+    else if (st.prod) parts.push(q('4', 'Sample style', choice(Object.entries(SMP_MAKE).filter(([k]) => (SMP_MAKE_FOR[st.prod] || []).includes(k) || (ex && k === smpMake(ex) && st.make === k)), st.make, v => st.make = v)));
     if (st.prod === 'mono'){
       parts.push(sizeQ('5'));
       parts.push(q('6', 'Paper', choice(SMP_PAPERS, st.paper, v => st.paper = v), true));
@@ -10157,6 +10161,12 @@ function sampleForm(ex){
       drawDes();
       parts.push(q('11', 'Number of designs', h('div',{},
         h('div',{style:'max-width:240px'}, numIn(st.designs, x => { st.designs = x; drawDes(); }, {placeholder:'e.g. 1', min:'1', step:'1'})), desBox), true));
+    } else if (st.prod === 'corr'){
+      parts.push(sizeQ('5'));
+      parts.push(q('6', 'Type of corrugation', choice(SMP_PLY, st.ply ? String(st.ply) : '', v => st.ply = v)));
+      parts.push(q('7', 'Printing', h('div',{}, yesNo(st.print, v => st.print = v), st.print === 'yes' ? artQ() : null), true));
+      parts.push(lamQ('8'), fxQ('9'));
+      parts.push(q('10', 'Number of samples', h('div',{style:'max-width:240px'}, numIn(st.qty, x => st.qty = x, {placeholder:'e.g. 2'}))));
     } else if (st.prod === 'rigid'){
       parts.push(q('5', 'Type of box', sel([['', 'Choose…'], ...[...RIGID].map(k => [k, BOX[k].replace('Rigid box – ', '')])], st.boxType || '', {onchange:e => st.boxType = e.target.value})));
       parts.push(sizeQ('6'));
@@ -10193,7 +10203,8 @@ function sampleForm(ex){
   // Raj (Dec 2026): one client may need several samples (mono carton + rigid box) — they share s.grp (the first sample's id),
   // and one proforma can cover the whole set.
   function cardMiss(st){
-    return !st.prod ? 'Choose Mono carton or Rigid box.' : !st.make ? (st.prod === 'rigid' ? 'Choose Basic (no dies) or With insert and dies.' : 'Choose Laser cut or Die cut proofing.')
+    return !st.prod ? 'Choose Mono carton, Rigid box or Corrugated box.' : st.prod === 'corr' && !st.ply ? 'Choose 3 ply, 5 ply or 7 ply.'
+          : st.prod === 'corr' && smpMoney() && st.paid === 'paid' && (st.adjust == null || st.adjust === '') ? 'Type the amount to adjust in the final bill (0 if none).' : !st.make ? (st.prod === 'rigid' ? 'Choose Basic (no dies) or With insert and dies.' : 'Choose Laser cut or Die cut proofing.')
           : st.prod === 'rigid' && !st.boxType ? 'Choose the type of box.'
           : smpMoney() && !st.paid ? 'Choose Paid sample or Free sample.'
           : smpMoney() && st.paid === 'paid' && !n0(st.charge) ? 'Enter the sampling charge.'
@@ -10214,7 +10225,8 @@ function sampleForm(ex){
         const {st, keepPics, newPics} = c;
         st.client = head.client; st.date = head.date;
         if (st.prod === 'mono'){ st.boxType = 'mono'; delete st.print; delete st.insert; delete st.hasInsert; delete st.board; delete st.laser; const nd = Math.floor(n0(st.designs)); if (nd >= 2){ st.vars = st.vars.slice(0, nd); st.hasVars = 'yes'; st.qty = st.vars.reduce((a, v) => a + n0(v.qty), 0) || null; } else { st.vars = []; st.hasVars = 'no'; st.designs = nd || null; } }
-        else { delete st.gsm; delete st.paper; delete st.qty; delete st.designs; delete st.hasVars; delete st.vars; delete st.laser; if (st.print !== 'yes'){ delete st.artGot; delete st.artNote; } if (st.make !== 'die'){ delete st.insert; delete st.hasInsert; st.fx = []; delete st.fxNote; } }
+        else if (st.prod === 'corr'){ st.boxType = 'corrugated'; st.make = 'corrdie'; delete st.board; delete st.gsm; delete st.paper; delete st.designs; delete st.hasVars; delete st.vars; delete st.insert; delete st.hasInsert; delete st.laser; if (st.print !== 'yes'){ delete st.artGot; delete st.artNote; } }
+        else { delete st.ply; delete st.gsm; delete st.paper; delete st.qty; delete st.designs; delete st.hasVars; delete st.vars; delete st.laser; if (st.print !== 'yes'){ delete st.artGot; delete st.artNote; } if (st.make !== 'die'){ delete st.insert; delete st.hasInsert; st.fx = []; delete st.fxNote; } }
         if (st.sizeBy === 'product'){ st.l = st.w = st.h = null; }
         if (st.paid === 'free'){ st.charge = st.adjust = null; delete st.chargeManual; delete st.special; }
         if (st.special){ const o = ex && ex.special; if (!isOwnerRole() && !(o && o.ok && o.note === st.special.note && o.charge === st.special.charge && o.adjust === st.special.adjust)) delete st.special.ok; if (isOwnerRole() && !st.special.ok) st.special.ok = {by: myName(), at: Date.now()}; }
@@ -10256,13 +10268,15 @@ function smpFactList(s){
     if ((s.picIds || []).length) rows.push(['photo', '']);
     else if (s.picsDeleted) add('Photo of the product', (s.picsDeleted === 1 ? 'Photo' : s.picsDeleted + ' photos') + ' deleted when the sample was marked ready');
     if (smpProd(s) === 'rigid') add('Board thickness', s.board ? s.board + ' mm' : '');
+    if (smpProd(s) === 'corr') add('Type of corrugation', s.ply ? s.ply + ' ply' : '');
     if (smpProd(s) === 'mono'){ add('Paper', optName(SMP_PAPERS, s.paper)); add('Paper GSM', s.gsm ? fmtN(s.gsm) : ''); }
-    if (smpProd(s) === 'rigid') add('Printing', yn(s.print));
+    if (smpProd(s) === 'rigid' || smpProd(s) === 'corr') add('Printing', yn(s.print));
     if (smpPrinted(s)) add(smpProd(s) === 'mono' ? 'Printing file' : 'Artwork', [s.artGot === 'yes' ? 'Received' : s.artGot === 'no' ? 'Not received yet' : '', s.artNote].filter(Boolean).join(' · '));
     s = fixCoat({...s});
     add('Lamination', coatName(s.lam) || 'None');
     add('Special effects', [fxShow(s.fx), s.fxNote].filter(Boolean).join(' · '));
     if (smpProd(s) === 'rigid') add('Inserts', noneOr(s.hasInsert, s.insert) || 'None');
+    if (smpProd(s) === 'corr') add('Number of samples', n0(s.qty) ? fmtN(s.qty) : '');
     if (smpProd(s) === 'mono'){
       const ds = smpVars(s);
       if (ds.length) add('Designs', ds.length + ': ' + ds.map((v, i) => (v.name || 'Design ' + (i + 1)) + (n0(v.qty) ? ' – ' + fmtN(v.qty) + ' sample' + (n0(v.qty) === 1 ? '' : 's') : '')).join(', '));
@@ -10396,7 +10410,7 @@ function sampleRows(list, compact){
             s.resampleOf ? h('div',{class:'sub'}, 'Re-sample of ' + s.resampleOf) : null,
             s.resampledBy ? h('div',{class:'sub'}, 'Re-sampled as ' + s.resampledBy) : null,
             (s.talks || []).length ? h('div',{class:'smptext'}, h('b',{}, 'Discussion notes'), ...s.talks.map(t => h('div',{style:'margin-top:4px;white-space:pre-wrap'}, t.text, h('div',{class:'sub'}, (t.by ? t.by + ' · ' : '') + fmtWhen(t.at))))) : null,
-            s.grp && smpGroup(s).length > 1 ? h('div',{class:'sub'}, 'Samples for the same client: ' + smpGroup(s).map(y => y.id + ' (' + (smpProd(y) === 'mono' ? 'mono carton' : 'rigid box') + ')').join(', ')) : null,
+            s.grp && smpGroup(s).length > 1 ? h('div',{class:'sub'}, 'Samples for the same client: ' + smpGroup(s).map(y => y.id + ' (' + smpProdName(y) + ')').join(', ')) : null,
             money ? spfLine(s) : null,
             s.outcome ? h('div',{class:'smptext'}, h('b',{}, SMP_OUTCOMES.find(o => o[0] === s.outcome.k)?.[1] || ''), s.outcome.note ? ' — ' + s.outcome.note : '', h('div',{class:'sub'}, (s.outcome.by ? s.outcome.by + ' · ' : '') + fmtDate(s.outcome.date))) : null,
             (s.outHist || []).length ? h('div',{class:'sub'}, 'Earlier: ' + s.outHist.map(o => (SMP_OUT_SHORT[o.k] || '') + (o.note ? ' (' + o.note + ')' : '') + ' · ' + fmtDate(o.date)).join('; ')) : null,
@@ -10458,6 +10472,7 @@ function renderSamples(){
     kpi('To make', String(todo.length), 'samples waiting'),
     kpi('Mono cartons', String(todo.filter(s => smpProd(s) === 'mono').length), 'waiting'),
     kpi('Rigid boxes', String(todo.filter(s => smpProd(s) === 'rigid').length), 'waiting'),
+    kpi('Corrugated boxes', String(todo.filter(s => smpProd(s) === 'corr').length), 'waiting'),
     kpi('Waiting for client', String(wait.length), 'ready, no answer yet', wait.length ? 'warn' : ''),
     kpi('Approved this month', String(okd.filter(s => String((s.outcome || {}).date || '').startsWith(month)).length), new Date().toLocaleDateString('en-IN',{month:'long'}))));
   let tab = S.smpTab || 'all';   // Raj (Dec 2026): All samples first, and opened by default if (tab === 'ready') tab = 'wait'; if (tab === 'ask' && !own) tab = 'todo';
@@ -10737,7 +10752,7 @@ function leadDetail(l){
     isRO() ? null : h('div',{class:'clientnote'},
       h('div',{class:'row', style:'gap:8px;flex-wrap:wrap'},
         sel(LOG_KINDS, st.kind, {'aria-label':'How', onchange:e => st.kind = e.target.value}),
-        sel([['', 'About: general'], ...samples.map(s => ['smp:' + s.id, 'About sample ' + s.id + ' · ' + (smpProd(s) === 'mono' ? 'mono carton' : smpProd(s) === 'rigid' ? 'rigid box' : 'sample')]),
+        sel([['', 'About: general'], ...samples.map(s => ['smp:' + s.id, 'About sample ' + s.id + ' · ' + smpProdName(s)]),
             ...quotes.slice().reverse().map(q => ['q:' + q.id, 'About the quote of ' + fmtDate(q.date) + (quoteLine(q) ? ' · ' + quoteLine(q) : '')])], st.about, {'aria-label':'About', onchange:e => st.about = e.target.value})),
       h('textarea',{rows:3, style:'width:100%;margin-top:8px', placeholder:'What was discussed? e.g. Client wants the logo 5 mm bigger and the lid in matte black — re-sample needed by Friday', oninput:e => st.text = e.target.value}, st.text),
       h('div',{class:'row', style:'gap:8px;margin-top:8px'}, h('button',{type:'button', class:'btn small primary', onclick:() => {
