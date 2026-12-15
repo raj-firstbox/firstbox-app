@@ -10064,7 +10064,43 @@ function sampleForm(ex){
   const head = {client: first.client || '', date: first.date || today()};   // questions 1–2, shared by every sample in this form
   const wrap = h('div',{class:'newjob'}), listId = 'smp-clients', cardsBox = h('div',{}), cards = [];
   const saveBtn = h('button',{class:'btn primary', onclick:() => save()});
-  const saveLabel = () => { const n = cards.length; saveBtn.textContent = S.role === 'sales' ? (ex ? 'Send the request again' : n > 1 ? 'Send request for ' + n + ' samples' : 'Send request') : ex ? 'Save changes' : n > 1 ? 'Add ' + n + ' samples' : 'Add sample'; };
+  // Raj (Dec 2026): the sales team chooses — send for sample approval only, or also ask for the proforma invoice (with the client's GST details).
+  const salesAsk = S.role === 'sales' && (!ex || smpIsAsk(ex));
+  const pfPanel = h('div',{}), pf = {open:false, gstin:'', noGst:false, why:'', address:'', pin:'', state:'', phone:''};
+  const pfBtn = salesAsk && !(ex && smpAskOf(ex)) ? h('button',{type:'button', class:'btn', onclick:() => { pf.open = !pf.open; drawPf(); if (pf.open) pfPanel.scrollIntoView({behavior:'smooth', block:'nearest'}); }}, 'Send for proforma invoice') : '';
+  function drawPf(){
+    if (!pf.open){ pfPanel.replaceChildren(); return; }
+    if (!pf.filled){ pf.filled = true; const l = leadOfName(head.client); const g = l ? leadGstin(l) : '';
+      pf.gstin = g || ''; pf.phone = (l && l.phone) || ''; pf.state = (gstinInfo(pf.gstin) || {}).code || billCfg().state || '07'; }
+    const gnote = h('div',{class:'note'}), fl = (lab, el) => h('label',{class:'fld'}, h('span',{}, lab), el);
+    const stateSel = sel(Object.entries(GST_STATES), pf.state, {onchange:e => pf.state = e.target.value});
+    const showG = () => { const g = gstinInfo(pf.gstin); gnote.textContent = !pf.gstin ? '' : g && g.ok ? '✓ ' + g.state + ' · PAN ' + g.pan : 'This GST number doesn’t look right — please check it.'; if (g && g.ok){ pf.state = g.code; stateSel.value = g.code; } };
+    const gIn = h('input',{value: pf.gstin, placeholder:'e.g. 07ABCDE1234F1Z5', disabled: pf.noGst || null, style:'text-transform:uppercase;width:100%', oninput:e => { pf.gstin = e.target.value.trim().toUpperCase(); showG(); }});
+    const whyBox = fl('Why is there no GST number? (needed)', h('input',{value: pf.why, placeholder:'e.g. Individual buyer / unregistered', oninput:e => pf.why = e.target.value})); whyBox.hidden = !pf.noGst;
+    const paidN = cards.filter(c => c.st.paid === 'paid').length;
+    pfPanel.replaceChildren(h('div',{class:'smpresp', style:'margin-top:12px'},
+      h('div',{class:'fl'}, 'Proforma invoice — client’s GST details'),
+      h('div',{class:'sub', style:'margin-bottom:8px'}, paidN > 1 ? 'One proforma for the ' + paidN + ' paid samples, one line each.' : 'The proforma is for the sampling charge. The owner makes it after approving the sample.'),
+      h('div',{class:'formgrid'},
+        fl('Client GST number', h('div',{}, gIn, gnote)),
+        fl('Address', h('input',{value: pf.address, placeholder:'Billing address', oninput:e => pf.address = e.target.value})),
+        fl('PIN code', h('input',{value: pf.pin, inputmode:'numeric', oninput:e => pf.pin = e.target.value})),
+        fl('State', stateSel),
+        fl('Phone (optional)', h('input',{type:'tel', value: pf.phone, oninput:e => pf.phone = e.target.value}))),
+      h('label',{class:'row', style:'gap:6px;margin:8px 0'}, h('input',{type:'checkbox', checked: pf.noGst || null, onchange:e => { pf.noGst = e.target.checked; gIn.disabled = pf.noGst; whyBox.hidden = !pf.noGst; }}), 'GST number not available'),
+      whyBox,
+      h('div',{class:'row', style:'gap:8px;margin-top:8px'},
+        h('button',{type:'button', class:'btn primary', onclick:() => {
+          const g = gstinInfo(pf.gstin);
+          if (!cards.some(c => c.st.paid === 'paid')) return alert0(wrap, 'A proforma is only for paid samples — choose Paid sample, or send for sample approval only.');
+          if (!pf.noGst && !(g && g.ok)) return alert0(wrap, 'Enter the client’s GST number, or tick “GST number not available”.');
+          if (pf.noGst && !String(pf.why).trim()) return alert0(wrap, 'Write why there is no GST number.');
+          save({pf});
+        }}, 'Send for sample approval + proforma'),
+        h('button',{type:'button', class:'btn', onclick:() => { pf.open = false; drawPf(); }}, 'Close'))));
+    showG();
+  }
+  const saveLabel = () => { const n = cards.length; saveBtn.textContent = S.role === 'sales' ? (ex ? 'Send the request again' : n > 1 ? 'Send ' + n + ' samples for approval' : 'Send for sample approval') : ex ? 'Save changes' : n > 1 ? 'Add ' + n + ' samples' : 'Add sample'; };
   const qH = (n, label, ctl) => h('div',{class:'smpq'}, h('div',{class:'smpql'}, h('span',{class:'smpqn'}, n), label), ctl);
   // Raj (Dec 2026): add as many samples for one client at the same time — every sample is its own card in this one form.
   function drawCards(){
@@ -10238,7 +10274,9 @@ function sampleForm(ex){
       const last = cardsBox.lastElementChild; if (last) last.scrollIntoView({behavior:'smooth', block:'start'}); }}, '+ Add another sample for this client')),
     h('div',{class:'row', style:'margin-top:14px'},
       saveBtn,
+      pfBtn,
       h('button',{class:'btn', onclick:() => { S.smpNew = false; S.smpEdit = null; S.smpPrefill = null; renderSamples(); if (S.view === 'crm'){ S.crmTab = ex ? 'sample' : 'leads'; renderCrm(); } }}, 'Cancel')));
+  wrap.append(pfPanel);
   // Raj (Dec 2026): one client may need several samples (mono carton + rigid box) — they share s.grp (the first sample's id),
   // and one proforma can cover the whole set.
   function cardMiss(st){
@@ -10249,13 +10287,22 @@ function sampleForm(ex){
           : smpMoney() && st.paid === 'paid' && !n0(st.charge) ? 'Enter the sampling charge.'
           : st.paid === 'paid' && st.special && !String(st.special.note || '').trim() ? 'Write what the client asked for (special pricing).' : '';
   }
-  function save(){
+  function save(opts){
+    opts = opts || {};
     head.client = String(head.client || '').trim();
     if (!head.client){ alert0(wrap, 'Enter the client name.'); return; }
     if (!cards.length){ alert0(wrap, 'Add a sample.'); return; }
     for (let i = 0; i < cards.length; i++){ const m = cardMiss(cards[i].st); if (m){ alert0(wrap, (cards.length > 1 ? 'Sample ' + (i + 1) + ': ' : '') + m); return; } }
     let grp = first.grp || null; const ids = [];
     for (const c of cards) ids.push(saveOne(c, cards.length > 1 && !ex ? (id => grp || (grp = id)) : null));
+    if (opts.pf){   // the proforma request rides on the first paid sample, for every paid sample of this form
+      const paid = ids.map(id => S.samples.get(id)).filter(y => y && smpPaid(y) === 'paid' && n0(y.charge));
+      if (paid.length){ const y = clone(paid[0]), p = opts.pf, l = leadOfName(head.client);
+        y.spfAsk = {ids: paid.map(z => z.id), name: head.client, gstin: p.noGst ? '' : p.gstin, noGst: p.noGst || undefined, why: p.noGst ? String(p.why).trim() : undefined,
+          address: String(p.address || '').trim(), pin: String(p.pin || '').trim(), state: p.state, phone: String(p.phone || '').trim(), gst: n0(billCfg().gst), at: Date.now(), by: myName()};
+        saveSample(y);
+        if (l && !p.noGst && !l.gstin && isMyLead(l)){ const l2 = clone(l); l2.gstin = p.gstin; saveLead(l2); } }
+    }
     S.smpNew = false; S.smpEdit = null; S.smpOpen = ids[0]; S.smpTab = (ex && ex.status === 'ready') ? S.smpTab : 'todo';
     S.smpGrpNote = null; S.smpPrefill = null; renderSamples();
     if (S.view === 'crm'){ S.crmSampleDone = ex ? null : ids[0]; renderCrm(); window.scrollTo(0, 0); }
