@@ -3377,6 +3377,8 @@ function nextJobNo(prefix){
 // ---------- routing ----------
 const hashFor = (view, id) => view === 'job' ? '#job-' + id : view === 'card' ? '#card-' + id : view === 'order' ? '#order-' + id : view === 'bill' ? '#bill-' + id : view === 'pay' ? '#pay-' + id : view === 'purchase' ? '#purchase-' + id : '#' + view;
 function go(view, id, force){
+  if (id && (view === 'card' || view === 'order' || view === 'pay')) setTimeout(() => notesVisit(view + ':' + id));
+  if (view === 'wa' && S.waOpen) setTimeout(() => notesVisit('wa:' + S.waOpen));
   if (view === 'acct' && !acctOK()) view = 'billhub';
   if (view === 'safety' && !acctOK()) view = homeView();
   if (view === 'wa' && !waOK()) view = homeView();
@@ -9226,6 +9228,7 @@ function waTable(list){
       h('td',{class:'n'}, waWhen(c.lastAt))))));
 }
 function renderWa(){
+  if (S.waOpen) setTimeout(() => notesVisit('wa:' + S.waOpen));
   const root = $('#view-wa'); root.replaceChildren();
   if (!waOK()){ root.append(h('div',{class:'empty'}, 'Only the owner and the sales team see WhatsApp leads.')); return; }
   const c = S.waOpen && S.waChats.get(S.waOpen);
@@ -9533,18 +9536,36 @@ const notesKnown = new Set();
 const notesKey = () => 'fb-notes-seen:' + (S.myName || S.role || '');
 const notesSeen = () => { try { return n0(localStorage.getItem(notesKey())); } catch(e){ return 0; } };
 const setNotesSeen = t => { try { localStorage.setItem(notesKey(), String(t)); } catch(e){} };
+// Raj (Dec 2026): a notification goes away once it is dealt with — the work is done (worked out from the data), it is tapped,
+// the page it is about is opened another way, or "Clear all". Handled ids are kept per person per computer (30 days).
+const notesDoneKey = () => 'fb-notes-done:' + (S.myName || S.role || '');
+let notesDoneMap = null, notesDoneFor = '';
+const notesVisited = new Map();   // page key → when it was opened (this session)
+function notesDone(){ const k = notesDoneKey(); if (!notesDoneMap || notesDoneFor !== k){ notesDoneFor = k; try { notesDoneMap = JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch(e){ notesDoneMap = {}; } } return notesDoneMap; }
+function notesMarkDone(ids){
+  const d = notesDone(), cut = Date.now() - 30 * 864e5; let ch = false;
+  for (const id of ids) if (!d[id]){ d[id] = Date.now(); ch = true; }
+  if (!ch) return;
+  for (const k of Object.keys(d)) if (d[k] < cut) delete d[k];
+  try { localStorage.setItem(notesDoneKey(), JSON.stringify(d)); } catch(e){}
+  notesList = notesList.filter(n => !d[n.id]); drawBells(); if (S.notesOpen) drawNotesPanel();
+}
+// Opening the page a notification is about clears it, even without tapping the notification.
+function notesVisit(key){ if (!key) return; notesVisited.set(key, Date.now()); if (!notesList.length) return; const ids = notesList.filter(n => n.key === key).map(n => n.id); if (ids.length) notesMarkDone(ids); }
 const notesFor = () => !!S.role && (S.role === 'owner' || ['sales', 'jobcards', 'inventory'].includes(S.role));
 function notesAll(){
   const me = myName(), out = [], since = Date.now() - NOTE_DAYS * 864e5, own = isOwnerRole(), role = S.role;
-  const add = (id, at, title, sub, open, old) => { at = n0(at); if (at > since) out.push({id, at, title, sub: sub || '', open, old: !!old}); };
+  const done = notesDone();
+  const add = (id, at, title, sub, open, old, key) => { at = n0(at); if (at > since && !done[id] && !(key && n0(notesVisited.get(key)) >= at)) out.push({id, at, title, sub: sub || '', open, old: !!old, key: key || ''}); };
   const toQuotes = () => { S.crmTab = 'quote'; S.qdraft = null; go('crm'); };
   if ((own || role === 'sales') && S.loaded.leads){
     for (const {q, l} of allQuotes()){
       const who = l.name || q.name || 'a client';
-      if (own && q.askedAt && q.askedBy && q.askedBy !== me) add('qa-' + q.id, q.askedAt, 'Quotation request from ' + q.askedBy, who, toQuotes);
-      if (own && q.pi && q.pi.at && q.pi.by !== me) add('pi-' + q.id, q.pi.at, 'Proforma invoice requested' + (q.pi.by ? ' by ' + q.pi.by : ''), who, toQuotes);
-      if (role === 'sales' && q.pricedAt && (!q.askedBy || q.askedBy === me)) add('qp-' + q.id, q.pricedAt, 'Price ready – send it to the client', who, toQuotes);
-      if (role === 'sales' && q.pi && q.pi.madeAt && (!q.pi.by || q.pi.by === me)) add('pm-' + q.id, q.pi.madeAt, 'Proforma invoice ' + (q.pi.billNo || '') + ' made', who, toQuotes);
+      const qk = 'q:' + q.id;
+      if (own && q.askedAt && q.askedBy && q.askedBy !== me && qStatus(q) === 'asked') add('qa-' + q.id, q.askedAt, 'Quotation request from ' + q.askedBy, who, toQuotes, false, qk);
+      if (own && q.pi && q.pi.at && q.pi.by !== me && q.pi.status !== 'made') add('pi-' + q.id, q.pi.at, 'Proforma invoice requested' + (q.pi.by ? ' by ' + q.pi.by : ''), who, toQuotes, false, qk);
+      if (role === 'sales' && q.pricedAt && (!q.askedBy || q.askedBy === me) && qStatus(q) === 'priced') add('qp-' + q.id, q.pricedAt, 'Price ready – send it to the client', who, toQuotes, false, qk);
+      if (role === 'sales' && q.pi && q.pi.madeAt && (!q.pi.by || q.pi.by === me)) add('pm-' + q.id, q.pi.madeAt, 'Proforma invoice ' + (q.pi.billNo || '') + ' made', who, toQuotes, false, qk);
     }
     if (role === 'sales'){
       const f = followLists(), n = f.over.length + f.today.length;
@@ -9554,44 +9575,45 @@ function notesAll(){
   }
   if (own && S.loaded.waChats) for (const c of S.waChats.values()){
     const open = () => { S.waOpen = c.id; go('wa'); };
-    if (c.flag && c.flag.at) add('waf-' + c.id + '-' + c.flag.at, c.flag.at, 'WhatsApp: ' + c.flag.reason, waName(c), open);
-    else if (c.status === 'ready' && c.lastAt) add('war-' + c.id, c.lastAt, 'WhatsApp lead ready for quote', waName(c), open);
+    if (c.flag && c.flag.at) add('waf-' + c.id + '-' + c.flag.at, c.flag.at, 'WhatsApp: ' + c.flag.reason, waName(c), open, false, 'wa:' + c.id);
+    else if (c.status === 'ready' && c.lastAt && !c.quoted) add('war-' + c.id, c.lastAt, 'WhatsApp lead ready for quote', waName(c), open, false, 'wa:' + c.id);
   }
   // Raj (Dec 2026): a salesperson hears about new WhatsApp messages from clients assigned to them
   if (role === 'sales' && S.loaded.waChats) for (const c of waList()){
-    if (c.lastDir === 'in' && n0(c.unread) > 0 && c.lastAt) add('wam-' + c.id + '-' + c.lastAt, c.lastAt, 'New WhatsApp message', waName(c) + ': ' + String(c.lastText || '').slice(0, 60), () => { S.waOpen = c.id; go('wa'); });
+    if (c.lastDir === 'in' && n0(c.unread) > 0 && c.lastAt) add('wam-' + c.id + '-' + c.lastAt, c.lastAt, 'New WhatsApp message', waName(c) + ': ' + String(c.lastText || '').slice(0, 60), () => { S.waOpen = c.id; go('wa'); }, false, 'wa:' + c.id);
   }
   if (own && S.loaded.payments) for (const p of S.payments.values()){
     if (p.cancelled || !p.createdAt || !n0(p.amount) || p.by === me) continue;
-    add('pay-' + p.id, p.createdAt, 'Payment received: ' + rs(n0(p.amount)), [(p.client || {}).name, p.by ? 'recorded by ' + p.by : ''].filter(Boolean).join(' · '), () => go('pay', p.id));
+    add('pay-' + p.id, p.createdAt, 'Payment received: ' + rs(n0(p.amount)), [(p.client || {}).name, p.by ? 'recorded by ' + p.by : ''].filter(Boolean).join(' · '), () => go('pay', p.id), false, 'pay:' + p.id);
   }
   if ((own || role === 'sales') && S.loaded.samples) for (const x of S.samples.values()){
     if (x.status !== 'ready' || (x.readyBy && x.readyBy === me)) continue;
     if (role === 'sales' && x.by && x.by !== me) continue;
+    if (x.outcome) continue;   // the client's answer is in: nothing left to do about "ready"
     const at = x.readyTs || (x.readyAt ? Date.parse(x.readyAt + 'T12:00:00') : 0);
     add('smp-' + x.id, at, 'Sample ' + x.id + ' is ready', [x.client, x.readyBy ? 'by ' + x.readyBy : ''].filter(Boolean).join(' · '),
-      () => { if (role === 'sales'){ S.crmTab = 'sample'; go('crm'); } else { S.smpTab = 'wait'; go('samples'); } }, !x.readyTs);
+      () => { S.smpOpen = x.id; if (role === 'sales'){ S.crmTab = 'sample'; go('crm'); } else { S.smpTab = 'wait'; go('samples'); } }, !x.readyTs, 'smp:' + x.id);
   }
   if (own && S.loaded.samples) for (const x of S.samples.values()){
     const open = () => { S.smpTab = 'ask'; S.smpOpen = x.id; go('samples'); };
-    if (x.status === 'asked' && x.ask && x.ask.by !== me) add('smpask-' + x.id + '-' + x.ask.at, x.ask.at, 'Sample request ' + x.id + (x.special && !x.special.ok ? ' · special pricing asked' : smpProof(x) && smpPaid(x) === 'paid' ? ' · price to approve ' + rs(n0(x.charge)) : ''), [x.client, smpWhat(x), 'by ' + x.ask.by].filter(Boolean).join(' · '), open);
-    if (x.payConf && !x.payConf.override && x.payConf.by !== me) add('smppay-' + x.id, x.payConf.at, 'Payment confirmed for sample ' + x.id + ': ' + rs(n0(x.payConf.amount)), [x.client, x.payConf.mode, 'by ' + x.payConf.by, 'record it in Billing'].filter(Boolean).join(' · '), () => x.spf && S.bills.has(x.spf.id) ? go('bill', x.spf.id) : open());
-    if (x.spfAsk && !x.spf && x.spfAsk.by !== me) add('spfask-' + x.id + '-' + x.spfAsk.at, x.spfAsk.at, 'Proforma asked for sample ' + x.id, [x.client, rs(n0(x.charge)), 'by ' + x.spfAsk.by].filter(Boolean).join(' · '), open);
+    if (x.status === 'asked' && x.ask && x.ask.by !== me) add('smpask-' + x.id + '-' + x.ask.at, x.ask.at, 'Sample request ' + x.id + (x.special && !x.special.ok ? ' · special pricing asked' : smpProof(x) && smpPaid(x) === 'paid' ? ' · price to approve ' + rs(n0(x.charge)) : ''), [x.client, smpWhat(x), 'by ' + x.ask.by].filter(Boolean).join(' · '), open, false, 'smp:' + x.id);
+    if (x.payConf && !x.payConf.override && x.payConf.by !== me && !(x.spf && n0((x.spf._paid || {}).got) > 0)) add('smppay-' + x.id, x.payConf.at, 'Payment confirmed for sample ' + x.id + ': ' + rs(n0(x.payConf.amount)), [x.client, x.payConf.mode, 'by ' + x.payConf.by, 'record it in Billing'].filter(Boolean).join(' · '), () => x.spf && S.bills.has(x.spf.id) ? go('bill', x.spf.id) : open(), false, 'smp:' + x.id);
+    if (x.spfAsk && !x.spf && x.spfAsk.by !== me) add('spfask-' + x.id + '-' + x.spfAsk.at, x.spfAsk.at, 'Proforma asked for sample ' + x.id, [x.client, rs(n0(x.charge)), 'by ' + x.spfAsk.by].filter(Boolean).join(' · '), open, false, 'smp:' + x.id);
   }
   if (role === 'sales' && S.loaded.samples) for (const x of S.samples.values()){
     if (x.by && firstWord(x.by) !== firstWord(me)) continue;
     const open = () => { S.crmTab = 'sample'; S.smpOpen = x.id; go('crm'); };
-    if (x.approved && x.ask && x.approved.by !== me) add('smpok-' + x.id, x.approved.at, 'Sample ' + x.id + ' approved', [x.client, 'by ' + x.approved.by].join(' · '), open);
-    if (x.status === 'declined' && x.declined) add('smpno-' + x.id + '-' + x.declined.at, x.declined.at, 'Sample request ' + x.id + ' declined', [x.client, x.declined.why].filter(Boolean).join(' · '), open);
-    if (x.spf && x.spf.by !== me && x.spf.createdAt) add('spfmade-' + x.id, x.spf.createdAt, 'Proforma ' + x.spf.no + ' made for sample ' + x.id, x.client || '', open);
+    if (x.approved && x.ask && x.approved.by !== me) add('smpok-' + x.id, x.approved.at, 'Sample ' + x.id + ' approved', [x.client, 'by ' + x.approved.by].join(' · '), open, false, 'smp:' + x.id);
+    if (x.status === 'declined' && x.declined) add('smpno-' + x.id + '-' + x.declined.at, x.declined.at, 'Sample request ' + x.id + ' declined', [x.client, x.declined.why].filter(Boolean).join(' · '), open, false, 'smp:' + x.id);
+    if (x.spf && x.spf.by !== me && x.spf.createdAt) add('spfmade-' + x.id, x.spf.createdAt, 'Proforma ' + x.spf.no + ' made for sample ' + x.id, x.client || '', open, false, 'smp:' + x.id);
   }
   if ((role === 'jobcards' || role === 'inventory') && S.loaded.cards) for (const c of S.cards.values()){
     if (!c.createdAt || (c.by && c.by === me)) continue;
-    add('jc-' + c.id, c.createdAt, 'New job card ' + c.id, [c.client, BOX[c.boxType], c.qty ? fmtN(c.qty) + ' pcs' : ''].filter(Boolean).join(' · '), () => go('card', c.id), !c.by);
+    add('jc-' + c.id, c.createdAt, 'New job card ' + c.id, [c.client, BOX[c.boxType], c.qty ? fmtN(c.qty) + ' pcs' : ''].filter(Boolean).join(' · '), () => go('card', c.id), !c.by, 'card:' + c.id);
   }
   if (role === 'jobcards' && S.loaded.orders) for (const o of S.orders.values()){
     if (!o.createdAt || (o.by && o.by === me)) continue;
-    add('po-' + o.id, o.createdAt, 'New client PO' + (o.poNo ? ' ' + o.poNo : ''), o.client || '', () => go('order', o.id), !o.by);
+    add('po-' + o.id, o.createdAt, 'New client PO' + (o.poNo ? ' ' + o.poNo : ''), o.client || '', () => go('order', o.id), !o.by, 'order:' + o.id);
   }
   return out.sort((a, b) => b.at - a.at).slice(0, 60);
 }
@@ -9614,12 +9636,12 @@ function popNote(n){
   try {
     if (!('Notification' in window) || Notification.permission !== 'granted') return false;
     const x = new Notification(n.title, {body: n.sub, tag: n.id, icon: 'icons/icon-192.png'});
-    x.onclick = () => { try { window.focus(); } catch(e){} closeNotes(); n.open(); x.close(); };
+    x.onclick = () => { try { window.focus(); } catch(e){} closeNotes(); notesMarkDone([n.id]); n.open(); x.close(); };
     return true;
   } catch(e){ return false; }
 }
 function drawBells(){
-  const seen = notesSeen(), unread = notesList.filter(n => n.at > seen).length;
+  const unread = notesList.length;   // Raj (Dec 2026): the count is what is still to be dealt with
   document.querySelectorAll('.bellwrap').forEach(w => {
     w.hidden = !notesFor();
     const b = w.querySelector('.bellcount'); if (b){ b.textContent = unread > 99 ? '99+' : String(unread); b.hidden = !unread; }
@@ -9664,7 +9686,10 @@ function drawNotesPanel(){
     canAsk ? h('div',{class:'noteask'}, h('span',{}, 'Get a pop-up on this computer when something new comes in.'),
       h('button',{type:'button', class:'btn small primary', onclick:async () => { try { await Notification.requestPermission(); } catch(e){} drawNotesPanel(); }}, 'Turn on pop-ups')) : null,
     blocked ? h('div',{class:'note', style:'padding:8px 14px'}, 'Pop-ups are switched off for this app in the computer’s settings. The bell still works.') : null,
-    notesList.length ? h('div',{class:'notelist'}, notesList.map(n => h('button',{type:'button', class:'noteitem' + (n.at > notesSeenAtOpen ? ' unread' : ''), onclick:() => { closeNotes(); n.open(); }},
+    notesList.length ? h('div',{class:'row', style:'justify-content:space-between;align-items:center;padding:6px 14px;border-bottom:1px solid var(--line)'},
+      h('span',{class:'sub'}, notesList.length + ' to look at — each goes away once it is done or opened'),
+      h('button',{type:'button', class:'linkbtn', onclick:() => notesMarkDone(notesList.map(n => n.id))}, 'Clear all')) : null,
+    notesList.length ? h('div',{class:'notelist'}, notesList.map(n => h('button',{type:'button', class:'noteitem' + (n.at > notesSeenAtOpen ? ' unread' : ''), onclick:() => { closeNotes(); notesMarkDone([n.id]); n.open(); }},
         h('span',{class:'notedot', 'aria-hidden':'true'}), h('span',{class:'notebody'}, h('b',{}, n.title), n.sub ? h('span',{}, n.sub) : null, h('small',{}, n.id.startsWith('fu-') ? 'Today' : agoTxt(n.at))))))
       : h('div',{class:'noteempty'}, 'Nothing new.' + (hint ? ' You’ll see ' + hint + ' here.' : ''))].filter(Boolean));
 }
@@ -10548,6 +10573,7 @@ function sampleRows(list, compact){
     }))));
 }
 function renderSamples(){
+  if (S.smpOpen) setTimeout(() => notesVisit('smp:' + S.smpOpen));
   const root = $('#view-samples'); if (!root) return; root.replaceChildren();
   const edit = canEditSamples();
   root.append(h('div',{class:'head'},
@@ -11539,7 +11565,7 @@ function quotePage(root){
       ph ? h('div',{style:'margin-top:8px'}, h('a',{class:'btn small', href:'https://wa.me/' + ph + '?text=' + encodeURIComponent(t), target:'_blank', rel:'noopener'}, 'Also send on WhatsApp')) : null));
   }
   if (S.piSent && !S.qdraft) root.append(h('div',{class:'card qsent'}, h('b',{}, '✓ Sent for proforma invoice.')));
-  if (S.qdraft){ S.piSent = false; root.append(quoteForm()); return; }
+  if (S.qdraft){ S.piSent = false; if (S.qdraft.quoteId) setTimeout(() => notesVisit('q:' + S.qdraft.quoteId)); root.append(quoteForm()); return; }
   root.append(h('div',{class:'row', style:'justify-content:space-between;align-items:center;margin-bottom:12px'},
     h('div',{class:'note', style:'margin:0'}, own ? 'Quotation requests from the sales team, and quotes sent to clients.' : 'Request a quotation, then send the ready message to the client.'),
     h('button',{class:'btn primary', onclick:() => { S.qdraft = newQuote(null); S.qsentText = null; renderCrm(); }}, own ? '+ Quote' : '+ Create a quotation')));
@@ -11567,6 +11593,7 @@ function whoHasClient(){
   return h('details',{class:'card whocard', open: S.whoQ ? true : null}, h('summary',{}, 'Check who has a client'), h('div',{class:'note', style:'margin:6px 0'}, 'Shows only the client name and who has it. The same phone number cannot be added twice.'), inp, out);
 }
 function renderCrm(){
+  if (S.smpOpen && S.crmTab === 'sample') setTimeout(() => notesVisit('smp:' + S.smpOpen));
   const root = $('#view-crm'); if (!root) return; root.replaceChildren();
   if (isRO() && S.crmTab === 'sample') S.crmTab = 'leads';
   const own = isOwnerRole(), tab = S.crmTab || (seesAllLeads() ? 'team' : 'leads');
