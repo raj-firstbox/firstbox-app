@@ -10071,22 +10071,30 @@ function sampleForm(ex){
   function drawPf(){
     if (!pf.open){ pfPanel.replaceChildren(); return; }
     if (!pf.filled){ pf.filled = true; const l = leadOfName(head.client); const g = l ? leadGstin(l) : '';
-      pf.gstin = g || ''; pf.phone = (l && l.phone) || ''; pf.state = (gstinInfo(pf.gstin) || {}).code || billCfg().state || '07'; }
+      pf.gstin = g || ''; pf.name = head.client; pf.phone = (l && l.phone) || ''; pf.state = (gstinInfo(pf.gstin) || {}).code || ''; }
+    // Raj (Dec 2026): only the client name and GST number here — typing a valid GST number fills the name (and quietly the address)
+    // from GST records; everything else is shown on the proforma itself.
     const gnote = h('div',{class:'note'}), fl = (lab, el) => h('label',{class:'fld'}, h('span',{}, lab), el);
-    const stateSel = sel(Object.entries(GST_STATES), pf.state, {onchange:e => pf.state = e.target.value});
-    const showG = () => { const g = gstinInfo(pf.gstin); gnote.textContent = !pf.gstin ? '' : g && g.ok ? '✓ ' + g.state + ' · PAN ' + g.pan : 'This GST number doesn’t look right — please check it.'; if (g && g.ok){ pf.state = g.code; stateSel.value = g.code; } };
+    const nameIn = h('input',{value: pf.name || '', placeholder:'Name on the proforma', oninput:e => { pf.name = e.target.value; pf.nameFrom = null; }});
+    let looked = '';
+    const showG = () => { const g = gstinInfo(pf.gstin);
+      gnote.textContent = !pf.gstin ? '' : g && g.ok ? '✓ ' + g.state + ' · PAN ' + g.pan : 'This GST number doesn’t look right — please check it.';
+      if (!(g && g.ok)) return; pf.state = g.code;
+      if (looked === pf.gstin || !gstLookupReady()) return; looked = pf.gstin; const want = pf.gstin;
+      gnote.textContent = '✓ ' + g.state + ' · fetching the name from GST records…';
+      window.firstboxGst.lookup(want).then(t => { if (pf.gstin !== want) return; const c = clientFromTaxpayer(t || {}, want);
+        if (c.name){ pf.name = c.name; pf.nameFrom = want; nameIn.value = c.name; } if (c.address) pf.address = c.address; if (c.pin) pf.pin = c.pin;
+        gnote.textContent = '✓ ' + g.state + (c.name ? ' · name filled from GST records' : ' · no name found, type it'); })
+      .catch(err => { if (pf.gstin === want) gnote.textContent = '✓ ' + g.state + ' · couldn’t fetch the name, type it'; }); };
     const gIn = h('input',{value: pf.gstin, placeholder:'e.g. 07ABCDE1234F1Z5', disabled: pf.noGst || null, style:'text-transform:uppercase;width:100%', oninput:e => { pf.gstin = e.target.value.trim().toUpperCase(); showG(); }});
     const whyBox = fl('Why is there no GST number? (needed)', h('input',{value: pf.why, placeholder:'e.g. Individual buyer / unregistered', oninput:e => pf.why = e.target.value})); whyBox.hidden = !pf.noGst;
     const paidN = cards.filter(c => c.st.paid === 'paid').length;
     pfPanel.replaceChildren(h('div',{class:'smpresp', style:'margin-top:12px'},
-      h('div',{class:'fl'}, 'Proforma invoice — client’s GST details'),
-      h('div',{class:'sub', style:'margin-bottom:8px'}, paidN > 1 ? 'One proforma for the ' + paidN + ' paid samples, one line each.' : 'The proforma is for the sampling charge. The owner makes it after approving the sample.'),
+      h('div',{class:'fl'}, 'Proforma invoice'),
+      h('div',{class:'sub', style:'margin-bottom:8px'}, paidN > 1 ? 'One proforma for the ' + paidN + ' paid samples, one line each.' : 'For the sampling charge. The owner makes it after approving the sample.'),
       h('div',{class:'formgrid'},
         fl('Client GST number', h('div',{}, gIn, gnote)),
-        fl('Address', h('input',{value: pf.address, placeholder:'Billing address', oninput:e => pf.address = e.target.value})),
-        fl('PIN code', h('input',{value: pf.pin, inputmode:'numeric', oninput:e => pf.pin = e.target.value})),
-        fl('State', stateSel),
-        fl('Phone (optional)', h('input',{type:'tel', value: pf.phone, oninput:e => pf.phone = e.target.value}))),
+        fl('Client name', nameIn)),
       h('label',{class:'row', style:'gap:6px;margin:8px 0'}, h('input',{type:'checkbox', checked: pf.noGst || null, onchange:e => { pf.noGst = e.target.checked; gIn.disabled = pf.noGst; whyBox.hidden = !pf.noGst; }}), 'GST number not available'),
       whyBox,
       h('div',{class:'row', style:'gap:8px;margin-top:8px'},
@@ -10095,6 +10103,7 @@ function sampleForm(ex){
           if (!cards.some(c => c.st.paid === 'paid')) return alert0(wrap, 'A proforma is only for paid samples — choose Paid sample, or send for sample approval only.');
           if (!pf.noGst && !(g && g.ok)) return alert0(wrap, 'Enter the client’s GST number, or tick “GST number not available”.');
           if (pf.noGst && !String(pf.why).trim()) return alert0(wrap, 'Write why there is no GST number.');
+          if (!String(pf.name || '').trim()) return alert0(wrap, 'Enter the client name for the proforma.');
           save({pf});
         }}, 'Send for sample approval + proforma'),
         h('button',{type:'button', class:'btn', onclick:() => { pf.open = false; drawPf(); }}, 'Close'))));
@@ -10298,7 +10307,7 @@ function sampleForm(ex){
     if (opts.pf){   // the proforma request rides on the first paid sample, for every paid sample of this form
       const paid = ids.map(id => S.samples.get(id)).filter(y => y && smpPaid(y) === 'paid' && n0(y.charge));
       if (paid.length){ const y = clone(paid[0]), p = opts.pf, l = leadOfName(head.client);
-        y.spfAsk = {ids: paid.map(z => z.id), name: head.client, gstin: p.noGst ? '' : p.gstin, noGst: p.noGst || undefined, why: p.noGst ? String(p.why).trim() : undefined,
+        y.spfAsk = {ids: paid.map(z => z.id), name: String(p.name || head.client).trim(), gstin: p.noGst ? '' : p.gstin, noGst: p.noGst || undefined, why: p.noGst ? String(p.why).trim() : undefined,
           address: String(p.address || '').trim(), pin: String(p.pin || '').trim(), state: p.state, phone: String(p.phone || '').trim(), gst: n0(billCfg().gst), at: Date.now(), by: myName()};
         saveSample(y);
         if (l && !p.noGst && !l.gstin && isMyLead(l)){ const l2 = clone(l); l2.gstin = p.gstin; saveLead(l2); } }

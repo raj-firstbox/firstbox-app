@@ -92,8 +92,8 @@
           d.members.push({user_id:id, email:u + '@firstbox.local', name:args.p_name, username:u, role:args.p_role, created_at:new Date().toISOString()}); save(d); notify('members', {eventType:'INSERT', new:{}, old:{}}); return {data:id, error:null}; }
         if (name === 'set_gst_api_key'){ if (!isAdm()) return {error:{message:'Only the owner can set the GST lookup key'}}; d.gstKey = args.p_key || null; save(d); return {data:null, error:null}; }
         if (name === 'gst_key_source'){ return {data: !['owner','admin','jobcards'].includes(role()) || !d.gstKey ? null : /^gak_/i.test(d.gstKey) ? 'gstinapi' : 'appyflow', error:null}; }
-        if (name === 'gst_key_set'){ return {data: !!d.gstKey && ['owner','admin','jobcards'].includes(role()), error:null}; }
-        if (name === 'gst_lookup'){ if (!['owner','admin','jobcards'].includes(role())) return {error:{message:'Not allowed'}}; if (!d.gstKey) return {error:{message:'P0001: GST lookup is not set up yet'}};
+        if (name === 'gst_key_set'){ return {data: !!d.gstKey && ['owner','admin','jobcards','sales'].includes(role()), error:null}; }
+        if (name === 'gst_lookup'){ if (!['owner','admin','jobcards','sales'].includes(role())) return {error:{message:'Not allowed'}}; if (!d.gstKey) return {error:{message:'P0001: GST lookup is not set up yet'}};
           return {data:{gstin:args.p_gstin, lgnm:'SAMPLE TRADERS PRIVATE LIMITED', tradeNam:'SAMPLE TRADERS', sts:'Active', pradr:{addr:{bno:'12', bnm:'Test Building', st:'Main Road', loc:'Gurugram', dst:'Gurugram', stcd:'Haryana', pncd:'122001'}}}, error:null}; }
         if (name === 'set_ewb_api'){ if (!isAdm()) return {error:{message:'Only the owner or an admin can set up the e-way bill connection'}}; const e = d.ewb || {};
           for (const [k, v] of [['key', args.p_key], ['user', args.p_user], ['pass', args.p_pass]]) if (v != null) e[k] = v || null;
