@@ -5559,6 +5559,7 @@ function renderBill(){
       body = [h('div',{class:'inv-pbox'},
         h('b',{}, '✓ E-way bill no. ' + tr.eway),
         tr.ewbDate || tr.ewbValid ? h('div',{class:'note'}, [tr.ewbDate ? 'Made ' + tr.ewbDate : '', tr.ewbValid ? 'valid until ' + tr.ewbValid : ''].filter(Boolean).join(' · ')) : null,
+        ewbPartAOnly(tr) ? h('div',{class:'note'}, 'Part A only. Part B (vehicle) is filled by the transporter ' + (tr.name ? tr.name + ' ' : '') + '(' + String(tr.id || '').toUpperCase() + ') on the e-way bill portal; the e-way bill becomes valid for travel once they do.') : null,
         h('div',{class:'row'}, h('button',{class:'btn primary', onclick:e => ewbPdf(e.currentTarget)}, 'Download e-way bill PDF'),
           h('a',{class:'btn', href: EWB_PORTAL, target:'_blank', rel:'noopener'}, 'Open e-way bill portal'),
           S.ewbCancel === b.id ? null : h('button',{class:'btn', onclick:() => { S.ewbCancel = b.id; drawEwb(); }}, 'Cancel e-way bill…'))),
@@ -5574,16 +5575,17 @@ function renderBill(){
       const sh = ewbShip(b);
       body = [h('div',{class:'inv-pbox'},
         h('b',{}, '✓ All the details are there.'),
+        ewbPartAOnly(tr) ? h('div',{class:'note'}, PART_A_NOTE) : null,
         S.ewbApi.test ? h('div',{class:'warnline'}, 'Test mode is on: this only checks the details, nothing is filed. Switch it off in ⚙ Billing details for real e-way bills.') : null,
         S.ewbConfirm === b.id
           ? [h('div',{}, 'This files an e-way bill with the GST system for ' + (dc ? 'challan ' : 'invoice '), h('b',{}, b.no || ''), ', ', h('b',{}, rs2(c.total)), ', to ', h('b',{}, (b.client || {}).name || ''), sh ? ' (shipped to ' + (sh.name || sh.address || 'another address') + ')' : '', ', ',
-              (tr.mode || 'Road') === 'Road' ? (ewbVehicle(tr.vehicle) ? 'vehicle ' + ewbVehicle(tr.vehicle) : 'transporter ' + String(tr.id || '').toUpperCase()) : tr.mode, '. The distance is worked out from the PIN codes.'),
+              (tr.mode || 'Road') === 'Road' ? (ewbVehicle(tr.vehicle) ? 'vehicle ' + ewbVehicle(tr.vehicle) : 'transporter ' + String(tr.id || '').toUpperCase() + ' (Part A only — the transporter adds the vehicle as Part B)') : tr.mode, '. The distance is worked out from the PIN codes.'),
              h('div',{class:'row'}, h('button',{class:'btn primary', onclick:e => generate(e.currentTarget)}, 'Yes, generate e-way bill'), h('button',{class:'btn', onclick:() => { S.ewbConfirm = null; drawEwb(); }}, 'Not now'))]
           : h('div',{class:'row'}, h('button',{class:'btn primary', onclick:() => { S.ewbConfirm = b.id; drawEwb(); }}, S.ewbApi.test ? 'Test e-way bill' : 'Generate e-way bill now'))),
         h('details',{}, h('summary',{class:'note', style:'cursor:pointer'}, 'Or make it yourself on the portal'), h('div',{class:'inv-pbox', style:'margin-top:8px'}, ...manual().slice(0, -2))),
         h('div',{class:'inv-pbox'}, h('b',{}, 'Already made the e-way bill on the portal?'), h('div',{class:'note'}, 'Type its number here. It shows on the ' + (dc ? 'challan' : 'invoice') + ' and prints on the PDF.'), numRow())];
     } else {
-      body = [h('div',{class:'inv-pbox'}, h('b',{}, '✓ All the details are there.'), ...manual(),
+      body = [h('div',{class:'inv-pbox'}, h('b',{}, '✓ All the details are there.'), ewbPartAOnly(tr) ? h('div',{class:'note'}, PART_A_NOTE) : null, ...manual(),
         isOwnerRole() && api ? h('div',{class:'note'}, 'To make e-way bills with one click, set up the connection in ', h('button',{class:'linkbtn', onclick:() => go('billing')}, '⚙ Billing details'), '.') : null)];
     }
     const inv = dc && b.fromId && S.bills.get(b.fromId), invEwb = inv && (inv.transport || {}).eway;
@@ -6966,7 +6968,7 @@ function ewbProblems(b){
     if (dc && !(r.amt > 0)) out.push('Value per unit for ' + nm + ' (in this panel)'); });
   if (!tr.on) out.push('Transport details (tick “Add transport details”)');
   else {
-    if ((tr.mode || 'Road') === 'Road'){ if (!ewbVehicle(tr.vehicle) && !String(tr.id || '').trim()) out.push('Vehicle no. or transporter ID (Transport details)'); }
+    if ((tr.mode || 'Road') === 'Road'){ if (!ewbVehicle(tr.vehicle) && !String(tr.id || '').trim()) out.push('Vehicle no. or transporter ID (Transport details) — with only the transporter ID, Part A is made and the transporter adds the vehicle later'); }
     else if (!trDocNo(tr)) out.push('Document no. for ' + tr.mode + ' (Transport details)');
   }
   return out;
@@ -6980,6 +6982,7 @@ function ewbBill(b){
   const tax = r2(goods.reduce((a, r) => a + r.tax, 0)), cg = r2(goods.reduce((a, r) => a + half(r.tax), 0)), taxable = r2(goods.reduce((a, r) => a + r.amt, 0));
   const other = r2(calc.rows.filter(r => !gi.has(r.it) && (r.it.name || n0(r.it.qty))).reduce((a, r) => a + r.total, 0) + n0(calc.round) + n0(calc.adjTotal));
   const mode = {Road: 1, Rail: 2, Air: 3, Ship: 4}[tr.mode || 'Road'] || 1;
+  const partA = ewbPartAOnly(tr);   // Raj (Dec 2026): by road with only the transporter ID — Part A now, the transporter fills Part B (vehicle) later
   const hsnAmt = {}; goods.forEach(r => { const k = String(r.it.hsn).trim(); hsnAmt[k] = (hsnAmt[k] || 0) + r.amt; });
   const bill = {
     userGstin: String(cfg.gstin).toUpperCase(), supplyType: 'O', subSupplyType: dc ? (EWB_CHL_REASONS.find(x => x[0] === (b.ewbc || {}).reason) || [0, 0, 1])[2] : 1, subSupplyDesc: '', docType: dc ? 'CHL' : 'INV',
@@ -6990,16 +6993,19 @@ function ewbBill(b){
     toAddr1: to.a1, toAddr2: to.a2, toPlace: to.place, toPincode: ewbPin((sh || cl).pin), toStateCode: ewbState(cl), actToStateCode: ewbState(sh || cl),
     totalValue: taxable, cgstValue: inter ? 0 : cg, sgstValue: inter ? 0 : r2(tax - cg), igstValue: inter ? tax : 0, cessValue: 0,
     cessNonAdvolValue: 0, otherValue: other, totInvValue: calc.total,
-    transMode: mode, transDistance: 0,   // Raj (Dec 2026): no distance box — 0 lets the e-way bill system work it out from the two PIN codes
+    transMode: partA ? '' : mode, transDistance: 0,   // Raj (Dec 2026): no distance box — 0 lets the e-way bill system work it out from the two PIN codes
     transporterId: String(tr.id || '').trim().toUpperCase(), transporterName: ewbTxt(tr.name, '@#/,&. -', 100),
     transDocNo: ewbTxt(trDocNo(tr), '/. -', 15), transDocDate: trDocNo(tr) ? ewbDate(b.date) : '',   // doc date = invoice date (Raj)
     itemList: goods.map((r, i) => ({itemNo: i + 1, productName: '', productDesc: ewbTxt(r.it.name, '/. -&,', 100), hsnCode: +String(r.it.hsn).trim(),
       qtyUnit: EWB_UQC[String(r.it.unit || '').toUpperCase()] || 'OTH', quantity: n0(r.it.qty), taxableAmount: r.amt,
       sgstRate: inter ? 0 : r.gst / 2, cgstRate: inter ? 0 : r.gst / 2, igstRate: inter ? r.gst : 0, cessRate: 0, cessNonAdvol: 0})),
     mainHsnCode: +(Object.entries(hsnAmt).sort((x, y) => y[1] - x[1])[0] || ['0'])[0]};
-  if (mode === 1){ const v = ewbVehicle(tr.vehicle); if (v) bill.vehicleNo = v; bill.vehicleType = 'R'; }
+  if (mode === 1 && !partA){ const v = ewbVehicle(tr.vehicle); if (v) bill.vehicleNo = v; bill.vehicleType = 'R'; }
   return bill;
 }
+// By road, no vehicle no. yet, transporter ID given: only Part A is made; the transporter adds the vehicle (Part B) on the portal with their own login.
+function ewbPartAOnly(tr){ tr = tr || {}; return (tr.mode || 'Road') === 'Road' && !ewbVehicle(tr.vehicle) && !!String(tr.id || '').trim(); }
+const PART_A_NOTE = 'No vehicle no.: the e-way bill is made with Part A only. The transporter fills Part B (the vehicle) on the e-way bill portal with their own transporter ID when the goods leave their warehouse.';
 // Bulk-upload file for the portal (Generate Bulk), version 1.0.0621.
 function ewbData(b){
   const bill = ewbBill(b);
@@ -7021,18 +7027,26 @@ async function downloadEwb(b, say){
 }
 function transportCard(b, touch){
   b.transport = b.transport || {on:false, mode:'Road'};
-  const tr = b.transport, box = h('section',{class:'inv-party'});
+  const tr = b.transport, box = h('section',{class:'inv-party'}); let trLook = '';
   // Raj (Dec 2026): transporters are typed fresh on every invoice — nothing is saved or offered from a list.
   const draw = () => {
     const kids = [h('div',{class:'row', style:'justify-content:space-between'}, h('h2',{}, 'Transport Details'),
       h('label',{class:'row', style:'gap:8px'}, h('input',{type:'checkbox', checked: tr.on ? true : null, onchange:e => { tr.on = e.target.checked; touch(); draw(); }}), 'Add transport details'))];
     if (tr.on){
       const f = {};
-      const inp = (k, ph, extra) => (f[k] = h('input',{value: tr[k] ?? '', placeholder: ph || '', ...(extra || {}), oninput:e => { tr[k] = e.target.value; touch(); if (k === 'id') idNote(); }}));
+      const inp = (k, ph, extra) => (f[k] = h('input',{value: tr[k] ?? '', placeholder: ph || '', ...(extra || {}), oninput:e => { tr[k] = e.target.value; if (k === 'name') delete tr.nameFrom; touch(); if (k === 'id') idNote(); }}));
       const note = h('div',{class:'note'});
       const idNote = () => { const v = String(tr.id || '').trim().toUpperCase(); const g = gstinInfo(v);
         note.className = 'note' + (v && !(g && g.ok) && !/^[0-9A-Z]{15}$/.test(v) ? ' warnline' : '');
-        note.textContent = !v ? 'Transporter ID is the 15-character GSTIN or TRANSIN of the transporter, as used on the e-way bill.' : g && g.ok ? '✓ Valid transporter GSTIN · ' + g.state : /^[0-9A-Z]{15}$/.test(v) ? 'Transporter ID noted (TRANSIN).' : 'A transporter ID has 15 letters and numbers.'; };
+        note.textContent = !v ? 'Transporter ID is the 15-character GSTIN or TRANSIN of the transporter, as used on the e-way bill. No vehicle yet? Leave Vehicle no. empty: the e-way bill is made with Part A and the transporter adds the vehicle later.' : g && g.ok ? '✓ Valid transporter GSTIN · ' + g.state : /^[0-9A-Z]{15}$/.test(v) ? 'Transporter ID noted (TRANSIN).' : 'A transporter ID has 15 letters and numbers.';
+        // Raj (Dec 2026): a valid GSTIN fills the transporter's name from GST records (when the name is empty or was filled this way before).
+        if (g && g.ok && gstLookupReady() && (!String(tr.name || '').trim() || tr.nameFrom) && tr.nameFrom !== v && trLook !== v){
+          trLook = v; note.textContent = 'Fetching the transporter’s name from GST records…';
+          window.firstboxGst.lookup(v).then(t => { const x = clientFromTaxpayer(t || {}, v);
+            if (String(tr.id || '').trim().toUpperCase() !== v) return;
+            if (x.name){ tr.name = x.name; tr.nameFrom = v; if (f.name) f.name.value = x.name; touch(); note.textContent = '✓ Valid transporter GSTIN · ' + g.state + ' · name filled from GST records.'; }
+            else note.textContent = '✓ Valid transporter GSTIN · ' + g.state + ' · name not found, type it.'; })
+          .catch(() => { if (note.isConnected) note.textContent = '✓ Valid transporter GSTIN · ' + g.state + ' · couldn’t fetch the name, type it.'; }); } };
       kids.push(h('div',{class:'inv-pbox', style:'gap:10px'},
         h('div',{class:'grid'},
           fld('Transporter name', inp('name', 'e.g. VRL Logistics'), 'wide'),
