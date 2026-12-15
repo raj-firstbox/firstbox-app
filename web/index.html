@@ -10976,6 +10976,18 @@ function newQuote(l){
     gst: n0(billCfg().gst) || 5, delivery:'15–20 working days after artwork approval', validity: QUOTE_VALID, note:'', msg:'', msgEdited:false};
 }
 const QUOTE_LAM = ['Gloss lamination', 'Matte lamination', 'Anti-scratch lamination', 'Velvet lamination', 'Metallized lamination'];
+// Raj (Dec 2026): Coating in the quotation asks the kind first (Lamination / Varnish / Hybrid / None), then its options.
+const QUOTE_VARNISH = ['Gloss varnish', 'Matte varnish'];
+const QUOTE_HYBRID = ['Hybrid with spot UV', 'Gloss + matte hybrid'];
+const QUOTE_COAT_KINDS = [['lam', 'Lamination', QUOTE_LAM], ['varnish', 'Varnish', QUOTE_VARNISH], ['hybrid', 'Hybrid', QUOTE_HYBRID], ['none', 'None', []]];
+function quoteCoatKind(it){
+  if (it.coatKind) return it.coatKind;
+  const v = it.lam || ''; if (!v) return '';
+  if (v === 'none') return 'none';
+  if (v === 'varnish' || QUOTE_VARNISH.includes(v) || /varnish/i.test(v)) return 'varnish';
+  if (v === 'hybrid' || QUOTE_HYBRID.includes(v) || /hybrid/i.test(v)) return 'hybrid';
+  return 'lam';
+}
 const QUOTE_VALID = 15;   // Raj (Dec 2026): every quote is valid for 15 days, not changeable
 // Raj (Dec 2026): a quotation request can only be sent with every box question answered (only "other details" / notes are optional).
 function quoteMissing(it){
@@ -11136,7 +11148,12 @@ function quoteForm(){
           : Q('Paper', txt(it.paper, 'e.g. 350 GSM SBS', v => it.paper = v)),
         Q('Printing', prints, true)]),
         // Raj (Dec 2026): the quotation offers only these five laminations, then None (no Normal / Thermal); an older quote keeps its own value
-        Q('Coating', sel([['', 'Choose…'], ...(it.lam && it.lam !== 'none' && !QUOTE_LAM.includes(it.lam) ? [[it.lam, coatName(it.lam)]] : []), ...QUOTE_LAM.map(x => [x, x]), ['none', 'None']], it.lam || '', {onchange:e => { it.lam = e.target.value; refresh(); }})),
+        (() => { const kind = quoteCoatKind(it), row = QUOTE_COAT_KINDS.find(k => k[0] === kind), opts = row ? row[2] : [];
+          const extra = it.lam && it.lam !== 'none' && kind && !opts.includes(it.lam) ? [[it.lam, coatName(it.lam)]] : [];
+          return Q('Coating', h('div',{},
+            choice(QUOTE_COAT_KINDS.map(k => [k[0], k[1]]), kind, v => { it.coatKind = v; it.lam = v === 'none' ? 'none' : (opts.includes(it.lam) && v === kind ? it.lam : ''); }),
+            kind && kind !== 'none' ? h('div',{class:'smpsub'}, h('div',{class:'sub', style:'margin-bottom:6px'}, 'Which ' + row[1].toLowerCase() + '?'),
+              choice([...extra, ...opts.map(x => [x, x])], it.lam || '', v => it.lam = v)) : null), true); })(),
         Q('Special effects (if any)', h('div',{},
           fxBoxes(() => it.fx || [], v => it.fx = v, refresh),
           h('input',{value:it.fxNote || '', placeholder:'e.g. gold foil on logo', style:'margin-top:8px;width:100%', oninput:e => { it.fxNote = e.target.value; refresh(); }})), true),
