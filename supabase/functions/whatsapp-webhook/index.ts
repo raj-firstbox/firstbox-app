@@ -4,7 +4,7 @@
 //   POST from Meta (X-Hub-Signature-256)                           a client wrote: save it, answer with Claude, save the answer.
 //   POST {action:'send', phone, text} with a Firstbox login        the owner / an admin replies by hand from the app.
 //
-// TEST MODE: only numbers listed in the TEST_NUMBERS secret get an answer (comma separated). Everyone else is ignored.
+// TEST MODE: only numbers listed in the TEST_NUMBERS secret get an answer from the bot (comma separated). Everyone else is still saved (chat + client) and flagged for the team.
 //
 // Data (same `docs` table as the app, written with the service role):
 //   waChats/<phone>  one per WhatsApp number: name, leadId, status, paused, flag, last message, unread
@@ -427,7 +427,10 @@ async function runAgent(phone: string, extraNote = '') {
 // One incoming WhatsApp message.
 async function handleIncoming(m: any, contact: any) {
   const phone = String(m.from || '');
-  if (!phone || !isTestNumber(phone)) return;   // TEST MODE: everyone else is ignored
+  if (!phone) return;
+  // TEST MODE: only TEST_NUMBERS get answers from the bot. Raj (Dec 2026): every other number is still saved —
+  // chat, messages and a client in Clients & leads — and flagged for the team to reply by hand; the bot stays quiet.
+  const botOn = isTestNumber(phone);
   const type = m.type || 'text';
   let text = '';
   if (type === 'text') text = m.text?.body || '';
@@ -445,7 +448,8 @@ async function handleIncoming(m: any, contact: any) {
   waMarkRead(m.id);
 
   const profileName = contact?.profile?.name || '';
-  const chat: any = (await getDoc('waChats', phone)) || { phone, status: 'collecting', paused: false, createdAt: Date.now() };
+  const known = await getDoc('waChats', phone);
+  const chat: any = known || { phone, status: 'collecting', paused: false, createdAt: Date.now() };
   if (profileName) chat.name = profileName;
   const { id: leadId, l } = await leadFor(chat, phone, profileName);
   chat.leadId = leadId;
@@ -459,6 +463,16 @@ async function handleIncoming(m: any, contact: any) {
   await putDoc('waMsgs', m.id, { phone, dir: 'in', by: 'client', type, text, at, sentAt, leadId, ...(media ? { media } : {}) });
   chat.lastAt = Date.now(); chat.lastText = text || '[' + type + ']'; chat.lastDir = 'in'; chat.unread = (chat.unread || 0) + 1;
 
+  if (!botOn) {
+    // bot not answering this number yet: the team replies from the app
+    if (!known || !chat.flag) {
+      chat.flag = { reason: 'New WhatsApp message — please reply (the bot only answers test numbers for now)', at: Date.now() };
+      l.nextFollow = today(); l.followNote = 'WhatsApp: reply to the client';
+    }
+    l.updatedAt = Date.now();
+    await putDoc('leads', leadId, l); await putDoc('waChats', phone, chat);
+    return;
+  }
   if (type === 'audio') {
     // Voice notes always go to a person.
     if (!chat.paused) {
@@ -493,8 +507,10 @@ async function manualSend(req: Request, body: any) {
   if (!mem || !['owner', 'admin', 'sales'].includes(mem.role)) return json({ error: 'Only the owner, an admin or the client\'s salesperson can reply on WhatsApp.' }, 403);
   const phone = String(body.phone || '').replace(/\D/g, ''), text = String(body.text || '').trim();
   if (!phone || !text) return json({ error: 'Nothing to send.' }, 400);
-  if (!isTestNumber(phone)) return json({ error: 'Test mode: this number is not in TEST_NUMBERS.' }, 400);
-  const chat: any = (await getDoc('waChats', phone)) || { phone };
+  // Test mode: a hand-typed reply may go to a test number, or to anyone who has written to us first (a chat exists)
+  const known: any = await getDoc('waChats', phone);
+  if (!isTestNumber(phone) && !known) return json({ error: 'Test mode: this number has not written to us yet.' }, 400);
+  const chat: any = known || { phone };
   // Raj (Dec 2026): a salesperson may reply only to clients assigned to them
   if (mem.role === 'sales') {
     const lead: any = chat.leadId ? await getDoc('leads', chat.leadId) : null;
