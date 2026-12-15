@@ -985,6 +985,7 @@ body.has-side .side{display:flex}
 @keyframes fblIn{0%,50%{opacity:0;transform:translateY(6px)}64%,86%{opacity:1;transform:none}100%{opacity:0}}
 @keyframes fblBar{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
 @media (prefers-reduced-motion:reduce){.fbl-c,.fbl-one,.fbl-word,.fbl-tag{animation:none;stroke-dashoffset:0;fill-opacity:1;opacity:1;transform:none}.fbl-bar i{animation-duration:3s}}
+.smpcard{border:1px solid var(--line);border-radius:12px;padding:10px 14px 14px;margin-top:12px;background:#fff}
 </style>
 </head>
 <body>
@@ -10033,13 +10034,32 @@ function markSample(s, ready){
 // The form follows Raj's order: client → date → basic / die made → mono carton / rigid box → that product's questions → notes.
 function sampleForm(ex){
   const lastUnit = (() => { try { return localStorage.getItem('fb-smpUnit') || 'mm'; } catch(e){ return 'mm'; } })();
-  const st = ex ? clone(ex) : {date: today(), client:'', make:'', prod:'', boxType:'', sizeBy:'input', l:null, w:null, h:null, unit:lastUnit,
-    board:'', gsm:null, print:'', artGot:'', artNote:'', lam:'', fx:[], fxNote:'', laser:'', insert:'', notes:'', ...(S.smpPrefill || {})};
+  const blank = () => ({date: today(), client:'', make:'', prod:'', boxType:'', sizeBy:'input', l:null, w:null, h:null, unit:lastUnit,
+    board:'', gsm:null, print:'', artGot:'', artNote:'', lam:'', fx:[], fxNote:'', laser:'', insert:'', notes:''});
   // the prefill stays until this form is saved or cancelled, so a redraw (new data arriving) keeps it
-  if (!st.prod) st.prod = smpProd(st);
-  st.make = smpMake(st); delete st.laser;
-  if (!st.unit) st.unit = 'mm'; if (!st.sizeBy) st.sizeBy = 'input'; if (!Array.isArray(st.fx)) st.fx = []; fixCoat(st);
-  const wrap = h('div',{class:'newjob'}), listId = 'smp-clients', body = h('div',{});
+  const first = ex ? clone(ex) : {...blank(), ...(S.smpPrefill || {})};
+  const head = {client: first.client || '', date: first.date || today()};   // questions 1–2, shared by every sample in this form
+  const wrap = h('div',{class:'newjob'}), listId = 'smp-clients', cardsBox = h('div',{}), cards = [];
+  const saveBtn = h('button',{class:'btn primary', onclick:() => save()});
+  const saveLabel = () => { const n = cards.length; saveBtn.textContent = S.role === 'sales' ? (ex ? 'Send the request again' : n > 1 ? 'Send request for ' + n + ' samples' : 'Send request') : ex ? 'Save changes' : n > 1 ? 'Add ' + n + ' samples' : 'Add sample'; };
+  const qH = (n, label, ctl) => h('div',{class:'smpq'}, h('div',{class:'smpql'}, h('span',{class:'smpqn'}, n), label), ctl);
+  // Raj (Dec 2026): add as many samples for one client at the same time — every sample is its own card in this one form.
+  function drawCards(){
+    const many = cards.length > 1;
+    cardsBox.replaceChildren(...cards.map((c, i) => h('div',{class: many ? 'smpcard' : ''},
+      many ? h('div',{class:'row', style:'justify-content:space-between;align-items:center;margin:4px 0 6px'}, h('b',{}, 'Sample ' + (i + 1)),
+        h('button',{type:'button', class:'linkbtn', onclick:() => { cards.splice(i, 1); drawCards(); }}, 'Remove this sample')) : null,
+      c.body)));
+    saveLabel();
+  }
+  function addCard(st){
+    if (!st.prod) st.prod = smpProd(st);
+    st.make = smpMake(st); delete st.laser;
+    if (!st.unit) st.unit = 'mm'; if (!st.sizeBy) st.sizeBy = 'input'; if (!Array.isArray(st.fx)) st.fx = []; fixCoat(st);
+    const c = makeCard(st); cards.push(c); c.draw(); drawCards(); return c;
+  }
+  function makeCard(st){
+  const body = h('div',{});
   const keepPics = [...(st.picIds || [])], newPics = [];
   const choice = (opts, val, on) => h('div',{class:'smpchoice', role:'group'}, opts.map(([k, lab]) =>
     h('button',{type:'button', class:'jctab', 'aria-pressed': String(val === k), onclick:() => { on(k); draw(); }}, lab)));
@@ -10173,29 +10193,45 @@ function sampleForm(ex){
     body.replaceChildren(h('div',{class:'smpqs'}, parts));
     let qn = 3; body.querySelectorAll('.smpqn').forEach(x => { if (/^\d+$/.test(x.textContent)) x.textContent = String(qn++); });
   }
+  return {st, body, draw, keepPics, newPics};
+  }
   wrap.append(h('h2',{}, S.role === 'sales' ? (ex ? 'Edit request ' + ex.id : 'Request a sample') : ex ? 'Edit sample ' + ex.id : 'New sample'),
     S.role === 'sales' ? h('div',{class:'note', style:'margin:-6px 0 10px'}, 'The sample goes to the team once the owner approves it.') : '',
-    !ex && st.resampleOf ? h('div',{class:'smpfixed', style:'margin:0 0 10px'}, h('b',{}, 'Re-sample of ' + st.resampleOf + ' for ' + st.client), ' — the details are copied from it. Change what the client asked for, and choose paid or free again.') : '',
-    !ex && st.grp ? h('div',{class:'smpfixed', style:'margin:0 0 10px'}, h('b',{}, 'Another sample for ' + st.client), ' — goes with ' + smpGroup(st).map(x => x.id).join(', ') + '. One proforma can cover all of them.') : '',
+    !ex && first.resampleOf ? h('div',{class:'smpfixed', style:'margin:0 0 10px'}, h('b',{}, 'Re-sample of ' + first.resampleOf + ' for ' + first.client), ' — the details are copied from it. Change what the client asked for, and choose paid or free again.') : '',
+    !ex && first.grp ? h('div',{class:'smpfixed', style:'margin:0 0 10px'}, h('b',{}, 'Another sample for ' + first.client), ' — goes with ' + smpGroup(first).map(x => x.id).join(', ') + '. One proforma can cover all of them.') : '',
     h('datalist',{id:listId}, knownClients().map(c => h('option',{value:c}))),
     h('div',{class:'smpqs'},
-      q('1', 'Client name', h('input',{value:st.client || '', list:listId, placeholder:'e.g. Bombay Musk', oninput:e => st.client = e.target.value})),
-      q('2', 'Date', h('input',{type:'date', value:String(st.date || '').slice(0, 10), onchange:e => st.date = e.target.value}))),
-    body,
+      qH('1', 'Client name', h('input',{value:head.client, list:listId, placeholder:'e.g. Bombay Musk', oninput:e => head.client = e.target.value})),
+      qH('2', 'Date', h('input',{type:'date', value:String(head.date || '').slice(0, 10), onchange:e => head.date = e.target.value}))),
+    cardsBox,
+    ex ? '' : h('div',{class:'row', style:'margin-top:10px'}, h('button',{type:'button', class:'btn', onclick:() => { const p = cards[0] && cards[0].st; addCard({...blank(), paid: p ? p.paid : undefined, unit: p ? p.unit : lastUnit});
+      const last = cardsBox.lastElementChild; if (last) last.scrollIntoView({behavior:'smooth', block:'start'}); }}, '+ Add another sample for this client')),
     h('div',{class:'row', style:'margin-top:14px'},
-      h('button',{class:'btn primary', onclick:() => save(false)}, S.role === 'sales' ? (ex ? 'Send the request again' : 'Send request') : ex ? 'Save changes' : 'Add sample'),
-      ex ? null : h('button',{class:'btn', title:'Save this one, then fill in the next sample for the same client (e.g. a mono carton and a rigid box)', onclick:() => save(true)}, S.role === 'sales' ? 'Send & add another sample for this client' : 'Add & add another sample for this client'),
+      saveBtn,
       h('button',{class:'btn', onclick:() => { S.smpNew = false; S.smpEdit = null; S.smpPrefill = null; renderSamples(); if (S.view === 'crm'){ S.crmTab = ex ? 'sample' : 'leads'; renderCrm(); } }}, 'Cancel')));
   // Raj (Dec 2026): one client may need several samples (mono carton + rigid box) — they share s.grp (the first sample's id),
   // and one proforma can cover the whole set.
-  function save(another){
-        st.client = String(st.client || '').trim();
-        const miss = !st.client ? 'Enter the client name.' : !st.prod ? 'Choose Mono carton or Rigid box.' : !st.make ? (st.prod === 'rigid' ? 'Choose Basic (no dies) or With insert and dies.' : 'Choose Laser cut or Die cut proofing.')
+  function cardMiss(st){
+    return !st.prod ? 'Choose Mono carton or Rigid box.' : !st.make ? (st.prod === 'rigid' ? 'Choose Basic (no dies) or With insert and dies.' : 'Choose Laser cut or Die cut proofing.')
           : st.prod === 'rigid' && !st.boxType ? 'Choose the type of box.'
           : smpMoney() && !st.paid ? 'Choose Paid sample or Free sample.'
           : smpMoney() && st.paid === 'paid' && !n0(st.charge) ? 'Enter the sampling charge.'
           : st.paid === 'paid' && st.special && !String(st.special.note || '').trim() ? 'Write what the client asked for (special pricing).' : '';
-        if (miss){ alert0(wrap, miss); return; }
+  }
+  function save(){
+    head.client = String(head.client || '').trim();
+    if (!head.client){ alert0(wrap, 'Enter the client name.'); return; }
+    if (!cards.length){ alert0(wrap, 'Add a sample.'); return; }
+    for (let i = 0; i < cards.length; i++){ const m = cardMiss(cards[i].st); if (m){ alert0(wrap, (cards.length > 1 ? 'Sample ' + (i + 1) + ': ' : '') + m); return; } }
+    let grp = first.grp || null; const ids = [];
+    for (const c of cards) ids.push(saveOne(c, cards.length > 1 && !ex ? (id => grp || (grp = id)) : null));
+    S.smpNew = false; S.smpEdit = null; S.smpOpen = ids[0]; S.smpTab = (ex && ex.status === 'ready') ? S.smpTab : 'todo';
+    S.smpGrpNote = null; S.smpPrefill = null; renderSamples();
+    if (S.view === 'crm'){ S.crmSampleDone = ex ? null : ids[0]; renderCrm(); window.scrollTo(0, 0); }
+  }
+  function saveOne(c, grpFor){
+        const {st, keepPics, newPics} = c;
+        st.client = head.client; st.date = head.date;
         if (st.prod === 'mono'){ st.boxType = 'mono'; delete st.print; delete st.insert; delete st.hasInsert; delete st.board; delete st.laser; const nd = Math.floor(n0(st.designs)); if (nd >= 2){ st.vars = st.vars.slice(0, nd); st.hasVars = 'yes'; st.qty = st.vars.reduce((a, v) => a + n0(v.qty), 0) || null; } else { st.vars = []; st.hasVars = 'no'; st.designs = nd || null; } }
         else { delete st.gsm; delete st.paper; delete st.qty; delete st.designs; delete st.hasVars; delete st.vars; delete st.laser; if (st.print !== 'yes'){ delete st.artGot; delete st.artNote; } if (st.make !== 'die'){ delete st.insert; delete st.hasInsert; st.fx = []; delete st.fxNote; } }
         if (st.sizeBy === 'product'){ st.l = st.w = st.h = null; }
@@ -10208,7 +10244,7 @@ function sampleForm(ex){
         } else delete st.priceOk;
         const asking = S.role === 'sales';
         const newId = ex ? ex.id : nextSampleNo();
-        if (another && !st.grp) st.grp = newId;
+        if (grpFor) st.grp = grpFor(newId);
         const s = ex ? {...ex, ...st} : {...st, id: newId, status: asking ? 'asked' : 'todo', by: S.myName || '', createdAt: Date.now()};
         if (asking && (!ex || smpIsAsk(ex))){ s.status = 'asked'; s.ask = {at: Date.now(), by: myName()}; delete s.declined; }
         if (!asking && !ex){ s.approved = {by: myName(), at: Date.now()}; if (s.paid === 'paid' && n0(s.charge)) s.holdPay = true; }
@@ -10222,17 +10258,10 @@ function sampleForm(ex){
         // Raj (Dec 2026): the sample belongs to the client's file (lead), not just to the typed name
         { const ln = leadOfName(s.client); if (ln) s.leadId = ln.id; else if (ex && ex.client !== s.client) delete s.leadId; else if (!s.leadId) delete s.leadId; }
         if (!ex && s.resampleOf){ const o = S.samples.get(s.resampleOf); if (o && !o.resampledBy){ const y = clone(o); y.resampledBy = s.id; saveSample(y); } }
-        saveSample(s); S.smpNew = false; S.smpEdit = null; S.smpOpen = s.id; S.smpTab = s.status === 'ready' ? S.smpTab : 'todo'; renderSamples();
-        if (another){
-          S.smpPrefill = {client: s.client, date: s.date, paid: s.paid, grp: s.grp, unit: s.unit};
-          S.smpGrpNote = s.id; S.smpNew = true;
-          if (S.view === 'crm'){ S.crmSampleDone = s.id; renderCrm(); } else renderSamples();
-          window.scrollTo(0, 0); return;
-        }
-        S.smpGrpNote = null; S.smpPrefill = null;
-        if (S.view === 'crm'){ S.crmSampleDone = ex ? null : s.id; renderCrm(); window.scrollTo(0, 0); }
+        saveSample(s);
+        return s.id;
   }
-  draw();
+  addCard(first);
   return wrap;
 }
 // Everything filled in, as [label, value] pairs ('photo' marks where the photos go). Used on screen and on the A6 sheet.
