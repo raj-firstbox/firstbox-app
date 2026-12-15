@@ -10,7 +10,7 @@
 //   waChats/<phone>  one per WhatsApp number: name, leadId, status, paused, flag, last message, unread
 //   waMsgs/<wamid>   every message in and out (the WhatsApp message id is the document id, so a repeat delivery is ignored)
 //   leads/<id>       the client in Sales & marketing (source 'whatsapp', owner = Raj) with the details the bot collects in l.wa
-//   leadIndex/<id>   name + phone fingerprint, so the sales team sees the client is taken
+//   leadIndex/<id>   (written by the app once the client is added to Clients & leads)
 // Photos go to the private Storage bucket "whatsapp-media" (supabase/whatsapp.sql).
 //
 // Secrets (Supabase › Edge Functions › Secrets): WHATSAPP_TOKEN, WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET, ANTHROPIC_API_KEY,
@@ -159,10 +159,11 @@ async function leadFor(chat: any, phone: string, profileName: string) {
     source: 'whatsapp', sourceNote: 'WhatsApp', product: '', qty: '', requirement: '', stage: 'new', nextFollow: today(), followNote: 'WhatsApp enquiry',
     log: [], quotes: [], by: 'WhatsApp bot', createdAt: Date.now(), updatedAt: Date.now(), ownerId: own.id, owner: own.name,
     wa: { phone, status: 'collecting' },
+    // Raj (Dec 2026): not shown in Clients & leads until the owner / sales press "Add to Clients & leads" in the app
+    waOnly: true,
   };
   log(l, 'whatsapp', 'New enquiry on WhatsApp from ' + (profileName || phone) + '.');
-  await putDoc('leads', id, l);
-  await putDoc('leadIndex', id, { name: l.name, phoneKey: key, ownerId: own.id, owner: own.name });
+  await putDoc('leads', id, l);   // no leadIndex yet: the app writes it when the client is added to Clients & leads
   return { id, l };
 }
 

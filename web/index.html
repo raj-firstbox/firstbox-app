@@ -9204,7 +9204,11 @@ function autoBkCard(){
 // and waMsgs/<id> {phone, dir in|out, by client|bot|<name>, type, text, media {path, mime}, at}. The client itself is a normal lead
 // (source 'whatsapp', details in l.wa). Owner / admins only. Replies by hand go out through the same function (firstboxWa.send).
 const WA_STATUS = {collecting:['Collecting details',''], ready:['Ready for quote','Completed'], below_moq:['Below MOQ','Lost'], handover:['Handed over','Confirmed']};
-const waName = c => { const l = c.leadId && S.leads.get(c.leadId); return (l && l.name) || c.name || ('+' + (c.phone || c.id)); };
+// Raj (Dec 2026): a client the WhatsApp bot made stays out of Clients & leads until the owner / sales add it by hand
+// ("Add to Clients & leads" in the chat). Those leads are kept apart in S.waLeads.
+const waHidden = l => !!l && !l.waAdded && (l.waOnly || (l.by === 'WhatsApp bot' && !(l.quotes || []).length));
+const waLead = id => id ? (S.leads.get(id) || (S.waLeads && S.waLeads.get(id)) || null) : null;
+const waName = c => { const l = waLead(c.leadId); return (l && l.name) || c.name || ('+' + (c.phone || c.id)); };
 const waPhone = c => '+' + (c.phone || c.id);
 const waPill = c => { const st = WA_STATUS[c.status] || WA_STATUS.collecting; return h('span',{class:'pill ' + st[1]}, st[0]); };
 // needs Raj: flagged (handed over / bot error) or ready for a quotation and not yet quoted
@@ -9252,7 +9256,7 @@ function renderWa(){
     S.loaded.waChats ? waTable(all.filter(cur[2])) : h('div',{class:'empty'}, 'Loading…'));
 }
 function waChatView(root, c){
-  const l = c.leadId && S.leads.get(c.leadId), w = (l && l.wa) || {};
+  const l = waLead(c.leadId), w = (l && l.wa) || {}, hidden = l && !S.leads.has(l.id);
   if (c.unread){ c.unread = 0; c.seenAt = Date.now(); waSaveChat(c); }
   const toggle = h('input',{type:'checkbox', checked: !c.paused, onchange:e => { c.paused = !e.target.checked; if (!c.paused && c.status === 'handover') c.status = 'collecting'; waSaveChat(c); renderWa(); }});
   const box = h('textarea',{rows:3, placeholder:'Type a reply to send on WhatsApp…', style:'width:100%'});
@@ -9284,7 +9288,12 @@ function waChatView(root, c){
         h('div',{class:'note', style:'margin-top:4px'}, 'Sending a reply pauses the bot for this chat. WhatsApp lets you reply freely only within 24 hours of the client\'s last message.')),
       h('div',{class:'card'}, h('h3',{style:'margin-top:0'}, 'What the bot collected'),
         facts.length ? h('dl',{class:'wafacts'}, facts.flatMap(([k, v]) => [h('dt',{}, k), h('dd',{}, String(v))])) : h('div',{class:'note'}, 'Nothing yet.'),
-        l ? h('button',{class:'btn ghost', style:'margin-top:10px', onclick:() => { S.crmOpen = l.id; S.crmTab = 'leads'; go('crm'); }}, 'Open in Clients & leads') : '')));
+        l && hidden ? h('div',{style:'margin-top:10px'}, h('div',{class:'sub'}, 'Not in Clients & leads yet. Add the client when they are about to order.'),
+          isRO() ? null : h('button',{class:'btn primary', style:'margin-top:6px', onclick:() => {
+            const y = clone(l); delete y.waOnly; y.waAdded = {by: myName(), at: Date.now()}; y.nextFollow = y.nextFollow || today();
+            (y.log = y.log || []).push({id: uid(), at: Date.now(), date: today(), by: myName(), byId: S.myId || '', kind: 'note', text: 'Added to Clients & leads from WhatsApp by ' + myName() + '.'});
+            S.waLeads.delete(y.id); saveLead(y); S.crmOpen = y.id; S.crmTab = 'leads'; go('crm'); }}, '+ Add to Clients & leads'))
+        : l ? h('button',{class:'btn ghost', style:'margin-top:10px', onclick:() => { S.crmOpen = l.id; S.crmTab = 'leads'; go('crm'); }}, 'Open in Clients & leads') : '')));
   waDrawMsgs();
 }
 const waPics = new Map();   // storage path → signed URL (or a promise of one)
@@ -14989,6 +14998,7 @@ async function boot(){
       for (const d of snap.docs){ const path = 'leads/' + d.id; m.set(d.id, busy(path) && S.leads.has(d.id) ? S.leads.get(d.id) : {...d.data(), id:d.id}); }
       for (const [id, x] of S.leads) if (!m.has(id) && busy('leads/' + id)) m.set(id, x);
       if (S.role === 'sales') for (const [id, x] of m) if (!isMyLead(x)) m.delete(id);   // Raj, Dec 2026: only their own clients (the database does this too)
+      S.waLeads = new Map(); for (const [id, x] of m) if (waHidden(x)){ S.waLeads.set(id, x); m.delete(id); }   // WhatsApp-only, not added yet
       S.leads = m; if (!snap.metadata.fromCache) S.loaded.leads = true;
       syncLeadGstins(); syncProformaCopies(); syncLeadOwners(); syncLeadNames();
       if (S.view === 'crm' && !$('#view-crm').contains(document.activeElement)) renderCrm();
