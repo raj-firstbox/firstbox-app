@@ -5167,7 +5167,7 @@ function renderBills(){
       .sort((a, b) => String(b.b.date || '').localeCompare(String(a.b.date || '')) || n0(b.b.createdAt) - n0(a.b.createdAt));
     if (!rows.length){ tbox.append(h('div',{class:'empty'},'Nothing matches.')); return; }
     tbox.append(h('table',{class:'jobs'},
-      h('thead',{}, h('tr',{}, h('th',{}, tab === 'proforma' ? 'Proforma no.' : 'Invoice no.'), h('th',{},'Date'), h('th',{},'Client'), h('th',{class:'n'},'Amount'), h('th',{class:'n'},'GST'), h('th',{class:'n'},'Total'), h('th',{},'Status'), h('th',{}, tab === 'proforma' ? 'Advance' : 'Payment'))),
+      h('thead',{}, h('tr',{}, h('th',{}, tab === 'proforma' ? 'Proforma no.' : 'Invoice no.'), h('th',{},'Date'), h('th',{},'Client'), h('th',{class:'n'},'Amount'), h('th',{class:'n'},'GST'), h('th',{class:'n'},'Total'), h('th',{},'Status'), tab === 'proforma' ? h('th',{}, 'Advance') : null)),   // Raj (Dec 2026): no Payment column on the tax invoice list
       h('tbody',{}, rows.map(({b, c}) => { const to = b.toId && S.bills.get(b.toId), from = b.fromId && S.bills.get(b.fromId);
         return h('tr',{tabindex:'0', onclick:() => go('bill', b.id), onkeydown:e => { if (e.key === 'Enter') go('bill', b.id); }},
           h('td',{}, h('span',{class:'jcno'}, b.no || '—')),
@@ -5175,7 +5175,7 @@ function renderBills(){
           h('td',{class:'pcell'}, h('div',{class:'jobno'}, (b.client || {}).name || '(no client)'), h('div',{class:'sub'}, (b.items || []).map(i => i.name).filter(Boolean).join(', '))),
           h('td',{class:'n'}, rs2(c.amount)), h('td',{class:'n'}, rs2(c.tax)), h('td',{class:'n'}, h('b',{}, rs2(c.total))),
           h('td',{}, b.type === 'proforma' ? (to ? h('span',{class:'pill Completed'}, 'Invoiced · ' + to.no) : h('span',{class:'pill Quoted'}, 'Open')) : from ? h('span',{class:'sub'}, 'From proforma ' + from.no) : b.lot ? h('span',{class:'sub'}, 'From a dispatch') : ''),
-          h('td',{}, (() => { const st = billPaid(b); return [paidPill(b, st) || '—', b.type === 'invoice' && st.status === 'part' ? h('div',{class:'sub'}, 'Balance ' + rs(st.bal)) : null]; })())); }))));   // Raj (Dec 2026): delete only from inside the bill (⋮ menu), not from the list
+          b.type === 'proforma' ? h('td',{}, paidPill(b, billPaid(b)) || '—') : null); }))));   // Raj (Dec 2026): delete only from inside the bill (⋮ menu), not from the list
   };
   search.addEventListener('input', e => { S.billQ = e.target.value; draw(); });
   draw();
