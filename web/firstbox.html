@@ -10811,7 +10811,7 @@ function leadForm(ex){
       fld('City', h('input',{value: st.city || '', oninput:e => st.city = e.target.value})),
       fld('Source', sel(LEAD_SOURCES, st.source || 'online', {onchange:e => st.source = e.target.value})),
       fld('Source details', h('input',{value: st.sourceNote || '', placeholder:'e.g. referred by Kaya / IndiaMART lead no.', oninput:e => st.sourceNote = e.target.value})),
-      fld('Product', sel([['', '—'], ...boxOptions(st.product)], st.product || '', {onchange:e => st.product = e.target.value})),
+      fld('Product', sel([['', '—'], ...boxOptions(st.product).filter(([k]) => k !== 'printing' || k === st.product)], st.product || '', {onchange:e => st.product = e.target.value})),
       fld('Approx. quantity', numIn(st.qty, x => st.qty = x, {placeholder:'e.g. 5000'})),
       fld('Stage', sel(LEAD_STAGES, st.stage || 'new', {onchange:e => { const was = st.stage; st.stage = e.target.value;
         if (LEAD_CLOSED.has(st.stage)){ st.nextFollow = ''; } else if (STAGE_FOLLOW[st.stage] && was !== st.stage) st.nextFollow = addDays(today(), STAGE_FOLLOW[st.stage]);
