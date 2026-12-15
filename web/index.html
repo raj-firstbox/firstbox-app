@@ -567,7 +567,13 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .savefolder .sfpath{overflow-wrap:anywhere;min-width:0}
 .savefolder b{color:var(--fg);font-weight:600}
 .savefolder .sfbtns{display:flex;gap:14px}
-.smpacts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.smpacts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.smpstat{min-width:250px}
+.smpstat .smpacts{flex-wrap:nowrap}
+@media (max-width:640px){.smpstat .smpacts{flex-wrap:wrap}.smpstat{min-width:0}}
+.smpstat .smpstate{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.smpstat .dotmenu{right:0;left:auto}
+.smpmsg:empty{display:none}
 .smppics{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 8px}
 .smppic{position:relative;width:110px;height:110px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center}
 .smppic.loading{background:var(--sunk)}
@@ -10541,36 +10547,52 @@ function sampleRows(list, compact){
         h('td',{}, smpSize(s) || '—'),
         money ? h('td',{class:'n'}, smpPaid(s) === 'free' ? h('span',{class:'pill'}, 'Free') : amt(s.charge),
           smpNeedsOk(s) ? h('div',{}, h('span',{class:'pill Pending', title: s.special && !s.special.ok ? 'Special pricing asked — not approved yet' : 'Die cut proofing price agreed with the owner — not approved yet'}, s.special && !s.special.ok ? 'Special pricing asked' : 'Needs approval')) : null,
-          smpNeedsOk(s) && !smpIsAsk(s) && isOwnerRole() && !isRO() && !compact ? h('div',{}, h('button',{type:'button', class:'btn small primary', style:'margin-top:4px', onclick:e => { e.stopPropagation(); approveSmpPrice(s); }}, 'Approve price')) : null,
           smpProof(s) && s.priceOk && !compact ? h('div',{class:'sub'}, 'Approved by ' + s.priceOk.by) : null) : null,
         money ? h('td',{class:'n'}, amt(s.adjust)) : null,
-        h('td',{}, h('div',{class:'smpacts'},
-          s.status === 'asked' ? h('div',{}, h('span',{class:'pill Pending'}, 'Waiting for approval'), h('div',{class:'sub'}, 'Asked' + (s.ask && s.ask.by ? ' by ' + s.ask.by : s.by ? ' by ' + s.by : '')),
-              own && !isRO() && !compact ? h('div',{class:'row', style:'gap:6px;margin-top:4px'},
-                h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); approveSample(s); }}, 'Approve'),
-                h('button',{type:'button', class:'btn small', onclick:e => { e.stopPropagation(); S.smpOpen = s.id; S.smpDecline = S.smpDecline === s.id ? null : s.id; smpRedraw(); }}, 'Decline')) : null)
-          : smpHeld(s) ? h('div',{}, h('span',{class:'pill Pending'}, 'Waiting for payment'), h('div',{class:'sub'}, s.spf ? 'Proforma ' + s.spf.no + ' sent' : 'Proforma not made yet'))
-          : s.status === 'declined' ? h('div',{}, h('span',{class:'pill Cancelled'}, 'Declined'), s.declined && s.declined.by ? h('div',{class:'sub'}, s.declined.by) : null)
-          : s.status === 'ready'
-            ? h('div',{}, h('span',{class:'pill Completed'}, 'Ready'), h('div',{class:'sub'}, (s.readyBy ? s.readyBy + ' · ' : '') + fmtDate(s.readyAt)), smpOutPill(s),
-                compact || s.outcome || S.role === 'sales' ? null : h('button',{type:'button', class:'linkbtn', style:'font-size:12px;display:block', onclick:e => { e.stopPropagation(); markSample(s, false); }}, 'Not ready yet'))
-            : S.role === 'sales' ? h('span',{class:'pill Pending'}, 'Being made')   // Raj (Dec 2026): the sales team can't mark a sample ready
-            : readyBtn(s),
-          edit && !compact && !isRO() && !s.spf && n0(s.charge) && smpPaid(s) !== 'free' && s.status !== 'declined' && (own || (!smpNeedsOk(s) && s.status !== 'asked') || smpAskOf(s))
-            ? h('button',{type:'button', class:'btn small' + (own && s.spfAsk ? ' primary' : ''), title:'Proforma invoice for the sampling charge', onclick:e => { e.stopPropagation(); S.smpOpen = s.id; S.spfEdit = S.spfEdit === s.id ? null : s.id; smpRedraw(); }},
-                own ? (s.spfAsk ? 'Make proforma (asked)' : 'Make proforma') : smpAskOf(s) ? 'Proforma asked ✎' : 'Ask for proforma') : null,
-          smpHeld(s) && s.spf && edit && !compact && !isRO() ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); S.smpOpen = s.id; S.smpPay = S.smpPay === s.id ? null : s.id; smpRedraw(); }}, 'Payment received') : null,
-          smpHeld(s) && own && !compact && !isRO() ? h('button',{type:'button', class:'linkbtn', style:'font-size:12px', title:'Send it to the floor without waiting for payment', onclick:e => { e.stopPropagation(); const y = clone(s); y.payConf = {override: true, by: myName(), at: Date.now()}; saveSample(y); smpRedraw(); }}, 'Send to floor now') : null,
-          money && s.spf ? h('button',{type:'button', class:'btn small', onclick:e => { e.stopPropagation(); downloadBill(isOwnerRole() && S.bills.get(s.spf.id) || s.spf, e.currentTarget); }}, '⬇ ' + s.spf.no) : null,
-          smpWantsNew(s) && !s.resampledBy && edit && !compact && !isRO() ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); startResample(s); }}, S.role === 'sales' ? 'Request re-sample' : 'Add re-sample') : null,
-          s.status === 'ready' && edit && !compact ? h('button',{type:'button', class:'btn small' + (s.outcome ? '' : ' primary'), onclick:e => { e.stopPropagation(); S.smpOpen = s.id; S.smpResp = S.smpResp === s.id ? null : s.id; smpRedraw(); }}, s.outcome ? 'Change response' : 'Client response') : null,
-          smpIsAsk(s) && !own ? null : h('button',{type:'button', class:'btn small', title:'Print-ready A6 sheet for the person making this sample', onclick:e => { e.stopPropagation(); downloadSamplePdf(s, e.currentTarget); }}, '⬇ A6 PDF'),
-          // Edit and Delete on the line itself (Raj), next to Mark ready. Sales edit only their requests (Raj, Dec 2026).
-          edit && (own || smpIsAsk(s)) ? h('button',{type:'button', class:'btn small', onclick:e => { e.stopPropagation(); S.smpEdit = s.id; S.smpNew = false; S.smpOpen = s.id;
-            if (S.role === 'sales'){ S.crmTab = 'sample'; if (S.view !== 'crm') go('crm'); else renderCrm(); } else if (S.view !== 'samples') go('samples'); else renderSamples(); window.scrollTo(0, 0); }}, 'Edit') : null,
-          own ? rowDelete('sample ' + s.id, async () => { S.samples.delete(s.id); if (S.smpOpen === s.id) S.smpOpen = null; for (const id of s.picIds || []) removeDoc('samplePics/' + id); await removeDoc('samples/' + s.id);
-            if (S.view === 'samples') renderSamples(); if (S.view === 'home') renderHome(); if (S.view === 'orders') renderOrders(); }) : null)));
+        smpStatusCell(s, compact, edit, own, money));
     }))));
+}
+// Raj (Dec 2026: "do you think this looks good?"): the Status cell = the status on top, then at most two main buttons
+// for the next step, and everything else (A6 PDF, proforma PDF, Edit, Not ready yet, Send to floor now, Delete) under ⋮.
+function smpStatusCell(s, compact, edit, own, money){
+  const live = !compact && !isRO(), stop = e => e.stopPropagation();
+  const who = s.status === 'asked' ? 'Asked' + (s.ask && s.ask.by ? ' by ' + s.ask.by : s.by ? ' by ' + s.by : '') : '';
+  const state = s.status === 'asked' ? [h('span',{class:'pill Pending'}, 'Waiting for approval'), h('div',{class:'sub'}, who)]
+    : smpHeld(s) ? [h('span',{class:'pill Pending'}, 'Waiting for payment'), h('div',{class:'sub'}, s.spf ? 'Proforma ' + s.spf.no + ' sent' : 'Proforma not made yet')]
+    : s.status === 'declined' ? [h('span',{class:'pill Cancelled'}, 'Declined'), s.declined && s.declined.by ? h('div',{class:'sub'}, s.declined.by) : null]
+    : s.status === 'ready' ? [h('span',{class:'pill Completed'}, 'Ready'), h('div',{class:'sub'}, (s.readyBy ? s.readyBy + ' · ' : '') + fmtDate(s.readyAt)), smpOutPill(s)]
+    : S.role === 'sales' || compact ? [h('span',{class:'pill Pending'}, S.role === 'sales' ? 'Being made' : 'To make')]
+    : [h('span',{class:'pill Pending'}, 'To make')];
+  const btn = (t, fn, primary, title) => ({t, fn, el: h('button',{type:'button', class:'btn small' + (primary ? ' primary' : ''), title: title || null, onclick:e => { stop(e); fn(e); }}, t)});
+  const main = [];
+  if (s.status === 'asked' && own && live){
+    main.push(btn('Approve', () => approveSample(s), true), btn('Decline', () => { S.smpOpen = s.id; S.smpDecline = S.smpDecline === s.id ? null : s.id; smpRedraw(); }));
+  } else if (!compact && s.status !== 'ready' && s.status !== 'declined' && !smpIsAsk(s) && !smpHeld(s) && S.role !== 'sales' && !isRO()) main.push({el: readyBtn(s)});
+  if (smpNeedsOk(s) && !smpIsAsk(s) && own && live) main.push(btn('Approve price', () => approveSmpPrice(s), true));
+  if (edit && live && !s.spf && n0(s.charge) && smpPaid(s) !== 'free' && s.status !== 'declined' && (own || (!smpNeedsOk(s) && s.status !== 'asked') || smpAskOf(s)))
+    main.push(btn(own ? (s.spfAsk ? 'Make proforma (asked)' : 'Make proforma') : smpAskOf(s) ? 'Proforma asked ✎' : 'Ask for proforma',
+      () => { S.smpOpen = s.id; S.spfEdit = S.spfEdit === s.id ? null : s.id; smpRedraw(); }, own && s.spfAsk, 'Proforma invoice for the sampling charge'));
+  if (smpHeld(s) && s.spf && edit && live) main.push(btn('Payment received', () => { S.smpOpen = s.id; S.smpPay = S.smpPay === s.id ? null : s.id; smpRedraw(); }, true));
+  if (smpWantsNew(s) && !s.resampledBy && edit && live) main.push(btn(S.role === 'sales' ? 'Request re-sample' : 'Add re-sample', () => startResample(s), true));
+  if (s.status === 'ready' && edit && !compact) main.push(btn(s.outcome ? 'Change response' : 'Client response', () => { S.smpOpen = s.id; S.smpResp = S.smpResp === s.id ? null : s.id; smpRedraw(); }, !s.outcome));
+  const msg = h('span',{class:'sub smpmsg'});
+  // two buttons stay on the line (the first one is the next step); any more go to the top of the ⋮ menu
+  main.sort((a, b) => (b.el.classList.contains('primary') ? 1 : 0) - (a.el.classList.contains('primary') ? 1 : 0) || 0);
+  const extra = main.splice(2);
+  const items = [...extra.map(x => [x.t, x.fn]),
+    smpIsAsk(s) && !own ? null : ['⬇ A6 PDF (for the sample maker)', () => downloadSamplePdf(s, msg)],
+    money && s.spf ? ['⬇ Proforma ' + s.spf.no + ' (PDF)', () => downloadBill(isOwnerRole() && S.bills.get(s.spf.id) || s.spf, msg)] : null,
+    edit && (own || smpIsAsk(s)) ? ['Edit sample', () => { S.smpEdit = s.id; S.smpNew = false; S.smpOpen = s.id;
+      if (S.role === 'sales'){ S.crmTab = 'sample'; if (S.view !== 'crm') go('crm'); else renderCrm(); } else if (S.view !== 'samples') go('samples'); else renderSamples(); window.scrollTo(0, 0); }] : null,
+    s.status === 'ready' && !compact && !s.outcome && S.role !== 'sales' && !isRO() ? ['Not ready yet', () => markSample(s, false)] : null,
+    smpHeld(s) && own && live ? ['Send to floor now (without payment)', () => { const y = clone(s); y.payConf = {override: true, by: myName(), at: Date.now()}; saveSample(y); smpRedraw(); }] : null,
+    own ? ['Delete sample ' + s.id, async () => { S.samples.delete(s.id); if (S.smpOpen === s.id) S.smpOpen = null; for (const id of s.picIds || []) removeDoc('samplePics/' + id); await removeDoc('samples/' + s.id);
+      if (S.view === 'samples') renderSamples(); if (S.view === 'home') renderHome(); if (S.view === 'orders') renderOrders(); if (S.view === 'crm') renderCrm(); }, {danger:true, confirm:'Tap again to delete ' + s.id}] : null].filter(Boolean);
+  const more = items.length ? dotsMenu(items, 'More for sample ' + s.id) : null;
+  if (more) more.addEventListener('click', stop);
+  return h('td',{class:'smpstat'},
+    h('div',{class:'smpstate'}, ...state),
+    main.length || more ? h('div',{class:'smpacts'}, ...main.map(x => x.el), more) : null, msg);
 }
 function renderSamples(){
   if (S.smpOpen) setTimeout(() => notesVisit('smp:' + S.smpOpen));
