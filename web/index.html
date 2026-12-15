@@ -1063,7 +1063,7 @@ body.has-side .side{display:flex}
 <script src="vendor/supabase.js"></script>
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="config.js?v=df28e7afb3"></script>
-<script src="firstbox-cloud.js?v=fcea854f02"></script>
+<script src="firstbox-cloud.js?v=508cea93b9"></script>
 <script>
 /* QRCode for JavaScript — Copyright (c) 2009 Kazuhiko Arase, MIT license (http://www.d-project.com/). "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
    Bundled from qrcode-terminal 0.12.0 vendor/QRCode for the Firstbox app (e-invoice QR codes). */
@@ -3851,7 +3851,7 @@ function renderRunning(root){
   const canAdd = canView('order');
   root.append(h('div',{class:'head'},
     h('div',{}, h('h1',{},'Orders'), h('div',{class:'note'},'Running orders: every client order not yet fully delivered. Oldest order first, so you know the priority.')),
-    canAdd ? h('button',{class:'btn primary', onclick:() => { S.ordNew = true; S.ordCopy = null; go('pos'); }}, '+ New PO') : null));
+    canAdd ? h('button',{class:'btn primary', onclick:() => { S.ordNew = true; S.ordCopy = null; S.ordPdf = null; go('pos'); }}, '+ New PO') : null));
   if (!S.db){ root.append(h('div',{class:'card empty'},'Saved data is not available here.')); return; }
   if (!S.loaded.orders){ root.append(h('div',{class:'card empty'},'Loading orders…')); return; }
   const rows = runningRows(), groups = runningByGroup(rows), todo = S.loaded.samples ? smpTodo() : [];
@@ -4040,14 +4040,45 @@ function pendingPanel(){
   }
   return box;
 }
+// Client PO from a PDF (Raj, Dec 2026): read by the po-reader Edge Function (Claude), then New PO opens filled in for checking.
+function poPdfButton(){
+  const st = h('span',{class:'note', role:'status'});
+  const inp = h('input',{type:'file', accept:'application/pdf,.pdf', hidden:true});
+  const btn = h('button',{class:'btn', onclick:() => inp.click()}, '📄 Add PO from PDF');
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+    if (!window.firstboxPo){ st.textContent = 'Reading PDFs works in the Firstbox app, not here.'; return; }
+    if (f.size > 10e6){ st.textContent = 'This PDF is over 10 MB. Add the PO by hand.'; return; }
+    btn.disabled = true; st.className = 'note'; st.textContent = 'Reading ' + f.name + '… (about 20 seconds)';
+    try {
+      const po = await window.firstboxPo.read(f) || {};
+      S.ordCopy = null; S.ordPdf = poFromPdf(po, f.name); S.ordNew = true; go('pos'); window.scrollTo(0, 0);
+    } catch(e){ st.className = 'note warnline'; st.textContent = 'Couldn’t read it: ' + (e && e.message ? e.message : 'try again') + ' You can still add the PO by hand.'; }
+    finally { btn.disabled = false; }
+  };
+  return h('span',{class:'row', style:'gap:8px'}, btn, inp, st);
+}
+function poFromPdf(po, name){
+  const g = String(po.gstin || '').trim().toUpperCase(), raw = String(po.client || '').trim();
+  let client = raw, clientNote = '';
+  const byG = g && realClients().find(c => String(c.gstin || '').toUpperCase() === g);
+  if (byG){ client = byG.name; if (coNorm(raw).join('') !== coNorm(byG.name).join('')) clientNote = 'Client matched by GST number ' + g + ' (the PDF says “' + raw + '”).'; }
+  else { const k = coNorm(raw).join(''), same = k && knownClients().find(c => coNorm(c).join('') === k); if (same) client = same; }
+  const parts = (po.parts || []).filter(p => p && (p.variants || []).length).map(p => ({id: uid(), name: String(p.name || '').trim(), rate: n0(p.rate) > 0 ? +n0(p.rate).toFixed(4) : null,
+    variants: (p.variants || []).map(v => ({id: uid(), name: String(v.name || '').trim(), qty: Math.round(n0(v.qty)) || null}))}));
+  const d = x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? x : '';
+  return {_pdf: {name, clientNote}, client, poNo: String(po.poNo || '').trim(), poDate: d(po.poDate), due: d(po.due), notes: String(po.notes || '').trim(),
+    parts: parts.length ? parts : [{id: uid(), name: '', rate: null, variants: [{id: uid(), name: '', qty: null}]}]};
+}
 function renderPos(){
   const root = $('#view-pos'); root.replaceChildren();
   const own = isOwnerRole();
   root.append(h('div',{class:'head'},
     h('div',{}, h('h1',{},'Client POs & dispatches'), h('div',{class:'note'},'Client POs with their parts and variants. Add delivery requests when the client asks, and record each dispatch.')),
     h('div',{class:'row'}, h('button',{class:'btn', onclick:() => { S.posPend = !S.posPend; renderPos(); }}, S.posPend ? 'Close pending by client' : 'Pending by client'),
-      h('button',{class:'btn primary', onclick:() => { S.ordNew = !S.ordNew; S.ordCopy = null; renderPos(); }}, S.ordNew ? 'Close' : '+ New PO'))));
-  if (S.ordNew) root.append(poForm(null, S.ordCopy ? S.orders.get(S.ordCopy) : null));
+      S.ordNew ? null : poPdfButton(),
+      h('button',{class:'btn primary', onclick:() => { S.ordNew = !S.ordNew; S.ordCopy = null; S.ordPdf = null; renderPos(); }}, S.ordNew ? 'Close' : '+ New PO'))));
+  if (S.ordNew) root.append(poForm(null, S.ordPdf || (S.ordCopy ? S.orders.get(S.ordCopy) : null)));
   if (S.posPend && S.loaded.orders) root.append(pendingPanel());
   const box = h('div',{}); root.append(box);
   if (!S.db){ box.append(h('div',{class:'card empty'},'Saved data is not available here.')); return; }
@@ -4096,11 +4127,12 @@ async function deleteOrder(id){ S.orders.delete(id); S.poRates.delete(id); await
 // new PO no. / dates, nothing delivered, no delivery requests, no job cards linked (a repeat order gets its own job card).
 function poForm(ex, copy){
   const own = isOwnerRole();
-  const st = ex ? clone(ex) : {client: copy ? copy.client || '' : '', poNo:'', poDate:today(), due:'', notes: copy ? copy.notes || '' : '', dispatches:[]};
+  const pdf = copy && copy._pdf;   // Raj (Dec 2026): New PO filled from the client's PO PDF (po-reader)
+  const st = ex ? clone(ex) : {client: copy ? copy.client || '' : '', poNo: pdf ? copy.poNo || '' : '', poDate: pdf && copy.poDate ? copy.poDate : today(), due: pdf ? copy.due || '' : '', notes: copy ? copy.notes || '' : '', dispatches:[]};
   st.parts = clone(partsOf(st)); if (!ex) st.parts = [{id:uid(), name:'', variants:[{id:uid(), name:'', qty:null}], cards:[]}];
   const rates = {}, cR = copy ? (S.poRates.get(copy.id) || {}) : {};
   if (copy && !ex) st.parts = partsOf(copy).map(p => { const id = uid();
-    const r = cR.parts && cR.parts[p.id] != null ? cR.parts[p.id] : p.id === 'p1' ? (cR.rate ?? null) : null, a = r == null || r === '' ? (own ? autoPartRate(copy, p.id) : null) : null;
+    const r = pdf ? (p.rate ?? null) : cR.parts && cR.parts[p.id] != null ? cR.parts[p.id] : p.id === 'p1' ? (cR.rate ?? null) : null, a = !pdf && (r == null || r === '') ? (own ? autoPartRate(copy, p.id) : null) : null;
     rates[id] = r != null && r !== '' ? n0(r) : a ? n0(a.rate) : null;
     return {id, name: p.name || '', cards: [], variants: (p.variants || []).map(v => ({id: uid(), name: v.name || '', qty: n0(v.qty) || null}))}; });
   st.parts.forEach(p => { p.cards = p.cards || []; });
@@ -4147,8 +4179,9 @@ function poForm(ex, copy){
     draw1(); return box;
   };
   const draw = () => {
-    wrap.replaceChildren(h('h2',{}, ex ? 'Edit PO' : copy ? 'New PO — copy of ' + poTitle(copy) : 'New PO'),
-      copy && !ex ? h('div',{class:'note'}, 'Same client, parts, variants, quantities and rates. Type the new PO no. and dates, change anything that’s different, then Create PO. Nothing is delivered on it yet and no job card is linked.') : null,
+    wrap.replaceChildren(h('h2',{}, ex ? 'Edit PO' : pdf ? 'New PO — read from ' + pdf.name : copy ? 'New PO — copy of ' + poTitle(copy) : 'New PO'),
+      pdf && !ex ? h('div',{class:'warnline'}, 'Filled in from the PDF. Check the client, PO no., dates, every part, variant and quantity' + (own ? ' and the rates' : '') + ' against the PO before you press Create PO.' + (pdf.clientNote ? ' ' + pdf.clientNote : '')) : '',
+      copy && !ex && !pdf ? h('div',{class:'note'}, 'Same client, parts, variants, quantities and rates. Type the new PO no. and dates, change anything that’s different, then Create PO. Nothing is delivered on it yet and no job card is linked.') : '',
       h('datalist',{id:listId}, knownClients().map(c => h('option',{value:c}))),
       h('div',{class:'grid'},
         fld('Client', h('input',{value:st.client || '', list:listId, placeholder:'e.g. Bombay Musk', oninput:e => st.client = e.target.value})),
@@ -4179,10 +4212,10 @@ function poForm(ex, copy){
           if (own){ const pr = {}; o.parts.forEach(p => { if (rates[p.id] != null) pr[p.id] = rates[p.id]; });
             if (!Object.keys(pr).length){ if (S.poRates.has(o.id)){ S.poRates.delete(o.id); removeDoc('poRates/' + o.id); } }
             else { const doc = {parts: pr}; S.poRates.set(o.id, doc); flush('poRates/' + o.id, () => doc); } }
-          S.ordNew = false; S.ordEdit = false; S.ordCopy = null;
+          S.ordNew = false; S.ordEdit = false; S.ordCopy = null; S.ordPdf = null;
           if (ex) renderOrder(); else go('order', o.id);
         }}, ex ? 'Save changes' : 'Create PO'),
-        h('button',{class:'btn', onclick:() => { S.ordNew = false; S.ordEdit = false; S.ordCopy = null; if (ex) renderOrder(); else renderPos(); }}, 'Cancel')));
+        h('button',{class:'btn', onclick:() => { S.ordNew = false; S.ordEdit = false; S.ordCopy = null; S.ordPdf = null; if (ex) renderOrder(); else renderPos(); }}, 'Cancel')));
   };
   draw();
   return wrap;
@@ -4199,7 +4232,7 @@ function renderOrder(){
       h('div',{class:'note'}, [o.poDate ? 'PO date ' + fmtDate(o.poDate) : '', o.due ? 'deliver everything by ' + fmtDate(o.due) : '', o.notes].filter(Boolean).join(' · '))),
     h('div',{class:'row'},
       h('button',{class:'btn', onclick:() => { S.ordEdit = !S.ordEdit; renderOrder(); }}, S.ordEdit ? 'Close edit' : 'Edit PO'),
-      h('button',{class:'btn', onclick:() => { S.ordEdit = false; S.ordNew = true; S.ordCopy = o.id; go('pos'); window.scrollTo(0, 0); }}, 'Duplicate PO'),
+      h('button',{class:'btn', onclick:() => { S.ordEdit = false; S.ordNew = true; S.ordCopy = o.id; S.ordPdf = null; go('pos'); window.scrollTo(0, 0); }}, 'Duplicate PO'),
       own ? rowDelete('this PO', async () => { await deleteOrder(o.id); go('pos'); }) : null)));
   if (S.ordEdit) root.append(poForm(o));
   const olds = olderOpen(o), newer = newerOf(o).filter(x => poStats(x).status !== 'done');

@@ -26,3 +26,6 @@ jobs:
       - name: Deploy whatsapp-webhook (Meta calls it without a login, so no JWT check; it checks Meta's signature itself)
         if: steps.tok.outputs.ok == 'yes'
         run: supabase functions deploy whatsapp-webhook --project-ref "$PROJECT_REF" --no-verify-jwt --yes
+      - name: Deploy po-reader (reads a client's PO PDF for the app; needs a Firstbox login, checked inside)
+        if: steps.tok.outputs.ok == 'yes'
+        run: supabase functions deploy po-reader --project-ref "$PROJECT_REF" --no-verify-jwt --yes

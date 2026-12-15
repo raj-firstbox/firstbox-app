@@ -388,6 +388,21 @@
   });
   // WhatsApp leads (Raj, Dec 2026): manual replies go out through the whatsapp-webhook Edge Function (it checks the login is the
   // owner / an admin); client photos sit in the private Storage bucket "whatsapp-media" (supabase/whatsapp.sql).
+  // Client PO from a PDF (Raj, Dec 2026): the po-reader Edge Function reads it with Claude; nothing is saved until "Create PO".
+  window.firstboxPo = Object.freeze({
+    async read(file) {
+      const buf = new Uint8Array(await file.arrayBuffer()); let bin = '';
+      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+      const { data, error } = await sb.functions.invoke('po-reader', { body: { pdf: btoa(bin), name: file.name } });
+      if (error) {
+        let msg = error.message || 'Could not read the PO';
+        try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* keep the message */ }
+        if (/Failed to send a request|not found|404/i.test(msg)) msg = 'The PO reader is not set up yet (deploy po-reader).';
+        throw new Error(msg);
+      }
+      return data && data.po;
+    }
+  });
   window.firstboxWa = Object.freeze({
     async send(phone, text) {
       const { data, error } = await sb.functions.invoke('whatsapp-webhook', { body: { action: 'send', phone, text } });

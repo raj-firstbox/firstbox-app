@@ -126,6 +126,9 @@
         if (name === 'delete_member'){ if (!isAdm()) return {error:{message:'no'}}; d.users = d.users.filter(x => x.id !== args.p_user); d.members = d.members.filter(x => x.user_id !== args.p_user); save(d); notify('members', {eventType:'DELETE', new:{}, old:{}}); return {data:null, error:null}; } const m = d.members.find(x => session && x.user_id === session.user.id); if (m && ['removed','pending'].includes(m.role)){ m.role = 'pending'; if (args.p_name) m.name = args.p_name; save(d); notify('members', {eventType:'UPDATE', new:m, old:{}}); } return {data:null, error:null}; },
       // WhatsApp bot (Dec 2026): manual reply goes through the Edge Function; photos come from Storage.
       functions: { async invoke(name, opt){ const b = (opt && opt.body) || {}; window.__waSent = (window.__waSent || []).concat([b]);
+        if (name === 'po-reader'){ if (!['owner','admin','jobcards'].includes(role())) return {data:null, error:{message:'403', context:{json: async () => ({error:'Only the owner, an admin or the accounts team can add POs.'})}}};
+          return {data:{ok:true, po: window.__poReply || {client:'Perfume House Pvt Ltd', gstin:'27AAPFU0939F1ZV', poNo:'PH/PO/2291', poDate:'2026-12-12', due:'2027-01-10', notes:'Deliver to Andheri warehouse', readable:true,
+            parts:[{name:'Bombay Musk Box', rate:22.5, variants:[{name:'Oud', qty:5000},{name:'Rose', qty:3000}]},{name:'Thank you card', rate:2, variants:[{name:'', qty:8000}]}]}}, error:null}; }
         if (name !== 'whatsapp-webhook') return {data:null, error:{message:'Function not found', context:{json: async () => ({})}}};
         return {data:{ok:true, id:'wamid.test' + Date.now()}, error:null}; } },
       storage: { from(){ return { async createSignedUrl(path){ return {data:{signedUrl:'data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%2280%22><rect width=%22120%22 height=%2280%22 fill=%22%23f0a%22/></svg>'}, error:null}; } }; } },
