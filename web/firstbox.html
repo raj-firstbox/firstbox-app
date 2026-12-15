@@ -7026,9 +7026,10 @@ async function downloadEwb(b, say){
     say('Downloaded “' + name + '”.'); return true; }
   catch(e){ if (!(e && e.code === 'declined')) say('The download didn’t work here. Try again.'); return false; }
 }
+const TRLOOK = {};   // transporter GSTIN → name fetch result (this session)
 function transportCard(b, touch){
   b.transport = b.transport || {on:false, mode:'Road'};
-  const tr = b.transport, box = h('section',{class:'inv-party'}); let trLook = '';
+  const tr = b.transport, box = h('section',{class:'inv-party'});
   // Raj (Dec 2026): transporters are typed fresh on every invoice — nothing is saved or offered from a list.
   const draw = () => {
     const kids = [h('div',{class:'row', style:'justify-content:space-between'}, h('h2',{}, 'Transport Details'),
@@ -7041,13 +7042,22 @@ function transportCard(b, touch){
         note.className = 'note' + (v && !(g && g.ok) && !/^[0-9A-Z]{15}$/.test(v) ? ' warnline' : '');
         note.textContent = !v ? 'Transporter ID is the 15-character GSTIN or TRANSIN of the transporter, as used on the e-way bill. No vehicle yet? Leave Vehicle no. empty: the e-way bill is made with Part A and the transporter adds the vehicle later.' : g && g.ok ? '✓ Valid transporter GSTIN · ' + g.state : /^[0-9A-Z]{15}$/.test(v) ? 'Transporter ID noted (TRANSIN).' : 'A transporter ID has 15 letters and numbers.';
         // Raj (Dec 2026): a valid GSTIN fills the transporter's name from GST records (when the name is empty or was filled this way before).
-        if (g && g.ok && gstLookupReady() && (!String(tr.name || '').trim() || tr.nameFrom) && tr.nameFrom !== v && trLook !== v){
-          trLook = v; note.textContent = 'Fetching the transporter’s name from GST records…';
-          window.firstboxGst.lookup(v).then(t => { const x = clientFromTaxpayer(t || {}, v);
-            if (String(tr.id || '').trim().toUpperCase() !== v) return;
-            if (x.name){ tr.name = x.name; tr.nameFrom = v; if (f.name) f.name.value = x.name; touch(); note.textContent = '✓ Valid transporter GSTIN · ' + g.state + ' · name filled from GST records.'; }
-            else note.textContent = '✓ Valid transporter GSTIN · ' + g.state + ' · name not found, type it.'; })
-          .catch(() => { if (note.isConnected) note.textContent = '✓ Valid transporter GSTIN · ' + g.state + ' · couldn’t fetch the name, type it.'; }); } };
+        // The result is kept per GSTIN (TRLOOK) so redraws keep showing it, and a failed fetch offers "Try again".
+        if (!(g && g.ok)) return;
+        const st = TRLOOK[v], base = '✓ Valid transporter GSTIN · ' + g.state;
+        const retry = () => h('button',{type:'button', class:'linkbtn', style:'margin-left:8px', onclick:() => { delete TRLOOK[v]; idNote(); }}, 'Try again');
+        if (st && st.s === 'busy'){ note.textContent = base + ' · fetching the name from GST records…'; return; }
+        if (st && st.s === 'ok'){ note.textContent = base + ' · name filled from GST records.'; return; }
+        if (st && st.s === 'err'){ note.replaceChildren(base + ' · couldn’t fetch the name (' + st.m + '). Type it, or ', retry()); return; }
+        if (st && st.s === 'none'){ note.replaceChildren(base + ' · GST records gave no name. Type it, or ', retry()); return; }
+        if (!gstLookupReady() || (String(tr.name || '').trim() && tr.nameFrom !== v && !tr.nameFrom)) return;
+        if (tr.nameFrom === v) return;
+        TRLOOK[v] = {s:'busy'}; idNote();
+        window.firstboxGst.lookup(v).then(t => { const x = clientFromTaxpayer(t || {}, v), nm = x.trade || x.name;
+            if (!nm){ TRLOOK[v] = {s:'none'}; }
+            else { TRLOOK[v] = {s:'ok'}; if (String(tr.id || '').trim().toUpperCase() === v){ tr.name = nm; tr.nameFrom = v; if (f.name && f.name.isConnected) f.name.value = nm; touch(); } } })
+          .catch(err => { TRLOOK[v] = {s:'err', m: String(err && err.message || 'no answer').replace(/^P0001:\s*/, '').slice(0, 120)}; })
+          .finally(() => { if (note.isConnected) idNote(); }); };
       kids.push(h('div',{class:'inv-pbox', style:'gap:10px'},
         h('div',{class:'grid'},
           fld('Transporter name', inp('name', 'e.g. VRL Logistics'), 'wide'),
