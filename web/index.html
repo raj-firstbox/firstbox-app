@@ -10035,7 +10035,9 @@ function spfEditor(x){
           client: {name: String(st.name).trim(), address: String(st.address || '').trim(), state: st.state, pin: String(st.pin || '').trim(), gstin: st.noGst ? '' : st.gstin, pan: g && g.ok && !st.noGst ? g.pan : '', email:'', phone: String(st.phone || '').trim()},
           items: (multi ? set : [y]).map(z => ({id: uid(), name: spfItemName(z), hsn: c.hsn, size:'', desc: spfDesc(z), qty: 1, unit: c.unit, rate: multi ? n0(z.charge) : n0(st.charge), gst: n0(st.gst)})),
           samples: multi ? set.map(z => z.id) : undefined,
-          roundOff: !!c.roundOff, terms: c.pfTerms, payTerms: [c.pfPayTerms, (multi ? adjAll : n0(y.adjust)) ? (multi ? 'Rs ' + fmtN(adjAll) + ' in total will be adjusted in the final bill for the samples that are approved (amount per sample in each line).' : 'Rs ' + fmtN(y.adjust) + ' of the sampling charge will be adjusted in the final bill if the sample is approved.') : ''].filter(Boolean).join('\n'),
+          roundOff: !!c.roundOff, terms: c.pfTerms, payTerms: [c.pfPayTerms, (multi ? adjAll : n0(y.adjust)) ? (multi ? 'Rs ' + fmtN(adjAll) + ' in total will be adjusted in the final bill for the samples that are approved (amount per sample in each line).' : 'Rs ' + fmtN(y.adjust) + ' of the sampling charge will be adjusted in the final bill if the sample is approved.') : '',
+            // Raj (Dec 2026)
+            (multi ? adjAll : n0(y.adjust)) ? 'If the sample is rejected, no amount will be adjusted, or only the amount decided by Firstbox will be adjusted.' : ''].filter(Boolean).join('\n'),
           noGst: st.noGst || undefined, noGstWhy: st.noGst ? String(st.why).trim() : undefined, createdAt: Date.now(), by: myName()};
         if (lead && !st.noGst && !lead.gstin){ const l2 = clone(lead); l2.gstin = st.gstin; saveLead(l2); }
         for (const z of set) if (z.id !== x.id){ const z2 = clone(S.samples.get(z.id) || z); z2.spf = clone(y.spf); delete z2.spfAsk; saveSample(z2); }
