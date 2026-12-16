@@ -6044,7 +6044,7 @@ function renderBill(){
       h('div',{class:'row', style:'justify-content:space-between'}, h('b',{}, cfg.accName || cfg.name || 'Bank account'), own ? linkBtn('edit', 'Edit', () => go('billing')) : null),
       h('div',{class:'row', style:'gap:18px'}, bankRows.map(([k, v]) => h('span',{}, h('b',{}, k + ': '), v))))
       : h('div',{class:'note'}, own ? ['No bank account saved yet. ', h('button',{class:'linkbtn', onclick:() => go('billing')}, 'Add it in Billing details'), '.'] : 'No bank account saved yet.'));
-  paper.append(h('div',{class:'inv-two'}, dc || nt ? h('div',{}) : bank, totBox));
+  paper.append(h('div',{class:'inv-two'}, dc || nt || b.type === 'invoice' ? h('div',{}) : bank, totBox));   // Raj (Dec 2026): no bank details on tax invoices
   if (!dc && !cn){ const pp = paymentsPanel(b); pp.dataset.viewOk = '1'; paper.append(pp); }   // payments stay usable in view mode
 
   // Terms and conditions, payment terms / additional info: one line each
@@ -6797,7 +6797,7 @@ async function buildBillPdf(b, opt){
   let ly = y - words.length * 13 - 16;
   // Bank details
   const bankRows = [['Account Name', cfg.accName], ['Account Number', cfg.accNo], ['IFSC', cfg.ifsc], ['Account Type', cfg.accType], ['Bank', cfg.bank]].filter(r => r[1]);
-  if (!rc && !nt && cfg.accNo && bankRows.length){   // always shown (Raj), except on the receiving copy and credit / debit notes
+  if (!rc && !nt && b.type !== 'invoice' && cfg.accNo && bankRows.length){   // proformas only (Raj, Dec 2026: not on tax invoices), not on receiving copies / notes
     const bh = 30 + bankRows.length * 15 + 8, bw = sumX - M - 24;
     rrect(M, ly, bw, bh, SOFT);
     text('Bank Details', M + 18, ly - 20, F, 11, BLUE);
