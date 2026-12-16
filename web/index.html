@@ -413,8 +413,9 @@ select.sp-open{border-color:var(--brand);box-shadow:0 0 0 3px var(--accent-soft)
 .inv:not(.viewonly) .inv-head>.num.inp{padding-right:9px}
 .inv:not(.viewonly) .inv-head>.num.sel{padding-right:31px}
 .inv.viewonly .inv-cols>[data-l] input,.inv.viewonly .inv-cols>[data-l] select{padding-left:0;padding-right:0}
-.inv-cols input[type=number]{-moz-appearance:textfield;appearance:textfield}
-.inv-cols input[type=number]::-webkit-inner-spin-button,.inv-cols input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0;display:none}
+/* no up/down arrows in any number box (Raj, Dec 2026) */
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0;display:none}
 /* view only: the line number sits in front of the item name instead of on its own row */
 .inv.viewonly{counter-reset:invln}
 .inv.viewonly .inv-row{counter-increment:invln;padding-top:14px;padding-bottom:14px}
