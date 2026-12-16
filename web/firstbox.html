@@ -13361,7 +13361,7 @@ const cardMatches = (c, q) => { const hay = [c.id, c.client, c.description, BOX[
   return String(q || '').toLowerCase().split(/\s+/).filter(Boolean).every(w => hay.includes(w) || hay.replace(/-/g, '').includes(w.replace(/-/g, ''))); };
 // ---------- Temporary job cards (Raj, Dec 2026) ----------
 // The format his team used for years in the old software, kept handy while they move to the new job cards.
-// tmpCards/<id> {no 'VO-01', 'VO-02' …, num, date, party, jobs [{id, name, rows [{id, recd, len, wid, sheets, print, rpt 'new'|'repeat', name, used, qty, rate}]}], notes, by, createdAt, updatedAt}
+// tmpCards/<id> {no 'VO-01', 'VO-02' …, jtype rigid|carton|print, boards [{id, thick, col gg|gw|gb, note}], num, date, party, jobs [{id, name, rows [{id, recd, len, wid, sheets, print, rpt 'new'|'repeat', name, used, qty, rate}]}], notes, by, createdAt, updatedAt}
 // Raj: size of paper = length + width boxes, then no. of sheets, printing (e.g. 4+0), new / repeat, name of sheet. An older line's free-text `size` shows in Name of sheet (tmpFixRow).
 // Raj: one job card holds several jobs (Job 1 Puzzle, Job 2 Box …) added one by one, each with its own paper lines; no lamination code.
 // Older drafts with a flat `rows` + `jobName` read as one job (tmpJobs).
@@ -13386,6 +13386,30 @@ const TMP_COAT = [['lam', 'Lamination'], ['hybrid', 'Hybrid'], ['varnish', 'Varn
 const TMP_LAM_TYPE = [['thermal', 'Thermal'], ['normal', 'Normal']];
 const TMP_COAT_OPTS = {thermal: ['Gloss', 'Matte', 'Velvet', 'Anti-scratch', 'Metallized'], normal: ['Gloss', 'Matte'],
   hybrid: ['Hybrid with spot UV', 'Gloss + matte hybrid'], varnish: ['Gloss varnish', 'Matte varnish']};
+// Kappa board for the whole card (Raj, Dec 2026): thickness + colour, one line per board
+const TMP_JTYPE = [['rigid', 'Rigid box'], ['carton', 'Carton'], ['print', 'Printing job']];   // Raj, Dec 2026: kappa board only for rigid boxes
+const tmpJType = t => (TMP_JTYPE.find(x => x[0] === t.jtype) || [])[1] || '';
+const TMP_BOARD_COL = [['gg', 'Grey/Grey'], ['gw', 'Grey/White'], ['gb', 'Grey/Black']];
+const tmpBoardText = b => [String(b.thick || '').trim() ? String(b.thick).trim() + ' mm' : '', (TMP_BOARD_COL.find(c => c[0] === b.col) || [])[1] || '', String(b.note || '').trim()].filter(Boolean).join(' · ');
+const tmpBoards = t => (t.boards || []).filter(b => tmpBoardText(b));
+function tmpBoardBox(t, ro, touch){
+  t.boards = t.boards || [];
+  const box = h('div',{});
+  const draw = () => {
+    if (!t.boards.length) t.boards.push({id: uid(), thick:'', col:''});
+    box.replaceChildren(h('div',{class:'tmpfabtitle'}, 'Kappa board'),
+      ...t.boards.map((b, i) => h('div',{class:'tmpfabrow', style: i ? 'margin-top:10px' : ''},
+        h('label',{class:'tmpfabf'}, h('span',{class:'sub'}, 'Board thickness (mm)'),
+          h('input',{value: b.thick || '', readOnly: ro, list:'tmp-thick', inputmode:'decimal', placeholder:'e.g. 2.4', oninput:e => { b.thick = e.target.value; touch(); }})),
+        h('label',{class:'tmpfabf'}, h('span',{class:'sub'}, 'Board colour'),
+          h('div',{class:'tmpyn'}, ...TMP_BOARD_COL.map(([v, l]) => h('button',{type:'button', disabled: ro, class:'btn' + (b.col === v ? ' primary' : ''), onclick:() => { b.col = b.col === v ? '' : v; touch(); draw(); }}, l)))),
+        h('input',{class:'tmpfabnote', value: b.note || '', readOnly: ro, placeholder:'Notes (optional), e.g. for lid', 'aria-label':'Board notes', oninput:e => { b.note = e.target.value; touch(); }}),
+        ro || t.boards.length < 2 ? null : h('button',{type:'button', class:'iconbtn', title:'Remove board', onclick:() => { t.boards.splice(i, 1); touch(); draw(); }}, '×'))),
+      ro ? null : h('button',{type:'button', class:'inv-link', style:'margin-top:8px', onclick:() => { t.boards.push({id: uid(), thick:'', col:''}); touch(); draw(); }}, icon('plus'), ' Add another board'),
+      h('datalist',{id:'tmp-thick'}, ...THICK.map(v => h('option',{value: v}))));
+  };
+  draw(); return box;
+}
 const TMP_FX = [['foil', 'Foiling'], ['spotuv', 'Spot UV'], ['emboss', 'Embossing'], ['deboss', 'Debossing']];   // Raj, Dec 2026
 const TMP_EXTRAS = [['side', 'Side pasting'], ['window', 'Window pasting'], ['euro', 'Euro slot']];
 const tmpCoatText = f => { f = f || {}; if (!f.coat) return ''; if (f.coat === 'none') return 'No coating';
@@ -13475,6 +13499,11 @@ function tmpEditor(root){
   const drawGrand = () => { const T = tmpTotals(t); grand.replaceChildren(
     h('span',{}, 'Sheets recd. ', h('b',{}, fmtN(T.recd))), h('span',{}, 'Sheets used ', h('b',{}, fmtN(T.used))), h('span',{class:'tmpgamt'}, 'Total amount ', h('b',{}, rs(T.amt)))); };
   const jobsBox = h('div',{});
+  const boardSec = h('section',{class:'card', style:'margin-top:12px'}, tmpBoardBox(t, ro, touch));
+  const jtBox = h('div',{class:'tmpyn'});
+  const drawJt = () => { boardSec.style.display = t.jtype === 'rigid' ? '' : 'none';
+    jtBox.replaceChildren(...TMP_JTYPE.map(([v, l]) => h('button',{type:'button', disabled: ro, class:'btn' + (t.jtype === v ? ' primary' : ''), onclick:() => { t.jtype = v; touch(); drawJt(); }}, l))); };
+  drawJt();
   const drawJobs = (focus) => {
     jobsBox.replaceChildren(...t.jobs.map((j, ji) => {
       const tf = h('tfoot',{}), tb = h('tbody',{});
@@ -13526,7 +13555,7 @@ function tmpEditor(root){
     if (!x.jobs.length){ say('Add at least one job.', true); return false; }
     const clash = [...S.tmpCards.values()].find(o => o.id !== x.id && String(o.no || '').trim().toLowerCase() === String(x.no || '').trim().toLowerCase());
     if (clash){ say('Another temporary job card already has the number ' + x.no + '.', true); return false; }
-    x.updatedAt = Date.now(); x.num = n0(String(x.no).replace(/\D+/g, '')) || x.num;
+    x.updatedAt = Date.now(); x.num = n0(String(x.no).replace(/\D+/g, '')) || x.num; x.boards = x.jtype === 'rigid' ? tmpBoards(x) : [];
     S.tmpCards.set(x.id, x); flush('tmpCards/' + x.id, () => clone(x));
     delete t._new; dirty = false; saveB.classList.remove('primary'); saveB.textContent = '✓ Saved'; say('Saved.'); return true;
   };
@@ -13544,11 +13573,13 @@ function tmpEditor(root){
     h('section',{class:'card tmphead'}, h('div',{class:'grid'},
       fld('Job card no.', inp(t.no, v => t.no = v)),
       fld('Date', inp(t.date, v => t.date = v, {type:'date'})),
-      fld('Party name', inp(t.party, v => t.party = v, {list:'known-clients', autocomplete:'off', placeholder:'Type or pick the client'}))), clientList()),
+      fld('Party name', inp(t.party, v => t.party = v, {list:'known-clients', autocomplete:'off', placeholder:'Type or pick the client'}))),
+      h('div',{class:'fld'}, h('span',{class:'fl'}, 'Job type'), jtBox), clientList()),
     jobsBox,
     h('datalist',{id:'tmp-papers'}, ...[...new Set(['Art paper', 'Art card', 'Maplitho', 'Maplitho gum sheet', 'SBS', 'Duplex', 'Kraft', 'Chromo'].concat([...S.tmpCards.values()].flatMap(c => tmpJobs(c).flatMap(j => (j.rows || []).map(r => String(r.paper || '').trim()))).filter(Boolean)))].map(v => h('option',{value: v}))),
     ro ? null : h('button',{type:'button', class:'btn', style:'margin-top:12px', onclick:() => { t.jobs.push(tmpBlankJob()); touch(); drawJobs(true); drawGrand(); }}, '+ Add job ' + '(Job ' + (t.jobs.length + 1) + ')'),
     h('section',{class:'card', style:'margin-top:12px'}, grand),
+    boardSec,
     h('section',{class:'card', style:'margin-top:12px'}, tmpFabBox(t, ro, touch)),
     h('section',{class:'card', style:'margin-top:12px'}, fld('Notes', h('textarea',{rows:'2', readOnly: ro, oninput:e => { t.notes = e.target.value; touch(); }}, t.notes || ''))));
   // the "+ Add job" label follows the number of jobs
@@ -13585,28 +13616,28 @@ async function buildTmpPdfAt(t, H, more){
     page.drawRectangle({x: 0, y: H - 5, width: W, height: 5, color: OR});
     T('TEMPORARY JOB CARD', M, H - 34, FB, 16, OR); TR(cfg.name || 'Vintage Offset', W - M, H - 28, FB, 10); TR('FIRSTBOX', W - M, H - 40, F, 8, GREY);
     y = H - 54;
-    const jl = wrapT(jobs.map((j, i) => (i + 1) + ') ' + (j.name || 'Job ' + (i + 1))).join('  '), FB, 10, BW - 300).slice(0, 3);
+    const jl = wrapT(jobs.map((j, i) => (i + 1) + ') ' + (j.name || 'Job ' + (i + 1))).join('  '), FB, 10, BW - 368).slice(0, 3);
     const bh = 46 + Math.max(0, jl.length - 2) * 12;
     page.drawRectangle({x: M, y: y - bh, width: BW, height: bh, color: SOFT});
     const cell = (lbl, val, x, w, yy) => { T(lbl, x + 10, yy - 14, F, 7.5, GREY); wrapT(val || '-', FB, 10, w - 20).slice(0, 2).forEach((l, k) => T(l, x + 10, yy - 28 - k * 11, FB, 10)); };
-    cell('Job card no.', t.no, M, 100, y); cell('Date', fmtDate(t.date), M + 100, 90, y); cell('Party name', t.party, M + 190, 100, y);
-    T('Jobs', M + 300, y - 14, F, 7.5, GREY); jl.forEach((l, k) => T(l, M + 300, y - 28 - k * 12, FB, 10));
-    y -= bh + 12; head();
+    cell('Job card no.', t.no, M, 80, y); cell('Date', fmtDate(t.date), M + 80, 84, y); cell('Job type', tmpJType(t), M + 164, 84, y); cell('Party name', t.party, M + 248, 110, y);
+    T('Jobs', M + 358, y - 14, F, 7.5, GREY); jl.forEach((l, k) => T(l, M + 358, y - 28 - k * 12, FB, 10));
+    y -= bh + 10; head();
   };
   newPage();
   jobs.forEach((j, ji) => {
     if (y < 76) newPage();
-    page.drawRectangle({x: M, y: y - 16, width: BW, height: 18, color: PEACH});
-    T('Job ' + (ji + 1) + (j.name ? ' — ' + j.name : ''), M + 8, y - 11, FB, 9.5);
-    y -= 20;
+    page.drawRectangle({x: M, y: y - 15, width: BW, height: 17, color: PEACH});
+    T('Job ' + (ji + 1) + (j.name ? ' — ' + j.name : ''), M + 8, y - 10, FB, 9.5);
+    y -= 18;
     j.rows.forEach((r, i) => {
       const v = x => String(x == null ? '' : x).trim();
       const vals = [String(i + 1), (v(r.len) || v(r.wid)) ? (v(r.len) || '?') + ' x ' + (v(r.wid) || '?') : '', v(r.paper), nf(r.gsm), nf(r.sheets), v(r.print),
         r.rpt === 'repeat' ? 'Repeat job' : r.rpt === 'new' ? 'New job' : '', v(r.name || r.size).toUpperCase()];
       const wr = vals.map((t2, k) => cols[k][2] === 'l' ? wrapT(t2, F, 9, cols[k][1] - 12) : [t2]);
-      const rh = 10 + Math.max(...wr.map(x => x.length)) * 12;
+      const rh = 8 + Math.max(...wr.map(x => x.length)) * 12;
       if (y - rh < 40) newPage();
-      const yy = y - 13;
+      const yy = y - 12;
       wr.forEach((ls, k) => ls.forEach((ln, q) => cols[k][2] === 'r' ? TR(ln, xs[k] + cols[k][1] - 6, yy - q * 12, F, 9, k ? INK : GREY) : T(ln, xs[k] + 8, yy - q * 12, F, 9)));
       y -= rh; page.drawLine({start: {x: M, y: y + 2}, end: {x: W - M, y: y + 2}, thickness: 0.4, color: LINE});
     });
@@ -13614,15 +13645,19 @@ async function buildTmpPdfAt(t, H, more){
   });
   page.drawLine({start: {x: M, y}, end: {x: W - M, y}, thickness: 1, color: INK});
   y -= 14;
+  { const bl = t.jtype === 'rigid' ? tmpBoards(t).map(tmpBoardText) : [];   // Kappa board line (above Fabrication)
+    if (bl.length){ const fl = wrapT(bl.join('   |   '), F, 9, BW - 80);
+      if (y - 8 - fl.length * 12 < 34){ if (!more) throw 'grow'; newPage(); }
+      T('Kappa board', M, y, FB, 9); fl.forEach((l, q) => T(l, M + 74, y - q * 12, F, 9)); y -= 8 + fl.length * 12 + 6; } }
   { const fp = tmpFabParts(t.fab);   // one Fabrication line for the whole card
     if (fp.length){ const fl = wrapT(fp.join('  ·  '), F, 9, BW - 80);
-      if (y - 8 - fl.length * 12 < 40){ if (!more) throw 'grow'; newPage(); }
+      if (y - 8 - fl.length * 12 < 34){ if (!more) throw 'grow'; newPage(); }
       T('Fabrication', M, y, FB, 9); fl.forEach((l, q) => T(l, M + 74, y - q * 12, F, 9)); y -= 8 + fl.length * 12 + 6; } }
   if (String(t.notes || '').trim()){ const nl = wrapT(t.notes, F, 9, BW);
     if (y - 13 - nl.length * 11 < 40){ if (!more) throw 'grow'; newPage(); }
     T('Remarks', M, y, FB, 9); nl.forEach((l, k) => T(l, M, y - 13 - k * 11, F, 9)); y -= 18 + nl.length * 11; }
   // small "Checked by" line right under the table (Raj: no Made-by line, little space)
-  if (y - 22 < 18){ if (!more) throw 'grow'; newPage(); }
+  if (y < 34){ if (!more) throw 'grow'; newPage(); }
   page.drawLine({start: {x: W - M - 130, y: y - 12}, end: {x: W - M, y: y - 12}, thickness: 0.5, color: GREY}); TR('Checked by', W - M, y - 21, F, 7, GREY);
   const pages = doc.getPages();
   if (pages.length > 1) pages.forEach((pg, i) => { page = pg; TR('Page ' + (i + 1) + ' of ' + pages.length, W - M, 14, F, 7, GREY); });
