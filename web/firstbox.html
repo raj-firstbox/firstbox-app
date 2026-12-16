@@ -2800,7 +2800,9 @@ const SV = {timers:{}, inflight:{}, pending:{}, errors:0};
 // ED.q holds the unsaved writes (path → data getter); ED.restore puts the page's data back if he leaves without saving.
 const MANUAL = new Set(['job','card','bill','pay','purchase','rates','billing']);
 const ED = {q: new Map(), restore: null, saving: false};
-const isDirty = () => ED.q.size > 0;
+// Temporary job card editor keeps its own draft (S.tmpDraft); unsaved changes there count too (Raj, Dec 2026 check)
+const TMPG = {save: null, dirty: () => !!(S.view === 'cards' && S.tmpDraft && S.tmpDraft._dirty)};
+const isDirty = () => ED.q.size > 0 || TMPG.dirty();
 function busy(path){ return !!(SV.timers[path] || SV.inflight[path] || ED.q.has(path)); }
 function setSave(state){
   const el = $('#savestate');
@@ -2878,6 +2880,7 @@ function saveBlocked(msg){
   setSave('');
 }
 async function saveAll(){
+  if (TMPG.dirty() && TMPG.save) return await TMPG.save();
   if (!isDirty() || ED.saving) return !isDirty();
   { const miss = docMissing(); if (miss){ saveBlocked(miss); return false; } }
   if (S.view === 'purchase' && S.pdraft) ensureSupplier(S.pdraft);   // a new supplier goes into the supplier book with the bill
@@ -2898,7 +2901,7 @@ async function saveAll(){
   updateSaveUi(); if (ok) setSave('saved');
   return ok;
 }
-function discardAll(){ ED.q.clear(); if (ED.restore) ED.restore(); ED.restore = null; updateSaveUi(); setSave(''); }
+function discardAll(){ if (S.tmpDraft){ S.tmpDraft = null; S.tmpOpen = null; } ED.q.clear(); if (ED.restore) ED.restore(); ED.restore = null; updateSaveUi(); setSave(''); }
 function updateSaveUi(){
   const dirty = isDirty();
   document.querySelectorAll('.savebtn').forEach(b => {
@@ -4939,7 +4942,7 @@ function clientEditor(c, done){
 function clientView(c, onEdit, onClose){
   const kv = (k, v) => v ? [h('span',{class:'note'}, k), h('span',{style:'white-space:pre-line'}, v)] : null;
   const ships = (c.ships || []).filter(x => cleanTxt(x.name) || cleanTxt(x.address));
-  const op = c.opening && n0(c.opening.amt) ? fmtINR(c.opening.amt) + ' ' + (c.opening.side === 'cr' ? 'Cr' : 'Dr') + (c.opening.date ? ' as on ' + fmtDate(c.opening.date) : '') : '';
+  const op = c.opening && n0(c.opening.amt) ? rs2(c.opening.amt) + ' ' + (c.opening.side === 'cr' ? 'Cr' : 'Dr') + (c.opening.date ? ' as on ' + fmtDate(c.opening.date) : '') : '';
   return h('div',{class:'inv-pbox', style:'gap:10px;margin:6px 0 12px'},
     h('div',{class:'row', style:'justify-content:space-between;align-items:flex-start;gap:10px'},
       h('div',{}, h('b',{style:'font-size:16px'}, c.name || '—'), c.tag === 'prospect' ? h('span',{class:'pill', style:'margin-left:6px'}, 'Prospect') : null),
@@ -9231,13 +9234,13 @@ function acctSoon(){ if (S.view !== 'acct' || S.expEdit || S.jvEdit || S.accEdit
 const COL_NAMES = {invoices:'Bill', payments:'Payment receipt', jobcards:'Job card', jobs:'Costing', leads:'Client / lead', orders:'Client PO', stock:'Stock item', stockLog:'Stock entry',
   purchases:'Purchase bill', supPayments:'Payment to supplier', suppliers:'Supplier', clients:'Client book', expenses:'Expense', journals:'Journal entry', accounts:'Account',
   samples:'Sample', rates:'Rate', rateHistory:'Price history', pastwork:'Database entry', priceBook:'Price book', billItems:'Saved item', shared:'Settings', config:'Settings',
-  gst2b:'GSTR-2B', poRates:'PO rate'};
+  gst2b:'GSTR-2B', poRates:'PO rate', tmpCards:'Temporary job card', samplePics:'Sample photo', leadIndex:'Client index'};
 const BK_KEY = 'fb-last-backup';
 const lastBackup = () => { try { return n0(localStorage.getItem(BK_KEY)); } catch(e){ return 0; } };
 const docLabel = (col, id, d) => { d = d || {};
   if (col === 'invoices') return (BILL_TYPE[d.type] || 'Bill') + ' ' + (d.no || '') + ((d.client || {}).name ? ' · ' + d.client.name : '');
   return [d.no || d.jobNo || d.name || d.label || (d.client && d.client.name) || (typeof d.client === 'string' ? d.client : '') || d.description || d.narration || id,
-    d.no && (d.client || {}).name ? d.client.name : d.no && (d.sup || {}).name ? d.sup.name : ''].filter(Boolean).join(' · '); };
+    d.no && (d.client || {}).name ? d.client.name : d.no && (d.sup || {}).name ? d.sup.name : d.no && d.party ? d.party : ''].filter(Boolean).join(' · '); };
 async function takeBackup(btn, say){
   const S2 = window.firstboxSafety; if (!S2){ say('Backups work in the Firstbox app (not in this preview).'); return; }
   const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; if (!dl){ say('Downloading isn’t available here.'); return; }
@@ -9462,7 +9465,6 @@ const ICONS = {
   stock:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
   rates:'<path d="M5 4h14v16H5z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
   history:'<path d="M4 19h16"/><path d="M5 15l4-5 4 3 6-7"/>',
-  past:'<ellipse cx="12" cy="5.5" rx="7.5" ry="2.5"/><path d="M4.5 5.5v6c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-6"/><path d="M4.5 11.5v6c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-6"/>',
   bills:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
   billing:'<path d="M3 7h18v12H3z"/><path d="M3 11h18"/><path d="M7 15h4"/>',
   clients:'<path d="M3 5h18v14H3z"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17c.5-2 1.9-3 3.5-3s3 1 3.5 3"/><path d="M15 10h4M15 14h3"/>',
@@ -13492,7 +13494,8 @@ function tmpFabBox(t, ro, touch){   // one Fabrication section for the whole car
   draw(); return box;
 }
 function tmpEditor(root){
-  let t = S.tmpDraft && S.tmpDraft.id === S.tmpOpen ? S.tmpDraft : (S.tmpDraft = clone(S.tmpCards.get(S.tmpOpen) || {}));
+  // keep the draft while it has unsaved changes; otherwise show the latest saved copy (someone else may have changed it)
+  let t = S.tmpDraft && S.tmpDraft.id === S.tmpOpen && (S.tmpDraft._dirty || !S.tmpCards.has(S.tmpOpen)) ? S.tmpDraft : (S.tmpDraft = clone(S.tmpCards.get(S.tmpOpen) || {}));
   if (!t.id){ S.tmpOpen = null; renderCards(); return; }
   if (!Array.isArray(t.jobs)){ t.jobs = tmpJobs(t).map(j => ({...j, rows: (j.rows || []).map(r => ({...r}))})); delete t.rows; delete t.jobName; }
   t.jobs.forEach(j => (j.rows || []).forEach(tmpFixRow));
@@ -13500,8 +13503,9 @@ function tmpEditor(root){
   const ro = isRO();
   const msg = h('div',{});
   const say = (txt, bad) => msg.replaceChildren(txt ? h('div',{class:'banner' + (bad ? ' bad' : '')}, txt) : '');
-  let dirty = !!t._new;
-  const touch = () => { dirty = true; saveB.classList.add('primary'); saveB.textContent = 'Save'; };
+  if (t._new) t._dirty = true;
+  const isD = () => !!t._dirty;
+  const touch = () => { t._dirty = true; saveB.classList.add('primary'); saveB.textContent = 'Save'; };
   const inp = (v, on, attrs) => h('input',{value: v ?? '', readOnly: ro, oninput:e => { on(e.target.value); touch(); }, ...(attrs || {})});
   const grand = h('div',{class:'tmpgrand'});
   const drawGrand = () => { const T = tmpTotals(t); grand.replaceChildren(
@@ -13556,21 +13560,25 @@ function tmpEditor(root){
     if (focus){ const ns = jobsBox.querySelectorAll('.tmpjobname'); if (ns.length) ns[ns.length - 1].focus(); }
   };
   drawJobs(); drawGrand();
-  const save = () => {
-    const x = clone(t); delete x._new;
+  const save = async () => {
+    const x = clone(t); delete x._new; delete x._dirty;
     x.jobs = x.jobs.map(j => ({...j, name: String(j.name || '').trim(), rows: (j.rows || []).filter(tmpRowUsed)})).filter(j => j.name || j.rows.length);
     if (!String(x.party || '').trim()){ say('Type the party name first.', true); return false; }
     if (!x.jobs.length){ say('Add at least one job.', true); return false; }
     const clash = [...S.tmpCards.values()].find(o => o.id !== x.id && String(o.no || '').trim().toLowerCase() === String(x.no || '').trim().toLowerCase());
     if (clash){ say('Another temporary job card already has the number ' + x.no + '.', true); return false; }
     x.updatedAt = Date.now(); x.num = n0(String(x.no).replace(/\D+/g, '')) || x.num; x.boards = x.jtype === 'rigid' ? tmpBoards(x) : [];
-    S.tmpCards.set(x.id, x); flush('tmpCards/' + x.id, () => clone(x));
-    delete t._new; dirty = false; saveB.classList.remove('primary'); saveB.textContent = '✓ Saved'; say('Saved.'); return true;
+    saveB.disabled = true; saveB.textContent = 'Saving…';
+    const ok = await flush('tmpCards/' + x.id, () => clone(x));
+    saveB.disabled = false;
+    if (!ok){ saveB.textContent = 'Save'; say('Couldn’t save. Check your internet and try again.', true); return false; }
+    S.tmpCards.set(x.id, x); delete t._new; delete t._dirty; saveB.classList.remove('primary'); saveB.textContent = '✓ Saved'; say('Saved.'); return true;
   };
-  const saveB = h('button',{class:'btn' + (dirty ? ' primary' : ''), type:'button', onclick: save}, dirty ? 'Save' : '✓ Saved');
-  const back = () => { if (dirty && !ro && !confirm('Leave without saving?')) return; S.tmpOpen = null; S.tmpDraft = null; renderCards(); };
-  const dlB = h('button',{class:'btn', type:'button', onclick: async e => { if (dirty && !ro && !save()) return; await downloadTmpPdf(S.tmpCards.get(t.id) || t, e.currentTarget, say); }}, '⬇ Download PDF');
-  const prB = h('button',{class:'btn', type:'button', onclick: async e => { if (dirty && !ro && !save()) return; const b = e.currentTarget, lbl = b.textContent; b.disabled = true; b.textContent = 'Preparing…';
+  TMPG.save = save;
+  const saveB = h('button',{class:'btn' + (isD() ? ' primary' : ''), type:'button', onclick: save}, isD() ? 'Save' : '✓ Saved');
+  const back = () => { if (isD() && !ro && !confirm('Leave without saving?')) return; S.tmpOpen = null; S.tmpDraft = null; renderCards(); };
+  const dlB = h('button',{class:'btn', type:'button', onclick: async e => { const btn = e.currentTarget; if (isD() && !ro && !(await save())) return; await downloadTmpPdf(S.tmpCards.get(t.id) || t, btn, say); }}, '⬇ Download PDF');
+  const prB = h('button',{class:'btn', type:'button', onclick: async e => { const b = e.currentTarget; if (isD() && !ro && !(await save())) return; const lbl = b.textContent; b.disabled = true; b.textContent = 'Preparing…';
     try { await printPdfBytes(await buildTmpPdf(S.tmpCards.get(t.id) || t), 'Temporary job card ' + t.no); } catch(er){ console.error(er); say('Couldn’t prepare it for printing.', true); } finally { b.disabled = false; b.textContent = lbl; } }}, 'Print');
   const more = isOwnerRole() && !t._new ? dotsMenu([['Delete temporary job card ' + t.no, async () => { S.tmpCards.delete(t.id); await removeDoc('tmpCards/' + t.id); S.tmpOpen = null; S.tmpDraft = null; renderCards(); }, {danger:true, confirm:'Tap again to delete ' + t.no}]], 'More') : null;
   root.append(
@@ -13684,7 +13692,7 @@ async function downloadTmpPdf(t, btn, say){
 function renderCards(){
   const root = $('#view-cards'); root.replaceChildren();
   if (tmpOK()) root.append(h('div',{class:'jump', style:'margin-bottom:12px'},
-    ...[['tmp','Temporary job cards'], ['cards','Job cards']].map(([k, t]) => h('button',{type:'button', class:'jctab', 'aria-current': S.cardsTab === k ? 'page' : 'false', onclick:() => { S.cardsTab = k; S.tmpOpen = null; renderCards(); }}, t))));
+    ...[['tmp','Temporary job cards'], ['cards','Job cards']].map(([k, t]) => h('button',{type:'button', class:'jctab', 'aria-current': S.cardsTab === k ? 'page' : 'false', onclick:() => { if (S.cardsTab === k) return; if (TMPG.dirty() && !confirm('Leave without saving?')) return; S.cardsTab = k; S.tmpOpen = null; S.tmpDraft = null; renderCards(); }}, t))));
   if (tmpOK() && S.cardsTab === 'tmp'){ renderTmpCards(root); return; }
   const all = [...S.cards.values()].sort((a, b) => String(b.series).localeCompare(String(a.series)) || n0(b.num) - n0(a.num));
   let client, desc, box, qty;
