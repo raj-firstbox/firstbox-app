@@ -52,11 +52,17 @@ h1{font-size:22px} h2{font-size:17px} h3{font-size:14px}
 .hhero h1{font-size:22px}
 .hhero .note{font-size:14px}
 .hacts{position:absolute;top:0;right:0;display:flex;align-items:center;gap:8px}
-.bellwrap{position:relative;display:flex}
+.bellwrap{position:relative;display:flex;gap:6px;align-items:center}
+.bellbtn[hidden]{display:none}
+.refreshbtn.spin svg{animation:fbspin .8s linear infinite}
+@keyframes fbspin{to{transform:rotate(360deg)}}
 .bellwrap[hidden]{display:none}
 .bar .bellwrap{margin-left:auto}
 .bar .bellwrap + #fbc-signout{margin-left:8px}
 .bellbtn{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;padding:0}
+.refreshbtn{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;padding:0}
+.refreshbtn:hover{border-color:var(--accent);color:var(--accent)}
+
 .bellbtn:hover{border-color:var(--brand);color:var(--accent)}
 .bellcount{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#D93025;color:#fff;font-size:11px;font-weight:700;line-height:19px;text-align:center;box-shadow:0 0 0 2px var(--surface)}
 .bellcount[hidden]{display:none}
@@ -992,6 +998,10 @@ body.has-side .side{display:flex}
 @keyframes fblBar{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
 @media (prefers-reduced-motion:reduce){.fbl-c,.fbl-one,.fbl-word,.fbl-tag{animation:none;stroke-dashoffset:0;fill-opacity:1;opacity:1;transform:none}.fbl-bar i{animation-duration:3s}}
 .smpcard{border:1px solid var(--line);border-radius:12px;padding:10px 14px 14px;margin-top:12px;background:#fff}
+
+/* Raj (Dec 2026): phones — refresh sits on the right before Sign out, bell stays left */
+@media (max-width:640px){.bar .bellwrap{display:contents}.bar .bellbtn:not(.refreshbtn){order:-1}.bar .refreshbtn{order:1;margin-left:auto;width:38px;height:38px}.bar #fbc-signout{order:2;margin-left:6px !important}}
+@media (max-width:400px){.bar .brand img{height:24px}.hhero .hacts .bellwrap{gap:4px}}
 </style>
 </head>
 <body>
@@ -9634,7 +9644,7 @@ function notesAll(){
 }
 function notifySoon(){ clearTimeout(notesT); notesT = setTimeout(notesRun, 400); }
 function notesRun(){
-  if (!notesFor()){ document.querySelectorAll('.bellwrap').forEach(e => e.hidden = true); return; }
+  if (!notesFor()){ document.querySelectorAll('.bellwrap .bellbtn:not(.refreshbtn)').forEach(e => e.hidden = true); return; }
   notesList = notesAll();
   for (const n of notesList){
     if (notesKnown.has(n.id)) continue;
@@ -9658,19 +9668,25 @@ function popNote(n){
 function drawBells(){
   const unread = notesList.length;   // Raj (Dec 2026): the count is what is still to be dealt with
   document.querySelectorAll('.bellwrap').forEach(w => {
-    w.hidden = !notesFor();
+    const bb = w.querySelector('.bellbtn:not(.refreshbtn)'); if (bb) bb.hidden = !notesFor();
     const b = w.querySelector('.bellcount'); if (b){ b.textContent = unread > 99 ? '99+' : String(unread); b.hidden = !unread; }
-    const btn = w.querySelector('.bellbtn'); if (btn) btn.setAttribute('aria-label', unread ? unread + ' new notifications' : 'Notifications');
+    const btn = w.querySelector('.bellbtn:not(.refreshbtn)'); if (btn) btn.setAttribute('aria-label', unread ? unread + ' new notifications' : 'Notifications');
   });
   if (S.notesOpen) drawNotesPanel();
 }
+const REFRESH_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
 const BELL_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
 function bellButton(){
   const btn = h('button',{type:'button', class:'bellbtn', 'aria-label':'Notifications', 'aria-haspopup':'dialog', title:'Notifications',
     onclick:e => { e.stopPropagation(); if (S.notesOpen) closeNotes(); else openNotes(btn); }});
   btn.innerHTML = BELL_SVG; btn.append(h('span',{class:'bellcount', hidden:true}));
-  const w = h('div',{class:'bellwrap'}, btn); w.hidden = !notesFor();
-  return w;
+  btn.hidden = !notesFor();
+  // Raj (Dec 2026): a Refresh button for everyone, next to the bell — loads the latest from everyone
+  // (asks first when this page has unsaved changes)
+  const rf = h('button',{type:'button', class:'bellbtn refreshbtn', 'aria-label':'Refresh', title:'Refresh — show the latest changes',
+    onclick:e => { e.stopPropagation(); const go2 = () => { rf.classList.add('spin'); location.reload(); }; if (isDirty()) askLeave(go2); else go2(); }});
+  rf.innerHTML = REFRESH_SVG;
+  return h('div',{class:'bellwrap'}, rf, btn);
 }
 let notesPanel = null, notesSeenAtOpen = 0;
 function openNotes(btn){
