@@ -1,4 +1,4 @@
-# Deploys the Supabase Edge Functions (supabase/functions/*) — the WhatsApp lead bot (Raj, Dec 2026).
+# Deploys the Supabase Edge Functions (supabase/functions/*). The WhatsApp lead bot was removed (Raj, Dec 2026): this job deletes it.
 # Runs when a function changes on main, or by hand (Actions › Deploy Supabase functions › Run workflow).
 # Needs one repository secret: SUPABASE_ACCESS_TOKEN (Supabase › Account › Access Tokens). Without it the job just says so.
 name: Deploy Supabase functions
@@ -23,9 +23,9 @@ jobs:
         if: steps.tok.outputs.ok == 'yes'
         with:
           version: latest
-      - name: Deploy whatsapp-webhook (Meta calls it without a login, so no JWT check; it checks Meta's signature itself)
+      - name: Remove the old WhatsApp bot (Raj, Dec 2026 — no longer used)
         if: steps.tok.outputs.ok == 'yes'
-        run: supabase functions deploy whatsapp-webhook --project-ref "$PROJECT_REF" --no-verify-jwt --yes
+        run: supabase functions delete whatsapp-webhook --project-ref "$PROJECT_REF" --yes || supabase functions delete whatsapp-webhook --project-ref "$PROJECT_REF" || echo "already removed"
       - name: Deploy po-reader (reads a client's PO PDF for the app; needs a Firstbox login, checked inside)
         if: steps.tok.outputs.ok == 'yes'
         run: supabase functions deploy po-reader --project-ref "$PROJECT_REF" --no-verify-jwt --yes

@@ -9285,7 +9285,9 @@ const waPhone = c => '+' + (c.phone || c.id);
 const waPill = c => { const st = WA_STATUS[c.status] || WA_STATUS.collecting; return h('span',{class:'pill ' + st[1]}, st[0]); };
 // needs Raj: flagged (handed over / bot error) or ready for a quotation and not yet quoted
 // Raj (Dec 2026): a salesperson sees and answers the WhatsApp chats of clients assigned to them (supabase/whatsapp-sales.sql).
-const waOK = () => isOwnerRole() || (S.role === 'sales' && !isRO());
+// Raj (Dec 2026): the WhatsApp bot was removed — every WhatsApp screen, tile, menu item, Home list and bell item is off.
+const WA_ON = false;
+const waOK = () => WA_ON && (isOwnerRole() || (S.role === 'sales' && !isRO()));
 const waList = () => [...S.waChats.values()].filter(c => isOwnerRole() || (c.leadId && S.leads.has(c.leadId)));
 const waNeedsYou = c => isOwnerRole() ? (!!c.flag || (c.status === 'ready' && !c.quoted)) : (!!c.flag || (n0(c.unread) > 0 && c.lastDir === 'in'));
 // moving a WhatsApp client to a salesperson turns the bot off for that chat, so only the salesperson answers
