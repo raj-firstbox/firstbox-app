@@ -1015,6 +1015,7 @@ body.has-side .side{display:flex}
 .tmpjobno{background:var(--accent);color:#fff;font-weight:700;border-radius:8px;padding:6px 10px;white-space:nowrap}
 .tmpjobhead .tmpjobname{flex:1 1 auto;font-weight:600;max-width:420px}
 .tmpfab{}
+.tmptbl td.tmpacts{white-space:nowrap}
 .tmpfabtitle{font-weight:700;font-size:15px;margin-bottom:10px}
 .tmpfabrow{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end}
 .tmpfabrow + .tmpfabrow{margin-top:10px;align-items:center}
@@ -13487,7 +13488,12 @@ function tmpEditor(root){
           h('td',{}, rptSel),
           h('td',{}, inp(r.name, v => r.name = v, {placeholder:'e.g. Pagoda top', class:'tmpsize'})),
           h('td',{}, numIn('used')), h('td',{}, numIn('qty')), h('td',{}, numIn('rate')), amt,
-          h('td',{}, ro ? null : h('button',{type:'button', class:'iconbtn', title:'Remove line', 'aria-label':'Remove line ' + (i + 1) + ' of job ' + (ji + 1), onclick:() => { j.rows.splice(i, 1); if (!j.rows.length) j.rows.push(tmpBlankRow()); touch(); drawRows(); drawFoot(); drawGrand(); }}, '×')));
+          h('td',{class:'tmpacts'}, ro ? null : [
+            // Raj: copy the line below it — everything stays, only the sheet name is typed again
+            h('button',{type:'button', class:'iconbtn', title:'Duplicate this line', 'aria-label':'Duplicate line ' + (i + 1) + ' of job ' + (ji + 1), onclick:() => {
+              j.rows.splice(i + 1, 0, {...r, id: uid(), name: ''}); touch(); drawRows(); drawFoot(); drawGrand();
+              const ins = tb.querySelectorAll('.tmpsize'); if (ins[i + 1]) ins[i + 1].focus(); }}, '⧉'),
+            h('button',{type:'button', class:'iconbtn', title:'Remove line', 'aria-label':'Remove line ' + (i + 1) + ' of job ' + (ji + 1), onclick:() => { j.rows.splice(i, 1); if (!j.rows.length) j.rows.push(tmpBlankRow()); touch(); drawRows(); drawFoot(); drawGrand(); }}, '×')]));
       }));
       drawRows(); drawFoot();
       const nameIn = inp(j.name, v => j.name = v, {placeholder:'e.g. Puzzle', class:'tmpjobname', 'aria-label':'Job ' + (ji + 1) + ' name'});
@@ -13495,7 +13501,7 @@ function tmpEditor(root){
         h('div',{class:'tmpjobhead'}, h('span',{class:'tmpjobno'}, 'Job ' + (ji + 1)), nameIn,
           ro || t.jobs.length < 2 ? null : h('button',{type:'button', class:'linkbtn', style:'color:var(--muted)', onclick:() => { if (!confirm('Remove Job ' + (ji + 1) + (j.name ? ' (' + j.name + ')' : '') + ' and its lines?')) return; t.jobs.splice(ji, 1); touch(); drawJobs(); drawGrand(); }}, 'Remove job')),
         h('div',{class:'tablebox tmptbl'}, h('table',{class:'jobs nocard'},
-          h('colgroup',{}, ...[34, 92, 76, 76, 130, 72, 84, 84, 104, null, 92, 66, 88, 110, 34].map(w => h('col',{style: w ? 'width:' + w + 'px' : ''}))),
+          h('colgroup',{}, ...[34, 92, 76, 76, 130, 72, 84, 84, 104, null, 92, 66, 88, 110, 72].map(w => h('col',{style: w ? 'width:' + w + 'px' : ''}))),
           h('thead',{},
             h('tr',{}, h('th',{rowspan:'2'}, '#'), h('th',{rowspan:'2', class:'n'}, 'No. of full sheets recd.'), h('th',{colspan:'8', class:'tmpgrp'}, 'Size of paper used'),
               h('th',{rowspan:'2', class:'n'}, 'No. of full sheets used'), h('th',{rowspan:'2', class:'n'}, 'Qty'), h('th',{rowspan:'2', class:'n'}, 'Rate'), h('th',{rowspan:'2', class:'n'}, 'Total amount'), h('th',{rowspan:'2'})),
