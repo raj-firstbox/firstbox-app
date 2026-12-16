@@ -6821,6 +6821,16 @@ async function buildBillPdf(b, opt){
     items.forEach((t, j) => { const ls = wrap(t, F, 9, BW - 20); newPage(); text((j + 1) + '.', M + 8, y, F, 9); ls.forEach((l, k) => text(l, M + 22, y - k * 11.5, F, 9)); y -= ls.length * 11.5 + 4; });   // Raj (Dec 2026): a little air between terms
     y -= 10;
   };
+  // Raj (Dec 2026): when the bill fits on one A4 page with room to spare, the terms (and what follows them) sit at the
+  // bottom of the page, just above the footer, instead of leaving a big empty gap under them.
+  {
+    const listH = body => { const items = String(body || '').split('\n').map(s => s.trim()).filter(Boolean); if (!items.length) return 0;
+      return 17 + items.reduce((a, t) => a + wrap(t, F, 9, BW - 20).length * 11.5 + 4, 0) + 10; };
+    const tailH = listH(b.terms) + listH(b.payTerms) + (dc ? 96 : 0) + (rc && !dc ? 68 : 0);
+    const footH0 = ((cfg.email || cfg.phone) ? 20 : 0) + 12;
+    const lowest = H - A4H + 24 + footH0 + 6;   // where the last line may end on a single page
+    if (tailH && y - tailH > lowest) y = lowest + tailH;
+  }
   list('Terms and Conditions', b.terms);
   list(pf ? 'Payment terms' : 'Additional Info', b.payTerms);
   if (dc){
