@@ -13430,6 +13430,7 @@ function tmpBoardBox(t, ro, touch){
   draw(); return box;
 }
 const TMP_FX = [['foil', 'Foiling'], ['spotuv', 'Spot UV'], ['emboss', 'Embossing'], ['deboss', 'Debossing']];   // Raj, Dec 2026
+const TMP_INSERT = [['foam', 'Foam'], ['card', 'Card / paper tray'], ['plastic', 'Plastic tray'], ['none', 'None']];   // Raj, Dec 2026
 const TMP_EXTRAS = [['side', 'Side pasting'], ['window', 'Window pasting'], ['euro', 'Euro slot']];
 const tmpCoatText = f => { f = f || {}; if (!f.coat) return ''; if (f.coat === 'none') return 'No coating';
   if (f.coat === 'lam') return [f.lamType ? (f.lamType === 'thermal' ? 'Thermal' : 'Normal') : '', 'lamination'].filter(Boolean).join(' ') + (f.opt ? ' – ' + f.opt : '');
@@ -13438,6 +13439,8 @@ const tmpFabParts = f => { f = f || {}; const out = [];
   const c = tmpCoatText(f); if (c) out.push('Coating: ' + c);
   const fx = TMP_FX.filter(([k]) => (f.fx || []).includes(k)).map(x => x[1]);
   if (fx.length || String(f.fxNote || '').trim()) out.push('Special effects: ' + (fx.join(', ') || '') + (String(f.fxNote || '').trim() ? (fx.length ? ' (' + f.fxNote.trim() + ')' : f.fxNote.trim()) : ''));
+  if (f.ins || String(f.insNote || '').trim()){ const k = (TMP_INSERT.find(x => x[0] === f.ins) || [])[1] || '';
+    out.push('Inserts: ' + [k, f.ins === 'none' ? '' : String(f.insNote || '').trim()].filter(Boolean).join(' – ')); }
   if (f.die) out.push('Die cutting: ' + (f.die === 'yes' ? 'Yes' : 'No'));
   TMP_EXTRAS.forEach(([k, l]) => { if (f[k]) out.push(l); });
   if (String(f.note || '').trim()) out.push(String(f.note).trim());
@@ -13495,6 +13498,10 @@ function tmpFabBox(t, ro, touch){   // one Fabrication section for the whole car
         h('span',{class:'sub'}, 'Special effects:'),
         ...TMP_FX.map(([k, l]) => h('label',{class:'tmptick'}, h('input',{type:'checkbox', disabled: ro, checked: (f.fx || []).includes(k), onchange:e => { f.fx = (f.fx || []).filter(x => x !== k).concat(e.target.checked ? [k] : []); touch(); }}), ' ' + l)),
         h('input',{class:'tmpfabnote', value: f.fxNote || '', readOnly: ro, placeholder:'Details, e.g. gold foil on logo', 'aria-label':'Special effects details', oninput:e => { f.fxNote = e.target.value; touch(); }})),
+      h('div',{class:'tmpfabrow'},
+        h('span',{class:'sub'}, 'Inserts:'),
+        h('div',{class:'tmpyn'}, ...TMP_INSERT.map(([v, l]) => h('button',{type:'button', disabled: ro, class:'btn' + (f.ins === v ? ' primary' : ''), onclick:() => { f.ins = f.ins === v ? '' : v; touch(); draw(); }}, l))),
+        f.ins && f.ins !== 'none' ? h('input',{class:'tmpfabnote', value: f.insNote || '', readOnly: ro, placeholder:'Details, e.g. 5 mm white EVA foam, 2 cavities', 'aria-label':'Insert details', oninput:e => { f.insNote = e.target.value; touch(); }}) : null),
       h('div',{class:'tmpfabrow'},
         h('span',{class:'sub'}, 'Also:'),
         ...TMP_EXTRAS.map(([k, l]) => h('label',{class:'tmptick'}, h('input',{type:'checkbox', disabled: ro, checked: !!f[k], onchange:e => { f[k] = e.target.checked; touch(); }}), ' ' + l)),
