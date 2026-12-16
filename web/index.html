@@ -443,6 +443,13 @@ select.sp-open{border-color:var(--brand);box-shadow:0 0 0 3px var(--accent-soft)
 .inv-term{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:start}
 .inv-num{padding-top:9px;color:var(--muted);font-variant-numeric:tabular-nums}
 .inv-term textarea{resize:none;overflow:hidden;min-height:38px;width:100%;field-sizing:content}
+/* Raj (Dec 2026): terms read as a tidy numbered list when viewing a bill — tight lines, numbers level with the text */
+.inv.viewonly .inv-terms{gap:2px}
+.inv.viewonly .inv-terms h2{margin:0 0 6px}
+.inv.viewonly .inv-term{grid-template-columns:26px 1fr;gap:4px;align-items:baseline}
+.inv.viewonly .inv-term .iconbtn{display:none}
+.inv.viewonly .inv-num{padding-top:0;font-size:13px}
+.inv.viewonly .inv-term textarea{min-height:0;padding:2px 0;border:0;background:transparent;line-height:1.45;box-shadow:none}
 .switch{position:relative;display:inline-block;width:48px;height:28px;flex:none}
 .switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
 .switch span{position:absolute;inset:0;background:var(--line);border-radius:14px;transition:background .15s}
@@ -6810,8 +6817,8 @@ async function buildBillPdf(b, opt){
   const list = (title, body) => {
     const items = String(body || '').split('\n').map(s => s.trim()).filter(Boolean); if (!items.length) return;
     newPage();
-    text(title, M, y, F, 11, BLUE); y -= 14;
-    items.forEach((t, j) => { const ls = wrap(t, F, 9, BW - 20); newPage(); text((j + 1) + '.', M + 8, y, F, 9); ls.forEach((l, k) => text(l, M + 22, y - k * 11.5, F, 9)); y -= ls.length * 11.5 + 1; });
+    text(title, M, y, F, 11, BLUE); y -= 17;
+    items.forEach((t, j) => { const ls = wrap(t, F, 9, BW - 20); newPage(); text((j + 1) + '.', M + 8, y, F, 9); ls.forEach((l, k) => text(l, M + 22, y - k * 11.5, F, 9)); y -= ls.length * 11.5 + 4; });   // Raj (Dec 2026): a little air between terms
     y -= 10;
   };
   list('Terms and Conditions', b.terms);
