@@ -6587,6 +6587,7 @@ async function printBill(b, btn){
 }
 
 // ----- PDF, laid out like the Refrens invoices -----
+const TERMS_STYLE = 'cols';   // Raj chose Option A (Dec 2026); 'box' = grey panel, '' = plain list
 async function buildBillPdf(b, opt){
   const rc = !!(opt && opt.receiving);   // Raj: the receiving copy is the same invoice, marked RECEIVING COPY, with a sign/stamp line at the end
   const {PDFDocument, StandardFonts, rgb} = await loadPdfLib();
@@ -6802,18 +6803,62 @@ async function buildBillPdf(b, opt){
     items.forEach((t, j) => { const ls = wrap(t, F, 9, BW - 20); newPage(); text((j + 1) + '.', M + 8, y, F, 9); ls.forEach((l, k) => text(l, M + 22, y - k * 11.5, F, 9)); y -= ls.length * 11.5 + 4; });   // Raj (Dec 2026): a little air between terms
     y -= 10;
   };
-  // Raj (Dec 2026): when the bill fits on one A4 page with room to spare, the terms (and what follows them) sit at the
-  // bottom of the page, just above the footer, instead of leaving a big empty gap under them.
-  {
-    const listH = body => { const items = String(body || '').split('\n').map(s => s.trim()).filter(Boolean); if (!items.length) return 0;
-      return 17 + items.reduce((a, t) => a + wrap(t, F, 9, BW - 20).length * 11.5 + 4, 0) + 10; };
-    const tailH = listH(b.terms) + listH(b.payTerms) + (dc ? 96 : 0) + (rc && !dc ? 68 : 0);
-    const footH0 = ((cfg.email || cfg.phone) ? 20 : 0) + 12;
-    const lowest = H - A4H + 24 + footH0 + 6;   // where the last line may end on a single page
-    if (tailH && y - tailH > lowest) y = lowest + tailH;
+  // Raj (Dec 2026): when the bill fits on one A4 page with room to spare, the closing part sits at the bottom of the page,
+  // just above the footer. TERMS_STYLE picks how it looks: 'cols' = a thin rule, terms on the left and the authorised
+  // signatory on the right; 'box' = one soft panel with terms and payment terms side by side + signatory; '' = plain list.
+  const tStyle = (opt && opt.termsStyle != null) ? opt.termsStyle : (window.__termsStyle != null ? window.__termsStyle : TERMS_STYLE);
+  const tItems = body => String(body || '').split('\n').map(s => s.trim()).filter(Boolean);
+  const T1 = tItems(b.terms), T2 = tItems(b.payTerms), T2name = pf ? 'Payment terms' : 'Additional Info';
+  const footH0 = ((cfg.email || cfg.phone) ? 20 : 0) + 12;
+  const lowest = H - A4H + 24 + footH0 + 6;   // where the last line may end on a single page
+  const colH = (items, w) => items.length ? 16 + items.reduce((a, t) => a + wrap(t, F, 8.5, w - 16).length * 11 + 3, 0) : 0;
+  const drawCol = (title, items, x, yy, w) => { if (!items.length) return yy;
+    text(title.toUpperCase(), x, yy, FB, 7.5, BLUE); yy -= 14;
+    items.forEach((t, j) => { const ls = wrap(t, F, 8.5, w - 16); text((j + 1) + '.', x, yy, F, 8.5, GREY); ls.forEach((l, k) => text(l, x + 14, yy - k * 11, F, 8.5, INK)); yy -= ls.length * 11 + 3; });
+    return yy; };
+  const signW = 170, sigH = 64;
+  const drawSign = (xr, yTop) => {
+    const nm = 'For ' + (cfg.name || 'Vintage Offset');
+    textR(nm, xr, yTop - 10, FB, 9);
+    page.drawLine({start: {x: xr - 150, y: yTop - sigH + 14}, end: {x: xr, y: yTop - sigH + 14}, thickness: 0.6, color: GREY});
+    textR('Authorised Signatory', xr, yTop - sigH + 2, F, 8, GREY);
+  };
+  let tailDone = false;
+  if ((tStyle === 'cols' || tStyle === 'box') && !dc && !rc && (T1.length || T2.length)){
+    if (tStyle === 'cols'){
+      const lw = BW - signW - 24;
+      const hT = colH(T1, lw), hP = colH(T2, lw), gap = (hT && hP) ? 10 : 0;
+      const tail = 14 + Math.max(hT + gap + hP, sigH) + 6;
+      if (y - tail > lowest) y = lowest + tail;
+      newPage();
+      page.drawLine({start: {x: M, y}, end: {x: W - M, y}, thickness: 0.6, color: rgb(0.85, 0.85, 0.87)});
+      let yy = y - 18;
+      yy = drawCol('Terms and Conditions', T1, M, yy, lw); if (hT && hP) yy -= gap;
+      yy = drawCol(T2name, T2, M, yy, lw);
+      drawSign(W - M, y - 18 + 10);
+      y = Math.min(yy, y - 14 - sigH) - 6; tailDone = true;
+    } else {
+      const both = T1.length && T2.length, cw = both ? (BW - 40 - 16) / 2 : BW - 40;
+      const hT = colH(T1, cw), hP = colH(T2, cw);
+      const inner = both ? Math.max(hT, hP) : (hT || hP);
+      const boxH = inner + 26, tail = boxH + 14 + sigH + 4;
+      if (y - tail > lowest) y = lowest + tail;
+      newPage();
+      rrect(M, y, BW, boxH, rgb(0.965, 0.965, 0.97), 8);
+      if (both){ drawCol('Terms and Conditions', T1, M + 20, y - 18, cw); drawCol(T2name, T2, M + 20 + cw + 16, y - 18, cw); }
+      else drawCol(T1.length ? 'Terms and Conditions' : T2name, T1.length ? T1 : T2, M + 20, y - 18, cw);
+      y -= boxH + 14;
+      drawSign(W - M, y + 4);
+      y -= sigH; tailDone = true;
+    }
   }
-  list('Terms and Conditions', b.terms);
-  list(pf ? 'Payment terms' : 'Additional Info', b.payTerms);
+  if (!tailDone){
+    const listH = items => items.length ? 17 + items.reduce((a, t) => a + wrap(t, F, 9, BW - 20).length * 11.5 + 4, 0) + 10 : 0;
+    const tailH = listH(T1) + listH(T2) + (dc ? 96 : 0) + (rc && !dc ? 68 : 0);
+    if (tailH && y - tailH > lowest) y = lowest + tailH;
+    list('Terms and Conditions', b.terms);
+    list(T2name, b.payTerms);
+  }
   if (dc){
     newPage();
     const bw2 = (BW - 40) / 2, rx = W - M - bw2, y0 = y - 14;
