@@ -995,6 +995,34 @@ body.has-side .side{display:flex}
 /* Raj (Dec 2026): phones — refresh sits on the right before Sign out, bell stays left */
 @media (max-width:640px){.bar .bellwrap{display:contents}.bar .bellbtn:not(.refreshbtn){order:-1}.bar .refreshbtn{order:1;margin-left:auto;width:38px;height:38px}.bar #fbc-signout{order:2;margin-left:6px !important}}
 @media (max-width:400px){.bar .brand img{height:24px}.hhero .hacts .bellwrap{gap:4px}}
+
+/* Temporary job cards (Raj, Dec 2026) */
+.tmptbl table{min-width:1420px;table-layout:fixed;width:100%}
+.tmptbl th{white-space:normal;line-height:1.25;vertical-align:bottom}
+.tmptbl th.tmpgrp{text-align:center;border-bottom:1px solid var(--line)}
+.tmptbl .tmprpt{width:100%;min-width:0}
+.tmptbl td{padding:4px 6px;vertical-align:middle}
+.tmptbl input{width:100%;min-width:0}
+.tmptbl .tmpnum{text-align:right}
+.tmptbl .tmpsize{min-width:0}
+
+.tmptbl .tmpi{color:var(--muted);text-align:right;width:28px}
+.tmptbl .tmpamt{white-space:nowrap;font-weight:600}
+.tmptbl tfoot td{border-top:1px solid var(--line);padding:8px 6px;color:var(--muted)}
+.tmpjobcard{margin-top:12px}
+.tmpjobhead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.tmpjobno{background:var(--accent);color:#fff;font-weight:700;border-radius:8px;padding:6px 10px;white-space:nowrap}
+.tmpjobhead .tmpjobname{flex:1 1 auto;font-weight:600;max-width:420px}
+.tmpfab{}
+.tmpfabtitle{font-weight:700;font-size:15px;margin-bottom:10px}
+.tmpfabrow{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end}
+.tmpfabrow + .tmpfabrow{margin-top:10px;align-items:center}
+.tmpfabf{display:flex;flex-direction:column;gap:4px;min-width:170px}
+.tmpyn{display:flex;gap:6px}
+.tmptick{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.tmpfabnote{flex:1;min-width:220px}
+.tmpgrand{display:flex;gap:28px;flex-wrap:wrap;align-items:baseline;justify-content:flex-end}
+.tmpgrand .tmpgamt b{font-size:18px}
 </style>
 
 <header class="bar">
@@ -2510,7 +2538,7 @@ const partOf = l => l.fx ? 'fx' : l.calc === 'diecut' && (l.part === 'print' || 
 
 // ---------- state ----------
 const S = {db:null, rates:new Map(), jobs:new Map(), settings:{overheadPct:12, marginPct:25, wastagePct:5},
-  loaded:{rates:false, jobs:false, hist:false, cards:false, stock:false, shared:false, past:false, orders:false, bills:false, payments:false, purchases:false, supPays:false, gst2b:false, accounts:false, expenses:false, journals:false, samples:false, leads:false, leadIndex:false, team:false, priceBook:false}, samples:new Map(), leads:new Map(), leadIndex:new Map(), waChats:new Map(), waMsgs:new Map(), waOpen:null, waFilter:'all', priceBook:new Map(), crmTab:null, smpTab:null, smpQ:'', smpNew:false, smpEdit:null, smpOpen:null, bills:new Map(), clients:new Map(), billItems:new Map(), payments:new Map(), suppliers:new Map(), purchases:new Map(), accounts:new Map(), expenses:new Map(), journals:new Map(), supPays:new Map(), gst2b:new Map(), pdraft:null, purId:null, purTab:'bills', purQ:'', paydraft:null, payId:null, billTab:'proforma', clientEdit:false, billing:null, bdraft:null, billQ:'', billFilter:'all', orders:new Map(), poRates:new Map(), orderId:null, ordQ:'', ordFilter:'open', ordNew:false, ordEdit:false, dispEdit:null, dispOpen:false, hist:new Map(), cards:new Map(), cardId:null, cdraft:null, newCardOpen:false, cardQ:'', past:new Map(), pq:null, pastNew:false, pastEdit:null, role:null, myId:null, myRequest:null, user:null, team:new Map(), requests:new Map(), shared:{}, cardTab:'master', printAll:false, stock:new Map(), slog:new Map(), stockCat:'all', stockQ:'', stockOpen:null, stockNew:false, issue:null,
+  loaded:{rates:false, jobs:false, hist:false, cards:false, stock:false, shared:false, past:false, orders:false, bills:false, payments:false, purchases:false, supPays:false, gst2b:false, accounts:false, expenses:false, journals:false, samples:false, leads:false, leadIndex:false, team:false, priceBook:false}, samples:new Map(), tmpCards:new Map(), tmpOpen:null, tmpQ:'', cardsTab:'cards', leads:new Map(), leadIndex:new Map(), waChats:new Map(), waMsgs:new Map(), waOpen:null, waFilter:'all', priceBook:new Map(), crmTab:null, smpTab:null, smpQ:'', smpNew:false, smpEdit:null, smpOpen:null, bills:new Map(), clients:new Map(), billItems:new Map(), payments:new Map(), suppliers:new Map(), purchases:new Map(), accounts:new Map(), expenses:new Map(), journals:new Map(), supPays:new Map(), gst2b:new Map(), pdraft:null, purId:null, purTab:'bills', purQ:'', paydraft:null, payId:null, billTab:'proforma', clientEdit:false, billing:null, bdraft:null, billQ:'', billFilter:'all', orders:new Map(), poRates:new Map(), orderId:null, ordQ:'', ordFilter:'open', ordNew:false, ordEdit:false, dispEdit:null, dispOpen:false, hist:new Map(), cards:new Map(), cardId:null, cdraft:null, newCardOpen:false, cardQ:'', past:new Map(), pq:null, pastNew:false, pastEdit:null, role:null, myId:null, myRequest:null, user:null, team:new Map(), requests:new Map(), shared:{}, cardTab:'master', printAll:false, stock:new Map(), slog:new Map(), stockCat:'all', stockQ:'', stockOpen:null, stockNew:false, issue:null,
   hs:{cat:null, sel:null, slots:{}, mode:'rs', range:'all', focus:null}, slow:false, view:'jobs', jobId:null, draft:null,
   filters:{q:'', status:'all', month:'all'},
   diecutDefaults:{die:1500, first:1000, next:800},
@@ -13329,8 +13357,278 @@ function jobCardButton(j){
 // Find job cards by job card no. or client name (also item / box type). Every word typed must match.
 const cardMatches = (c, q) => { const hay = [c.id, c.client, c.description, BOX[c.boxType], c.repeatOf ? 'repeat ' + c.repeatOf : ''].join(' ').toLowerCase();
   return String(q || '').toLowerCase().split(/\s+/).filter(Boolean).every(w => hay.includes(w) || hay.replace(/-/g, '').includes(w.replace(/-/g, ''))); };
+// ---------- Temporary job cards (Raj, Dec 2026) ----------
+// The format his team used for years in the old software, kept handy while they move to the new job cards.
+// tmpCards/<id> {no 'VO-01', 'VO-02' …, num, date, party, jobs [{id, name, rows [{id, recd, len, wid, sheets, print, rpt 'new'|'repeat', name, used, qty, rate}]}], notes, by, createdAt, updatedAt}
+// Raj: size of paper = length + width boxes, then no. of sheets, printing (e.g. 4+0), new / repeat, name of sheet. An older line's free-text `size` shows in Name of sheet (tmpFixRow).
+// Raj: one job card holds several jobs (Job 1 Puzzle, Job 2 Box …) added one by one, each with its own paper lines; no lamination code.
+// Older drafts with a flat `rows` + `jobName` read as one job (tmpJobs).
+const tmpOK = () => isOwnerRole() || S.role === 'jobcards';
+const tmpAmt = r => r2(n0(r.qty) * n0(r.rate));
+const tmpBlankRow = () => ({id: uid(), recd:'', len:'', wid:'', paper:'', gsm:'', sheets:'', print:'', rpt:'', name:'', used:'', qty:'', rate:''});
+const tmpFixRow = r => { if (r.size && !r.name && !r.len){ r.name = r.size; } delete r.size; return r; };
+const tmpRpt = v => v === 'repeat' ? 'Repeat' : v === 'new' ? 'New' : '';
+const tmpSize = r => (n0(r.len) || n0(r.wid)) ? (r.len || '?') + ' × ' + (r.wid || '?') : '';
+// e.g. "18 x 19   3300 sheets.   4+0.   REPEAT JOB - PAGODA TOP" (Raj, Dec 2026)
+const tmpOldLine = r => { const v = x => String(x == null ? '' : x).trim(), b = [];
+  let size = (v(r.len) || v(r.wid)) ? (v(r.len) || '?') + ' x ' + (v(r.wid) || '?') : '';
+  const sh = n0(r.sheets) ? v(r.sheets) + ' sheets' : '';
+  if (size) b.push(size); if (sh) b.push(sh + '.');
+  if (v(r.print)) b.push(v(r.print) + '.');
+  const rp = r.rpt === 'repeat' ? 'REPEAT JOB' : r.rpt === 'new' ? 'NEW JOB' : '', nm = v(r.name || r.size).toUpperCase();
+  if (rp || nm) b.push(rp && nm ? rp + ' - ' + nm : rp || nm);
+  return b; };
+const tmpLineText = r => [tmpSize(r), n0(r.sheets) ? r.sheets + ' sheets' : '', r.print, tmpRpt(r.rpt), r.name || r.size].filter(Boolean).join(' · ');
+// Fabrication per job (Raj, Dec 2026): coating, die cutting, extra steps, custom note
+const TMP_COAT = [['lam', 'Lamination'], ['hybrid', 'Hybrid'], ['varnish', 'Varnish'], ['none', 'None']];
+const TMP_LAM_TYPE = [['thermal', 'Thermal'], ['normal', 'Normal']];
+const TMP_COAT_OPTS = {thermal: ['Gloss', 'Matte', 'Velvet', 'Anti-scratch', 'Metallized'], normal: ['Gloss', 'Matte'],
+  hybrid: ['Hybrid with spot UV', 'Gloss + matte hybrid'], varnish: ['Gloss varnish', 'Matte varnish']};
+const TMP_EXTRAS = [['side', 'Side pasting'], ['window', 'Window pasting'], ['euro', 'Euro slot']];
+const tmpCoatText = f => { f = f || {}; if (!f.coat) return ''; if (f.coat === 'none') return 'No coating';
+  if (f.coat === 'lam') return [f.lamType ? (f.lamType === 'thermal' ? 'Thermal' : 'Normal') : '', 'lamination'].filter(Boolean).join(' ') + (f.opt ? ' – ' + f.opt : '');
+  return f.opt || (f.coat === 'hybrid' ? 'Hybrid' : 'Varnish'); };
+const tmpFabParts = f => { f = f || {}; const out = [];
+  const c = tmpCoatText(f); if (c) out.push('Coating: ' + c);
+  if (f.die) out.push('Die cutting: ' + (f.die === 'yes' ? 'Yes' : 'No'));
+  TMP_EXTRAS.forEach(([k, l]) => { if (f[k]) out.push(l); });
+  if (String(f.note || '').trim()) out.push(String(f.note).trim());
+  return out; };
+const tmpBlankJob = () => ({id: uid(), name:'', rows:[tmpBlankRow()]});
+const tmpJobs = t => Array.isArray(t.jobs) ? t.jobs : (t.rows ? [{id: 'j1', name: t.jobName || '', rows: t.rows}] : []);
+const tmpRowUsed = r => String(r.size || r.name || r.print || r.paper || '').trim() || n0(r.gsm) || n0(r.len) || n0(r.wid) || n0(r.sheets) || n0(r.recd) || n0(r.used) || n0(r.qty) || n0(r.rate) || r.rpt;
+const tmpSum = rows => rows.reduce((a, r) => ({recd: a.recd + n0(r.recd), used: a.used + n0(r.used), amt: a.amt + tmpAmt(r)}), {recd:0, used:0, amt:0});
+const tmpTotals = t => tmpSum(tmpJobs(t).flatMap(j => j.rows || []));
+const tmpJobLine = t => tmpJobs(t).filter(j => String(j.name || '').trim()).map((j, i) => (i + 1) + ') ' + j.name.trim()).join('  ');
+const tmpNextNo = () => 1 + Math.max(0, ...[...S.tmpCards.values()].map(t => n0(t.num)));
+function renderTmpCards(root){
+  if (S.tmpOpen){ tmpEditor(root); return; }
+  const all = [...S.tmpCards.values()].sort((a, b) => n0(b.num) - n0(a.num));
+  root.append(h('div',{class:'head'},
+    h('div',{}, h('h1',{}, 'Temporary job cards'), h('div',{class:'note'}, 'The old job card format, kept while the team moves to the new job cards.')),
+    isRO() ? null : h('button',{class:'btn primary', onclick:() => {
+      const n = tmpNextNo(), no = 'VO-' + String(n).padStart(2, '0'), t = {id: no, no, num: n, date: today(), party:'', jobs:[tmpBlankJob()], notes:'', by: myName(), createdAt: Date.now(), _new: true};
+      S.tmpDraft = t; S.tmpOpen = t.id; renderCards(); }}, '+ New temporary job card')));
+  const q = h('input',{type:'search', placeholder:'Find by number, party or job', value: S.tmpQ || '', style:'flex:1 1 240px'});
+  const box = h('div',{class:'tablebox'});
+  const draw = () => {
+    const words = String(S.tmpQ || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const list = all.filter(t => { const hay = [t.no, t.party, tmpJobLine(t), ...tmpJobs(t).flatMap(j => (j.rows || []).map(r => (r.name || r.size || '') + ' ' + (r.print || '')))].join(' ').toLowerCase(); return words.every(w => hay.includes(w)); });
+    box.replaceChildren(!list.length ? h('div',{class:'empty'}, all.length ? 'Nothing matches.' : 'No temporary job cards yet. Press “+ New temporary job card”.') :
+      h('table',{class:'jobs'},
+        h('thead',{}, h('tr',{}, h('th',{}, 'No.'), h('th',{}, 'Date'), h('th',{}, 'Party'), h('th',{}, 'Jobs'), h('th',{class:'n'}, 'Total amount'))),
+        h('tbody',{}, list.map(t => h('tr',{class:'clickrow', onclick:() => { S.tmpDraft = clone(t); S.tmpOpen = t.id; renderCards(); window.scrollTo(0, 0); }},
+          h('td',{}, h('span',{class:'jcno'}, t.no)), h('td',{}, fmtDate(t.date)), h('td',{class:'pcell'}, t.party || '—'), h('td',{class:'pcell'}, tmpJobLine(t) || '—'),
+          h('td',{class:'n'}, rs(tmpTotals(t).amt)))))));
+    if (typeof labelListRows === 'function') labelListRows(box);
+  };
+  q.addEventListener('input', e => { S.tmpQ = e.target.value; draw(); });
+  root.append(h('div',{class:'row', style:'margin-bottom:10px'}, q), box); draw();
+}
+function tmpFabBox(t, ro, touch){   // one Fabrication section for the whole card (Raj)
+  const f = t.fab = t.fab || {};
+  const box = h('div',{class:'tmpfab'});
+  const sel = (val, opts, on, lbl) => h('select',{disabled: ro, 'aria-label': lbl, onchange:e => { on(e.target.value); touch(); draw(); }},
+    h('option',{value:'', selected: !val}, 'Choose…'), ...opts.map(([v, l]) => h('option',{value: v, selected: val === v}, l)));
+  const fl = (lab, el) => h('label',{class:'tmpfabf'}, h('span',{class:'sub'}, lab), el);
+  const draw = () => {
+    const optKey = f.coat === 'lam' ? f.lamType : f.coat;
+    const opts = TMP_COAT_OPTS[optKey] || null;
+    box.replaceChildren(
+      h('div',{class:'tmpfabtitle'}, 'Fabrication (for all jobs)'),
+      h('div',{class:'tmpfabrow'},
+        fl('Coating', sel(f.coat, TMP_COAT, v => { f.coat = v; f.lamType = ''; f.opt = ''; }, 'Coating')),
+        f.coat === 'lam' ? fl('Lamination type', sel(f.lamType, TMP_LAM_TYPE, v => { f.lamType = v; f.opt = ''; }, 'Lamination type')) : null,
+        opts ? fl(f.coat === 'lam' ? (f.lamType === 'thermal' ? 'Thermal lamination' : 'Normal lamination') : f.coat === 'hybrid' ? 'Which hybrid' : 'Which varnish',
+          sel(f.opt, opts.map(o => [o, o]), v => f.opt = v, 'Coating finish')) : null,
+        fl('Die cutting', h('div',{class:'tmpyn'}, ...[['yes', 'Yes'], ['no', 'No']].map(([v, l]) =>
+          h('button',{type:'button', disabled: ro, class: 'btn' + (f.die === v ? ' primary' : ''), onclick:() => { f.die = f.die === v ? '' : v; touch(); draw(); }}, l))))),
+      h('div',{class:'tmpfabrow'},
+        h('span',{class:'sub'}, 'Also:'),
+        ...TMP_EXTRAS.map(([k, l]) => h('label',{class:'tmptick'}, h('input',{type:'checkbox', disabled: ro, checked: !!f[k], onchange:e => { f[k] = e.target.checked; touch(); }}), ' ' + l)),
+        h('input',{class:'tmpfabnote', value: f.note || '', readOnly: ro, placeholder:'Anything else (write here)', 'aria-label':'Other fabrication', oninput:e => { f.note = e.target.value; touch(); }})));
+  };
+  draw(); return box;
+}
+function tmpEditor(root){
+  let t = S.tmpDraft && S.tmpDraft.id === S.tmpOpen ? S.tmpDraft : (S.tmpDraft = clone(S.tmpCards.get(S.tmpOpen) || {}));
+  if (!t.id){ S.tmpOpen = null; renderCards(); return; }
+  if (!Array.isArray(t.jobs)){ t.jobs = tmpJobs(t).map(j => ({...j, rows: (j.rows || []).map(r => ({...r}))})); delete t.rows; delete t.jobName; }
+  t.jobs.forEach(j => (j.rows || []).forEach(tmpFixRow));
+  if (!t.jobs.length) t.jobs.push(tmpBlankJob());
+  const ro = isRO();
+  const msg = h('div',{});
+  const say = (txt, bad) => msg.replaceChildren(txt ? h('div',{class:'banner' + (bad ? ' bad' : '')}, txt) : '');
+  let dirty = !!t._new;
+  const touch = () => { dirty = true; saveB.classList.add('primary'); saveB.textContent = 'Save'; };
+  const inp = (v, on, attrs) => h('input',{value: v ?? '', readOnly: ro, oninput:e => { on(e.target.value); touch(); }, ...(attrs || {})});
+  const grand = h('div',{class:'tmpgrand'});
+  const drawGrand = () => { const T = tmpTotals(t); grand.replaceChildren(
+    h('span',{}, 'Sheets recd. ', h('b',{}, fmtN(T.recd))), h('span',{}, 'Sheets used ', h('b',{}, fmtN(T.used))), h('span',{class:'tmpgamt'}, 'Total amount ', h('b',{}, rs(T.amt)))); };
+  const jobsBox = h('div',{});
+  const drawJobs = (focus) => {
+    jobsBox.replaceChildren(...t.jobs.map((j, ji) => {
+      const tf = h('tfoot',{}), tb = h('tbody',{});
+      const drawFoot = () => { const T = tmpSum(j.rows); tf.replaceChildren(h('tr',{},
+        h('td',{}), h('td',{class:'n'}, fmtN(T.recd)), h('td',{colspan:'8'}, h('b',{}, 'Job ' + (ji + 1) + ' total')), h('td',{class:'n'}, fmtN(T.used)), h('td',{}), h('td',{}), h('td',{class:'n'}, h('b',{}, rs(T.amt))), h('td',{}))); };
+      const drawRows = () => tb.replaceChildren(...j.rows.map((r, i) => {
+        const amt = h('td',{class:'n tmpamt'}, rs(tmpAmt(r)));
+        const numIn = k => inp(r[k], v => { r[k] = v; amt.textContent = rs(tmpAmt(r)); drawFoot(); drawGrand(); }, {type:'number', inputmode:'decimal', step:'any', class:'tmpnum'});
+        const rptSel = h('select',{disabled: ro, class:'tmprpt', 'aria-label':'New or repeat', onchange:e => { r.rpt = e.target.value; touch(); }},
+          ...[['', '—'], ['new', 'New'], ['repeat', 'Repeat']].map(([v, l]) => h('option',{value: v, selected: (r.rpt || '') === v}, l)));
+        return h('tr',{},
+          h('td',{class:'tmpi'}, String(i + 1)), h('td',{}, numIn('recd')),
+          h('td',{}, numIn('len')), h('td',{}, numIn('wid')),
+          h('td',{}, inp(r.paper, v => r.paper = v, {placeholder:'e.g. Art paper', class:'tmppaper', list:'tmp-papers'})),
+          h('td',{}, inp(r.gsm, v => r.gsm = v, {type:'number', inputmode:'numeric', step:'any', placeholder:'GSM', class:'tmpgsm'})),
+          h('td',{}, numIn('sheets')),
+          h('td',{}, inp(r.print, v => r.print = v, {placeholder:'e.g. 4+0', class:'tmpprint'})),
+          h('td',{}, rptSel),
+          h('td',{}, inp(r.name, v => r.name = v, {placeholder:'e.g. Pagoda top', class:'tmpsize'})),
+          h('td',{}, numIn('used')), h('td',{}, numIn('qty')), h('td',{}, numIn('rate')), amt,
+          h('td',{}, ro ? null : h('button',{type:'button', class:'iconbtn', title:'Remove line', 'aria-label':'Remove line ' + (i + 1) + ' of job ' + (ji + 1), onclick:() => { j.rows.splice(i, 1); if (!j.rows.length) j.rows.push(tmpBlankRow()); touch(); drawRows(); drawFoot(); drawGrand(); }}, '×')));
+      }));
+      drawRows(); drawFoot();
+      const nameIn = inp(j.name, v => j.name = v, {placeholder:'e.g. Puzzle', class:'tmpjobname', 'aria-label':'Job ' + (ji + 1) + ' name'});
+      return h('section',{class:'card tmpjobcard'},
+        h('div',{class:'tmpjobhead'}, h('span',{class:'tmpjobno'}, 'Job ' + (ji + 1)), nameIn,
+          ro || t.jobs.length < 2 ? null : h('button',{type:'button', class:'linkbtn', style:'color:var(--muted)', onclick:() => { if (!confirm('Remove Job ' + (ji + 1) + (j.name ? ' (' + j.name + ')' : '') + ' and its lines?')) return; t.jobs.splice(ji, 1); touch(); drawJobs(); drawGrand(); }}, 'Remove job')),
+        h('div',{class:'tablebox tmptbl'}, h('table',{class:'jobs nocard'},
+          h('colgroup',{}, ...[34, 92, 76, 76, 130, 72, 84, 84, 104, null, 92, 66, 88, 110, 34].map(w => h('col',{style: w ? 'width:' + w + 'px' : ''}))),
+          h('thead',{},
+            h('tr',{}, h('th',{rowspan:'2'}, '#'), h('th',{rowspan:'2', class:'n'}, 'No. of full sheets recd.'), h('th',{colspan:'8', class:'tmpgrp'}, 'Size of paper used'),
+              h('th',{rowspan:'2', class:'n'}, 'No. of full sheets used'), h('th',{rowspan:'2', class:'n'}, 'Qty'), h('th',{rowspan:'2', class:'n'}, 'Rate'), h('th',{rowspan:'2', class:'n'}, 'Total amount'), h('th',{rowspan:'2'})),
+            h('tr',{}, h('th',{class:'n'}, 'Length'), h('th',{class:'n'}, 'Width'), h('th',{}, 'Paper'), h('th',{class:'n'}, 'GSM'), h('th',{class:'n'}, 'No. of sheets'), h('th',{}, 'Printing'), h('th',{}, 'New / repeat'), h('th',{}, 'Name of sheet'))),
+          tb, tf)),
+        ro ? null : h('button',{type:'button', class:'inv-link', style:'margin-top:8px', onclick:() => { j.rows.push(tmpBlankRow()); touch(); drawRows(); drawFoot(); const ins = tb.querySelectorAll('.tmpsize'); if (ins.length) ins[ins.length - 1].focus(); }}, icon('plus'), ' Add paper line to Job ' + (ji + 1)));
+    }));
+    if (focus){ const ns = jobsBox.querySelectorAll('.tmpjobname'); if (ns.length) ns[ns.length - 1].focus(); }
+  };
+  drawJobs(); drawGrand();
+  const save = () => {
+    const x = clone(t); delete x._new;
+    x.jobs = x.jobs.map(j => ({...j, name: String(j.name || '').trim(), rows: (j.rows || []).filter(tmpRowUsed)})).filter(j => j.name || j.rows.length);
+    if (!String(x.party || '').trim()){ say('Type the party name first.', true); return false; }
+    if (!x.jobs.length){ say('Add at least one job.', true); return false; }
+    const clash = [...S.tmpCards.values()].find(o => o.id !== x.id && String(o.no || '').trim().toLowerCase() === String(x.no || '').trim().toLowerCase());
+    if (clash){ say('Another temporary job card already has the number ' + x.no + '.', true); return false; }
+    x.updatedAt = Date.now(); x.num = n0(String(x.no).replace(/\D+/g, '')) || x.num;
+    S.tmpCards.set(x.id, x); flush('tmpCards/' + x.id, () => clone(x));
+    delete t._new; dirty = false; saveB.classList.remove('primary'); saveB.textContent = '✓ Saved'; say('Saved.'); return true;
+  };
+  const saveB = h('button',{class:'btn' + (dirty ? ' primary' : ''), type:'button', onclick: save}, dirty ? 'Save' : '✓ Saved');
+  const back = () => { if (dirty && !ro && !confirm('Leave without saving?')) return; S.tmpOpen = null; S.tmpDraft = null; renderCards(); };
+  const dlB = h('button',{class:'btn', type:'button', onclick: async e => { if (dirty && !ro && !save()) return; await downloadTmpPdf(S.tmpCards.get(t.id) || t, e.currentTarget, say); }}, '⬇ Download PDF');
+  const prB = h('button',{class:'btn', type:'button', onclick: async e => { if (dirty && !ro && !save()) return; const b = e.currentTarget, lbl = b.textContent; b.disabled = true; b.textContent = 'Preparing…';
+    try { await printPdfBytes(await buildTmpPdf(S.tmpCards.get(t.id) || t), 'Temporary job card ' + t.no); } catch(er){ console.error(er); say('Couldn’t prepare it for printing.', true); } finally { b.disabled = false; b.textContent = lbl; } }}, 'Print');
+  const more = isOwnerRole() && !t._new ? dotsMenu([['Delete temporary job card ' + t.no, async () => { S.tmpCards.delete(t.id); await removeDoc('tmpCards/' + t.id); S.tmpOpen = null; S.tmpDraft = null; renderCards(); }, {danger:true, confirm:'Tap again to delete ' + t.no}]], 'More') : null;
+  root.append(
+    h('button',{class:'linkbtn', onclick: back}, '← All temporary job cards'),
+    h('div',{class:'head'}, h('div',{}, h('h1',{}, 'Temporary job card ' + (t.no || '')), h('div',{class:'note'}, 'Old format' + (t.by ? ' · made by ' + t.by : ''))),
+      h('div',{class:'row'}, ro ? null : saveB, dlB, prB, more)),
+    msg,
+    h('section',{class:'card tmphead'}, h('div',{class:'grid'},
+      fld('Job card no.', inp(t.no, v => t.no = v)),
+      fld('Date', inp(t.date, v => t.date = v, {type:'date'})),
+      fld('Party name', inp(t.party, v => t.party = v, {list:'known-clients', autocomplete:'off', placeholder:'Type or pick the client'}))), clientList()),
+    jobsBox,
+    h('datalist',{id:'tmp-papers'}, ...[...new Set(['Art paper', 'Art card', 'Maplitho', 'Maplitho gum sheet', 'SBS', 'Duplex', 'Kraft', 'Chromo'].concat([...S.tmpCards.values()].flatMap(c => tmpJobs(c).flatMap(j => (j.rows || []).map(r => String(r.paper || '').trim()))).filter(Boolean)))].map(v => h('option',{value: v}))),
+    ro ? null : h('button',{type:'button', class:'btn', style:'margin-top:12px', onclick:() => { t.jobs.push(tmpBlankJob()); touch(); drawJobs(true); drawGrand(); }}, '+ Add job ' + '(Job ' + (t.jobs.length + 1) + ')'),
+    h('section',{class:'card', style:'margin-top:12px'}, grand),
+    h('section',{class:'card', style:'margin-top:12px'}, tmpFabBox(t, ro, touch)),
+    h('section',{class:'card', style:'margin-top:12px'}, fld('Notes', h('textarea',{rows:'2', readOnly: ro, oninput:e => { t.notes = e.target.value; touch(); }}, t.notes || ''))));
+  // the "+ Add job" label follows the number of jobs
+  const addB = root.querySelector('button.btn[style*="margin-top:12px"]');
+  if (addB){ const upd = () => addB.textContent = '+ Add job (Job ' + (t.jobs.length + 1) + ')'; new MutationObserver(upd).observe(jobsBox, {childList: true}); }
+}
+async function buildTmpPdf(t){
+  // A5 (landscape, half an A4 sheet) when it fits; longer cards go on A4, then more A4 pages (Raj, Dec 2026)
+  try { return await buildTmpPdfAt(t, 419.53, false); }
+  catch(er){ if (er !== 'grow') throw er; }
+  return await buildTmpPdfAt(t, 841.89, true);
+}
+async function buildTmpPdfAt(t, H, more){
+  // Firstbox branded; each paper line written the old software's way (18X19/3300 SH/4+0/RPT- PAGODA TOP); no rates (Raj, Dec 2026)
+  const cfg = billCfg(), {PDFDocument, StandardFonts, rgb} = await loadPdfLib();
+  const doc = await PDFDocument.create(); doc.setTitle('Temporary job card ' + t.no);
+  const F = await doc.embedFont(StandardFonts.Helvetica), FB = await doc.embedFont(StandardFonts.HelveticaBold);
+  const W = 595.28, M = 32, BW = W - 2 * M;
+  const OR = rgb(0.92, 0.38, 0.137), INK = rgb(0.1, 0.1, 0.12), GREY = rgb(0.42, 0.42, 0.45), WHITE = rgb(1, 1, 1), LINE = rgb(0.86, 0.86, 0.88), SOFT = rgb(0.965, 0.965, 0.97), PEACH = rgb(0.992, 0.922, 0.875);
+  let page, y;
+  const T = (s, x, yy, f, z, c) => page.drawText(pdfSafe(String(s == null ? '' : s)), {x, y: yy, size: z, font: f, color: c || INK});
+  const TR = (s, xr, yy, f, z, c) => { s = pdfSafe(String(s == null ? '' : s)); page.drawText(s, {x: xr - f.widthOfTextAtSize(s, z), y: yy, size: z, font: f, color: c || INK}); };
+  const wrapT = (s, f, z, w) => { const out = []; let cur = ''; for (const wd of pdfSafe(String(s || '')).split(/\s+/)){ const nx = cur ? cur + ' ' + wd : wd; if (f.widthOfTextAtSize(nx, z) <= w || !cur) cur = nx; else { out.push(cur); cur = wd; } } if (cur) out.push(cur); return out.length ? out : ['']; };
+  const nf = v => n0(v) ? new Intl.NumberFormat('en-IN', {maximumFractionDigits: 2}).format(n0(v)) : '';
+  // Raj's order: sheet size, paper, GSM, sheets, printing, repeat, job name (no sheets recd. / used on the PDF)
+  const cols = [['#', 20, 'r'], ['Sheet size', 66, 'l'], ['Paper', 96, 'l'], ['GSM', 34, 'r'], ['Sheets', 52, 'r'], ['Printing', 52, 'l'], ['New / Repeat', 70, 'l'], ['Job name', 0, 'l']];
+  cols[7][1] = BW - cols.reduce((a, c) => a + c[1], 0); const xs = []; { let x = M; for (const c of cols){ xs.push(x); x += c[1]; } }
+  const head = () => { page.drawRectangle({x: M, y: y - 20, width: BW, height: 22, color: OR});
+    cols.forEach(([l, w, al], i) => al === 'r' ? TR(l, xs[i] + w - 6, y - 13, FB, 8.5, WHITE) : T(l, xs[i] + 8, y - 13, FB, 8.5, WHITE)); y -= 24; };
+  const jobs = tmpJobs(t).map(j => ({...j, rows: (j.rows || []).filter(tmpRowUsed)})).filter(j => String(j.name || '').trim() || j.rows.length);
+  const newPage = () => {
+    if (page && !more) throw 'grow';
+    page = doc.addPage([W, H]);
+    page.drawRectangle({x: 0, y: H - 5, width: W, height: 5, color: OR});
+    T('TEMPORARY JOB CARD', M, H - 34, FB, 16, OR); TR(cfg.name || 'Vintage Offset', W - M, H - 28, FB, 10); TR('FIRSTBOX', W - M, H - 40, F, 8, GREY);
+    y = H - 54;
+    const jl = wrapT(jobs.map((j, i) => (i + 1) + ') ' + (j.name || 'Job ' + (i + 1))).join('  '), FB, 10, BW - 300).slice(0, 3);
+    const bh = 46 + Math.max(0, jl.length - 2) * 12;
+    page.drawRectangle({x: M, y: y - bh, width: BW, height: bh, color: SOFT});
+    const cell = (lbl, val, x, w, yy) => { T(lbl, x + 10, yy - 14, F, 7.5, GREY); wrapT(val || '-', FB, 10, w - 20).slice(0, 2).forEach((l, k) => T(l, x + 10, yy - 28 - k * 11, FB, 10)); };
+    cell('Job card no.', t.no, M, 100, y); cell('Date', fmtDate(t.date), M + 100, 90, y); cell('Party name', t.party, M + 190, 100, y);
+    T('Jobs', M + 300, y - 14, F, 7.5, GREY); jl.forEach((l, k) => T(l, M + 300, y - 28 - k * 12, FB, 10));
+    y -= bh + 12; head();
+  };
+  newPage();
+  jobs.forEach((j, ji) => {
+    if (y < 76) newPage();
+    page.drawRectangle({x: M, y: y - 16, width: BW, height: 18, color: PEACH});
+    T('Job ' + (ji + 1) + (j.name ? ' — ' + j.name : ''), M + 8, y - 11, FB, 9.5);
+    y -= 20;
+    j.rows.forEach((r, i) => {
+      const v = x => String(x == null ? '' : x).trim();
+      const vals = [String(i + 1), (v(r.len) || v(r.wid)) ? (v(r.len) || '?') + ' x ' + (v(r.wid) || '?') : '', v(r.paper), nf(r.gsm), nf(r.sheets), v(r.print),
+        r.rpt === 'repeat' ? 'Repeat job' : r.rpt === 'new' ? 'New job' : '', v(r.name || r.size).toUpperCase()];
+      const wr = vals.map((t2, k) => cols[k][2] === 'l' ? wrapT(t2, F, 9, cols[k][1] - 12) : [t2]);
+      const rh = 10 + Math.max(...wr.map(x => x.length)) * 12;
+      if (y - rh < 40) newPage();
+      const yy = y - 13;
+      wr.forEach((ls, k) => ls.forEach((ln, q) => cols[k][2] === 'r' ? TR(ln, xs[k] + cols[k][1] - 6, yy - q * 12, F, 9, k ? INK : GREY) : T(ln, xs[k] + 8, yy - q * 12, F, 9)));
+      y -= rh; page.drawLine({start: {x: M, y: y + 2}, end: {x: W - M, y: y + 2}, thickness: 0.4, color: LINE});
+    });
+    y -= 4;
+  });
+  page.drawLine({start: {x: M, y}, end: {x: W - M, y}, thickness: 1, color: INK});
+  y -= 14;
+  { const fp = tmpFabParts(t.fab);   // one Fabrication line for the whole card
+    if (fp.length){ const fl = wrapT(fp.join('  ·  '), F, 9, BW - 80);
+      if (y - 8 - fl.length * 12 < 40){ if (!more) throw 'grow'; newPage(); }
+      T('Fabrication', M, y, FB, 9); fl.forEach((l, q) => T(l, M + 74, y - q * 12, F, 9)); y -= 8 + fl.length * 12 + 6; } }
+  if (String(t.notes || '').trim()){ const nl = wrapT(t.notes, F, 9, BW);
+    if (y - 13 - nl.length * 11 < 40){ if (!more) throw 'grow'; newPage(); }
+    T('Remarks', M, y, FB, 9); nl.forEach((l, k) => T(l, M, y - 13 - k * 11, F, 9)); y -= 18 + nl.length * 11; }
+  // small "Checked by" line right under the table (Raj: no Made-by line, little space)
+  if (y - 22 < 18){ if (!more) throw 'grow'; newPage(); }
+  page.drawLine({start: {x: W - M - 130, y: y - 12}, end: {x: W - M, y: y - 12}, thickness: 0.5, color: GREY}); TR('Checked by', W - M, y - 21, F, 7, GREY);
+  const pages = doc.getPages();
+  if (pages.length > 1) pages.forEach((pg, i) => { page = pg; TR('Page ' + (i + 1) + ' of ' + pages.length, W - M, 14, F, 7, GREY); });
+  return await doc.save();
+}
+async function downloadTmpPdf(t, btn, say){
+  const label = btn.textContent; btn.disabled = true; btn.textContent = 'Making PDF…';
+  try {
+    const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+    if (!dl){ say('Downloading isn’t available in this view.', true); return; }
+    let bytes; try { bytes = await buildTmpPdf(t); } catch(er){ console.error(er); say('Couldn’t make the PDF. Try again.', true); return; }
+    try { await dl.save({filename: ('Temporary job card ' + t.no + ' ' + (t.party || '')).trim().replace(/[\\/:*?"<>|]+/g, ' ') + '.pdf', data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = 'Downloaded'; setTimeout(() => btn.textContent = label, 2000); }
+    catch(er){ if (er && er.code === 'declined') return; say('The download didn’t work here. Try again.', true); }
+  } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
+}
 function renderCards(){
   const root = $('#view-cards'); root.replaceChildren();
+  if (tmpOK()) root.append(h('div',{class:'jump', style:'margin-bottom:12px'},
+    ...[['cards','Job cards'], ['tmp','Temporary job cards']].map(([k, t]) => h('button',{type:'button', class:'jctab', 'aria-current': S.cardsTab === k ? 'page' : 'false', onclick:() => { S.cardsTab = k; S.tmpOpen = null; renderCards(); }}, t))));
+  if (tmpOK() && S.cardsTab === 'tmp'){ renderTmpCards(root); return; }
   const all = [...S.cards.values()].sort((a, b) => String(b.series).localeCompare(String(a.series)) || n0(b.num) - n0(a.num));
   let client, desc, box, qty;
   root.append(h('div',{class:'head'},
@@ -15058,6 +15356,12 @@ async function boot(){
       if (S.view === 'card' && S.cardTab === 'mat' && !$('#view-card').contains(document.activeElement)) renderCard();
     }, fail);
     if (S.role !== 'sales'){ liveSub('stock', 'stock'); liveSub('stockLog', 'slog'); }   // the sales team has no stock
+    // Temporary job cards (Raj, Dec 2026): the team's old format, kept while they move to the new job cards
+    if (tmpOK()) db.collection('tmpCards').onSnapshot(snap => {
+      const m = new Map(); for (const d of snap.docs){ const path = 'tmpCards/' + d.id; m.set(d.id, busy(path) && S.tmpCards.has(d.id) ? S.tmpCards.get(d.id) : {...d.data(), id:d.id}); }
+      S.tmpCards = m; S.loaded.tmpCards = true;
+      if (S.view === 'cards' && S.cardsTab === 'tmp' && !$('#view-cards').contains(document.activeElement)) renderCards();
+    }, () => { S.loaded.tmpCards = true; });
     // Clients & leads (owner + sales team)
     if (S.role === 'owner' || canView('crm')) db.collection('leads').onSnapshot(snap => {
       const m = new Map();

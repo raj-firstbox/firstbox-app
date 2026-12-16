@@ -13,9 +13,9 @@
   const authCbs = [];
   const role = () => { const d = load(); const m = session && d.members.find(x => x.user_id === session.user.id); return m ? m.role : ''; };
   const isAdm = () => ['owner','admin'].includes(role());
-  const READ = {jobcards:['jobcards','stock','stockLog','shared','orders','poRates','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'], sales:['leads','samples','samplePics','orders','jobcards','pastwork','priceBook','shared','leadIndex'],
+  const READ = {jobcards:['jobcards','stock','stockLog','shared','orders','poRates','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b','tmpCards'], sales:['leads','samples','samplePics','orders','jobcards','pastwork','priceBook','shared','leadIndex'],
     manager:['jobcards','stock','stockLog','shared','orders','samples','samplePics','leads','pastwork','priceBook'], inventory:['jobcards','stock','stockLog','shared','orders','samples','samplePics']};
-  const WRITE = {jobcards:['jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b'], sales:['leads','samples','samplePics','leadIndex','waChats'], inventory:['stock','stockLog','samples','samplePics']};
+  const WRITE = {jobcards:['jobcards','stock','stockLog','orders','invoices','clients','billItems','payments','podPics','suppliers','purchases','supPayments','gst2b','tmpCards'], sales:['leads','samples','samplePics','leadIndex','waChats'], inventory:['stock','stockLog','samples','samplePics']};
   // Raj, Dec 2026 (= setup.sql): a salesperson reads / writes / deletes only their own leads (data.ownerId = their login); leadIndex: reads all, writes own.
   const uidNow = () => session ? session.user.id : '';
   const ownedCol = c => role() === 'sales' && (c === 'leads' || c === 'leadIndex');
