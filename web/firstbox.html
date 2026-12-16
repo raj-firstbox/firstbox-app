@@ -6594,12 +6594,13 @@ async function printPdfBytes(bytes, title){
     c.width = Math.round(vp.width); c.height = Math.round(vp.height);
     const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
     await pg.render({canvasContext: ctx, viewport: vp}).promise; pics.push(c.toDataURL('image/png'));
+    if (i === 1){ const v1 = pg.getViewport({scale: 1}); var pw = v1.width * 25.4 / 72, ph = v1.height * 25.4 / 72; }
   }
   const fr = document.createElement('iframe'); fr.setAttribute('aria-hidden', 'true'); fr.title = 'Print';
   fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
   document.body.append(fr);
   const d = fr.contentDocument; d.open();
-  d.write('<!doctype html><html><head><meta charset="utf-8"><title></title><style>@page{size:A4;margin:0}html,body{margin:0;padding:0}img{display:block;width:210mm;height:297mm;break-after:page}img:last-child{break-after:auto}</style></head><body></body></html>');
+  d.write('<!doctype html><html><head><meta charset="utf-8"><title></title><style>@page{size:' + pw.toFixed(1) + 'mm ' + ph.toFixed(1) + 'mm;margin:0}html,body{margin:0;padding:0}img{display:block;width:' + pw.toFixed(1) + 'mm;height:' + ph.toFixed(1) + 'mm;break-after:page}img:last-child{break-after:auto}</style></head><body></body></html>');
   d.close(); d.title = title || 'Print';
   pics.forEach(src => { const im = d.createElement('img'); im.src = src; d.body.append(im); });
   await Promise.all([...d.images].map(im => im.complete ? null : new Promise(r => { im.onload = im.onerror = r; })));
@@ -13595,16 +13596,15 @@ function tmpEditor(root){
 }
 async function buildTmpPdf(t){
   // A5 (landscape, half an A4 sheet) when it fits; longer cards go on A4, then more A4 pages (Raj, Dec 2026)
-  try { return await buildTmpPdfAt(t, 419.53, false); }
-  catch(er){ if (er !== 'grow') throw er; }
-  return await buildTmpPdfAt(t, 841.89, true);
+  // always A5 landscape (Raj, Dec 2026); a long card carries on to more A5 pages
+  return await buildTmpPdfAt(t, 595.28, 419.53, true);
 }
-async function buildTmpPdfAt(t, H, more){
+async function buildTmpPdfAt(t, W, H, more){
   // Firstbox branded; each paper line written the old software's way (18X19/3300 SH/4+0/RPT- PAGODA TOP); no rates (Raj, Dec 2026)
   const cfg = billCfg(), {PDFDocument, StandardFonts, rgb} = await loadPdfLib();
   const doc = await PDFDocument.create(); doc.setTitle('Temporary job card ' + t.no);
   const F = await doc.embedFont(StandardFonts.Helvetica), FB = await doc.embedFont(StandardFonts.HelveticaBold);
-  const W = 595.28, M = 32, BW = W - 2 * M;
+  const M = 32, BW = W - 2 * M;
   const OR = rgb(0.92, 0.38, 0.137), INK = rgb(0.1, 0.1, 0.12), GREY = rgb(0.42, 0.42, 0.45), WHITE = rgb(1, 1, 1), LINE = rgb(0.86, 0.86, 0.88), SOFT = rgb(0.965, 0.965, 0.97), PEACH = rgb(0.992, 0.922, 0.875);
   let page, y;
   const T = (s, x, yy, f, z, c) => page.drawText(pdfSafe(String(s == null ? '' : s)), {x, y: yy, size: z, font: f, color: c || INK});
