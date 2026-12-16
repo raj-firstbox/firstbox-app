@@ -11723,8 +11723,8 @@ function renderCrm(){
   const t = (k, n, badge) => h('button',{type:'button', class:'jctab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.crmTab = k; if (k === 'team') S.crmMember = null; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; S.smpPrefill = null; renderCrm(); }}, n, badge ? h('span',{class:'tabbadge'}, String(badge)) : null);
   root.append(h('nav',{class:'jump crmtabs', 'aria-label':'Sales & marketing sections', style:'position:static;margin-bottom:14px'},
     seesAllLeads() ? t('team', 'Team') : null, t('leads', seesAllLeads() ? 'All clients & leads' : 'My clients & leads'), t('quote', 'Quotations and pricing', waiting), isRO() ? null : t('sample', S.role === 'sales' ? 'Request a sample' : 'Create sample', S.loaded.samples ? [...S.samples.values()].filter(x => x.status === 'declined' && firstWord(x.by) === firstWord(myName())).length : 0),
-    // Raj (Dec 2026): WhatsApp leads reachable from here too (owner only); opens its own page.
-    waOK() ? h('button',{type:'button', class:'jctab', onclick:() => { S.waOpen = null; go('wa'); }}, 'WhatsApp leads', waNeeds().length ? h('span',{class:'tabbadge'}, String(waNeeds().length)) : null) : null));
+    // Raj (Dec 2026): no WhatsApp leads tab here any more — it opens from the left menu and from Home.
+    null));
   if (tab === 'team'){ teamPage(root); return; }
   if (tab === 'sample'){
     if (S.crmSampleDone && S.samples.has(S.crmSampleDone)){
