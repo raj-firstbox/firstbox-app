@@ -5485,9 +5485,18 @@ function dotsMenu(items, label){
   const out = e => { if (!wrap.contains(e.target)) close(); };
   const keys = e => { if (e.key === 'Escape'){ close(); btn.focus(); }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ const bs = [...menu.querySelectorAll('button')], i = bs.indexOf(document.activeElement); e.preventDefault(); bs[(i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length].focus(); } };
-  function close(){ menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('mousedown', out, true); document.removeEventListener('keydown', keys, true); }
-  btn.onclick = () => { if (!menu.hidden) return close(); menu.hidden = false; btn.setAttribute('aria-expanded', 'true');
-    document.addEventListener('mousedown', out, true); document.addEventListener('keydown', keys, true); const f = menu.querySelector('button'); if (f) f.focus(); };
+  function close(){ window.removeEventListener('scroll', onScroll); menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('mousedown', out, true); document.removeEventListener('keydown', keys, true); }
+  const place = () => {   // keep the whole menu on screen (it used to open off the left edge on phones)
+    const r = btn.getBoundingClientRect(), vw = window.innerWidth, vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    menu.style.position = 'fixed'; menu.style.right = 'auto'; menu.style.bottom = 'auto'; menu.style.maxWidth = (vw - 24) + 'px';
+    const mw = Math.min(menu.offsetWidth || 280, vw - 24), mh = menu.offsetHeight || 200;
+    const left = Math.max(12, Math.min(r.right - mw, vw - mw - 12)), left2 = r.left + mw <= vw - 12 ? r.left : left;
+    menu.style.left = Math.round(r.left > vw / 2 ? left : left2) + 'px';
+    menu.style.top = Math.round(r.bottom + 8 + mh > vh - 8 && r.top - 8 - mh > 8 ? r.top - 8 - mh : Math.min(r.bottom + 8, Math.max(8, vh - mh - 8))) + 'px';
+  };
+  const onScroll = () => close();
+  btn.onclick = () => { if (!menu.hidden) return close(); menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); place(); window.addEventListener('scroll', onScroll, {passive:true, once:true}); window.addEventListener('resize', onScroll, {once:true});
+    document.addEventListener('mousedown', out, true); document.addEventListener('keydown', keys, true); const f = menu.querySelector('button'); if (f && !matchMedia('(hover:none)').matches) f.focus({preventScroll:true}); };
   // an item with {confirm:'Tap again to …'} needs a second click (the menu stays open after the first)
   menu.append(...items.filter(Boolean).map(([t, fn, o]) => h('button',{type:'button', role:'menuitem', class: o && o.danger ? 'danger' : null, onclick:e => {
     const bt = e.currentTarget;
@@ -10716,11 +10725,15 @@ function smpStatusCell(s, compact, edit, own, money){
   const main = [];
   if (s.status === 'asked' && own && live){
     main.push(btn('Approve', () => approveSample(s), true), btn('Decline', () => { S.smpOpen = s.id; S.smpDecline = S.smpDecline === s.id ? null : s.id; smpRedraw(); }));
+  } else if (s.status === 'asked' && own && compact && !isRO()){
+    // Home's "Sample requests for you" (Raj, Dec 2026, phone): approve right here; Decline opens the sample to type why
+    main.push(btn('Approve', () => approveSample(s), true), btn('Decline', () => { S.smpTab = 'ask'; S.smpOpen = s.id; S.smpDecline = s.id; go('samples'); }));
   } else if (!compact && s.status !== 'ready' && s.status !== 'declined' && !smpIsAsk(s) && !smpHeld(s) && S.role !== 'sales' && !isRO()) main.push({el: readyBtn(s)});
   if (smpNeedsOk(s) && !smpIsAsk(s) && own && live) main.push(btn('Approve price', () => approveSmpPrice(s), true));
   if (edit && live && !s.spf && n0(s.charge) && smpPaid(s) !== 'free' && s.status !== 'declined' && (own || (!smpNeedsOk(s) && s.status !== 'asked') || smpAskOf(s)))
     main.push(btn(own ? (s.spfAsk ? 'Make proforma (asked)' : 'Make proforma') : smpAskOf(s) ? 'Proforma asked ✎' : 'Ask for proforma',
       () => { S.smpOpen = s.id; S.spfEdit = S.spfEdit === s.id ? null : s.id; smpRedraw(); }, own && s.spfAsk, 'Proforma invoice for the sampling charge'));
+  if (compact && own && !isRO() && s.spfAsk && !s.spf && s.status !== 'asked') main.push(btn('Make proforma (asked)', () => { S.smpTab = 'ask'; S.smpOpen = s.id; S.spfEdit = s.id; go('samples'); }, true));
   if (smpHeld(s) && s.spf && edit && live) main.push(btn('Payment received', () => { S.smpOpen = s.id; S.smpPay = S.smpPay === s.id ? null : s.id; smpRedraw(); }, true));
   if (smpWantsNew(s) && !s.resampledBy && edit && live) main.push(btn(S.role === 'sales' ? 'Request re-sample' : 'Add re-sample', () => startResample(s), true));
   if (s.status === 'ready' && edit && !compact) main.push(btn(s.outcome ? 'Change response' : 'Client response', () => { S.smpOpen = s.id; S.smpResp = S.smpResp === s.id ? null : s.id; smpRedraw(); }, !s.outcome));
