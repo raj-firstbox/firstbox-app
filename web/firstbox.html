@@ -6627,15 +6627,17 @@ async function printPdfBytes(bytes, title){
     c.width = Math.round(vp.width); c.height = Math.round(vp.height);
     const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
     await pg.render({canvasContext: ctx, viewport: vp}).promise; pics.push(c.toDataURL('image/png'));
-    if (i === 1){ const v1 = pg.getViewport({scale: 1}); var pw = v1.width * 25.4 / 72, ph = v1.height * 25.4 / 72; }
+    if (i === 1){ const v1 = pg.getViewport({scale: 1}); var land = v1.width > v1.height; }
   }
   const fr = document.createElement('iframe'); fr.setAttribute('aria-hidden', 'true'); fr.title = 'Print';
   fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
   document.body.append(fr);
   const d = fr.contentDocument; d.open();
-  d.write('<!doctype html><html><head><meta charset="utf-8"><title></title><style>@page{size:' + pw.toFixed(1) + 'mm ' + ph.toFixed(1) + 'mm;margin:0}html,body{margin:0;padding:0}img{display:block;width:' + pw.toFixed(1) + 'mm;height:' + ph.toFixed(1) + 'mm;break-after:page}img:last-child{break-after:auto}</style></head><body></body></html>');
+  d.write('<!doctype html><html><head><meta charset="utf-8"><title></title><style>@page{size:' + (land ? 'landscape' : 'portrait') + ';margin:6mm}html,body{margin:0;padding:0}.pg{width:100%;height:calc(100vh - 1px);display:flex;align-items:center;justify-content:center;overflow:hidden;break-after:page}.pg:last-child{break-after:auto}img{display:block;max-width:100%;max-height:100%;width:auto;height:auto}</style></head><body></body></html>');
   d.close(); d.title = title || 'Print';
-  pics.forEach(src => { const im = d.createElement('img'); im.src = src; d.body.append(im); });
+  // Raj, Dec 2026: an A5 card came out cut off on the office A4 printer — now only the direction (landscape / portrait) is set,
+  // the printer's own paper is used, and each page is shrunk or enlarged to fit inside a safe 6 mm margin, so nothing is ever cut.
+  pics.forEach(src => { const pg = d.createElement('div'), im = d.createElement('img'); pg.className = 'pg'; im.src = src; pg.append(im); d.body.append(pg); });
   await Promise.all([...d.images].map(im => im.complete ? null : new Promise(r => { im.onload = im.onerror = r; })));
   fr.contentWindow.focus(); fr.contentWindow.print();
   setTimeout(() => fr.remove(), 60000);
