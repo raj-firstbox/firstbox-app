@@ -1029,6 +1029,8 @@ body.has-side .side{display:flex}
 .tmpjobno{background:var(--accent);color:#fff;font-weight:700;border-radius:8px;padding:6px 10px;white-space:nowrap}
 .tmpjobhead .tmpjobname{flex:1 1 auto;font-weight:600;max-width:420px}
 .tmpfab{}
+.roundbtns{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0}
+.roundbtns .btn{padding:4px 10px;font-size:13px}
 .tmptbl td.tmpacts{white-space:nowrap}
 .tmpfabtitle{font-weight:700;font-size:15px;margin-bottom:10px}
 .tmpfabrow{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end}
@@ -4664,6 +4666,19 @@ const notesAgainst = inv => [...S.bills.values()].filter(x => isNote(x) && x.aga
 const r2 = v => Math.round((n0(v) + Number.EPSILON) * 100) / 100;
 const rsN = v => '₹' + new Intl.NumberFormat('en-IN',{maximumFractionDigits:2}).format(n0(v));
 const billInter = b => { const c = billCfg(); const cs = (b.client || {}).state || c.state; return String(cs) !== String(c.state); };
+// Round off (Raj, Dec 2026): never automatic — the person picks Round up or Round down (roundMode 'up' | 'down' | '' none).
+// Bills saved before this keep their old nearest-rupee rounding (roundOff true, no roundMode) so their totals never change.
+const roundBy = (mode, v) => mode === 'up' ? r2(Math.ceil(v - 1e-9) - v) : mode === 'down' ? r2(Math.floor(v + 1e-9) - v) : mode === 'near' ? r2(Math.round(v) - v) : 0;
+const billRoundMode = b => b.roundMode != null ? b.roundMode : (b.roundOff ? 'near' : '');
+// Two buttons: Round up / Round down; pressing the chosen one again takes the rounding off.
+function roundBtns(mode, set, c){
+  const cents = v => Math.abs(r2(v - Math.trunc(v))) > 0.004;
+  const pre = c ? r2(c.total - n0(c.round)) : 0, whole = c && !cents(pre);
+  const b = (m, label) => h('button',{type:'button', class:'btn' + (mode === m ? ' primary' : ''), 'aria-pressed': mode === m ? 'true' : 'false', disabled: whole && mode !== m ? true : null,
+    onclick:() => set(mode === m ? '' : m)}, label);
+  return h('div',{class:'roundbtns'}, h('span',{class:'note'}, 'Round off:'), b('up', '↑ Round up'), b('down', '↓ Round down'),
+    mode === 'near' ? h('span',{class:'note'}, '(older bill: rounded to the nearest rupee)') : whole && !mode ? h('span',{class:'note'}, 'Total is already in whole rupees') : null);
+}
 function billCalc(b){
   const inter = billInter(b), half = b.taxHalf && !inter, rows = (b.items || []).map(it => { const amt = r2(n0(it.qty) * n0(it.rate)), tax = half ? r2(2 * r2(amt * n0(it.gst) / 200)) : r2(amt * n0(it.gst) / 100); return {it, amt, tax, total: r2(amt + tax)}; });
   const amount = r2(rows.reduce((a, r) => a + r.amt, 0)), taxes = {};
@@ -4672,7 +4687,7 @@ function billCalc(b){
   // Raj (Dec 2026): adjustments after GST on proformas and tax invoices — add (+) or less (−), ₹ or % of the total after GST
   const adj = b.type === 'challan' ? [] : (b.adj || []).filter(a => n0(a.val) > 0).map(a => ({...a, amt: r2((n0(a.sign) < 0 ? -1 : 1) * (a.mode === 'pct' ? raw * n0(a.val) / 100 : n0(a.val)))}));
   const adjTotal = r2(adj.reduce((a, x) => a + x.amt, 0)), pre = r2(raw + adjTotal);
-  const round = b.roundOff ? r2(Math.round(pre) - pre) : 0;
+  const round = roundBy(billRoundMode(b), pre);
   return {inter, rows, amount, taxes, tax, adj, adjTotal, round, total: r2(pre + round)};
 }
 // Amount in words, Indian system (lakh, crore).
@@ -4701,7 +4716,7 @@ function nextBillNo(type){
 function newBill(type, extra){
   const c = billCfg(), id = uid(), nb = nextBillNo(type);
   const b = {id, type, no: nb.no, num: nb.num, date: today(), client: {name:'', address:'', state:'', pin:'', gstin:'', pan:'', email:'', phone:''},
-    items: [], roundOff: !!c.roundOff, terms: type === 'proforma' ? c.pfTerms : type === 'challan' ? c.dcTerms : type === 'invoice' ? c.invTerms : '', payTerms: type === 'proforma' ? c.pfPayTerms : '',
+    items: [], roundOff: false, roundMode: '', terms: type === 'proforma' ? c.pfTerms : type === 'challan' ? c.dcTerms : type === 'invoice' ? c.invTerms : '', payTerms: type === 'proforma' ? c.pfPayTerms : '',
     createdAt: Date.now(), by: S.myName || '', ...(extra || {})};
   if (!b.items.length) b.items = [blankItem()];
   return b;
@@ -4822,7 +4837,7 @@ function convertToInvoice(p){
   { const miss = docMissing(); if (miss){ saveBlocked(miss); return; } }
   saveAll();
   if (p.toId && S.bills.has(p.toId)){ go('bill', p.toId); return; }
-  const b = newBill('invoice', {client: clone(p.client || {}), items: clone(p.items || []).map(it => ({...it, id: uid()})), roundOff: !!p.roundOff, adj: clone(p.adj || []).map(a => ({...a, id: uid()})), fromId: p.id, orderIds: p.orderIds || []});
+  const b = newBill('invoice', {client: clone(p.client || {}), items: clone(p.items || []).map(it => ({...it, id: uid()})), roundOff: !!p.roundOff, roundMode: p.roundMode != null ? p.roundMode : (p.roundOff ? 'near' : ''), adj: clone(p.adj || []).map(a => ({...a, id: uid()})), fromId: p.id, orderIds: p.orderIds || []});
   saveBill(b); p.toId = b.id; saveBill(p); go('bill', b.id);
 }
 
@@ -5220,7 +5235,7 @@ function noteFromInvoice(inv, type){
   { const miss = docMissing(); if (miss){ saveBlocked(miss); return; } }
   saveAll();
   const b = newBill(type, {client: clone(inv.client || {}), items: clone(inv.items || []).map(it => { const x = {...it, id: uid()}; delete x.po; return x; }),
-    roundOff: !!inv.roundOff, taxHalf: inv.taxHalf || undefined, against: {id: inv.id, no: inv.no, date: inv.date}, reason: '', reasonNote: ''});
+    roundOff: false, roundMode: '', taxHalf: inv.taxHalf || undefined, against: {id: inv.id, no: inv.no, date: inv.date}, reason: '', reasonNote: ''});
   S.bills.set(b.id, b); NEWDOC.add(b.id); go('bill', b.id); pageSave('invoices/' + b.id, () => clone(S.bdraft || b));
 }
 function renderBills(){
@@ -6064,7 +6079,7 @@ function renderBill(){
       ...(editing ? [] : c.adj.map(a => line(adjLabel(a), (a.amt < 0 ? '− ' : '+ ') + rs2(Math.abs(a.amt)), 'sub2')))].filter(Boolean));
     botEl.replaceChildren(...[
       c.round ? line(c.round > 0 ? 'Round up' : 'Round down', rs2(Math.abs(c.round)), 'sub2') : null,
-      editing ? h('label',{class:'row', style:'gap:8px'}, h('input',{type:'checkbox', checked: b.roundOff ? true : null, onchange:e => { b.roundOff = e.target.checked; touch(); }}), 'Round off to the nearest rupee') : null,
+      editing ? roundBtns(billRoundMode(b), m => { b.roundMode = m; b.roundOff = false; touch(); }, c) : null,
       line('Total (INR)', rs2(c.total), 'big'),
       h('div',{class:'note'}, 'Total in words: ' + amountWords(c.total)),
       ...(() => { const st = billPaid(b); if (st.got <= 0 && !st.cn) return [];
@@ -6138,7 +6153,6 @@ function renderBilling(){
       t('Default HSN/SAC', 'hsn'), fld('Default unit', sel(UNITS.map(u => [u, u]), d.unit || 'NOS', {onchange:e => { d.unit = e.target.value; save(); }})),
       fld('GST % for new lines', sel(gstOpts(d.gst), String(n0(d.gst)), {onchange:e => { d.gst = +e.target.value; save(); }})),
       fld('Books start on (accounts)', h('input',{type:'date', value: d.booksFrom || '2027-01-01', onchange:e => { d.booksFrom = e.target.value; save(); }}))),
-    h('label',{class:'row', style:'gap:6px'}, h('input',{type:'checkbox', checked: d.roundOff ? true : null, onchange:e => { d.roundOff = e.target.checked; save(); }}), 'Round totals off to the rupee on new invoices'),
     h('div',{class:'note'}, 'If a higher number has already been used, the app carries on from that one. GST and terms apply to new invoices; ones already made keep theirs.')));
   const tb = (title, k, ph) => termsBox(title, d[k], v => { d[k] = v; save(); }, ph);
   root.append(h('section',{class:'card', style:'display:grid;gap:14px;margin-bottom:14px'}, h('h2',{},'Proforma invoice: standard text'),
@@ -7693,7 +7707,8 @@ function purCalc(p){
   const amount = r2(rows.reduce((a, r) => a + r.amt, 0)), taxes = {};
   for (const r of rows) if (n0(r.it.gst) > 0) taxes[n0(r.it.gst)] = r2((taxes[n0(r.it.gst)] || 0) + r.tax);
   const tax = r2(Object.values(taxes).reduce((a, v) => a + v, 0)), raw = r2(amount + tax);
-  const round = p.round != null && p.round !== '' ? r2(p.round) : r2(Math.round(raw) - raw);
+  // typed round off wins (supplier's total); else Round up / Round down; purchase bills saved before Dec 2026 keep the old automatic rounding
+  const round = p.round != null && p.round !== '' ? r2(p.round) : roundBy(p.roundMode != null ? p.roundMode : 'near', raw);
   const inter = purInter(p), half = r2(tax / 2);
   return {rows, amount, taxes, tax, inter, igst: inter ? tax : 0, cgst: inter ? 0 : half, sgst: inter ? 0 : r2(tax - half), round, total: r2(raw + round)};
 }
@@ -7809,7 +7824,7 @@ function lastPurLine(name, supId, skipId){
 }
 function newPurchase(extra){
   const id = uid();
-  return {id, supId: '', sup: {name: '', gstin: '', state: '', address: '', phone: ''}, no: '', date: today(), recv: '', due: '', items: [blankPurLine()], round: null, itc: true, notes: '', stockIn: {}, createdAt: Date.now(), by: S.myName || '', ...(extra || {})};
+  return {id, supId: '', sup: {name: '', gstin: '', state: '', address: '', phone: ''}, no: '', date: today(), recv: '', due: '', items: [blankPurLine()], round: null, roundMode: '', itc: true, notes: '', stockIn: {}, createdAt: Date.now(), by: S.myName || '', ...(extra || {})};
 }
 const blankPurLine = () => ({id: uid(), stockId: '', name: '', hsn: '', qty: null, unit: 'KG', rate: null, gst: 18, stockQty: null});
 function openNewPurchase(extra){ const p = newPurchase(extra); S.purchases.set(p.id, p); NEWDOC.add(p.id); go('purchase', p.id); pageSave('purchases/' + p.id, () => clone(S.pdraft || p)); }
@@ -7986,7 +8001,7 @@ function renderPurchase(){
   const roundIn = numIn(p.round, v => { p.round = v; touch(); }, {'aria-label':'Round off', style:'max-width:110px;text-align:right'});
   const refresh = () => {
     const c = purCalc(p), L = payables(), b = L.byBill.get(p.id);
-    roundIn.placeholder = String(r2(Math.round(c.amount + c.tax) - (c.amount + c.tax)));
+    roundIn.placeholder = c.round ? (c.round > 0 ? '+' : '') + c.round.toFixed(2) : '0.00';
     topSum.replaceChildren(h('span',{class:'inv-sum-l'}, 'Bill total'), h('span',{class:'inv-sum-v'}, rs2(c.total)), h('span',{class:'inv-sum-s'}, b ? (b.bal <= 0.5 ? 'Paid' : 'To pay ' + rs2(b.bal)) : 'Not saved yet'), p.sup.name ? h('span',{class:'inv-sum-c'}, p.sup.name) : null);
     const line = (l, v, cls) => h('div',{class:'row inv-tline' + (cls ? ' ' + cls : ''), style:'justify-content:space-between'}, h('span',{}, l), h('span',{}, v));
     const kids = [line('Amount', rs2(c.amount))];
@@ -7994,10 +8009,12 @@ function renderPurchase(){
       if (c.inter) kids.push(line('IGST @ ' + rt + '%', rs2(tx), 'sub2'));
       else { const hf = r2(tx / 2); kids.push(line('CGST @ ' + (+rt / 2) + '%', rs2(hf), 'sub2'), line('SGST @ ' + (+rt / 2) + '%', rs2(r2(tx - hf)), 'sub2')); }
     }
-    kids.push(h('div',{class:'row inv-tline sub2', style:'justify-content:space-between;align-items:center'}, h('span',{}, 'Round off ', h('span',{class:'note'}, p.round != null && p.round !== '' ? '(typed)' : '(auto)')), roundIn));
+    const typed = p.round != null && p.round !== '';
+    kids.push(roundBtns(typed ? 'typed' : (p.roundMode != null ? p.roundMode : 'near'), m => { p.roundMode = m; p.round = null; roundIn.value = ''; touch(); refresh(); }, c));
+    kids.push(h('div',{class:'row inv-tline sub2', style:'justify-content:space-between;align-items:center'}, h('span',{}, 'Round off ', h('span',{class:'note'}, typed ? '(typed)' : '')), roundIn));
     kids.push(line('Total', rs2(c.total), 'big'));
     if (b && b.total - b.bal > 0.5) kids.push(line('Paid', '− ' + rs2(r2(b.total - b.bal)), 'sub2'), line('Balance to pay', rs2(Math.max(0, b.bal)), 'big'));
-    kids.push(h('div',{class:'note'}, 'Type the round off only if the supplier’s total is different. Clear the box to go back to auto.'));
+    kids.push(h('div',{class:'note'}, 'Press Round up or Round down, or type the round off yourself if the supplier’s total is different.'));
     sum.replaceChildren(...kids);
     drawPays();
   };
@@ -10158,7 +10175,7 @@ function spfEditor(x){
           client: {name: String(st.name).trim(), address: String(st.address || '').trim(), state: st.state, pin: String(st.pin || '').trim(), gstin: st.noGst ? '' : st.gstin, pan: g && g.ok && !st.noGst ? g.pan : '', email:'', phone: String(st.phone || '').trim()},
           items: (multi ? set : [y]).map(z => ({id: uid(), name: spfItemName(z), hsn: c.hsn, size:'', desc: spfDesc(z), qty: 1, unit: c.unit, rate: multi ? n0(z.charge) : n0(st.charge), gst: n0(st.gst)})),
           samples: multi ? set.map(z => z.id) : undefined,
-          roundOff: !!c.roundOff, terms: c.pfTerms, payTerms: [c.pfPayTerms, (multi ? adjAll : n0(y.adjust)) ? (multi ? 'Rs ' + fmtN(adjAll) + ' in total will be adjusted in the final bill for the samples that are approved (amount per sample in each line).' : 'Rs ' + fmtN(y.adjust) + ' of the sampling charge will be adjusted in the final bill if the sample is approved.') : '',
+          roundOff: false, roundMode: '', terms: c.pfTerms, payTerms: [c.pfPayTerms, (multi ? adjAll : n0(y.adjust)) ? (multi ? 'Rs ' + fmtN(adjAll) + ' in total will be adjusted in the final bill for the samples that are approved (amount per sample in each line).' : 'Rs ' + fmtN(y.adjust) + ' of the sampling charge will be adjusted in the final bill if the sample is approved.') : '',
             // Raj (Dec 2026)
             (multi ? adjAll : n0(y.adjust)) ? 'If the sample is rejected, no amount will be adjusted, or only the amount decided by Firstbox will be adjusted.' : ''].filter(Boolean).join('\n'),
           noGst: st.noGst || undefined, noGstWhy: st.noGst ? String(st.why).trim() : undefined, createdAt: Date.now(), by: myName()};
