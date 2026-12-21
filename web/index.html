@@ -1063,8 +1063,8 @@ body.has-side .side{display:flex}
       <button class="tab" id="tab-cards" data-go="cards">Job cards</button>
       <button class="tab" id="tab-crm" data-go="crm">Sales &amp; marketing</button>
       <button class="tab" id="tab-samples" data-go="samples">Samples</button>
-      <button class="tab" id="tab-orders" data-go="orders">Orders</button>
-      <button class="tab" id="tab-pos" data-go="pos">POs &amp; dispatches</button>
+      <button class="tab" id="tab-orders" data-go="orders" hidden style="display:none">Orders</button>
+      <button class="tab" id="tab-pos" data-go="pos">Orders</button>
       <button class="tab" id="tab-bills" data-go="bills">Billing</button>
       <button class="tab" id="tab-stock" data-go="stock">Stock</button>
       <button class="tab" id="tab-db" data-go="past" hidden>Database</button>
@@ -3446,6 +3446,8 @@ const hashFor = (view, id) => view === 'job' ? '#job-' + id : view === 'card' ? 
 function go(view, id, force){
   if (id && (view === 'card' || view === 'order' || view === 'pay')) setTimeout(() => notesVisit(view + ':' + id));
   if (view === 'wa' && S.waOpen) setTimeout(() => notesVisit('wa:' + S.waOpen));
+  // Raj (Dec 2026): Running orders removed; Client POs & dispatches is now Orders.
+  if (view === 'orders') view = 'pos';
   if (view === 'acct' && !acctOK()) view = 'billhub';
   if (view === 'safety' && !acctOK()) view = homeView();
   if (view === 'wa' && !waOK()) view = homeView();
@@ -4238,7 +4240,7 @@ function renderPos(){
   const root = $('#view-pos'); root.replaceChildren();
   const own = isOwnerRole();
   root.append(h('div',{class:'head'},
-    h('div',{}, h('h1',{},'Client POs & dispatches'), h('div',{class:'note'},'Client POs with their parts and variants. Add delivery requests when the client asks, and record each dispatch.')),
+    h('div',{}, h('h1',{},'Orders'), h('div',{class:'note'},'Client POs with their parts and variants. Add delivery requests when the client asks, and record each dispatch.')),
     h('div',{class:'row'}, h('button',{class:'btn', onclick:() => { S.posPend = !S.posPend; renderPos(); }}, S.posPend ? 'Close pending by client' : 'Pending by client'),
       S.ordNew ? null : poPdfButton(),
       h('button',{class:'btn primary', onclick:() => { S.ordNew = !S.ordNew; S.ordCopy = null; S.ordPdf = null; renderPos(); }}, S.ordNew ? 'Close' : '+ New PO'))));
@@ -9744,8 +9746,7 @@ const SIDE = [
   {key:'crm', n:'Sales & marketing', icon: () => ICONS.crm, view:'crm', subs:[
     {n:'Team', ...crmSub('team'), when:() => seesAllLeads()}, {n:'Clients & leads', ...crmSub('leads')}, {n:'Quotations and pricing', ...crmSub('quote'), badge:() => { const qs = allQuotes(); return isOwnerRole() ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => qStatus(x.q) === 'priced').length; }}, {n:'Create sample', ...crmSub('sample'), hideFor:['manager']}, {n:'WhatsApp leads', view:'wa', when:() => waOK(), badge:() => waNeeds().length}]},
   {key:'samples', n:'Samples', icon: () => ICONS.samples, view:'samples', hideFor:['sales']},
-  {key:'orders', n:'Orders', icon: () => ICONS.orders, view:'orders', subs:[
-    {n:'Running orders', view:'orders', on:() => S.view === 'orders'}, {n:'Client POs & dispatches', view:'pos', on:() => ['pos', 'order'].includes(S.view)}]},
+  {key:'orders', n:'Orders', icon: () => ICONS.orders, view:'pos', on:() => ['pos', 'order'].includes(S.view)},
   {key:'bills', n:'Billing', icon: () => ICONS.bills, view:'billhub', subs:[
     {n:'Billing home', view:'billhub'},
     {key:'b-sale', n:'Sale', subs:[{n:'Proforma invoices', ...billSub('proforma')}, {n:'Tax invoices', ...billSub('invoice')}, {n:'Delivery challans', ...billSub('challan')}, {n:'Payment receipts', ...billSub('payments')}, {n:'Reports', ...billSub('reports')}]},
@@ -9822,7 +9823,7 @@ $('#sideshade') && $('#sideshade').addEventListener('click', () => document.body
   } }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.body.classList.remove('side-open'); });
 // Phones: icons and short names on the section tabs (shown as a bottom bar on small screens).
-{ const SHORT = {home:'Home', jobs:'Costing', cards:'Job cards', crm:'Sales', samples:'Samples', past:'Database', orders:'Orders', pos:'POs', bills:'Billing', stock:'Stock'};
+{ const SHORT = {home:'Home', jobs:'Costing', cards:'Job cards', crm:'Sales', samples:'Samples', past:'Database', orders:'Orders', pos:'Orders', bills:'Billing', stock:'Stock'};
   document.querySelectorAll('.bar nav .tab').forEach(b => { const v = b.dataset.go, full = b.textContent.trim();
     b.innerHTML = '<svg class="tico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[v] || SIDE_ICONS[v] || '') + '</svg>';
     b.append(h('span',{class:'tabfull'}, full), h('span',{class:'tabshort', 'aria-hidden':'true'}, SHORT[v] || full)); b.setAttribute('aria-label', full); }); }
@@ -12144,7 +12145,7 @@ function renderHome(){
   const lastCard = cards.sort((a, b) => n0(b.createdAt) - n0(a.createdAt))[0];
   const icon = k => { const s = h('span',{class:'hicon', 'aria-hidden':'true'}); s.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[k] + '</svg>'; return s; };
   // Everyone gets a Home (Raj): tiles only for the sections this login can open.
-  const own = isOwnerRole(), seesOrders = canView('orders');
+  const own = isOwnerRole();
   const tile = (k, view, title, desc, stat, alert, small) => !(own || canView(view)) || (view === 'samples' && S.role === 'sales') ? null : h('button',{type:'button', class:'htile' + (small ? ' small' : ''), onclick:() => go(view)},
     icon(k), h('span',{class:'htext'}, h('span',{class:'htitle'}, title), h('span',{class:'hdesc'}, desc)));
   const hr = new Date().getHours();
@@ -12159,8 +12160,7 @@ function renderHome(){
     // Raj (Dec 2026): tiles in this order
     tile('bills', 'billhub', 'Billing', acctOK() ? 'Sale, purchase, ledger and accounts' : 'Sale, purchase and ledger'),
     tile('jobs', 'jobs', 'Cost calculator', 'Work out cost and quote for an order'),
-    tile('orders', 'orders', 'Orders', 'Running orders in the factory, by product'),
-    tile('pos', 'pos', 'Client POs & dispatches', 'Client POs, parts, delivery requests and dispatches'),
+    tile('orders', 'pos', 'Orders', 'Client POs, parts, delivery requests and dispatches'),
     tile('cards', 'cards', 'Job cards', 'Instructions for the team, master sheet, PDFs'),
     tile('samples', 'samples', 'Samples', 'Samples to be made for clients; the team marks them ready'),
     tile('crm', 'crm', 'Sales & marketing', 'Clients & leads, create a quotation, create sample'),
@@ -12170,27 +12170,12 @@ function renderHome(){
         h('span',{class:'hdesc'}, 'Client chats and what the bot collected'))) : null,
     tile('stock', 'stock', 'Stock', 'Materials in stock, what to buy for upcoming jobs'),
     own ? null : tile('past', 'past', 'Database', 'Boxes made before and their selling prices')));
-  // Live running orders (Raj): updates by itself whenever an order or dispatch changes.
-  if (S.db && seesOrders && S.loaded.orders){
-    // Raj (Dec 2026): the whole Running orders section and each product group fold open / closed (open by default, remembered).
-    const rows = runningRows(), inner = [runningKpis(rows)];
-    if (!rows.length) inner.push(h('div',{class:'card empty'}, 'No running orders. Every client PO is fully delivered.'));
-    for (const [k, list] of runningByGroup(rows)){
-      const pcs = list.reduce((a, r) => a + r.remaining, 0);
-      inner.push(h('div',{class:'rungroup'}, ...foldSec('run-' + k, true,
-        h('h3',{}, runGroupName(k), h('span',{class:'sub'}, ' · ' + list.length + ' order' + (list.length === 1 ? '' : 's') + ' · ' + fmtN(pcs) + ' pcs to deliver')),
-        list.length > 5 ? h('button',{class:'linkbtn', onclick:() => { S.runGroup = k; go('orders'); }}, 'See all ' + list.length + ' →') : null,
-        [runningTable(list, 5)])));
-    }
-    // Samples to make sit with the running orders too (Raj), as their own group after the products.
-    const todo = S.loaded.samples && canView('samples') ? smpTodo() : [];
-    if (todo.length) inner.push(h('div',{class:'rungroup'}, ...foldSec('run-samples', true,
-      h('h3',{}, 'Samples to make', h('span',{class:'sub'}, ' · ' + todo.length + ' sample' + (todo.length === 1 ? '' : 's') + (todo.some(smpLate) ? ' · ' + todo.filter(smpLate).length + ' late' : ''))),
+  // Raj (Dec 2026): no Running orders list on Home any more; Samples to make keep their own section.
+  { const todo = S.db && S.loaded.samples && canView('samples') ? smpTodo() : [];
+    if (todo.length) root.append(...foldSec('run-samples', true,
+      h('h2',{class:'hsub', style:'margin:0'}, 'Samples to make (' + todo.length + ')' + (todo.some(smpLate) ? ' · ' + todo.filter(smpLate).length + ' late' : '')),
       h('button',{class:'linkbtn', onclick:() => { if (S.role === 'sales'){ S.crmTab = 'sample'; go('crm'); } else { S.smpTab = 'todo'; go('samples'); } }}, todo.length > 5 ? 'See all ' + todo.length + ' →' : 'Open samples →'),
-      [sampleRows(todo.slice(0, 5), true)])));
-    root.append(...foldSec('running', true, h('h2',{class:'hsub', style:'margin:0'}, 'Running orders' + (rows.length ? ' (' + rows.length + ')' : '')),
-      h('button',{class:'linkbtn', onclick:() => { S.runGroup = 'all'; go('orders'); }}, 'All running orders →'), inner, 'margin-top:22px'));
-  }
+      [sampleRows(todo.slice(0, 5), true)], 'margin-top:22px')); }
   // WhatsApp leads that need Raj: handed over / flagged by the bot, or ready for a quotation (Raj, Dec 2026: his Today list).
   if (S.db && waOK() && S.loaded.waChats){
     const need = waNeeds();
@@ -12373,10 +12358,10 @@ function rowDelete(what, onConfirm){
 // job cards, stock and the shared lists are open to people the page is shared with for editing.
 // Logins (Raj, Nov 2026). The owner and admins (role 'admin' in the database) have full control: the page treats an admin like the owner.
 const ROLES = {
-  jobcards:{n:'Accounts team', d:'Job cards, running orders, client POs & dispatches, billing (sale: proforma, tax invoices, challans, payment receipts; purchase: supplier bills, payments to suppliers, GSTR-2B check; ledger), Billing details, Clients, Suppliers and stock: view, add and edit', views:['home','cards','card','orders','pos','order','billhub','bills','bill','pay','purch','purchase','ledger','stock','billing','clients']},
-  sales:{n:'Sales team', d:'Sales & marketing (clients & leads, quotations, WhatsApp chats of their own clients) and samples: view, add and edit. Running orders and the Database (selling prices, no costs): view only', views:['home','crm','orders','past','samples','wa']},
-  manager:{n:'Manager', d:'View only: running orders, job cards, samples, Sales & marketing, stock and the Database. No cost calculator, client POs or billing', views:['home','orders','cards','card','samples','crm','stock','past'], ro:true},
-  inventory:{n:'Stock team', d:'Stock: add materials, record purchases when they arrive, correct counts, see what to buy; see running orders; see samples and mark them ready', views:['home','stock','orders','samples']}
+  jobcards:{n:'Accounts team', d:'Job cards, orders (client POs & dispatches), billing (sale: proforma, tax invoices, challans, payment receipts; purchase: supplier bills, payments to suppliers, GSTR-2B check; ledger), Billing details, Clients, Suppliers and stock: view, add and edit', views:['home','cards','card','pos','order','billhub','bills','bill','pay','purch','purchase','ledger','stock','billing','clients']},
+  sales:{n:'Sales team', d:'Sales & marketing (clients & leads, quotations, WhatsApp chats of their own clients) and samples: view, add and edit. The Database (selling prices, no costs): view only', views:['home','crm','past','samples','wa']},
+  manager:{n:'Manager', d:'View only: job cards, samples, Sales & marketing, stock and the Database. No cost calculator, orders or billing', views:['home','cards','card','samples','crm','stock','past'], ro:true},
+  inventory:{n:'Stock team', d:'Stock: add materials, record purchases when they arrive, correct counts, see what to buy; see samples and mark them ready', views:['home','stock','samples']}
 };
 // The roles the owner can give on Team & access (admin is not a page role: an admin signs in with full control).
 const TEAM_ROLES = {...ROLES, admin:{n:'Admin', d:'Full control, same as the owner: everything, including the cost calculator, rates, billing and team logins'}};
@@ -12392,7 +12377,7 @@ function applyRoleChrome(){
   { const wrap = document.querySelector('.bar .wrap'); if (wrap && !wrap.querySelector('.bellwrap')){ const so = document.getElementById('fbc-signout'), bw = bellButton(); if (so) wrap.insertBefore(bw, so); else wrap.append(bw); } }
   notifySoon();
   const own = isOwnerRole(), r = ROLES[S.role];
-  [['tab-jobs','jobs'], ['tab-cards','cards'], ['tab-crm','crm'], ['tab-samples','samples'], ['tab-orders','orders'], ['tab-pos','pos'], ['tab-bills','bills'], ['tab-stock','stock']].forEach(([id, v]) => { const el = $('#' + id); if (el) el.hidden = !(S.role && canView(v) && (own || r)); });
+  [['tab-jobs','jobs'], ['tab-cards','cards'], ['tab-crm','crm'], ['tab-samples','samples'], ['tab-pos','pos'], ['tab-bills','bills'], ['tab-stock','stock']].forEach(([id, v]) => { const el = $('#' + id); if (el) el.hidden = !(S.role && canView(v) && (own || r)); });
   { const el = $('#tab-db'); if (el) el.hidden = !(r && !own && canView('past')); }   // the owner finds the Database under Settings
   if (S.role === 'sales'){ const el = $('#tab-samples'); if (el) el.hidden = true; }   // sales makes samples inside Sales & marketing
   const sw = $('.setwrap'); if (sw) sw.hidden = !own;
@@ -15816,7 +15801,7 @@ async function boot(){
       if (S.view === 'pos' && !$('#view-pos').contains(document.activeElement)) renderPos();
       if (S.view === 'order' && !$('#view-order').contains(document.activeElement)) renderOrder();
     }, () => {});
-    if (S.role === 'owner' || canView('orders')) db.collection('orders').onSnapshot(snap => {
+    if (S.role === 'owner' || canView('pos')) db.collection('orders').onSnapshot(snap => {
       const m = new Map();
       for (const d of snap.docs){ const path = 'orders/' + d.id; m.set(d.id, busy(path) && S.orders.has(d.id) ? S.orders.get(d.id) : {...d.data(), id:d.id}); }
       for (const [id, x] of S.orders) if (!m.has(id) && busy('orders/' + id)) m.set(id, x);
