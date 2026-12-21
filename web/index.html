@@ -9918,7 +9918,7 @@ function notesAll(){
     for (const {q, l} of allQuotes()){
       const who = l.name || q.name || 'a client';
       const qk = 'q:' + q.id;
-      if (own && q.askedAt && q.askedBy && q.askedBy !== me && qStatus(q) === 'asked') add('qa-' + q.id, q.askedAt, 'Quotation request from ' + q.askedBy, who, toQuotes, false, qk);
+      if (own && q.askedAt && q.askedBy && q.askedBy !== me && qStatus(q) === 'asked') add(q.reAsked ? 'qa-' + q.id + '-' + q.askedAt : 'qa-' + q.id, q.askedAt, (q.reAsked ? 'Quotation request changed by ' : 'Quotation request from ') + q.askedBy, who, toQuotes, false, qk);
       if (own && q.pi && q.pi.at && q.pi.by !== me && q.pi.status !== 'made') add('pi-' + q.id, q.pi.at, 'Proforma invoice requested' + (q.pi.by ? ' by ' + q.pi.by : ''), who, toQuotes, false, qk);
       if (role === 'sales' && q.pricedAt && (!q.askedBy || q.askedBy === me) && qStatus(q) === 'priced') add('qp-' + q.id, q.pricedAt, 'Price ready – send it to the client', who, toQuotes, false, qk);
       if (role === 'sales' && q.pi && q.pi.madeAt && (!q.pi.by || q.pi.by === me)) add('pm-' + q.id, q.pi.madeAt, 'Proforma invoice ' + (q.pi.billNo || '') + ' made', who, toQuotes, false, qk);
@@ -11670,7 +11670,7 @@ function quoteForm(){
         Q('Any variants?', h('div',{}, choice([['no','No'], ['yes','Yes']], it.hasVars, v => it.hasVars = v), vars), true),
         Q('Other details (optional)', txt(it.extras, 'e.g. magnetic closure, ribbon pull, window', v => it.extras = v), true)]; })()),
       own ? h('div',{class:'fld', style:'margin-top:12px'}, h('span',{class:'fl'}, mode === 'edit' ? 'Price given (per piece)' : 'Price per piece'), priceGrid(it, true)) : null,
-      mode === 'edit' && qStatus(q) === 'sent' ? h('div',{class:'fld', style:'margin-top:12px'}, h('span',{class:'fl'}, 'Quoted to the client'), priceGrid(it, 'quoted')) : null);
+      mode === 'edit' && qStatus(q) === 'sent' && own ? h('div',{class:'fld', style:'margin-top:12px'}, h('span',{class:'fl'}, 'Quoted to the client'), priceGrid(it, 'quoted')) : null);
   }
   // Raj (Dec 2026): "MOQ needed" — e.g. client asks 2,000, MOQ is 5,000: quantities under the MOQ are replaced by the MOQ and priced for it.
   function moqCtl(it){
@@ -11798,18 +11798,28 @@ function quoteForm(){
   };
   // Owner/admin correct a quote already priced or sent (Raj: in case of a mistake). The status stays; the change is logged.
   const saveEdit = () => {
-    if (!checkBoxes(qStatus(q) === 'asked')) return null;
+    if (!checkBoxes(qStatus(q) === 'asked' || !isOwnerRole())) return null;
     savePics(q.quoteId);
     const items = clone(q.items); tidyItems(items);
     return updQuote(q.leadId, q.quoteId, (x, l) => {
       Object.assign(x, {items, contact: q.contact, phone: q.phone, date: q.date || x.date, gst: q.gst, validity: QUOTE_VALID, note: q.note, askNote: q.askNote, editedAt: Date.now(), editedBy: myName()});
+      // Raj (Dec 2026): the sales team can change a request after the price was given — it goes back for a new price
+      if (!isOwnerRole() && qStatus(x) !== 'asked'){
+        const was = QSTAT[qStatus(x)] || qStatus(x);
+        x.items.forEach(it => { delete it.quoted; });
+        Object.assign(x, {status:'asked', askedAt: Date.now(), reAsked: true}); delete x.pricedAt; delete x.message;
+        logLead(l, 'quote', 'Quotation request changed by ' + myName() + ' after the price (' + was + ') — sent back for a new price: ' + quoteQtyText(x));
+        return;
+      }
       if (qStatus(x) === 'sent' && q.msgEdited === false) x.message = quoteMessage(x, x.askedBy);
       logLead(l, 'quote', (qStatus(x) === 'asked' ? 'Quotation request corrected by ' + myName() + ': ' + quoteQtyText(x) : 'Quote corrected by ' + myName() + ': ' + quoteLine(x)));
     });
   };
   const done = l => { S.qdraft = null; S.crmTab = 'quote'; renderCrm(); };
-  const title = mode === 'edit' ? (qStatus(q) === 'asked' ? 'Edit quotation request' : 'Check & edit quote') : mode === 'pi' ? (piDone ? 'Proforma invoice request' : 'Send for proforma invoice') : mode === 'price' ? 'Give the price' : mode === 'send' ? 'Price ready – send to the client' : mode === 'quoted' ? 'Quoted price' : mode === 'view' ? 'Quotation · ' + (q.name || '') + ' · ' + QSTAT[qStatus(q)] : own ? 'Quote' : 'Create a quotation';
-  const help = mode === 'edit' && qStatus(q) === 'asked' ? 'Correct anything in the request: box details, quantities or the note. Press “Save changes”; it stays waiting for price and the change is noted in the client’s history.'
+  const salesReEdit = mode === 'edit' && !own && qStatus(q) !== 'asked';
+  const title = mode === 'edit' ? (qStatus(q) === 'asked' || !own ? 'Edit quotation request' : 'Check & edit quote') : mode === 'pi' ? (piDone ? 'Proforma invoice request' : 'Send for proforma invoice') : mode === 'price' ? 'Give the price' : mode === 'send' ? 'Price ready – send to the client' : mode === 'quoted' ? 'Quoted price' : mode === 'view' ? 'Quotation · ' + (q.name || '') + ' · ' + QSTAT[qStatus(q)] : own ? 'Quote' : 'Create a quotation';
+  const help = salesReEdit ? 'This quotation already has a price. Change what the client asked for: box details, quantities or the note. Press “Save & ask for a new price”; it goes back to waiting for price and the change is noted in the client’s history.'
+    : mode === 'edit' && qStatus(q) === 'asked' ? 'Correct anything in the request: box details, quantities or the note. Press “Save changes”; it stays waiting for price and the change is noted in the client’s history.'
     : mode === 'edit' ? 'Correct anything that was wrong: box details, quantities or prices. Press “Save changes”; the quote keeps its place and the change is noted in the client’s history.' + (qStatus(q) === 'sent' ? ' This quote was already sent: copy the updated message and send it again if the client needs it.' : '')
     : mode === 'pi' ? (piDone ? (q.pi.status === 'made' ? 'Proforma invoice ' + (q.pi.billNo || '') + ' has been made.' : 'Requested by ' + (q.pi.by || '—') + ' on ' + fmtDate(ymd(new Date(q.pi.at || Date.now()))) + '.') : 'The client has agreed. Enter the client’s GST number (or tick “not available” and give the reason), add any notes, and press “Send for proforma invoice”.')
     : mode === 'price' ? 'Fill in the price per piece for each quantity' + (q.items.some(it => it.prints.length > 1) ? ' and printing option' : '') + ' and press “Send price”. The box details are on the right. If the quantity is below your minimum, press “MOQ needed”.'
@@ -11834,8 +11844,8 @@ function quoteForm(){
       if (r) done(r.l);
     }}, 'Send price to ' + (q.askedBy || 'sales')));
   } else if (mode === 'edit'){
-    btns.push(h('button',{type:'button', class:'btn primary', onclick:() => { const r = saveEdit(); if (r) done(r.l); }}, 'Save changes'));
-    if (qStatus(q) === 'sent') btns.push(h('button',{type:'button', class:'btn', onclick: async e => { const r = saveEdit(); if (!r) return; await copyText(quoteMessage(r.q, r.q.askedBy)); e.target.textContent = 'Saved · message copied'; setTimeout(() => done(r.l), 900); }}, 'Save & copy updated message'));
+    btns.push(h('button',{type:'button', class:'btn primary', onclick:() => { const r = saveEdit(); if (r) done(r.l); }}, salesReEdit ? 'Save & ask for a new price' : 'Save changes'));
+    if (qStatus(q) === 'sent' && own) btns.push(h('button',{type:'button', class:'btn', onclick: async e => { const r = saveEdit(); if (!r) return; await copyText(quoteMessage(r.q, r.q.askedBy)); e.target.textContent = 'Saved · message copied'; setTimeout(() => done(r.l), 900); }}, 'Save & copy updated message'));
   } else if (mode === 'pi'){
     if (!piDone) btns.push(h('button',{type:'button', class:'btn primary', onclick:() => {
       const pi = q.pi, g = gstinInfo(pi.gstin);
@@ -11850,7 +11860,7 @@ function quoteForm(){
     else if (own && q.pi.status === 'requested') btns.push(h('button',{type:'button', class:'btn primary', onclick:() => { const l = S.leads.get(q.leadId), x = l && (l.quotes || []).find(z => z.id === q.quoteId); if (l && x){ S.qdraft = null; proformaFromQuote(l, x); } }}, 'Make proforma invoice'));
     else if (q.pi.status === 'made' && q.pi.billId && canView('bill')) btns.push(h('button',{type:'button', class:'btn primary', onclick:() => { S.qdraft = null; go('bill', q.pi.billId); }}, 'Open proforma ' + (q.pi.billNo || '')));
   } else if (mode === 'view'){
-    // nothing to do: just look
+    if (S.role === 'sales' && !piOf(q)) btns.push(h('button',{type:'button', class:'btn primary', onclick:() => { const l = S.leads.get(q.leadId); if (l) openQuote(l, q, 'edit'); }}, 'Edit request'));
   } else if (mode === 'quoted'){
     btns.push(h('button',{type:'button', class:'btn primary', onclick:() => {
       const r = updQuote(q.leadId, q.quoteId, (x, l) => { x.items = clone(q.items); logLead(l, 'quote', 'Quoted price updated: ' + quoteLine(x)); });
@@ -11937,7 +11947,7 @@ function quoteTable(items, inLead){
         st === 'asked' && own ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'price'); }}, 'Give price') : null,
         st === 'priced' ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'send'); }}, 'Send to client') : null,
         st === 'sent' ? h('button',{type:'button', class:'btn small', onclick: async e => { e.stopPropagation(); const b = e.currentTarget; await copyText(q.message || ''); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy message', 1500); }}, 'Copy message') : null,
-        (own && st !== 'asked') || (S.role === 'sales' && st === 'asked') ? h('button',{type:'button', class:'btn small', title: st === 'asked' ? 'Correct this quotation request' : 'Check and correct this quote', onclick:e => { e.stopPropagation(); openQuote(l, q, 'edit'); }}, st === 'asked' ? 'Edit request' : 'Edit quote') : null,
+        (own && st !== 'asked') || (S.role === 'sales' && !piOf(q)) ? h('button',{type:'button', class:'btn small', title: st === 'asked' ? 'Correct this quotation request' : own ? 'Check and correct this quote' : 'Change this request — it goes back for a new price', onclick:e => { e.stopPropagation(); openQuote(l, q, 'edit'); }}, st === 'asked' || !own ? 'Edit request' : 'Edit quote') : null,
         st === 'sent' && !piOf(q) && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, 'Send for proforma invoice') : null,
         piOf(q) && q.pi.status === 'made' && (S.bills.get(q.pi.billId) || q.pi.pdf) ? h('button',{type:'button', class:'btn small primary', title:'Download proforma ' + (q.pi.billNo || ''), onclick:e => { e.stopPropagation(); downloadBill(S.bills.get(q.pi.billId) || q.pi.pdf, e.currentTarget); }}, '⬇ Proforma ' + (q.pi.billNo || 'PDF')) : null,
         piOf(q) ? h('button',{type:'button', class:'btn small' + (own && q.pi.status === 'requested' ? ' primary' : ''), onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, own && q.pi.status === 'requested' ? 'Make proforma' : 'Proforma request') : null,
