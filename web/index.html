@@ -5386,8 +5386,7 @@ function renderBills(){
   const mon = all, pl = periodLabel();
   box.append(h('div',{class:'kpis'}, tab === 'invoice' ? [
       kpi('Sales (incl. GST)', rs(mon.reduce((a, r) => a + r.c.total, 0)), mon.length + (mon.length === 1 ? ' invoice · ' : ' invoices · ') + pl),
-      kpi('Before GST', rs(mon.reduce((a, r) => a + r.c.amount, 0)), 'GST ' + rs(mon.reduce((a, r) => a + r.c.tax, 0))),
-      kpi('Still to receive', rs(all.reduce((a, r) => a + Math.max(0, billPaid(r.b).bal), 0)), all.filter(r => ['unpaid','part'].includes(billPaid(r.b).status)).length + ' not fully paid')] : [
+      kpi('Before GST', rs(mon.reduce((a, r) => a + r.c.amount, 0)), 'GST ' + rs(mon.reduce((a, r) => a + r.c.tax, 0)))] : [   // Raj, Dec 2026: no "Still to receive" — payments stay in Tally until 31 Mar 2027
       kpi('Open proformas', String(all.filter(r => !(r.b.toId && S.bills.has(r.b.toId))).length), 'not yet turned into a tax invoice'),
       kpi('Proformas', String(mon.length), rs(mon.reduce((a, r) => a + r.c.total, 0)) + ' incl. GST · ' + pl),
       kpi('Clients saved', String(realClients().length), 'filled in automatically next time')]));
@@ -7787,8 +7786,7 @@ function paymentsList(box){
   box.append(h('div',{class:'kpis'},
     kpi('Received', rs(mon.filter(p => !p.cancelled).reduce((a, p) => a + n0(p.amount), 0)), mon.filter(p => !p.cancelled).length + (mon.filter(p => !p.cancelled).length === 1 ? ' payment · ' : ' payments · ') + periodLabel() + (mon.some(p => p.cancelled) ? ' · ' + mon.filter(p => p.cancelled).length + ' cancelled' : '')),
     kpi('Client credit', rs([...S.payments.values()].filter(p => !p.cancelled && !(p.billId && S.bills.has(p.billId))).reduce((a, p) => a + paySettled(p), 0)), 'paid, not on any bill yet'),
-    kpi('Advances on open proformas', rs(openPf.reduce((a, b) => a + billPaid(b).got, 0)), 'not yet invoiced'),
-    kpi('Still to receive', rs(invs.reduce((a, s) => a + Math.max(0, s.bal), 0)), 'on all tax invoices')));
+    kpi('Advances on open proformas', rs(openPf.reduce((a, b) => a + billPaid(b).got, 0)), 'not yet invoiced')));
   const search = h('input',{type:'search', placeholder:'Search receipt no., client, reference', value:S.billQ, style:'flex:1 1 240px'}), tbox = h('div',{class:'tablebox'});
   box.append(h('div',{class:'row', style:'margin-bottom:10px'}, search), tbox);
   const draw = () => {
