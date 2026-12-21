@@ -4376,6 +4376,9 @@ function renderOrder(){
     h('div',{class:'row'},
       h('button',{class:'btn', onclick:() => { S.ordEdit = !S.ordEdit; renderOrder(); }}, S.ordEdit ? 'Close edit' : 'Edit PO'),
       h('button',{class:'btn', onclick:() => { S.ordEdit = false; S.ordNew = true; S.ordCopy = o.id; S.ordPdf = null; go('pos'); window.scrollTo(0, 0); }}, 'Duplicate PO'),
+      (own || S.role === 'jobcards') ? (o.proformaId && S.bills.has(o.proformaId)
+        ? h('button',{class:'btn', title:'Open the proforma invoice made from this PO', onclick:() => go('bill', o.proformaId)}, 'Proforma ' + (S.bills.get(o.proformaId).no || ''))
+        : h('button',{class:'btn', title:'Make a proforma invoice (PI) from this PO — one line per item at the PO rate', onclick:() => proformaFromPO(o)}, 'Make proforma (PI)')) : null,
       h('button',{class:'btn', onclick:e => downloadPoPdf(o, e.currentTarget, poSay)}, '⬇ Download PDF'),
       h('button',{class:'btn', onclick: async e => { const b = e.currentTarget, t = b.textContent; b.disabled = true; b.textContent = 'Preparing…'; try { await printPdfBytes(await buildPoPdf(o), 'PO ' + (o.poNo || '') + ' ' + (o.client || '')); } catch(er){ console.error(er); poSay('Couldn’t prepare it for printing. Try Download PDF instead.'); } finally { b.disabled = false; b.textContent = t; } }}, 'Print'),
       own ? rowDelete('this PO', async () => { await deleteOrder(o.id); go('pos'); }) : null)));
@@ -4841,12 +4844,24 @@ function rememberClient(cl){
 const clientFor = name => { const c = findClient(name, ''); return c ? {name:c.name, address:c.address || '', state:c.state || '', pin:c.pin || '', gstin:c.gstin || '', pan:c.pan || '', email:c.email || '', phone:c.phone || ''} : {name: name || '', address:'', state:'', pin:'', gstin:'', pan:'', email:'', phone:''}; };
 
 // Proforma for a whole PO, and a tax invoice for one dispatch lot (all its parts, each PO at its own rate).
+// Raj (Dec 2026): prices agreed on mail → the client sends a PO → a proforma (PI) is made from the PO for the accounts team.
+// One line per part of the PO: its total pieces at the part's rate; when a part has several variants they are listed in the description.
 function proformaFromPO(o){
-  const c = billCfg();
-  const b = newBill('proforma', {client: clientFor(o.client), orderIds:[o.id],
-    items: (o.variants || []).map(v => ({id: uid(), name: lineName(o, v), hsn: c.hsn, size:'', desc:'', qty: n0(v.qty), unit: c.unit, rate: vRate(o, v.id), gst: n0(c.gst)}))});
+  const c = billCfg(), vs = o.variants || [], parts = partsOf(o), items = [];
+  for (const p of parts){
+    const pvs = vs.filter(v => v.part ? v.part === p.id : true); if (!pvs.length) continue;
+    const vn = v => parts.length > 1 && String(v.name || '').startsWith(p.name + ' – ') ? v.name.slice(p.name.length + 3) : (v.name || '');
+    const single = pvs.length === 1, qty = pvs.reduce((a, v) => a + n0(v.qty), 0), rate = vRate(o, pvs[0].id);
+    const name = single ? (parts.length > 1 ? p.name : (lineName(o, pvs[0]) || p.name || o.item || 'Item')) : (p.name || o.item || 'Item');
+    const desc = single ? (vn(pvs[0]) && vn(pvs[0]) !== name ? vn(pvs[0]) : '') : pvs.map(v => vn(v) + ' – ' + fmtN(n0(v.qty)) + ' pcs').join('\n');
+    const saved = findItem(name);
+    items.push({id: uid(), name, hsn: (saved && saved.hsn) || c.hsn, size:'', desc, qty, unit: (saved && saved.unit) || c.unit, rate: rate == null ? '' : rate, gst: saved && saved.gst != null ? n0(saved.gst) : n0(c.gst)});
+  }
+  const b = newBill('proforma', {client: clientFor(o.client), orderIds:[o.id], items, fromPo: o.id});
   if (o.poNo) b.payTerms = (b.payTerms ? b.payTerms + '\n' : '') + 'Against PO no. ' + o.poNo + (o.poDate ? ' dated ' + billDate(o.poDate) : '');
-  saveBill(b); go('bill', b.id);
+  saveBill(b);
+  o.proformaId = b.id; o.proformaNo = b.no; saveOrder(o);
+  go('bill', b.id);
 }
 function invoiceFromLot(o, d){
   const c = billCfg(), lot = lotOf(d), items = [], orderIds = [];
