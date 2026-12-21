@@ -3981,8 +3981,8 @@ async function buildPendingPdf(client){
     page.drawRectangle({x: 0, y: H - 6, width: W, height: 6, color: OR});
     let lx = M;
     if (logo){ const hh = 28, ww = Math.min(120, logo.width * hh / logo.height), h2 = ww * logo.height / logo.width; page.drawImage(logo, {x: M, y: H - 22 - h2, width: ww, height: h2}); lx = M + ww + 12; }
-    T('Pending Deliveries', lx, H - 34, FB, 16, OR); T('Open purchase orders as on ' + fmtDate(today()), lx, H - 48, F, 9, GREY);
-    [cfg.name || 'Firstbox', cfg.gstin ? 'GSTIN ' + upc(cfg.gstin) : '', 'Powered by Vintage Offset'].filter(Boolean).forEach((t, i) => TR(t, W - M, H - 24 - i * 11, i ? F : FB, i ? 8 : 9.5, i ? GREY : INK));
+    T('Pending Deliveries', lx, H - 33, FB, 12, OR); T('Open purchase orders as on ' + fmtDate(today()), lx, H - 45, F, 8, GREY);
+    [cfg.name || 'Firstbox', cfg.gstin ? 'GSTIN ' + upc(cfg.gstin) : '', 'Powered by Vintage Offset'].filter(Boolean).forEach((t, i) => TR(t, W - M, H - 24 - i * 10, i ? F : FB, i ? 7.5 : 8.5, i ? GREY : INK));
     page.drawLine({start: {x: M, y: H - 62}, end: {x: W - M, y: H - 62}, thickness: 0.8, color: LINE});
     y = H - 74;
     if (first){
@@ -4062,8 +4062,8 @@ async function buildPoPdf(o){
     page.drawRectangle({x: 0, y: H - 6, width: W, height: 6, color: OR});
     let lx = M;
     if (logo){ const hh = 28, ww = Math.min(120, logo.width * hh / logo.height), h2 = ww * logo.height / logo.width; page.drawImage(logo, {x: M, y: H - 22 - h2, width: ww, height: h2}); lx = M + ww + 12; }
-    T('Client PO', lx, H - 34, FB, 16, OR); T('Status as on ' + fmtDate(today()), lx, H - 48, F, 9, GREY);
-    [cfg.name || 'Firstbox', cfg.gstin ? 'GSTIN ' + upc(cfg.gstin) : '', 'Powered by Vintage Offset'].filter(Boolean).forEach((t, i) => TR(t, W - M, H - 24 - i * 11, i ? F : FB, i ? 8 : 9.5, i ? GREY : INK));
+    T('Client PO', lx, H - 33, FB, 12, OR); T('Status as on ' + fmtDate(today()), lx, H - 45, F, 8, GREY);
+    [cfg.name || 'Firstbox', cfg.gstin ? 'GSTIN ' + upc(cfg.gstin) : '', 'Powered by Vintage Offset'].filter(Boolean).forEach((t, i) => TR(t, W - M, H - 24 - i * 10, i ? F : FB, i ? 7.5 : 8.5, i ? GREY : INK));
     page.drawLine({start: {x: M, y: H - 62}, end: {x: W - M, y: H - 62}, thickness: 0.8, color: LINE});
     y = H - 74;
   };
@@ -4078,17 +4078,17 @@ async function buildPoPdf(o){
     other.forEach((ls, j) => { const i = j + 1, [, w, al] = cols[i]; ls.forEach((ln, k) => al === 'r' ? TR(ln, xs[i] + w - 6, y - 11 - k * 11, cols[i][0] === 'Remaining' || cols[i][0] === 'Pcs' ? FB : f, 8.5) : T(ln, xs[i] + 6, y - 11 - k * 11, F, 8.5)); });
     y -= rh; page.drawLine({start: {x: M, y: y + 2}, end: {x: W - M, y: y + 2}, thickness: 0.4, color: LINE});
   };
-  const title = t => { if (y - 70 < FOOT) newPage(); y -= 8; T(t, M, y - 12, FB, 11.5, INK); y -= 22; };
+  const title = t => { if (y - 70 < FOOT) newPage(); y -= 6; T(t, M, y - 11, FB, 10, INK); y -= 19; };
   newPage();
   // PO box
   const facts = [['Client', o.client || '—'], ['PO no.', o.poNo || '—'], ['PO date', fmtDate(o.poDate) || '—'], ['Deliver by', fmtDate(o.due) || '—']];
-  page.drawRectangle({x: M, y: y - 52, width: BW, height: 54, color: SOFT});
+  page.drawRectangle({x: M, y: y - 44, width: BW, height: 46, color: SOFT});
   const avail = BW - 140, fws = [avail * 0.33, avail * 0.27, avail * 0.2, avail * 0.2];
-  facts.forEach(([l, v], i) => { const x = M + 12 + fws.slice(0, i).reduce((a, b) => a + b, 0); T(l, x, y - 14, F, 8, GREY);
-    const ls = wrap(v, FB, 11, fws[i] - 10); if (ls.length === 1) T(ls[0], x, y - 30, FB, 11); else wrap(v, FB, 9, fws[i] - 10).slice(0, 2).forEach((ln, k) => T(ln, x, y - 27 - k * 11, FB, 9)); });
-  TR('Remaining', W - M - 12, y - 14, F, 8, GREY); TR(nf(s.remaining) + ' pcs', W - M - 12, y - 32, FB, 14, OR);
-  TR(nf(s.delivered) + ' of ' + nf(s.ordered) + ' pcs delivered (' + Math.round(s.pct) + '%)', W - M - 12, y - 45, F, 8, GREY);
-  y -= 62;
+  facts.forEach(([l, v], i) => { const x = M + 12 + fws.slice(0, i).reduce((a, b) => a + b, 0); T(l, x, y - 13, F, 7.5, GREY);
+    const ls = wrap(v, FB, 9, fws[i] - 10); if (ls.length === 1) T(ls[0], x, y - 27, FB, 9); else wrap(v, FB, 8, fws[i] - 10).slice(0, 2).forEach((ln, k) => T(ln, x, y - 25 - k * 9.5, FB, 8)); });
+  TR('Remaining', W - M - 12, y - 13, F, 7.5, GREY); TR(nf(s.remaining) + ' pcs', W - M - 12, y - 27, FB, 11, OR);
+  TR(nf(s.delivered) + ' of ' + nf(s.ordered) + ' pcs delivered (' + Math.round(s.pct) + '%)', W - M - 12, y - 38, F, 7.5, GREY);
+  y -= 54;
   if (o.closed){ T(pdfSafe('PO marked complete' + (o.closed.reason ? ' - ' + o.closed.reason : '') + (s.short > 0 ? ' - ' + nf(s.short) + ' pcs not sent' : '')), M, y - 6, FB, 8.5, OR); y -= 16; }
   if (o.notes){ wrap('Notes: ' + o.notes, F, 8.5, BW).forEach(ln => { T(ln, M, y - 6, F, 8.5, GREY); y -= 11; }); y -= 4; }
   // Items
@@ -8908,8 +8908,8 @@ async function buildLedgerPdf(e, from, to, view){
     page.drawRectangle({x: 0, y: H - 6, width: W, height: 6, color: OR});
     let lx = M;
     if (logo){ const hh = 28, ww = Math.min(120, logo.width * hh / logo.height), h2 = ww * logo.height / logo.width; page.drawImage(logo, {x: M, y: H - 22 - h2, width: ww, height: h2}); lx = M + ww + 12; }
-    T(monthly ? 'Ledger Statement (month-wise)' : 'Ledger Statement', lx, H - 34, FB, 16, OR); T(period, lx, H - 48, F, 9, GREY);
-    [cfg.name || 'Firstbox', cfg.gstin ? 'GSTIN ' + upc(cfg.gstin) : '', 'Powered by Vintage Offset'].filter(Boolean).forEach((t, i) => TR(t, W - M, H - 24 - i * 11, i ? F : FB, i ? 8 : 9.5, i ? GREY : INK));
+    T(monthly ? 'Ledger Statement (month-wise)' : 'Ledger Statement', lx, H - 33, FB, 12, OR); T(period, lx, H - 45, F, 8, GREY);
+    [cfg.name || 'Firstbox', cfg.gstin ? 'GSTIN ' + upc(cfg.gstin) : '', 'Powered by Vintage Offset'].filter(Boolean).forEach((t, i) => TR(t, W - M, H - 24 - i * 10, i ? F : FB, i ? 7.5 : 8.5, i ? GREY : INK));
     page.drawLine({start: {x: M, y: H - 62}, end: {x: W - M, y: H - 62}, thickness: 0.8, color: LINE});
     y = H - 74;
     if (first){
@@ -9360,8 +9360,8 @@ async function buildPlPdf(from, to){
   const newPage = () => { page = doc.addPage([W, H]); pages.push(page);
     page.drawRectangle({x: 0, y: H - 6, width: W, height: 6, color: OR}); let lx = M;
     if (logo){ const hh = 28, ww = Math.min(120, logo.width * hh / logo.height), h2 = ww * logo.height / logo.width; page.drawImage(logo, {x: M, y: H - 22 - h2, width: ww, height: h2}); lx = M + ww + 12; }
-    T('Profit & Loss', lx, H - 34, FB, 16, OR); T(fmtDate(from) + ' to ' + fmtDate(to), lx, H - 48, F, 9, GREY);
-    [cfg.name || 'Firstbox', cfg.gstin ? 'GSTIN ' + upc(cfg.gstin) : '', 'Powered by Vintage Offset'].filter(Boolean).forEach((t, i) => TR(t, W - M, H - 24 - i * 11, i ? F : FB, i ? 8 : 9.5, i ? GREY : INK));
+    T('Profit & Loss', lx, H - 33, FB, 12, OR); T(fmtDate(from) + ' to ' + fmtDate(to), lx, H - 45, F, 8, GREY);
+    [cfg.name || 'Firstbox', cfg.gstin ? 'GSTIN ' + upc(cfg.gstin) : '', 'Powered by Vintage Offset'].filter(Boolean).forEach((t, i) => TR(t, W - M, H - 24 - i * 10, i ? F : FB, i ? 7.5 : 8.5, i ? GREY : INK));
     page.drawLine({start: {x: M, y: H - 62}, end: {x: W - M, y: H - 62}, thickness: 0.8, color: LINE}); y = H - 80; };
   newPage();
   const line = (l, v, o) => { o = o || {}; if (y < 70) newPage(); const f = o.b ? FB : F;
