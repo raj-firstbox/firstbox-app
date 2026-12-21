@@ -586,7 +586,13 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .savefolder b{color:var(--fg);font-weight:600}
 .savefolder .sfbtns{display:flex;gap:14px}
 .smpacts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
-.smpstat{min-width:250px}
+.smpstat{min-width:140px}
+.smptable td.smpactcell,.smptable th.smpactcell{text-align:right;width:1%}
+.smptable td.smpactcell .smpacts{justify-content:flex-end;flex-wrap:nowrap;align-items:center;margin:0;gap:8px}
+.smptable td.smpactcell .smpmain{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.smptable td.smpactcell .smpnomore{display:inline-block;width:40px}
+.smptable td.smpactcell .smpacts .btn{white-space:nowrap}
+.smptable td.smpactcell .smpmsg{display:block;white-space:normal;text-align:right}
 .smpstat .smpacts{flex-wrap:nowrap}
 @media (max-width:640px){.smpstat .smpacts{flex-wrap:wrap}.smpstat{min-width:0}}
 .smpstat .smpstate{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
@@ -1050,6 +1056,7 @@ body.has-side .side{display:flex}
 .tmpfabnote{flex:1;min-width:220px}
 .tmpgrand{display:flex;gap:28px;flex-wrap:wrap;align-items:baseline;justify-content:flex-end}
 .tmpgrand .tmpgamt b{font-size:18px}
+@media (max-width:640px){.smptable td.smpactcell,.smptable th.smpactcell{text-align:left;width:auto}.smptable td.smpactcell .smpacts{justify-content:flex-start;flex-wrap:wrap}.smptable td.smpactcell .smpmain{flex-direction:row;flex-wrap:wrap}.smptable td.smpactcell .smpnomore{display:none}.smptable td.smpactcell .smpmsg{text-align:left}}
 </style>
 </head>
 <body>
@@ -10863,7 +10870,7 @@ function sampleRows(list, compact){
   const edit = canEditSamples(), own = isOwnerRole(), money = smpMoney() && !compact;
   const amt = v => n0(v) ? rs(v) : '—';
   return h('div',{class:'tablebox'}, h('table',{class:'jobs smptable'},
-    h('thead',{}, h('tr',{}, h('th',{},'Sample'), h('th',{},'Client'), h('th',{},'What to make'), h('th',{},'Size'), money ? h('th',{class:'n'},'Sampling charge') : null, money ? h('th',{class:'n'},'Amount to adjust') : null, h('th',{},'Status'))),
+    h('thead',{}, h('tr',{}, h('th',{},'Sample'), h('th',{},'Client'), h('th',{},'What to make'), h('th',{},'Size'), money ? h('th',{class:'n'},'Sampling charge') : null, h('th',{},'Status'), h('th',{class:'smpactcell'},'Actions'))),
     h('tbody',{}, list.map(s => {
       const open = !compact && S.smpOpen === s.id;
       const toggle = () => { if (compact){ S.smpOpen = s.id; S.smpTab = (s.status === 'asked' || (s.spfAsk && !s.spf)) && isOwnerRole() ? 'ask' : smpHeld(s) ? 'pay' : smpStage(s) || 'todo'; if (S.role === 'sales'){ S.crmTab = 'sample'; go('crm'); } else go('samples'); return; } S.smpOpen = open ? null : s.id; smpRedraw(); };
@@ -10898,8 +10905,8 @@ function sampleRows(list, compact){
         h('td',{}, smpSize(s) || '—'),
         money ? h('td',{class:'n'}, smpPaid(s) === 'free' ? h('span',{class:'pill'}, 'Free') : amt(s.charge),
           smpNeedsOk(s) ? h('div',{}, h('span',{class:'pill Pending', title: s.special && !s.special.ok ? 'Special pricing asked — not approved yet' : 'Die cut proofing price agreed with the owner — not approved yet'}, s.special && !s.special.ok ? 'Special pricing asked' : 'Needs approval')) : null,
-          smpProof(s) && s.priceOk && !compact ? h('div',{class:'sub'}, 'Approved by ' + s.priceOk.by) : null) : null,
-        money ? h('td',{class:'n'}, amt(s.adjust)) : null,
+          smpProof(s) && s.priceOk && !compact ? h('div',{class:'sub'}, 'Approved by ' + s.priceOk.by) : null,
+          n0(s.adjust) ? h('div',{class:'sub'}, 'Adjust ' + rs(s.adjust)) : null) : null,
         smpStatusCell(s, compact, edit, own, money));
     }))));
 }
@@ -10945,9 +10952,9 @@ function smpStatusCell(s, compact, edit, own, money){
       if (S.view === 'samples') renderSamples(); if (S.view === 'home') renderHome(); if (S.view === 'orders') renderOrders(); if (S.view === 'crm') renderCrm(); }, {danger:true, confirm:'Tap again to delete ' + s.id}] : null].filter(Boolean);
   const more = items.length ? dotsMenu(items, 'More for sample ' + s.id) : null;
   if (more) more.addEventListener('click', stop);
-  return h('td',{class:'smpstat'},
-    h('div',{class:'smpstate'}, ...state),
-    main.length || more ? h('div',{class:'smpacts'}, ...main.map(x => x.el), more) : null, msg);
+  // Raj (Dec 2026): status in its own column, the buttons in an Actions column on the right — every row lines up the same way
+  return [h('td',{class:'smpstat'}, h('div',{class:'smpstate'}, ...state)),
+    h('td',{class:'smpactcell'}, h('div',{class:'smpacts'}, main.length ? h('div',{class:'smpmain'}, ...main.map(x => x.el)) : null, more || h('span',{class:'smpnomore'})), msg)];
 }
 function renderSamples(){
   if (S.smpOpen) setTimeout(() => notesVisit('smp:' + S.smpOpen));
