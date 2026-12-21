@@ -4038,6 +4038,101 @@ async function downloadPending(client, withRates, btn, say){
     catch(er){ if (er && er.code === 'declined') return; say('The download didn’t work here. Try again.'); }
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
 }
+// Raj (Dec 2026): a PDF of one client PO — parts / variants with ordered, delivered and remaining, and the dispatches so far. Pieces only, no rates.
+const poFileName = o => pdfName('PO ' + (o.poNo || '(no no.)') + ' ' + (o.client || '') + ' ' + fmtDate(today()));
+async function buildPoPdf(o){
+  const cfg = billCfg(), s = poStats(o), parts = partsOf(o), vs = o.variants || [];
+  const {PDFDocument, StandardFonts, rgb} = await loadPdfLib();
+  const doc = await PDFDocument.create(); doc.setTitle('PO ' + (o.poNo || '') + ' ' + (o.client || '')); doc.setAuthor(cfg.name || 'Firstbox');
+  const F = await doc.embedFont(StandardFonts.Helvetica), FB = await doc.embedFont(StandardFonts.HelveticaBold);
+  const W = 595.28, H = 841.89, M = 30, BW = W - 2 * M, FOOT = 34;
+  const OR = rgb(0.92, 0.38, 0.137), SOFT = rgb(0.965, 0.965, 0.97), ROWA = rgb(0.975, 0.975, 0.98), INK = rgb(0.1, 0.1, 0.12), GREY = rgb(0.42, 0.42, 0.45), WHITE = rgb(1, 1, 1), LINE = rgb(0.88, 0.88, 0.9);
+  const nf = v => new Intl.NumberFormat('en-IN').format(Math.round(n0(v)));
+  const pages = []; let page, y, logo = null;
+  try { const src = ($('#logo') || {}).src || ''; if (src.startsWith('data:image/')){ const bytes = Uint8Array.from(atob(src.split(',')[1]), ch => ch.charCodeAt(0)); logo = /^data:image\/png/.test(src) ? await doc.embedPng(bytes) : await doc.embedJpg(bytes); } } catch(er){}
+  const T = (t, x, yy, f, sz, c) => page.drawText(pdfSafe(String(t == null ? '' : t)), {x, y: yy, size: sz, font: f, color: c || INK});
+  const TR = (t, xr, yy, f, sz, c) => { t = pdfSafe(String(t == null ? '' : t)); page.drawText(t, {x: xr - f.widthOfTextAtSize(t, sz), y: yy, size: sz, font: f, color: c || INK}); };
+  const wrap = (t, f, sz, w) => { const out = []; let cur = ''; for (const wd of pdfSafe(String(t || '')).split(/\s+/).filter(Boolean)){ const nx = cur ? cur + ' ' + wd : wd; if (f.widthOfTextAtSize(nx, sz) <= w || !cur) cur = nx; else { out.push(cur); cur = wd; } } if (cur) out.push(cur); return out.length ? out : ['']; };
+  let cols = [], xs = [];
+  const setCols = c => { cols = c; const fi = cols.findIndex(x => !x[1]); cols[fi][1] = BW - cols.reduce((a, x) => a + x[1], 0); xs = []; let x = M; for (const k of cols){ xs.push(x); x += k[1]; } };
+  const head = () => { page.drawRectangle({x: M, y: y - 18, width: BW, height: 20, color: OR});
+    cols.forEach(([l, w, al], i) => al === 'r' ? TR(l, xs[i] + w - 6, y - 12, FB, 8.5, WHITE) : T(l, xs[i] + 6, y - 12, FB, 8.5, WHITE)); y -= 22; };
+  const newPage = () => {
+    page = doc.addPage([W, H]); pages.push(page);
+    page.drawRectangle({x: 0, y: H - 6, width: W, height: 6, color: OR});
+    let lx = M;
+    if (logo){ const hh = 28, ww = Math.min(120, logo.width * hh / logo.height), h2 = ww * logo.height / logo.width; page.drawImage(logo, {x: M, y: H - 22 - h2, width: ww, height: h2}); lx = M + ww + 12; }
+    T('Client PO', lx, H - 34, FB, 16, OR); T('Status as on ' + fmtDate(today()), lx, H - 48, F, 9, GREY);
+    [cfg.name || 'Firstbox', cfg.gstin ? 'GSTIN ' + upc(cfg.gstin) : '', 'Powered by Vintage Offset'].filter(Boolean).forEach((t, i) => TR(t, W - M, H - 24 - i * 11, i ? F : FB, i ? 8 : 9.5, i ? GREY : INK));
+    page.drawLine({start: {x: M, y: H - 62}, end: {x: W - M, y: H - 62}, thickness: 0.8, color: LINE});
+    y = H - 74;
+  };
+  // row: first cell wraps; cells[i] for the others
+  const row = (cells, bold, shade, ind, onBreak) => {
+    const f = bold ? FB : F, ix = ind ? 14 : 0, lines = wrap(cells[0], f, 8.5, cols[0][1] - 12 - ix);
+    const other = cells.slice(1).map((c, i) => cols[i + 1][2] === 'l' ? wrap(c, F, 8.5, cols[i + 1][1] - 10) : [String(c == null ? '' : c)]);
+    const nl = Math.max(lines.length, ...other.map(x => x.length)), rh = 8 + nl * 11;
+    if (y - rh < FOOT + 10){ newPage(); if (onBreak) onBreak(); head(); }
+    if (shade) page.drawRectangle({x: M, y: y - rh + 2, width: BW, height: rh, color: ROWA});
+    lines.forEach((ln, k) => T(ln, xs[0] + 6 + ix, y - 11 - k * 11, f, 8.5, ind ? GREY : INK));
+    other.forEach((ls, j) => { const i = j + 1, [, w, al] = cols[i]; ls.forEach((ln, k) => al === 'r' ? TR(ln, xs[i] + w - 6, y - 11 - k * 11, cols[i][0] === 'Remaining' || cols[i][0] === 'Pcs' ? FB : f, 8.5) : T(ln, xs[i] + 6, y - 11 - k * 11, F, 8.5)); });
+    y -= rh; page.drawLine({start: {x: M, y: y + 2}, end: {x: W - M, y: y + 2}, thickness: 0.4, color: LINE});
+  };
+  const title = t => { if (y - 70 < FOOT) newPage(); y -= 8; T(t, M, y - 12, FB, 11.5, INK); y -= 22; };
+  newPage();
+  // PO box
+  const facts = [['Client', o.client || '—'], ['PO no.', o.poNo || '—'], ['PO date', fmtDate(o.poDate) || '—'], ['Deliver by', fmtDate(o.due) || '—']];
+  page.drawRectangle({x: M, y: y - 52, width: BW, height: 54, color: SOFT});
+  const avail = BW - 150, fws = [avail * 0.4, avail * 0.2, avail * 0.2, avail * 0.2];
+  facts.forEach(([l, v], i) => { const x = M + 12 + fws.slice(0, i).reduce((a, b) => a + b, 0); T(l, x, y - 14, F, 8, GREY);
+    if (i){ T(wrap(v, FB, 11, fws[i] - 10)[0], x, y - 30, FB, 11); return; }
+    const ls = wrap(v, FB, 11, fws[0] - 10); if (ls.length === 1) T(ls[0], x, y - 30, FB, 11); else wrap(v, FB, 9, fws[0] - 10).slice(0, 2).forEach((ln, k) => T(ln, x, y - 27 - k * 11, FB, 9)); });
+  TR('Remaining', W - M - 12, y - 14, F, 8, GREY); TR(nf(s.remaining) + ' pcs', W - M - 12, y - 32, FB, 14, OR);
+  TR(nf(s.delivered) + ' of ' + nf(s.ordered) + ' pcs delivered (' + Math.round(s.pct) + '%)', W - M - 12, y - 45, F, 8, GREY);
+  y -= 62;
+  if (o.closed){ T(pdfSafe('PO marked complete' + (o.closed.reason ? ' - ' + o.closed.reason : '') + (s.short > 0 ? ' - ' + nf(s.short) + ' pcs not sent' : '')), M, y - 6, FB, 8.5, OR); y -= 16; }
+  if (o.notes){ wrap('Notes: ' + o.notes, F, 8.5, BW).forEach(ln => { T(ln, M, y - 6, F, 8.5, GREY); y -= 11; }); y -= 4; }
+  // Items
+  setCols([['Item', 0, 'l'], ['Ordered', 80, 'r'], ['Delivered', 80, 'r'], ['Remaining', 80, 'r']]);
+  title(parts.length > 1 ? 'Parts and variants' : 'Items');
+  head();
+  parts.forEach(p => {
+    const pvs = vs.filter(v => v.part ? v.part === p.id : true);
+    const vn = v => parts.length > 1 && String(v.name || '').startsWith(p.name + ' – ') ? v.name.slice(p.name.length + 3) : (v.name || 'Variant');
+    const q = pvs.reduce((a, v) => a + n0(v.qty), 0), d = pvs.reduce((a, v) => a + Math.min(n0(v.qty), n0(s.del[v.id])), 0);
+    const single = pvs.length === 1 && (vn(pvs[0]) === p.name || parts.length === 1 && pvs.length === 1);
+    if (single && parts.length > 1){ row([p.name, nf(q), nf(d), nf(o.closed ? 0 : Math.max(0, q - d))], true, true); return; }
+    if (parts.length > 1) row([p.name + '  (' + pvs.length + (pvs.length === 1 ? ' variant)' : ' variants)'), nf(q), nf(d), nf(o.closed ? 0 : Math.max(0, q - d))], true, true);
+    pvs.forEach(v => { const qq = n0(v.qty), dd = n0(s.del[v.id]); row([vn(v), nf(qq), nf(dd), dd >= qq ? 'Done' : o.closed ? 'Closed' : nf(qq - dd)], parts.length === 1, false, parts.length > 1); });
+  });
+  row(['Total', nf(s.ordered), nf(s.delivered), nf(s.remaining)], true, true);
+  // Dispatches
+  const list = [...(o.dispatches || [])].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || n0(a.at) - n0(b.at));
+  y -= 6;
+  setCols([['Date', 70, 'l'], ['Challan / invoice no.', 110, 'l'], ['What went', 0, 'l'], ['Pcs', 70, 'r']]);
+  title('Dispatches');
+  if (!list.length){ T('Nothing dispatched yet.', M, y - 6, F, 8.5, GREY); y -= 16; }
+  else {
+    head();
+    // the Date column is the first (wrapping) cell; widths stay fixed
+    list.forEach((d, i) => row([fmtDate(d.date) || '-', d.ref || '-', dispTxt(o, d) || '-', nf(dispTotal(d))], false, i % 2 === 1));
+    row(['Total', '', '', nf(list.reduce((a, d) => a + dispTotal(d), 0))], true, true);
+  }
+  if (y - 20 < FOOT) newPage();
+  y -= 6; T('Quantities in pieces.', M, y - 6, F, 7.5, GREY);
+  pages.forEach((pg, i) => { page = pg; page.drawLine({start: {x: M, y: 24}, end: {x: W - M, y: 24}, thickness: 0.5, color: LINE}); T(pdfSafe((o.client || '') + (o.poNo ? ' - PO ' + o.poNo : '')).slice(0, 80), M, 12, F, 7.5, GREY); TR('Page ' + (i + 1) + ' of ' + pages.length, W - M, 12, F, 7.5, GREY); });
+  return await doc.save();
+}
+async function downloadPoPdf(o, btn, say){
+  const label = btn.textContent; btn.disabled = true; btn.textContent = 'Making PDF…';
+  try {
+    const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+    if (!dl){ say('Downloading isn’t available in this view.'); return; }
+    let bytes; try { bytes = await buildPoPdf(o); } catch(er){ console.error(er); say('Couldn’t make the PDF. Try again.'); return; }
+    try { await dl.save({filename: poFileName(o), data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = 'Downloaded'; setTimeout(() => btn.textContent = label, 2000); return; }
+    catch(er){ if (er && er.code === 'declined') return; say('The download didn’t work here. Try again.'); }
+  } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
+}
 function pendingPanel(){
   const list = pendClients(), box = h('section',{class:'card pendbox', style:'margin-bottom:14px'});
   const alert = h('div',{});
@@ -4273,6 +4368,7 @@ function renderOrder(){
   const o = S.orders.get(S.orderId);
   if (!o){ root.append(h('div',{class:'empty'}, S.loaded.orders ? 'This PO no longer exists.' : 'Loading PO…'), h('div',{class:'row', style:'justify-content:center'}, h('button',{class:'btn', onclick:() => go('pos')},'Back to client POs'))); return; }
   const own = isOwnerRole(), s = poStats(o), pv = poValues(o, s), vs = o.variants || [], parts = partsOf(o);
+  const poAlert = h('div',{}), poSay = t => poAlert.replaceChildren(h('div',{class:'banner'}, t));
   root.append(h('div',{class:'head'},
     h('div',{}, h('button',{class:'linkbtn', onclick:() => go('pos')}, '← All client POs'),
       h('h1',{style:'margin-top:6px'}, poTitle(o), ' ', poPill(poStatus(o, s))),
@@ -4280,7 +4376,10 @@ function renderOrder(){
     h('div',{class:'row'},
       h('button',{class:'btn', onclick:() => { S.ordEdit = !S.ordEdit; renderOrder(); }}, S.ordEdit ? 'Close edit' : 'Edit PO'),
       h('button',{class:'btn', onclick:() => { S.ordEdit = false; S.ordNew = true; S.ordCopy = o.id; S.ordPdf = null; go('pos'); window.scrollTo(0, 0); }}, 'Duplicate PO'),
+      h('button',{class:'btn', onclick:e => downloadPoPdf(o, e.currentTarget, poSay)}, '⬇ Download PDF'),
+      h('button',{class:'btn', onclick: async e => { const b = e.currentTarget, t = b.textContent; b.disabled = true; b.textContent = 'Preparing…'; try { await printPdfBytes(await buildPoPdf(o), 'PO ' + (o.poNo || '') + ' ' + (o.client || '')); } catch(er){ console.error(er); poSay('Couldn’t prepare it for printing. Try Download PDF instead.'); } finally { b.disabled = false; b.textContent = t; } }}, 'Print'),
       own ? rowDelete('this PO', async () => { await deleteOrder(o.id); go('pos'); }) : null)));
+  root.append(poAlert);
   if (S.ordEdit) root.append(poForm(o));
   const olds = olderOpen(o), newer = newerOf(o).filter(x => poStats(x).status !== 'done');
   if (olds.length) root.append(h('div',{class:'banner'}, 'Older PO first: ', olds.flatMap((r, i) => [i ? ', ' : '', h('button',{class:'linkbtn', onclick:() => go('order', r.o.id)}, 'PO ' + (r.o.poNo || '(no no.)')), (r.o.poDate ? ' of ' + fmtDate(r.o.poDate) : '') + ' still has ' + fmtN(r.rem) + ' pcs to deliver']), '. Dispatches recorded here are counted against the older PO until it is finished.'));
