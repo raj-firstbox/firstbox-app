@@ -6647,9 +6647,9 @@ async function refrensFromPdf(bytes){
 }
 function oldInvoiceImport(){
   const card = h('div',{class:'card', style:'margin-top:16px;display:grid;gap:10px'}), out = h('div',{});
-  const fileIn = h('input',{type:'file', multiple:true, accept:'.pdf,application/pdf,.json,application/json', style:'max-width:100%'});
+  const fileIn = h('input',{type:'file', multiple:true, accept:'.pdf,application/pdf,.json,application/json,.zip,application/zip', style:'max-width:100%'});
   card.append(h('h2',{style:'margin:0'}, 'Add invoices from the old billing software'),
-    h('div',{class:'note'}, 'Choose the tax invoice PDFs from Refrens — select many at once (⌘ + click, or ⌘ + A for all in a folder) — or the .json file Claude made. They are added as normal tax invoices — in the GST report, client ledgers, money to receive and payments, like invoices made here. Clients with a GSTIN go into the client book. Invoices already in the app are left as they are.'),
+    h('div',{class:'note'}, 'Choose the tax invoice PDFs from Refrens — select many at once (⌘ + click, or ⌘ + A for all in a folder), or the .zip file Refrens downloads with all of them, or the .json file Claude made. They are added as normal tax invoices — in the GST report, client ledgers, money to receive and payments, like invoices made here. Clients with a GSTIN go into the client book. Invoices already in the app are left as they are.'),
     fileIn, out);
   fileIn.onchange = async () => {
     const files = [...(fileIn.files || [])]; if (!files.length) return;
@@ -6660,6 +6660,12 @@ function oldInvoiceImport(){
         if (/\.json$/i.test(f.name) || f.type === 'application/json'){ const data = JSON.parse(await f.text());
           if (String(data.source || '').toLowerCase() !== 'refrens') src = 'old';
           for (const x of (Array.isArray(data && data.invoices) ? data.invoices : [])) found.push(x); }
+        else if (/\.zip$/i.test(f.name) || /zip/.test(f.type)){
+          const z = await unzipFile(await f.arrayBuffer()), pdfs = z.names.filter(n => /\.pdf$/i.test(n) && !/(^|\/)(__MACOSX|\._)/.test(n));
+          if (!pdfs.length) throw new Error('no PDFs in the zip');
+          let k = 0; for (const n of pdfs){ out.replaceChildren(h('div',{class:'note'}, 'Reading ' + f.name + ': ' + (++k) + ' of ' + pdfs.length + '…'));
+            try { found.push(await refrensFromPdf(await z.readBytes(n))); } catch(e){ console.error(n, e); failed.push(n.split('/').pop()); } }
+        }
         else found.push(await refrensFromPdf(new Uint8Array(await f.arrayBuffer())));
       } catch(e){ console.error(f.name, e); failed.push(f.name); }
     }
@@ -8479,7 +8485,12 @@ async function unzipFile(buf){
     if (f.method === 0) return new TextDecoder().decode(data);
     if (f.method !== 8 || typeof DecompressionStream === 'undefined') throw new Error('This computer can’t open this file here. Use the JSON file instead.');
     return new TextDecoder().decode(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); };
-  return {names: [...files.keys()], read};
+  const readBytes = async name => { const f = files.get(name); if (!f) return null;
+    const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), data = u8.slice(start, start + f.csize);
+    if (f.method === 0) return data;
+    if (f.method !== 8 || typeof DecompressionStream === 'undefined') throw new Error('This computer can’t open this .zip here. Unzip it and choose the PDFs.');
+    return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); };
+  return {names: [...files.keys()], read, readBytes};
 }
 async function xlsxSheets(z){
   const X = t => new DOMParser().parseFromString(t || '<x/>', 'application/xml'), all = (d, tag) => [...d.getElementsByTagNameNS('*', tag)];
