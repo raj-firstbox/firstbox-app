@@ -138,6 +138,10 @@ h1{font-size:22px} h2{font-size:17px} h3{font-size:14px}
 .packbox table td,.packbox table th{padding:6px 8px}
 .packbox tr.packgrp td{font-weight:700;background:var(--soft,#FFF4EC);color:var(--ink)}
 .packbox input{max-width:110px}
+.prodpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.prodopt{display:grid;gap:2px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff);cursor:pointer;font:inherit;color:var(--ink)}
+.prodopt:hover{border-color:var(--accent)}
+.prodopt .sub{font-size:12px;color:var(--muted)}
 /* Raj (Dec 2026): long client / supplier names wrap so the delete bin at the end of bill lists stays on screen */
 table.jobs td.pcell{white-space:normal;min-width:180px;max-width:320px}
 table.jobs td.pcell .sub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -6076,18 +6080,19 @@ function renderBill(){
     // (or the line was started for one), only that product's items show; other products go on their own line.
     const typedProds = () => new Set([...items.values()].filter(itm => packTotal(pk[itm.key]) > 0).map(itm => normC(itm.pname)));
     const lockOf = () => { const tp = typedProds(); return tp.size === 1 ? [...tp][0] : tp.size ? null : (it.po.prod || null); };
+    let changeBtn = null;
     const lockEls = [], lockNote = h('div',{style:'display:grid;gap:6px'});
     const prodNames = new Map(); for (const itm of items.values()) if (!prodNames.has(normC(itm.pname))) prodNames.set(normC(itm.pname), itm.pname);
     const newLineFor = pkey => { const nl = blankItem(); nl.name = prodNames.get(pkey) || ''; nl.po = {all: true, unit: it.po.unit || 'pkts', pk: {}, prod: pkey, autoName: nl.name};
       const idx = b.items.indexOf(it); b.items.splice(idx + 1, 0, nl); touch(); drawItems(); };
     const showLock = () => {
       const lk = lockOf(), tp = typedProds();
-      for (const [el, pkey] of lockEls) el.style.display = !lk || pkey === lk ? '' : 'none';
+      for (const [el, pkey, grp] of lockEls) el.style.display = (!lk || pkey === lk) && !(grp && lk) ? '' : 'none';
+      if (changeBtn) changeBtn.style.display = tp.size ? 'none' : '';
       const others = [...prodNames.keys()].filter(k => k !== lk);
       lockNote.replaceChildren(...(tp.size > 1 ? [h('span',{class:'warnline'}, 'This line has more than one product (' + [...tp].map(k => prodNames.get(k)).join(', ') + '). Each product has its own rate — keep one product here and put the others on their own lines.')]
         : lk && prodNames.size > 1 ? [h('div',{class:'row', style:'gap:8px;align-items:center;flex-wrap:wrap'},
-            h('span',{class:'note'}, 'This line is only for ' + prodNames.get(lk) + '.'),
-            tp.size ? null : h('button',{type:'button', class:'linkbtn', onclick:() => { delete it.po.prod; touch(); drawItems(); }}, 'Choose another product'),
+            h('span',{class:'note'}, 'Another product in this invoice?'),
             ...others.map(k => h('button',{type:'button', class:'btn small', onclick:() => newLineFor(k)}, '+ New line for ' + prodNames.get(k))))] : []));
     };
     const refresh = () => {
@@ -6123,12 +6128,28 @@ function renderBill(){
     const body = [];
     let lastP = null;
     for (const itm of items.values()){
-      const pkey = normC(itm.pname), add = tr => { lockEls.push([tr, pkey]); body.push(tr); };
-      if (many && pkey !== lastP){ lastP = pkey; add(h('tr',{class:'packgrp'}, h('td',{colspan:'6'}, itm.pname))); }
-      rowsFor(itm).forEach(add);
+      const pkey = normC(itm.pname), add = (tr, grp) => { lockEls.push([tr, pkey, grp]); body.push(tr); };
+      if (many && pkey !== lastP){ lastP = pkey; add(h('tr',{class:'packgrp'}, h('td',{colspan:'6'}, itm.pname)), true); }
+      rowsFor(itm).forEach(tr => add(tr));
     }
+    // Raj (Dec 2026): first ask which product this line is for, then show only that product's items.
+    if (prodNames.size > 1 && !typedProds().size && !it.po.prod){
+      const info = new Map();
+      for (const itm of items.values()){ const k = normC(itm.pname), x = info.get(k) || {n: 0, left: 0, pos: new Set()};
+        x.n++; x.left += itemLeft(b, itm); itm.refs.forEach(r => x.pos.add(r.o.poNo || '(no no.)')); info.set(k, x); }
+      const pick = k => { it.po.prod = k; const pn = prodNames.get(k); if (!String(it.name || '').trim() || it.name === it.po.autoName){ it.name = pn; it.po.autoName = pn; } touch(); drawItems(); };
+      return h('div',{style:'display:grid;gap:8px;width:100%'}, yn, h('div',{class:'packbox'},
+        h('b',{}, 'Which product is on this line?'),
+        h('span',{class:'note'}, 'Each product has its own rate, so each one goes on its own line. ' + cname + '’s open POs have:'),
+        h('div',{class:'prodpick'}, [...prodNames.entries()].map(([k, pn]) => { const x = info.get(k);
+          return h('button',{type:'button', class:'prodopt', onclick:() => pick(k)}, h('b',{}, pn),
+            h('span',{class:'sub'}, (x.n > 1 ? x.n + ' variants · ' : '') + fmtN(x.left) + ' pcs left · PO ' + [...x.pos].join(', '))); }))));
+    }
+    const lk0 = lockOf(), canChange = prodNames.size > 1 && lk0 && !typedProds().size;
     const box = h('div',{class:'packbox'},
-      h('div',{class:'row', style:'justify-content:space-between;align-items:center'}, h('b',{}, 'Dispatch — items on ' + cname + '’s open POs'),
+      h('div',{class:'row', style:'justify-content:space-between;align-items:center'},
+        h('div',{class:'row', style:'gap:10px;align-items:center;flex-wrap:wrap'}, h('b',{}, lk0 && prodNames.size > 1 ? 'Dispatch — ' + prodNames.get(lk0) : 'Dispatch — items on ' + cname + '’s open POs'),
+          canChange ? (changeBtn = h('button',{type:'button', class:'linkbtn', onclick:() => { delete it.po.prod; touch(); drawItems(); }}, 'Change product')) : null),
         h('label',{class:'row', style:'gap:6px'}, h('span',{class:'note'}, 'Packed in'), sel(Object.entries(PACK_UNITS).map(([k, u]) => [k, u[0]]), it.po.unit || 'pkts', {'aria-label':'Packed in', onchange:e => { it.po.unit = e.target.value; regen(); drawItems(); }}))),
       h('div',{class:'tablebox'}, h('table',{},
         h('thead',{}, h('tr',{}, h('th',{}, 'Item'), h('th',{class:'n'}, 'No. of ' + U[1]), h('th',{}), h('th',{class:'n'}, 'Pcs in each'), h('th',{class:'n'}, 'Total'), h('th',{class:'act'}))),
