@@ -3996,7 +3996,7 @@ async function buildPendingPdf(client){
   };
   const row = (cells, bold, shade, ind) => {
     const f = bold ? FB : F, lines = [], ix = ind ? 14 : 0; let cur = '';
-    for (const w of pdfSafe(String(cells[0] || '')).split(/\s+/)){ const nx = cur ? cur + ' ' + w : w; if (f.widthOfTextAtSize(nx, 8.5) <= cols[0][1] - 12 - ix || !cur) cur = nx; else { lines.push(cur); cur = w; } } if (cur) lines.push(cur);
+    for (const w of pdfBreak(pdfSafe(String(cells[0] || '')).split(/\s+/).filter(Boolean), x => f.widthOfTextAtSize(x, 8.5), cols[0][1] - 12 - ix)){ const nx = cur ? cur + ' ' + w : w; if (f.widthOfTextAtSize(nx, 8.5) <= cols[0][1] - 12 - ix || !cur) cur = nx; else { lines.push(cur); cur = w; } } if (cur) lines.push(cur);
     const rh = 8 + Math.max(1, lines.length) * 11;
     if (y - rh < FOOT + 10){ newPage(false); head(); }
     if (shade) page.drawRectangle({x: M, y: y - rh + 2, width: BW, height: rh, color: ROWA});
@@ -4052,7 +4052,7 @@ async function buildPoPdf(o){
   try { const src = ($('#logo') || {}).src || ''; if (src.startsWith('data:image/')){ const bytes = Uint8Array.from(atob(src.split(',')[1]), ch => ch.charCodeAt(0)); logo = /^data:image\/png/.test(src) ? await doc.embedPng(bytes) : await doc.embedJpg(bytes); } } catch(er){}
   const T = (t, x, yy, f, sz, c) => page.drawText(pdfSafe(String(t == null ? '' : t)), {x, y: yy, size: sz, font: f, color: c || INK});
   const TR = (t, xr, yy, f, sz, c) => { t = pdfSafe(String(t == null ? '' : t)); page.drawText(t, {x: xr - f.widthOfTextAtSize(t, sz), y: yy, size: sz, font: f, color: c || INK}); };
-  const wrap = (t, f, sz, w) => { const out = []; let cur = ''; for (const wd of pdfSafe(String(t || '')).split(/\s+/).filter(Boolean)){ const nx = cur ? cur + ' ' + wd : wd; if (f.widthOfTextAtSize(nx, sz) <= w || !cur) cur = nx; else { out.push(cur); cur = wd; } } if (cur) out.push(cur); return out.length ? out : ['']; };
+  const wrap = (t, f, sz, w) => { const out = []; let cur = ''; for (const wd of pdfBreak(pdfSafe(String(t || '')).split(/\s+/).filter(Boolean), x => f.widthOfTextAtSize(x, sz), w)){ const nx = cur ? cur + ' ' + wd : wd; if (f.widthOfTextAtSize(nx, sz) <= w || !cur) cur = nx; else { out.push(cur); cur = wd; } } if (cur) out.push(cur); return out.length ? out : ['']; };
   let cols = [], xs = [];
   const setCols = c => { cols = c; const fi = cols.findIndex(x => !x[1]); cols[fi][1] = BW - cols.reduce((a, x) => a + x[1], 0); xs = []; let x = M; for (const k of cols){ xs.push(x); x += k[1]; } };
   const head = () => { page.drawRectangle({x: M, y: y - 18, width: BW, height: 20, color: OR});
@@ -4083,10 +4083,9 @@ async function buildPoPdf(o){
   // PO box
   const facts = [['Client', o.client || '—'], ['PO no.', o.poNo || '—'], ['PO date', fmtDate(o.poDate) || '—'], ['Deliver by', fmtDate(o.due) || '—']];
   page.drawRectangle({x: M, y: y - 52, width: BW, height: 54, color: SOFT});
-  const avail = BW - 150, fws = [avail * 0.4, avail * 0.2, avail * 0.2, avail * 0.2];
+  const avail = BW - 140, fws = [avail * 0.33, avail * 0.27, avail * 0.2, avail * 0.2];
   facts.forEach(([l, v], i) => { const x = M + 12 + fws.slice(0, i).reduce((a, b) => a + b, 0); T(l, x, y - 14, F, 8, GREY);
-    if (i){ T(wrap(v, FB, 11, fws[i] - 10)[0], x, y - 30, FB, 11); return; }
-    const ls = wrap(v, FB, 11, fws[0] - 10); if (ls.length === 1) T(ls[0], x, y - 30, FB, 11); else wrap(v, FB, 9, fws[0] - 10).slice(0, 2).forEach((ln, k) => T(ln, x, y - 27 - k * 11, FB, 9)); });
+    const ls = wrap(v, FB, 11, fws[i] - 10); if (ls.length === 1) T(ls[0], x, y - 30, FB, 11); else wrap(v, FB, 9, fws[i] - 10).slice(0, 2).forEach((ln, k) => T(ln, x, y - 27 - k * 11, FB, 9)); });
   TR('Remaining', W - M - 12, y - 14, F, 8, GREY); TR(nf(s.remaining) + ' pcs', W - M - 12, y - 32, FB, 14, OR);
   TR(nf(s.delivered) + ' of ' + nf(s.ordered) + ' pcs delivered (' + Math.round(s.pct) + '%)', W - M - 12, y - 45, F, 8, GREY);
   y -= 62;
@@ -6743,6 +6742,21 @@ function loadPdfJs(){
     .catch(e => { pdfJsP = null; throw e; });
   return pdfJsP;
 }
+// Raj (Dec 2026: "the overlapping text"): every PDF wraps words onto the next line; a single word longer than the space
+// (a PO no. like BM/VO/201226-ICS, a GSTIN, a long code) is split too — after a / - _ , . where it can, else anywhere.
+function pdfBreak(words, measure, w){
+  const out = [];
+  for (let wd of words){
+    while (wd.length > 1 && measure(wd) > w){
+      let k = wd.length - 1; while (k > 1 && measure(wd.slice(0, k)) > w) k--;
+      const cut = Math.max(...['/', '-', '_', ',', '.'].map(c => wd.lastIndexOf(c, k - 1) + 1));
+      if (cut > k * 0.5) k = cut;
+      out.push(wd.slice(0, k)); wd = wd.slice(k);
+    }
+    if (wd) out.push(wd);
+  }
+  return out;
+}
 async function printPdfBytes(bytes, title){
   const lib = await loadPdfJs();
   const pdf = await lib.getDocument({data: bytes}).promise, pics = [];
@@ -6796,7 +6810,7 @@ async function buildBillPdf(b, opt){
   const text = (t, x, y, f, s, color) => { color = color || INK; let cx = x; String(t == null ? '' : t).split('₹').forEach((p, i) => { if (i){ rupee(cx, y, s, color, f === FB); cx += RUP * s; } if (p){ const q = pdfSafe(p); page.drawText(q, {x: cx, y, size: s, font: f, color}); cx += f.widthOfTextAtSize(q, s); } }); return cx; };
   const textR = (t, xr, y, f, s, c) => text(t, xr - tw(t, f, s), y, f, s, c);
   const textC = (t, xc, y, f, s, c) => text(t, xc - tw(t, f, s) / 2, y, f, s, c);
-  const wrap = (t, f, s, w) => { const out = []; for (const para of String(t == null ? '' : t).split('\n')){ let cur = ''; for (const word of para.split(/\s+/).filter(Boolean)){ const nx = cur ? cur + ' ' + word : word; if (tw(nx, f, s) <= w || !cur) cur = nx; else { out.push(cur); cur = word; } } out.push(cur); } return out; };
+  const wrap = (t, f, s, w) => { const out = []; for (const para of String(t == null ? '' : t).split('\n')){ let cur = ''; for (const word of pdfBreak(para.split(/\s+/).filter(Boolean), x => tw(x, f, s), w)){ const nx = cur ? cur + ' ' + word : word; if (tw(nx, f, s) <= w || !cur) cur = nx; else { out.push(cur); cur = word; } } out.push(cur); } return out; };
   const rrect = (x, yTop, w, hgt, color, r) => { r = r ?? 6; page.drawSvgPath(`M ${r} 0 H ${w - r} Q ${w} 0 ${w} ${r} V ${hgt - r} Q ${w} ${hgt} ${w - r} ${hgt} H ${r} Q 0 ${hgt} 0 ${hgt - r} V ${r} Q 0 0 ${r} 0 Z`, {x, y: yTop, color}); };
   const money = v => '₹' + inr2.format(r2(v));
   const rateTxt = v => v == null ? '' : '₹' + new Intl.NumberFormat('en-IN',{maximumFractionDigits:2}).format(n0(v));
@@ -6806,18 +6820,21 @@ async function buildBillPdf(b, opt){
   text(pf ? 'Proforma Invoice' : dc ? 'DELIVERY CHALLAN' : nt ? (b.type === 'credit' ? 'CREDIT NOTE' : 'DEBIT NOTE') : 'TAX INVOICE', M, H - 60, F, 24, BLUE);
   if (rc){ const tx = M + tw(dc ? 'DELIVERY CHALLAN' : 'TAX INVOICE', F, 24) + 14, lab = 'RECEIVING COPY', lw = tw(lab, FB, 10) + 16;
     page.drawRectangle({x: tx, y: H - 63, width: lw, height: 20, borderColor: BLUE, borderWidth: 1.2}); text(lab, tx + 8, H - 56, FB, 10, BLUE); }
-  text(dc ? 'Challan No' : nt ? 'Note No' : 'Invoice No', M + 1, H - 90, F, 9, GREY); text(b.no || '', M + 70, H - 90, FB, 9);
-  text(dc ? 'Challan Date' : nt ? 'Note Date' : 'Invoice Date', M + 1, H - 108, F, 9, GREY); text(billDate(b.date), M + 70, H - 108, FB, 9);
+  // Raj (Dec 2026): header values never run into the next column — a long value gets a smaller size (down to 6.5 pt)
+  const hv = (t, x, y, maxW) => { t = String(t || ''); let z = 9; while (z > 6.5 && tw(t, FB, z) > maxW) z -= 0.25; text(t, x, y, FB, z); };
+  const LW = 112, RW = W - M - 180 - (M + 270);
+  text(dc ? 'Challan No' : nt ? 'Note No' : 'Invoice No', M + 1, H - 90, F, 9, GREY); hv(b.no || '', M + 70, H - 90, LW);
+  text(dc ? 'Challan Date' : nt ? 'Note Date' : 'Invoice Date', M + 1, H - 108, F, 9, GREY); hv(billDate(b.date), M + 70, H - 108, LW);
   if (nt){ const ag = b.against || {};
-    text('Against Invoice', M + 190, H - 108, F, 9, GREY); text((ag.no || '') + (ag.date ? ' dated ' + billDate(ag.date) : ''), M + 270, H - 108, FB, 9);
+    text('Against Invoice', M + 190, H - 108, F, 9, GREY); hv((ag.no || '') + (ag.date ? ' dated ' + billDate(ag.date) : ''), M + 270, H - 108, RW);
     const why = noteWhy(b); if (why){ text('Reason', M + 1, H - 126, F, 9, GREY); text(why.length > 95 ? why.slice(0, 92) + '…' : why, M + 70, H - 126, FB, 9); } }
   const pos = GST_STATES[cl.state] ? GST_STATES[cl.state] + ' (' + cl.state + ')' : '';
   const ewb = !pf && b.transport && b.transport.on ? String(b.transport.eway || '').trim() : '';
-  if (pos) { text('Place of Supply', M + 190, H - 90, F, 9, GREY); text(pos, M + 270, H - 90, FB, 9); }
-  if (ewb) { text('E-Way Bill No', M + 190, H - 108, F, 9, GREY); text(ewb, M + 270, H - 108, FB, 9); }
+  if (pos) { text('Place of Supply', M + 190, H - 90, F, 9, GREY); hv(pos, M + 270, H - 90, RW); }
+  if (ewb) { text('E-Way Bill No', M + 190, H - 108, F, 9, GREY); hv(ewb, M + 270, H - 108, RW); }
   // Raj (Dec 2026): with an e-way bill, the vehicle no. goes in the header under the date; no Transport Details box.
   const veh = ewb ? String((b.transport || {}).vehicle || '').trim().toUpperCase() : nt && noteWhy(b) ? ' ' : '';
-  if (veh && !nt){ text('Vehicle No', M + 1, H - 126, F, 9, GREY); text(veh, M + 70, H - 126, FB, 9); }
+  if (veh && !nt){ text('Vehicle No', M + 1, H - 126, F, 9, GREY); hv(veh, M + 70, H - 126, LW); }
   try {
     const src = ($('#logo') || {}).src || '';
     if (src.startsWith('data:image/')){
@@ -7713,7 +7730,7 @@ async function buildReceiptPdf(p){
   const rupee = (x, y, s, color, bold) => page.drawSvgPath('M 60 -700 L 540 -700 M 60 -555 L 540 -555 M 175 -700 C 470 -700 470 -400 175 -400 L 120 -400 L 470 0', {x, y, scale: s / 1000, borderColor: color, borderWidth: bold ? 85 : 62});
   const text = (t, x, y, f, s, color) => { color = color || INK; let cx = x; String(t == null ? '' : t).split('₹').forEach((q, i) => { if (i){ rupee(cx, y, s, color, f === FB); cx += RUP * s; } if (q){ const z = pdfSafe(q); page.drawText(z, {x: cx, y, size: s, font: f, color}); cx += f.widthOfTextAtSize(z, s); } }); return cx; };
   const textR = (t, xr, y, f, s, c) => text(t, xr - tw(t, f, s), y, f, s, c);
-  const wrap = (t, f, s, w) => { const out = []; for (const para of String(t == null ? '' : t).split('\n')){ let cur = ''; for (const word of para.split(/\s+/).filter(Boolean)){ const nx = cur ? cur + ' ' + word : word; if (tw(nx, f, s) <= w || !cur) cur = nx; else { out.push(cur); cur = word; } } out.push(cur); } return out; };
+  const wrap = (t, f, s, w) => { const out = []; for (const para of String(t == null ? '' : t).split('\n')){ let cur = ''; for (const word of pdfBreak(para.split(/\s+/).filter(Boolean), x => tw(x, f, s), w)){ const nx = cur ? cur + ' ' + word : word; if (tw(nx, f, s) <= w || !cur) cur = nx; else { out.push(cur); cur = word; } } out.push(cur); } return out; };
   const rrect = (x, yTop, w, hgt, color, r) => { r = r ?? 6; page.drawSvgPath(`M ${r} 0 H ${w - r} Q ${w} 0 ${w} ${r} V ${hgt - r} Q ${w} ${hgt} ${w - r} ${hgt} H ${r} Q 0 ${hgt} 0 ${hgt - r} V ${r} Q 0 0 ${r} 0 Z`, {x, y: yTop, color}); };
   const money = v => '₹' + inr2.format(r2(v));
   text('PAYMENT RECEIPT', M, H - 60, F, 24, OR);
@@ -8908,7 +8925,7 @@ async function buildLedgerPdf(e, from, to, view){
   newPage(true);
   const row = (cells, bold, shade) => {
     const f = bold ? FB : F, wrapCol = monthly ? -1 : 1, lines = [];
-    if (wrapCol >= 0){ let cur = ''; for (const w of pdfSafe(String(cells[wrapCol] || '')).split(/\s+/)){ const nx = cur ? cur + ' ' + w : w; if (F.widthOfTextAtSize(nx, 8.5) <= cols[wrapCol][1] - 12 || !cur) cur = nx; else { lines.push(cur); cur = w; } } if (cur) lines.push(cur); }
+    if (wrapCol >= 0){ let cur = ''; for (const w of pdfBreak(pdfSafe(String(cells[wrapCol] || '')).split(/\s+/).filter(Boolean), x => F.widthOfTextAtSize(x, 8.5), cols[wrapCol][1] - 12)){ const nx = cur ? cur + ' ' + w : w; if (F.widthOfTextAtSize(nx, 8.5) <= cols[wrapCol][1] - 12 || !cur) cur = nx; else { lines.push(cur); cur = w; } } if (cur) lines.push(cur); }
     const rh = 8 + Math.max(1, lines.length) * 11;
     if (y - rh < FOOT + 10) newPage(false);
     if (shade) page.drawRectangle({x: M, y: y - rh + 2, width: BW, height: rh, color: ROWA});
@@ -10697,7 +10714,7 @@ async function buildSamplePdf(s){
   let page = doc.addPage([W, HT]); let y = HT - M;
   const tw = (t, f, z) => f.widthOfTextAtSize(pdfSafe(t), z);
   const text = (t, x, yy, f, z, c) => page.drawText(pdfSafe(t), {x, y: yy, size: z, font: f, color: c || INK});
-  const wrap = (t, f, z, w) => { const out = []; for (const para of String(t == null ? '' : t).split('\n')){ let cur = ''; for (const word of para.split(/\s+/).filter(Boolean)){ const nx = cur ? cur + ' ' + word : word; if (tw(nx, f, z) <= w || !cur) cur = nx; else { out.push(cur); cur = word; } } out.push(cur); } return out; };
+  const wrap = (t, f, z, w) => { const out = []; for (const para of String(t == null ? '' : t).split('\n')){ let cur = ''; for (const word of pdfBreak(para.split(/\s+/).filter(Boolean), x => tw(x, f, z), w)){ const nx = cur ? cur + ' ' + word : word; if (tw(nx, f, z) <= w || !cur) cur = nx; else { out.push(cur); cur = word; } } out.push(cur); } return out; };
   // header: logo + sample number
   try { const lg = await doc.embedJpg(Uint8Array.from(atob(LOGO().split(',')[1]), ch => ch.charCodeAt(0))); const lh = 20, lw = lg.width * lh / lg.height; page.drawImage(lg, {x: M, y: y - lh, width: lw, height: lh}); } catch(e){}
   text('SAMPLE', W - M - tw('SAMPLE', F, 7), y - 7, F, 7, GREY);
@@ -13784,7 +13801,7 @@ async function buildTmpPdfAt(t, W, H, more){
   let page, y;
   const T = (s, x, yy, f, z, c) => page.drawText(pdfSafe(String(s == null ? '' : s)), {x, y: yy, size: z, font: f, color: c || INK});
   const TR = (s, xr, yy, f, z, c) => { s = pdfSafe(String(s == null ? '' : s)); page.drawText(s, {x: xr - f.widthOfTextAtSize(s, z), y: yy, size: z, font: f, color: c || INK}); };
-  const wrapT = (s, f, z, w) => { const out = []; let cur = ''; for (const wd of pdfSafe(String(s || '')).split(/\s+/)){ const nx = cur ? cur + ' ' + wd : wd; if (f.widthOfTextAtSize(nx, z) <= w || !cur) cur = nx; else { out.push(cur); cur = wd; } } if (cur) out.push(cur); return out.length ? out : ['']; };
+  const wrapT = (s, f, z, w) => { const out = []; let cur = ''; for (const wd of pdfBreak(pdfSafe(String(s || '')).split(/\s+/).filter(Boolean), x => f.widthOfTextAtSize(x, z), w)){ const nx = cur ? cur + ' ' + wd : wd; if (f.widthOfTextAtSize(nx, z) <= w || !cur) cur = nx; else { out.push(cur); cur = wd; } } if (cur) out.push(cur); return out.length ? out : ['']; };
   const nf = v => n0(v) ? new Intl.NumberFormat('en-IN', {maximumFractionDigits: 2}).format(n0(v)) : '';
   // Raj's order: sheet size, paper, GSM, sheets, printing, repeat, job name (no sheets recd. / used on the PDF)
   const cols = [['#', 20, 'r'], ['Sheet size', 66, 'l'], ['Paper', 96, 'l'], ['GSM', 34, 'r'], ['Sheets', 52, 'r'], ['Printing', 52, 'l'], ['New / Repeat', 70, 'l'], ['Job name', 0, 'l']];
