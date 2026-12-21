@@ -4555,11 +4555,15 @@ const invPoLabel = (o, withClient) => (withClient ? (o.client || 'No client') + 
 const vShort = (o, v) => { const p = (o.parts || []).find(x => x.id === v.part); return p && o.parts.length > 1 && String(v.name).startsWith(p.name + ' – ') ? v.name.slice(p.name.length + 3) : v.name; };
 const packTotal = rows => (rows || []).reduce((a, r) => a + n0(r.n) * n0(r.per), 0);
 const PACK_UNITS = {pkts:['Packets','packets','pkts'], ctns:['Cartons','cartons','ctns'], sheets:['Sheets','sheets','sheets']};
+// Raj (Dec 2026): full words on the bill — "1 Packet x 200 Pieces = 200 Pieces", "92 Packets x 63 Pieces = 5796 Pieces".
+const PACK_ONE = {pkts:['Packet','Packets'], ctns:['Carton','Cartons'], sheets:['Sheet','Sheets']};
+const packLine = (unit, n, per) => { const u = PACK_ONE[unit] || PACK_ONE.pkts, pw = x => x === 1 ? 'Piece' : 'Pieces';
+  n = n0(n); per = n0(per); const t = n * per; return n + ' ' + u[n === 1 ? 0 : 1] + ' x ' + per + ' ' + pw(per) + ' = ' + t + ' ' + pw(t); };
 // The description Raj writes on his bills: "Oud- 92 pkts x 63 pcs = 5796 nos." (+ "17 pkts x 80 pcs = 1360 nos." for packets with fewer pieces).
 function packDesc(o, it){
   const pk = it.po.pk || {}, w = (PACK_UNITS[it.po.unit] || PACK_UNITS.pkts)[2], vs = o.variants || [], named = vs.length > 1, out = [];
   for (const v of vs){ const rows = (pk[v.id] || []).filter(r => n0(r.n) > 0 && n0(r.per) > 0);
-    rows.forEach((r, i) => out.push((named && i === 0 ? vShort(o, v) + '- ' : '') + n0(r.n) + ' ' + w + ' x ' + n0(r.per) + ' pcs = ' + n0(r.n) * n0(r.per) + ' nos.')); }
+    rows.forEach((r, i) => out.push((named && i === 0 ? vShort(o, v) + '- ' : '') + packLine(it.po.unit, r.n, r.per))); }
   return out.join('\n');
 }
 function invLineSplit(b, it){
@@ -4628,7 +4632,7 @@ function packDescAll(it, items){
   const prods = new Set(typed.map(t => normC(t.itm.pname)));
   const nameOf = itm => prods.size > 1 ? (normC(itm.vname) === normC(itm.pname) ? itm.pname : itm.pname + ' – ' + itm.vname) : itm.vname;
   const named = typed.length > 1 || (typed[0] && normC(typed[0].itm.vname) !== normC(typed[0].itm.pname));
-  return {typed, prods, text: typed.flatMap(({itm, rows}) => rows.map((r, i) => (named && i === 0 ? nameOf(itm) + '- ' : '') + n0(r.n) + ' ' + w + ' x ' + n0(r.per) + ' pcs = ' + n0(r.n) * n0(r.per) + ' nos.')).join('\n')};
+  return {typed, prods, text: typed.flatMap(({itm, rows}) => rows.map((r, i) => (named && i === 0 ? nameOf(itm) + '- ' : '') + packLine(it.po.unit, r.n, r.per))).join('\n')};
 }
 function syncInvoicePO(b, deleted){
   const want = {};
