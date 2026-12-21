@@ -6036,7 +6036,7 @@ function renderBill(){
   const poLink = (it, changed) => {
     const all = !!(it.po && it.po.all);
     if (!editing){
-      if (all){ const a = invAlloc(b).per.get(it.id) || []; return a.length ? h('span',{class:'note'}, 'From client PO — ' + allocText(a)) : null; }
+      if (all){ const a = invAlloc(b).per.get(it.id) || []; return a.length ? h('span',{class:'note'}, 'From client PO') : null; }
       const sp = invLineSplit(b, it), o = sp && sp.o; if (!o) return null;
       const took = Object.entries(sp.items).map(([vid, q]) => { const v = (o.variants || []).find(x => x.id === vid); return (v ? vShort(o, v) : '?') + ' ' + fmtN(q); }).join(' · ');
       return h('span',{class:'note'}, 'Against ' + invPoLabel(o, false) + (took ? ' · ' + took : ''));
@@ -6081,7 +6081,7 @@ function renderBill(){
       let g = 0; for (const itm of items.values()){ const t = packTotal(pk[itm.key]); g += t; if (vTot[itm.key]) vTot[itm.key].textContent = t ? fmtN(t) + ' pcs' : '—'; }
       grandEl.textContent = fmtN(g) + ' pcs';
       const a = invAlloc(b).per.get(it.id) || [];
-      takesEl.textContent = a.length ? 'Takes off — ' + allocText(a) : '';
+      takesEl.textContent = '';   // Raj (Dec 2026): no PO numbers on the invoice screen — only pieces left
       const over = a.filter(x => x.extra);
       warnEl.replaceChildren(...(over.length ? [h('span',{class:'warnline'}, 'More than left on the POs: ' + [...new Set(over.map(x => items.get(x.key).vname))].join(', ') + ' (the extra goes on the newest PO).')] : []));
       return g;
@@ -6100,7 +6100,7 @@ function renderBill(){
       return rows.map((r, ri) => { const tEl = h('span',{}, r.n && r.per ? fmtN(n0(r.n) * n0(r.per)) : '—');
         const inp = (k, lab) => numIn(r[k], x => { r[k] = x; tEl.textContent = r.n && r.per ? fmtN(n0(r.n) * n0(r.per)) : '—'; regen(); }, {'aria-label': lab + ' for ' + itm.vname, placeholder:'0', style:'max-width:110px'});
         return h('tr',{},
-          h('td',{style:'white-space:normal'}, ri === 0 ? [h('b',{}, itm.vname), h('div',{class:'sub'}, fmtN(left) + ' left · PO ' + poNos.join(', '))] : h('span',{class:'sub'}, '↳ another ' + U[1].replace(/s$/, ''))),
+          h('td',{style:'white-space:normal'}, ri === 0 ? [h('b',{}, itm.vname), h('div',{class:'sub'}, fmtN(left) + ' left')] : h('span',{class:'sub'}, '↳ another ' + U[1].replace(/s$/, ''))),
           h('td',{class:'n'}, inp('n', 'No. of ' + U[1])), h('td',{class:'n'}, '×'), h('td',{class:'n'}, inp('per', 'Pcs in each')), h('td',{class:'n'}, '= ', tEl),
           h('td',{class:'act'}, ri > 0 ? h('button',{type:'button', class:'iconbtn', title:'Remove', 'aria-label':'Remove this packing line', onclick:() => { rows.splice(ri, 1); regen(); drawItems(); }}, icon('x')) : null)); })
         .concat([h('tr',{}, h('td',{colspan:'4'}, h('button',{type:'button', class:'linkbtn', onclick:() => { rows.push({n: null, per: null}); touch(); drawItems(); }}, '+ Add another ' + U[1].replace(/s$/, '') + ' size for ' + itm.vname)),
@@ -6124,7 +6124,7 @@ function renderBill(){
         h('span',{class:'note'}, 'Each product has its own rate, so each one goes on its own line. ' + cname + '’s open POs have:'),
         h('div',{class:'prodpick'}, [...prodNames.entries()].map(([k, pn]) => { const x = info.get(k);
           return h('button',{type:'button', class:'prodopt', onclick:() => pick(k)}, h('b',{}, pn),
-            h('span',{class:'sub'}, (x.n > 1 ? x.n + ' variants · ' : '') + fmtN(x.left) + ' pcs left · PO ' + [...x.pos].join(', '))); }))));
+            h('span',{class:'sub'}, fmtN(x.left) + ' left')); }))));
     }
     const lk0 = lockOf(), canChange = prodNames.size > 1 && lk0 && !typedProds().size;
     const box = h('div',{class:'packbox'},
