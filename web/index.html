@@ -6072,7 +6072,26 @@ function renderBill(){
     if (!items.size) return h('div',{style:'display:grid;gap:6px;width:100%'}, yn, h('span',{class:'warnline'}, cname ? 'No open client PO found for ' + cname + '. Check the client name on the PO.' : 'Choose the client first.'));
     const U = PACK_UNITS[it.po.unit] || PACK_UNITS.pkts, pk = it.po.pk = it.po.pk || {};
     const grandEl = h('b',{}), takesEl = h('span',{class:'note'}), warnEl = h('div',{style:'display:grid;gap:2px'}), vTot = {};
+    // Raj (Dec 2026): one line = one product (each product has its own rate). Once a quantity is typed for a product
+    // (or the line was started for one), only that product's items show; other products go on their own line.
+    const typedProds = () => new Set([...items.values()].filter(itm => packTotal(pk[itm.key]) > 0).map(itm => normC(itm.pname)));
+    const lockOf = () => { const tp = typedProds(); return tp.size === 1 ? [...tp][0] : tp.size ? null : (it.po.prod || null); };
+    const lockEls = [], lockNote = h('div',{style:'display:grid;gap:6px'});
+    const prodNames = new Map(); for (const itm of items.values()) if (!prodNames.has(normC(itm.pname))) prodNames.set(normC(itm.pname), itm.pname);
+    const newLineFor = pkey => { const nl = blankItem(); nl.name = prodNames.get(pkey) || ''; nl.po = {all: true, unit: it.po.unit || 'pkts', pk: {}, prod: pkey, autoName: nl.name};
+      const idx = b.items.indexOf(it); b.items.splice(idx + 1, 0, nl); touch(); drawItems(); };
+    const showLock = () => {
+      const lk = lockOf(), tp = typedProds();
+      for (const [el, pkey] of lockEls) el.style.display = !lk || pkey === lk ? '' : 'none';
+      const others = [...prodNames.keys()].filter(k => k !== lk);
+      lockNote.replaceChildren(...(tp.size > 1 ? [h('span',{class:'warnline'}, 'This line has more than one product (' + [...tp].map(k => prodNames.get(k)).join(', ') + '). Each product has its own rate — keep one product here and put the others on their own lines.')]
+        : lk && prodNames.size > 1 ? [h('div',{class:'row', style:'gap:8px;align-items:center;flex-wrap:wrap'},
+            h('span',{class:'note'}, 'This line is only for ' + prodNames.get(lk) + '.'),
+            tp.size ? null : h('button',{type:'button', class:'linkbtn', onclick:() => { delete it.po.prod; touch(); drawItems(); }}, 'Choose another product'),
+            ...others.map(k => h('button',{type:'button', class:'btn small', onclick:() => newLineFor(k)}, '+ New line for ' + prodNames.get(k))))] : []));
+    };
     const refresh = () => {
+      showLock();
       let g = 0; for (const itm of items.values()){ const t = packTotal(pk[itm.key]); g += t; if (vTot[itm.key]) vTot[itm.key].textContent = t ? fmtN(t) + ' pcs' : '—'; }
       grandEl.textContent = fmtN(g) + ' pcs';
       const a = invAlloc(b).per.get(it.id) || [];
@@ -6104,8 +6123,9 @@ function renderBill(){
     const body = [];
     let lastP = null;
     for (const itm of items.values()){
-      if (many && normC(itm.pname) !== lastP){ lastP = normC(itm.pname); body.push(h('tr',{class:'packgrp'}, h('td',{colspan:'6'}, itm.pname))); }
-      body.push(...rowsFor(itm));
+      const pkey = normC(itm.pname), add = tr => { lockEls.push([tr, pkey]); body.push(tr); };
+      if (many && pkey !== lastP){ lastP = pkey; add(h('tr',{class:'packgrp'}, h('td',{colspan:'6'}, itm.pname))); }
+      rowsFor(itm).forEach(add);
     }
     const box = h('div',{class:'packbox'},
       h('div',{class:'row', style:'justify-content:space-between;align-items:center'}, h('b',{}, 'Dispatch — items on ' + cname + '’s open POs'),
@@ -6114,7 +6134,7 @@ function renderBill(){
         h('thead',{}, h('tr',{}, h('th',{}, 'Item'), h('th',{class:'n'}, 'No. of ' + U[1]), h('th',{}), h('th',{class:'n'}, 'Pcs in each'), h('th',{class:'n'}, 'Total'), h('th',{class:'act'}))),
         h('tbody',{}, body))),
       h('div',{class:'row', style:'justify-content:space-between'}, h('span',{class:'note'}, 'The total goes into Quantity and the breakup into the Description. Saving takes it off the oldest PO first.'), h('span',{}, 'Total: ', grandEl)),
-      takesEl, warnEl);
+      lockNote, takesEl, warnEl);
     refresh();
     return h('div',{style:'display:grid;gap:8px;width:100%'}, yn, box);
   };
