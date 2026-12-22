@@ -103,6 +103,7 @@
         if (name === 'ewb_generate' || name === 'ewb_cancel' || name === 'ewb_pdf'){ if (!['owner','admin','jobcards'].includes(role())) return {error:{message:'Not allowed'}}; const e = d.ewb || {};
           if (!(e.key && e.user && e.pass)) return {error:{message:'P0001: The e-way bill connection is not set up yet (⚙ Billing details)'}};
           d.ewbCalls = (d.ewbCalls || []).concat([{name, args}]); save(d); const test = e.test !== false;
+          if (e.pass === 'tr222' && name === 'ewb_generate') return {data:{success:false, error:'222: Invalid Transporter Id', error_code:'222,', http_status:400, test_mode:test}, error:null};
           if (e.pass === 'wrong') return {data:{success:false, error:'Invalid login credentials', error_code:'108', http_status:400, test_mode:test}, error:null};
           if (name === 'ewb_pdf') return {data:{success:true, ewaybill_no:args.p_no, content_type:'application/pdf', pdf_base64: btoa('%PDF-1.4\n% fake e-way bill ' + args.p_no + '\n%%EOF'), test_mode:test, http_status:200}, error:null};
           if (name === 'ewb_cancel') return {data:{success:true, ewaybill_no:args.p_no, cancel_date:'25/11/2026', test_mode:test, http_status:200}, error:null};

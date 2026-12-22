@@ -5838,7 +5838,12 @@ function renderBill(){
     const saveNum = num => { const v = num.value.replace(/\D/g, '');
       if (v && v.length !== 12){ say('An e-way bill number has 12 digits.', true); return; }
       b.transport = b.transport || {mode:'Road'}; b.transport.eway = v; if (v) b.transport.on = true; touch(); refreshTr(); drawEwb(); };
-    const errText = r => { const code = String(r.error_code || ''), e = String(r.error || r.message || 'The e-way bill was not made.');
+    const errText = r => { const code = String(r.error_code || '').replace(/[^0-9,]/g, '').replace(/^,+|,+$/g, ''), e = String(r.error || r.message || 'The e-way bill was not made.');
+      // Raj (Dec 2026): 222 = the e-way bill system doesn't recognise the transporter ID typed in Transport details.
+      if (/(^|,)222(,|$)/.test(code)){ const tid = String((b.transport || {}).id || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase(), gi = gstinInfo(tid);
+        return 'The e-way bill system doesn’t recognise the transporter ID' + (tid ? ' “' + tid + '”' : '') + ' (code 222). ' +
+          (tid.length !== 15 ? 'It must be exactly 15 characters — this one has ' + tid.length + '. ' : gi && !gi.ok ? 'Its last character doesn’t match — one character is probably typed wrong. ' : '') +
+          'Check the GSTIN / TRANSIN with the transporter, fix it in Transport details (Edit invoice), Save, and try again. If the transporter doesn’t have one, clear the transporter ID and type the vehicle no. instead.'; }
       if (code === '108') return 'The e-way bill API username or password was refused (code 108). Check them in ⚙ Billing details, and that gstinapi.in is the GSP chosen on the e-way bill website.';
       if (r.http_status === 403 || /paid_account/.test(e)) return 'gstinapi.in needs a credit pack for real e-way bills (test mode is free). Buy credits in your gstinapi.in dashboard, then try again.';
       if (r.http_status === 401) return 'gstinapi.in refused the API key. Paste it again in ⚙ Billing details.';
@@ -7470,7 +7475,7 @@ function ewbBill(b){
     totalValue: taxable, cgstValue: inter ? 0 : cg, sgstValue: inter ? 0 : r2(tax - cg), igstValue: inter ? tax : 0, cessValue: 0,
     cessNonAdvolValue: 0, otherValue: other, totInvValue: calc.total,
     transMode: partA ? '' : mode, transDistance: 0,   // Raj (Dec 2026): no distance box — 0 lets the e-way bill system work it out from the two PIN codes
-    transporterId: String(tr.id || '').trim().toUpperCase(), transporterName: ewbTxt(tr.name, '@#/,&. -', 100),
+    transporterId: String(tr.id || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase(), transporterName: ewbTxt(tr.name, '@#/,&. -', 100),
     transDocNo: ewbTxt(trDocNo(tr), '/. -', 15), transDocDate: trDocNo(tr) ? ewbDate(b.date) : '',   // doc date = invoice date (Raj)
     itemList: goods.map((r, i) => ({itemNo: i + 1, productName: '', productDesc: ewbTxt(r.it.name, '/. -&,', 100), hsnCode: +String(r.it.hsn).trim(),
       qtyUnit: EWB_UQC[String(r.it.unit || '').toUpperCase()] || 'OTH', quantity: n0(r.it.qty), taxableAmount: r.amt,
