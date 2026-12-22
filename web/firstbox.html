@@ -6499,28 +6499,30 @@ function shareReadyCard(file, text){
   const wrap = h('div',{id:'share-ready', class:'sharewrap', onclick:e => { if (e.target === wrap) close(); }},
     h('div',{class:'sharecard', role:'dialog', 'aria-label':'PDF ready to share'},
       h('b',{}, 'Your PDF is ready'), h('div',{class:'note'}, file.name),
-      h('button',{class:'btn primary', onclick:async () => { try { await navigator.share({files:[file], text}); close(); } catch(e){ if (!e || e.name !== 'AbortError') close(); } }}, 'Share on WhatsApp'),
+      h('button',{class:'btn primary', onclick:async () => { try { await navigator.share({files:[file]}); close(); } catch(e){ if (!e || e.name !== 'AbortError') close(); } }}, 'Share on WhatsApp'),
       h('button',{class:'btn', onclick:close}, 'Close')));
   document.body.append(wrap);
 }
+// Raj (Dec 2026): sharing sends the PDF only — no message is typed for the client (bills, notes, receipts, pending deliveries).
 async function sharePdf(make, name, text, phone, btn, say){
+  text = '';
   const label = btn.textContent; btn.disabled = true; btn.textContent = 'Making PDF…';
   try {
     let bytes; try { bytes = await make(); } catch(e){ console.error(e); say('Couldn’t make the PDF. Check your internet connection and try again.'); return; }
     const ph = waNumber(phone), d = window.firstboxDesktop;
     if (d && d.shareFile){
       const r = await d.shareFile(name, bytes, text, ph);
-      if (r && r.how === 'chat') say(ph ? 'WhatsApp is open on the client’s chat with the message, and the PDF is in your Downloads folder — drag it into the chat and send.' : 'The PDF is in your Downloads folder and WhatsApp is open — pick the client, then drag the PDF into the chat. (Add the client’s phone number in the client book to open their chat straight away.)');
+      if (r && r.how === 'chat') say(ph ? 'WhatsApp is open on the client’s chat, and the PDF is in your Downloads folder — drag it into the chat and send.' : 'The PDF is in your Downloads folder and WhatsApp is open — pick the client, then drag the PDF into the chat. (Add the client’s phone number in the client book to open their chat straight away.)');
       return;
     }
     const file = new File([bytes], name, {type:'application/pdf'});
     if (navigator.canShare && navigator.canShare({files:[file]})){
-      try { await navigator.share({files:[file], text}); return; }
+      try { await navigator.share({files:[file]}); return; }
       catch(e){ if (e && e.name === 'AbortError') return; shareReadyCard(file, text); return; }   // the tap went stale while the PDF was made
     }
     const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
     if (dl){ try { await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})}); } catch(e){ if (e && e.code === 'declined') return; } }
-    window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    window.open('https://wa.me/' + ph, '_blank', 'noopener');
     say('The PDF is in your Downloads and WhatsApp is open' + (ph ? ' on the client’s chat' : '') + ' — attach the PDF in the chat (drag it in, or 📎) and send.');
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
 }
@@ -7729,8 +7731,6 @@ function renderPay(){
   root.append(h('div',{class:'head'},
     h('div',{}, h('button',{class:'linkbtn', onclick:() => { S.billTab = 'payments'; go('bills'); }}, '← All payment receipts'), h('div',{class:'note', style:'margin-top:6px'}, 'Press Save to keep your changes.')),
     h('div',{class:'row'}, saveBtn(),
-      h('button',{class:'btn', onclick:e => copyPayMsg(p, e.currentTarget)}, 'Copy for WhatsApp'),
-      waLink(p) ? h('a',{class:'btn', href: waLink(p), target:'_blank', rel:'noopener'}, 'Open WhatsApp') : null,
       h('button',{class:'btn', onclick:e => downloadReceipt(p, e.currentTarget)}, 'Download receipt PDF'),
       h('button',{class:'btn', onclick:e => sharePdf(() => buildReceiptPdf(p), pdfName('Payment receipt ' + (p.no || '') + ' ' + ((p.client || {}).name || '')), payMessage(p), (p.client || {}).phone, e.currentTarget, t => { const a = $('#bill-alert'); if (a) a.replaceChildren(h('div',{class:'banner'}, t)); })}, 'Share on WhatsApp'),
       ...payFixButtons(p))));

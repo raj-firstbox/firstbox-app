@@ -3,7 +3,7 @@
 // so changes reach everyone without reinstalling; otherwise it uses the copy built into the app.
 // PDFs and other files the page saves go straight into this computer's Downloads folder (Raj, Nov 2026: the same on
 // every computer, and nobody can change it — there is no "Change save folder" any more).
-const { app, BrowserWindow, ipcMain, shell, dialog, Menu, ShareMenu } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -45,24 +45,37 @@ ipcMain.handle('firstbox:save-file', async (event, name, bytes) => {
   fs.writeFileSync(full, Buffer.from(bytes));   // Raj (Dec 2026): no Finder / Explorer window after saving
   return full;
 });
-// Share on WhatsApp (Raj, Dec 2026). Mac: the Mac's share menu with the PDF attached (WhatsApp is in it when the
-// WhatsApp app is installed). Windows has no share menu for apps like this, so: the PDF goes into Downloads, the
-// client's WhatsApp chat opens with the message, and Explorer shows the PDF so it can be dragged into the chat.
+// WhatsApp (Raj, Dec 2026, v1.1.0): open the WhatsApp app on this computer, not WhatsApp Web, whenever it is installed.
+// wa.me / api.whatsapp.com links become whatsapp://send?phone=…&text=… ; without the app they open in the browser as before.
+function hasWhatsAppApp() {
+  try { return !!app.getApplicationNameForProtocol('whatsapp://'); } catch (e) { return false; }
+}
+function whatsAppAppUrl(url) {
+  let u; try { u = new URL(url); } catch (e) { return null; }
+  const host = u.hostname.replace(/^www\./, '');
+  let phone = '';
+  if (host === 'wa.me') phone = u.pathname.replace(/\D/g, '');
+  else if (host === 'api.whatsapp.com' || host === 'web.whatsapp.com') phone = String(u.searchParams.get('phone') || '').replace(/\D/g, '');
+  else return null;
+  const text = u.searchParams.get('text') || '';
+  const q = [];
+  if (phone) q.push('phone=' + phone);
+  if (text) q.push('text=' + encodeURIComponent(text));
+  return 'whatsapp://send' + (q.length ? '?' + q.join('&') : '');
+}
+async function openLink(url) {
+  const app2 = hasWhatsAppApp() && whatsAppAppUrl(url);
+  if (app2) { try { await shell.openExternal(app2); return; } catch (e) { /* fall back to the browser */ } }
+  if (/^https?:/i.test(url)) shell.openExternal(url);
+}
+// Share on WhatsApp (Raj, Dec 2026). Mac and Windows: the PDF goes into Downloads, the client's chat opens in the
+// WhatsApp app (no message typed — Raj), and Finder / Explorer shows the PDF so it can be dragged into the chat.
 ipcMain.handle('firstbox:share-file', async (event, name, bytes, text, phone) => {
   if (!isTrusted(event.senderFrame && event.senderFrame.url)) throw new Error('Not allowed');
-  const file = safeName(name);
-  if (process.platform === 'darwin' && ShareMenu) {
-    const dir = path.join(app.getPath('temp'), 'Firstbox share');
-    try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {}
-    const full = path.join(dir, file);
-    fs.writeFileSync(full, Buffer.from(bytes));
-    new ShareMenu({ filePaths: [full] }).popup({ window: BrowserWindow.fromWebContents(event.sender) || win });
-    return { how: 'menu' };
-  }
-  const full = freeName(downloadsFolder(), file);
+  const full = freeName(downloadsFolder(), safeName(name));
   fs.writeFileSync(full, Buffer.from(bytes));
   const ph = String(phone || '').replace(/\D/g, '');
-  shell.openExternal('https://wa.me/' + ph + '?text=' + encodeURIComponent(String(text || '')));
+  await openLink('https://wa.me/' + ph);
   shell.showItemInFolder(full);
   return { how: 'chat', path: full };
 });
@@ -137,8 +150,8 @@ async function createWindow() {
   win.once('ready-to-show', () => win.show());
 
   // Links to other websites open in the normal browser; the app window stays on Firstbox.
-  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  win.webContents.on('will-navigate', (e, url) => { if (!isTrusted(url)) { e.preventDefault(); if (/^https?:/i.test(url)) shell.openExternal(url); } });
+  win.webContents.setWindowOpenHandler(({ url }) => { openLink(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!isTrusted(url)) { e.preventDefault(); openLink(url); } });
   // If the online copy fails part-way (connection lost), fall back to the built-in copy.
   win.webContents.on('did-fail-load', (e, code, desc, url, isMainFrame) => {
     if (isMainFrame && url && !url.startsWith('file://')) win.loadFile(LOCAL_INDEX);
