@@ -11016,6 +11016,8 @@ function sampleForm(ex){
         { const ln = leadOfName(s.client); if (ln) s.leadId = ln.id; else if (ex && ex.client !== s.client) delete s.leadId; else if (!s.leadId) delete s.leadId; }
         if (!ex && s.resampleOf){ const o = S.samples.get(s.resampleOf); if (o && !o.resampledBy){ const y = clone(o); y.resampledBy = s.id; saveSample(y); } }
         saveSample(s);
+        // Raj (Dec 2026): a new sample for a client moves the client to "Sampling in process" (only from an earlier stage)
+        if (!ex && s.leadId && !isRO()){ const l0 = S.leads.get(s.leadId); if (l0 && ['req', 'quote', 'hold', 'new', 'nego'].includes(l0.stage || 'req')){ const y = clone(l0); setStage(y, 'sample'); saveLead(y); } }
         return s.id;
   }
   addCard(first);
