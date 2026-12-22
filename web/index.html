@@ -1057,6 +1057,40 @@ body.has-side .side{display:flex}
 .tmpgrand{display:flex;gap:28px;flex-wrap:wrap;align-items:baseline;justify-content:flex-end}
 .tmpgrand .tmpgamt b{font-size:18px}
 @media (max-width:640px){.smptable td.smpactcell,.smptable th.smpactcell{text-align:left;width:auto}.smptable td.smpactcell .smpacts{justify-content:flex-start;flex-wrap:wrap}.smptable td.smpactcell .smpmain{flex-direction:row;flex-wrap:wrap}.smptable td.smpactcell .smpnomore{display:none}.smptable td.smpactcell .smpmsg{text-align:left}}
+/* My notes & to-dos (Raj, Dec 2026) */
+.dygrp{margin-bottom:18px}
+.dyhead{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0 0 6px}
+.dyhead.late{color:#C0392B}
+.dyitem{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:6px}
+.dyitem.editing{display:grid;gap:10px;border-color:var(--accent)}
+.dyitem.done .dytext{text-decoration:line-through;color:var(--muted)}
+.dytick{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--accent);cursor:pointer}
+.dydot{width:8px;height:8px;border-radius:50%;background:#C8C8CE;margin:8px 6px 0;flex:none}
+.dybody{flex:1;min-width:0;cursor:pointer}
+.dytext{white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.45}
+.dytag{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;background:var(--sunk);color:var(--muted);border-radius:4px;padding:1px 6px;margin-right:8px;vertical-align:2px}
+.dymeta{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:4px;font-size:12px;color:var(--muted);align-items:center}
+.dyclient{border:0;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:12px;border-radius:999px;padding:1px 10px;cursor:pointer}
+.dywhen.late{color:#C0392B;font-weight:700}
+.dywhen.today{color:var(--accent);font-weight:700}
+.dyadd textarea{resize:vertical}
+@media (max-width:640px){.dykeys{display:none}}
+/* Jobs in hand (Raj, Dec 2026) */
+.jblist{display:grid;gap:6px}
+.jbrow{display:grid;grid-template-columns:auto minmax(0,1fr) 190px;gap:12px;align-items:center;padding:10px 12px;background:#fff;border:1px solid var(--line);border-radius:10px}
+.jbrow.late{border-left:4px solid #C0392B}
+.jbrow.sent{opacity:.75}
+.jbrow.sent .jbtitle{text-decoration:line-through}
+.jbrow .dytick{margin-top:0}
+.jbmain{cursor:pointer;min-width:0}
+.jbtitle{font-size:15px;line-height:1.4;word-break:break-word}
+.jbqty{color:var(--muted)}
+.jbnote{font-size:13px;color:var(--muted);margin-top:2px;white-space:pre-wrap}
+.jbdate{font-size:13px;color:var(--muted)}
+.jbdate.late{color:#C0392B;font-weight:700}
+.jbdate.today{color:var(--accent);font-weight:700}
+.btn.latechip{color:#C0392B;border-color:#E8B4AE}
+@media (max-width:640px){.jbrow{grid-template-columns:auto minmax(0,1fr)}.jbrow .jbdate{grid-column:2}}
 </style>
 </head>
 <body>
@@ -1114,6 +1148,7 @@ body.has-side .side{display:flex}
   <section id="view-ledger" hidden></section>
   <section id="view-acct" hidden></section>
   <section id="view-safety" hidden></section>
+  <section id="view-diary" hidden></section>
   <section id="view-wa" hidden></section>
   <section id="view-purchase" hidden></section>
   <section id="view-bill" hidden></section>
@@ -2577,7 +2612,7 @@ const partOf = l => l.fx ? 'fx' : l.calc === 'diecut' && (l.part === 'print' || 
 
 // ---------- state ----------
 const S = {db:null, rates:new Map(), jobs:new Map(), settings:{overheadPct:12, marginPct:25, wastagePct:5},
-  loaded:{rates:false, jobs:false, hist:false, cards:false, stock:false, shared:false, past:false, orders:false, bills:false, payments:false, purchases:false, supPays:false, gst2b:false, accounts:false, expenses:false, journals:false, samples:false, leads:false, leadIndex:false, team:false, priceBook:false}, samples:new Map(), tmpCards:new Map(), tmpOpen:null, tmpQ:'', cardsTab:'tmp', leads:new Map(), leadIndex:new Map(), waChats:new Map(), waMsgs:new Map(), waOpen:null, waFilter:'all', priceBook:new Map(), crmTab:null, smpTab:null, smpQ:'', smpNew:false, smpEdit:null, smpOpen:null, bills:new Map(), clients:new Map(), billItems:new Map(), payments:new Map(), suppliers:new Map(), purchases:new Map(), accounts:new Map(), expenses:new Map(), journals:new Map(), supPays:new Map(), gst2b:new Map(), pdraft:null, purId:null, purTab:'bills', purQ:'', paydraft:null, payId:null, billTab:'proforma', clientEdit:false, billing:null, bdraft:null, billQ:'', billFilter:'all', orders:new Map(), poRates:new Map(), orderId:null, ordQ:'', ordFilter:'open', ordNew:false, ordEdit:false, dispEdit:null, dispOpen:false, hist:new Map(), cards:new Map(), cardId:null, cdraft:null, newCardOpen:false, cardQ:'', past:new Map(), pq:null, pastNew:false, pastEdit:null, role:null, myId:null, myRequest:null, user:null, team:new Map(), requests:new Map(), shared:{}, cardTab:'master', printAll:false, stock:new Map(), slog:new Map(), stockCat:'all', stockQ:'', stockOpen:null, stockNew:false, issue:null,
+  loaded:{rates:false, jobs:false, hist:false, cards:false, stock:false, shared:false, past:false, orders:false, bills:false, payments:false, purchases:false, supPays:false, gst2b:false, accounts:false, expenses:false, journals:false, diary:false, samples:false, leads:false, leadIndex:false, team:false, priceBook:false}, samples:new Map(), tmpCards:new Map(), tmpOpen:null, tmpQ:'', cardsTab:'tmp', leads:new Map(), leadIndex:new Map(), waChats:new Map(), waMsgs:new Map(), waOpen:null, waFilter:'all', priceBook:new Map(), crmTab:null, smpTab:null, smpQ:'', smpNew:false, smpEdit:null, smpOpen:null, bills:new Map(), clients:new Map(), billItems:new Map(), payments:new Map(), suppliers:new Map(), purchases:new Map(), accounts:new Map(), expenses:new Map(), diary:new Map(), dyTab:'diary', dyQ:'', dyClient:'', dyEdit:null, dyDraft:null, jbDraft:null, jbStage:'', journals:new Map(), supPays:new Map(), gst2b:new Map(), pdraft:null, purId:null, purTab:'bills', purQ:'', paydraft:null, payId:null, billTab:'proforma', clientEdit:false, billing:null, bdraft:null, billQ:'', billFilter:'all', orders:new Map(), poRates:new Map(), orderId:null, ordQ:'', ordFilter:'open', ordNew:false, ordEdit:false, dispEdit:null, dispOpen:false, hist:new Map(), cards:new Map(), cardId:null, cdraft:null, newCardOpen:false, cardQ:'', past:new Map(), pq:null, pastNew:false, pastEdit:null, role:null, myId:null, myRequest:null, user:null, team:new Map(), requests:new Map(), shared:{}, cardTab:'master', printAll:false, stock:new Map(), slog:new Map(), stockCat:'all', stockQ:'', stockOpen:null, stockNew:false, issue:null,
   hs:{cat:null, sel:null, slots:{}, mode:'rs', range:'all', focus:null}, slow:false, view:'jobs', jobId:null, draft:null,
   filters:{q:'', status:'all', month:'all'},
   diecutDefaults:{die:1500, first:1000, next:800},
@@ -3457,6 +3492,8 @@ function go(view, id, force){
   if (view === 'orders') view = 'pos';
   if (view === 'acct' && !acctOK()) view = 'billhub';
   if (view === 'safety' && !acctOK()) view = homeView();
+  if (view === 'diary' && !acctOK()) view = homeView();
+  if (view !== S.view) S.dyEdit = null;
   if (view === 'wa' && !waOK()) view = homeView();
   if (S.role && S.role !== 'owner' && ROLES[S.role] && !canView(view)){ view = homeView(); id = null; }
   const same = view === S.view && (id ?? null) === curId(), leavingId = curId(), leavingView = S.view;
@@ -3489,7 +3526,7 @@ function fromHash(){
   else if (hsh.startsWith('bill-')) go('bill', hsh.slice(5));
   else if (hsh.startsWith('pay-')) go('pay', hsh.slice(4));
   else if (hsh.startsWith('purchase-')) go('purchase', hsh.slice(9));
-  else go(['home','jobs','rates','history','cards','stock','team','past','orders','pos','samples','crm','bills','billing','clients','items','purch','billhub','ledger','acct','safety','wa'].includes(hsh) ? hsh : homeView());
+  else go(['home','jobs','rates','history','cards','stock','team','past','orders','pos','samples','crm','bills','billing','clients','items','purch','billhub','ledger','acct','safety','wa','diary'].includes(hsh) ? hsh : homeView());
 }
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { closeSettings(); go(b.dataset.go); }));
 // Settings menu (top-left gear): Rate list and Price history.
@@ -3510,7 +3547,7 @@ function render(){
   renderSide();
   const ready = S.role === 'owner' || !!ROLES[S.role];
   $('#view-access').hidden = ready;
-  if (!ready){ ['home','past','jobs','job','rates','history','cards','stock','card','team','orders','order','pos','samples','crm','bills','bill','billing','clients','items','pay','purch','purchase','billhub','ledger','acct','safety','wa'].forEach(v => $('#view-' + v).hidden = true); renderAccess(); return; }
+  if (!ready){ ['home','past','jobs','job','rates','history','cards','stock','card','team','orders','order','pos','samples','crm','bills','bill','billing','clients','items','pay','purch','purchase','billhub','ledger','acct','safety','wa','diary'].forEach(v => $('#view-' + v).hidden = true); renderAccess(); return; }
   $('#view-team').hidden = S.view !== 'team';
   $('#tab-team').setAttribute('aria-current', S.view === 'team' ? 'page' : 'false');
   $('#view-home').hidden = S.view !== 'home';
@@ -3538,6 +3575,7 @@ function render(){
   $('#view-ledger').hidden = S.view !== 'ledger';
   $('#view-acct').hidden = S.view !== 'acct';
   $('#view-safety').hidden = S.view !== 'safety';
+  $('#view-diary').hidden = S.view !== 'diary';
   $('#view-wa').hidden = S.view !== 'wa';
   $('#view-purchase').hidden = S.view !== 'purchase';
   $('#view-billing').hidden = S.view !== 'billing';
@@ -3580,6 +3618,7 @@ function render(){
   else if (S.view === 'ledger') renderLedger();
   else if (S.view === 'acct') renderAcct();
   else if (S.view === 'safety') renderSafety();
+  else if (S.view === 'diary') renderDiary();
   else if (S.view === 'wa') renderWa();
   else if (S.view === 'purchase') renderPurchase();
   else if (S.view === 'billing') renderBilling();
@@ -9711,6 +9750,245 @@ function renderSafety(){
   }).catch(e => { console.error(e); box.replaceChildren(h('div',{class:'banner'}, 'The change history isn’t switched on yet. Run supabase/safety.sql once in Supabase › SQL Editor.')); });
 }
 
+// ---------- My notes & to-dos (Raj, Dec 2026: only for him — write down what a client says on a call, or work to do, with or without a client; kept date-wise) ----------
+// diary/<id> {kind 'note'|'todo', text, client, date (day written), due (to-dos, optional), done {at} | null, createdAt, updatedAt}
+const diaryList = () => [...S.diary.values()].filter(x => x.kind !== 'job');
+// Jobs in hand (Raj, Dec 2026: his diary list of pending jobs, written by hand — not taken from job cards)
+// diary/<id> {kind 'job', client, text (the job), qty, promise (date promised), note, date (added), sent {at} = done | null}. No stages (Raj: just a list of what's on the plate).
+const jobList = () => [...S.diary.values()].filter(x => x.kind === 'job');
+const jobsOpen = () => jobList().filter(x => !x.sent).sort((a, b) => String(a.promise || '9').localeCompare(String(b.promise || '9')) || n0(a.createdAt) - n0(b.createdAt));
+const jobLate = x => !x.sent && x.promise && x.promise < today();
+function diaryOpen(){
+  const t = today(), open = diaryList().filter(x => x.kind === 'todo' && !x.done).sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9')) || n0(a.createdAt) - n0(b.createdAt));
+  return {over: open.filter(x => x.due && x.due < t), today: open.filter(x => x.due === t), later: open.filter(x => x.due && x.due > t), nodate: open.filter(x => !x.due), all: open};
+}
+const diaryNeeds = () => { const o = diaryOpen(); return o.over.length + o.today.length; };
+const dyAddDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
+const dyDayName = d => d === today() ? 'Today' : d === dyAddDays(-1) ? 'Yesterday' : d === dyAddDays(1) ? 'Tomorrow' : new Date(d + 'T00:00:00').toLocaleDateString('en-IN',{weekday:'long', day:'numeric', month:'short', year:'numeric'});
+const dyTime = t => t ? new Date(t).toLocaleTimeString('en-IN',{hour:'numeric', minute:'2-digit'}) : '';
+async function diarySave(x){
+  x.updatedAt = Date.now(); const doc = clone(x); delete doc.id; S.diary.set(x.id, {...doc, id: x.id});
+  return flush('diary/' + x.id, () => doc);
+}
+const diaryRedraw = () => { if (S.view === 'diary') renderDiary(); else if (S.view === 'home') renderHome(); };
+// When is it due? Today / Tomorrow / pick a date / No date
+function dueChooser(get, set){
+  const t = today(), tm = dyAddDays(1);
+  const bt = (lbl, val) => h('button',{type:'button', class:'btn small', 'data-v': val, onclick:() => { set(val); mark(); }}, lbl);
+  const pick = h('input',{type:'date', title:'Pick a date', style:'width:auto', onchange:e => { set(e.target.value); mark(); }});
+  const box = h('div',{class:'row dydue', style:'gap:6px;align-items:center;flex-wrap:wrap'}, h('span',{class:'note', style:'margin-right:2px;min-width:34px'}, 'Due:'), bt('Today', t), bt('Tomorrow', tm), pick, bt('No date', ''));
+  // change the look in place (no redraw), so the cursor stays and Ctrl / ⌘ + Enter still saves
+  const mark = () => { const v = get() || ''; box.querySelectorAll('button[data-v]').forEach(b => b.classList.toggle('primary', b.dataset.v === v)); if (v !== t && v !== tm) pick.value = v; else pick.value = ''; };
+  mark(); return box;
+}
+// Date of the note (today by default; change it to write up an earlier call)
+function dateRow(get, set){
+  return h('div',{class:'row dydue', style:'gap:6px;align-items:center;flex-wrap:wrap'}, h('span',{class:'note', style:'margin-right:2px;min-width:34px'}, 'Date:'),
+    h('input',{type:'date', value: get() || today(), max: today(), style:'width:auto', onchange:e => set(e.target.value || today())}));
+}
+// The writing box: Note or To-do, client (optional), text; Save keeps the client so the next line of the same call is quick.
+function diaryAdd(compact){
+  const st = S.dyDraft || (S.dyDraft = {kind:'note', client:'', text:'', due:''});
+  const msg = h('div',{class:'note'});
+  const txt = h('textarea',{rows: compact ? '2' : '3', placeholder:'Write here while you talk — what the client said, prices, what to do next…', style:'width:100%;font-size:15px', oninput:e => { st.text = e.target.value; }}, st.text || '');
+  const kindRow = h('div',{class:'row', style:'gap:6px'});
+  const dueBox = h('div',{style:'display:grid;gap:8px'});
+  const drawKind = () => {
+    kindRow.replaceChildren(...[['note', 'Note'], ['todo', 'To-do']].map(([k, l]) => h('button',{type:'button', class:'btn small' + (st.kind === k ? ' primary' : ''), onclick:() => { st.kind = k; drawKind(); }}, l)));
+    dueBox.replaceChildren(dateRow(() => st.date, v => st.date = v), st.kind === 'todo' ? dueChooser(() => st.due, v => st.due = v) : '');
+  };
+  drawKind();
+  const client = h('input',{value: st.client || '', list:'known-clients', autocomplete:'off', placeholder:'Client (optional)', style:'flex:1 1 220px', oninput:e => { st.client = e.target.value; }});
+  const save = async () => {
+    const text = String(st.text || '').trim();
+    if (!text){ msg.className = 'note warnline'; msg.textContent = 'Write something first.'; txt.focus(); return; }
+    const now = Date.now(), x = {id: 'n' + now.toString(36) + Math.random().toString(36).slice(2, 6), kind: st.kind, text, client: String(st.client || '').trim(), date: st.date || today(), due: st.kind === 'todo' ? (st.due || '') : '', done: null, createdAt: now};
+    const ok = await diarySave(x);
+    if (!ok){ msg.className = 'note warnline'; msg.textContent = 'Couldn’t save. Check your internet and try again.'; return; }
+    st.text = ''; st.due = ''; st.date = '';
+    diaryRedraw();
+    setTimeout(() => { const t = document.querySelector('#view-' + S.view + ' .dyadd textarea'); if (t) t.focus(); });
+  };
+  return h('section',{class:'card dyadd', style:'display:grid;gap:10px;margin-bottom:16px', onkeydown:e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)){ e.preventDefault(); save(); } }},
+    h('div',{class:'row', style:'gap:10px;align-items:center;flex-wrap:wrap'}, kindRow, client, clientList()),
+    txt, dueBox,
+    h('div',{class:'row', style:'gap:10px;align-items:center'}, h('button',{type:'button', class:'btn primary', onclick: save}, 'Save'),
+      h('span',{class:'note dykeys'}, 'Ctrl / ⌘ + Enter also saves. The client stays filled for your next line.')), msg);
+}
+// One entry: tick (to-dos), text, client, when; tap the text to change it.
+function diaryItem(x, opts){
+  opts = opts || {};
+  const t = today();
+  if (S.dyEdit === x.id){
+    const d = clone(x), msg = h('div',{class:'note'});
+    const kindRow = h('div',{class:'row', style:'gap:6px'}), dueBox = h('div',{style:'display:grid;gap:8px'});
+    const drawKind = () => {
+      kindRow.replaceChildren(...[['note', 'Note'], ['todo', 'To-do']].map(([k, l]) => h('button',{type:'button', class:'btn small' + (d.kind === k ? ' primary' : ''), onclick:() => { d.kind = k; drawKind(); }}, l)));
+      dueBox.replaceChildren(dateRow(() => d.date, v => d.date = v), d.kind === 'todo' ? dueChooser(() => d.due, v => d.due = v) : '');
+    };
+    drawKind();
+    let delSure = false;
+    const del = h('button',{type:'button', class:'btn small danger', onclick:async e => {
+      if (!delSure){ delSure = true; e.currentTarget.textContent = 'Tap again to delete'; return; }
+      S.diary.delete(x.id); S.dyEdit = null; await removeDoc('diary/' + x.id); diaryRedraw(); }}, 'Delete');
+    return h('div',{class:'dyitem editing'},
+      h('div',{class:'row', style:'gap:10px;align-items:center;flex-wrap:wrap'}, kindRow,
+        h('input',{value: d.client || '', list:'known-clients', autocomplete:'off', placeholder:'Client (optional)', style:'flex:1 1 200px', oninput:e => { d.client = e.target.value; }}), clientList()),
+      h('textarea',{rows:'3', style:'width:100%;font-size:15px', oninput:e => { d.text = e.target.value; }}, d.text || ''),
+      dueBox,
+      h('div',{class:'row', style:'gap:8px'},
+        h('button',{type:'button', class:'btn primary small', onclick:async () => {
+          d.text = String(d.text || '').trim(); d.client = String(d.client || '').trim();
+          if (!d.text){ msg.className = 'note warnline'; msg.textContent = 'Write something, or delete it.'; return; }
+          if (d.kind !== 'todo'){ d.due = ''; d.done = null; }
+          if (!d.date) d.date = today();
+          const ok = await diarySave(d); if (!ok){ msg.className = 'note warnline'; msg.textContent = 'Couldn’t save. Check your internet and try again.'; return; }
+          S.dyEdit = null; diaryRedraw(); }}, 'Save'),
+        h('button',{type:'button', class:'btn small', onclick:() => { S.dyEdit = null; diaryRedraw(); }}, 'Cancel'),
+        h('span',{style:'flex:1'}), del), msg);
+  }
+  const todo = x.kind === 'todo', late = todo && !x.done && x.due && x.due < t;
+  const tick = todo ? h('input',{type:'checkbox', class:'dytick', 'aria-label':'Done', checked: x.done ? true : null, onchange:async e => {
+    const y = clone(x); y.done = e.target.checked ? {at: Date.now()} : null; await diarySave(y); diaryRedraw(); }}) : h('span',{class:'dydot', 'aria-hidden':'true'});
+  const meta = [];
+  if (x.client) meta.push(h('button',{type:'button', class:'dyclient', title:'Show everything for ' + x.client, onclick:e => { e.stopPropagation(); S.dyClient = x.client; S.dyQ = ''; go('diary'); }}, x.client));
+  if (todo && x.due && !x.done) meta.push(h('span',{class:'dywhen' + (late ? ' late' : x.due === t ? ' today' : '')}, late ? 'Overdue · ' + fmtDate(x.due) : 'Due ' + dyDayName(x.due).replace(/^(\w+day), /, '')));
+  if (todo && x.done) meta.push(h('span',{class:'dywhen'}, '✓ Done ' + fmtDate(ymd(new Date(x.done.at)))));
+  if (opts.showDate) meta.push(h('span',{class:'dywhen'}, 'Written ' + fmtDate(x.date)));
+  else meta.push(h('span',{class:'dywhen'}, dyTime(x.createdAt)));
+  return h('div',{class:'dyitem' + (x.done ? ' done' : '') + (todo ? ' todo' : '')}, tick,
+    h('div',{class:'dybody', title:'Tap to change', onclick:() => { S.dyEdit = x.id; diaryRedraw(); }},
+      h('div',{class:'dytext'}, todo ? h('span',{class:'dytag'}, 'To-do') : null, x.text),
+      h('div',{class:'dymeta'}, meta)));
+}
+
+// Add / change a job in hand
+function jobForm(x0){
+  const d = x0 ? clone(x0) : (S.jbDraft || (S.jbDraft = {kind:'job', client:'', text:'', qty:'', promise:'', note:''}));
+  const msg = h('div',{class:'note'});
+  const fl = (lbl, el, grow) => h('label',{class:'fld', style:'display:grid;gap:4px;flex:' + (grow || '1 1 160px')}, h('span',{class:'fl'}, lbl), el);
+  let delSure = false;
+  const save = async () => {
+    d.text = String(d.text || '').trim(); d.client = String(d.client || '').trim();
+    if (!d.text && !d.client){ msg.className = 'note warnline'; msg.textContent = 'Write the client or the job first.'; return; }
+    const now = Date.now(), x = x0 ? d : {...d, id: 'j' + now.toString(36) + Math.random().toString(36).slice(2, 6), date: today(), createdAt: now, sent: null};
+    if (!x0) x.sent = null;
+    const ok = await diarySave(x);
+    if (!ok){ msg.className = 'note warnline'; msg.textContent = 'Couldn’t save. Check your internet and try again.'; return; }
+    if (x0) S.dyEdit = null; else { S.jbDraft = null; S.jbAdd = false; }
+    renderDiary();
+  };
+  return h('section',{class:'card jbform' + (x0 ? ' editing' : ''), style:'display:grid;gap:10px;margin-bottom:' + (x0 ? '8px' : '16px'), onkeydown:e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT'){ e.preventDefault(); save(); } }},
+    x0 ? h('b',{}, 'Change this job') : h('b',{}, 'Add a job in hand'),
+    h('div',{class:'row', style:'gap:10px;flex-wrap:wrap;align-items:end'},
+      fl('Client', h('input',{value: d.client || '', list:'known-clients', autocomplete:'off', placeholder:'Type or pick', oninput:e => d.client = e.target.value}), '1 1 200px'),
+      fl('Job', h('input',{value: d.text || '', placeholder:'e.g. Magnetic box, gold foil', oninput:e => d.text = e.target.value}), '2 1 260px'),
+      fl('Quantity', h('input',{value: d.qty || '', placeholder:'e.g. 5000', inputmode:'numeric', oninput:e => d.qty = e.target.value}), '0 1 110px'),
+      fl('Promised by', h('input',{type:'date', value: d.promise || '', style:'width:auto', onchange:e => d.promise = e.target.value}), '0 1 150px'),
+      clientList()),
+    fl('Note (optional)', h('input',{value: d.note || '', placeholder:'e.g. waiting for board, client to approve colours', oninput:e => d.note = e.target.value}), '1 1 100%'),
+    h('div',{class:'row', style:'gap:8px;align-items:center'},
+      h('button',{type:'button', class:'btn primary', onclick: save}, x0 ? 'Save' : 'Add job'),
+      x0 || jobsOpen().length ? h('button',{type:'button', class:'btn', onclick:() => { if (x0) S.dyEdit = null; else { S.jbAdd = false; S.jbDraft = null; } renderDiary(); }}, 'Cancel') : null,
+      h('span',{style:'flex:1'}),
+      x0 ? h('button',{type:'button', class:'btn small danger', onclick:async e => {
+        if (!delSure){ delSure = true; e.currentTarget.textContent = 'Tap again to delete'; return; }
+        S.diary.delete(x0.id); S.dyEdit = null; await removeDoc('diary/' + x0.id); renderDiary(); }}, 'Delete') : null),
+    msg);
+}
+// One job line: client, job, qty, promised date, stage (changes at once), note
+function jobRow(x){
+  if (S.dyEdit === x.id) return jobForm(x);
+  const late = jobLate(x), t = today();
+  const tick = h('input',{type:'checkbox', class:'dytick', title: x.sent ? 'Not done yet' : 'Done', 'aria-label':'Done', checked: x.sent ? true : null, onchange:async e => {
+    const y = clone(x); y.sent = e.target.checked ? {at: Date.now()} : null; await diarySave(y); renderDiary(); }});
+  return h('div',{class:'jbrow' + (late ? ' late' : '') + (x.sent ? ' sent' : '')}, tick,
+    h('div',{class:'jbmain', title:'Tap to change', onclick:() => { S.dyEdit = x.id; renderDiary(); }},
+      h('div',{class:'jbtitle'}, x.client ? h('b',{}, x.client) : null, x.client && x.text ? ' — ' : '', x.text || '', x.qty ? h('span',{class:'jbqty'}, ' · ' + (isNaN(+String(x.qty).replace(/,/g, '')) ? x.qty : fmtN(+String(x.qty).replace(/,/g, '')) + ' pcs')) : null),
+      x.note ? h('div',{class:'jbnote'}, x.note) : null),
+    h('div',{class:'jbdate' + (late ? ' late' : x.promise === t ? ' today' : '')},
+      x.sent ? '✓ Done ' + fmtDate(ymd(new Date(x.sent.at))) : x.promise ? (late ? 'Late · ' : x.promise === t ? 'Due today · ' : 'By ') + fmtDate(x.promise) : 'No date'));
+}
+function jobsTab(list, match){
+  const open = jobsOpen().filter(match);
+  const all = jobsOpen();
+  const late = all.filter(jobLate).length, fs = S.jbStage === 'late' && late ? 'late' : '';
+  if (late) list.append(h('div',{class:'row jbchips', style:'gap:6px;flex-wrap:wrap;margin-bottom:12px'},
+    h('button',{type:'button', class:'btn small' + (!fs ? ' primary' : ''), onclick:() => { S.jbStage = ''; renderDiary(); }}, 'All ' + all.length),
+    h('button',{type:'button', class:'btn small' + (fs ? ' primary' : ' latechip'), onclick:() => { S.jbStage = 'late'; renderDiary(); }}, 'Late ' + late)));
+  const shown = open.filter(x => !fs || jobLate(x));
+  if (!shown.length) list.append(h('div',{class:'empty'}, all.length ? 'Nothing matches.' : 'No jobs in hand yet. Add your first one above.'));
+  else list.append(h('div',{class:'jblist'}, shown.map(jobRow)));
+  const sent = jobList().filter(x => x.sent && match(x)).sort((a, b) => n0(b.sent.at) - n0(a.sent.at));
+  if (sent.length) list.append(...foldSec('jb-sent', false, h('h3',{class:'dyhead', style:'margin:0'}, 'Done (' + sent.length + ')'), '', [h('div',{class:'jblist'}, sent.slice(0, 100).map(jobRow))], 'margin-top:18px'));
+}
+function renderDiary(){
+  const root = $('#view-diary'); root.replaceChildren();
+  if (!acctOK()){ root.append(h('div',{class:'empty'}, 'This page is only for the owner.')); return; }
+  const tab = S.dyTab || 'diary';
+  root.append(h('div',{class:'head'}, h('div',{}, h('h1',{}, 'My notes & to-dos'), h('div',{class:'note'}, 'Only you can see this. Write down calls, work to do and the jobs in hand, with or without a client.'))));
+  root.append(tab !== 'jobs' ? diaryAdd(false) : S.jbAdd || !jobsOpen().length ? jobForm(null) :
+    h('div',{style:'margin-bottom:16px'}, h('button',{type:'button', class:'btn primary', onclick:() => { S.jbAdd = true; renderDiary(); setTimeout(() => { const t = document.querySelector('#view-diary .jbform input'); if (t) t.focus(); }); }}, '+ Add a job in hand')));
+  if (!S.loaded.diary){ root.append(h('div',{class:'note'}, 'Loading…')); return; }
+  const o = diaryOpen();
+  const tabs = h('div',{class:'row dytabs', style:'gap:8px;margin-bottom:12px'},
+    ...[['diary', 'Date-wise'], ['todo', 'To-dos' + (o.all.length ? ' (' + o.all.length + ')' : '')], ['jobs', 'Jobs in hand' + (jobsOpen().length ? ' (' + jobsOpen().length + ')' : '')]].map(([k, l]) => h('button',{type:'button', class:'btn' + (tab === k ? ' primary' : ''), onclick:() => { S.dyTab = k; S.dyEdit = null; renderDiary(); }}, l)));
+  root.append(tabs);
+  // Find + client filter
+  const q = h('input',{type:'search', placeholder: tab === 'jobs' ? 'Search jobs, client…' : 'Search notes, client…', value: S.dyQ || '', style:'flex:1 1 240px'});
+  const clients = [...new Set([...S.diary.values()].map(x => x.client).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const csel = h('select',{style:'flex:0 1 240px', onchange:e => { S.dyClient = e.target.value; renderDiary(); }},
+    h('option',{value:''}, 'All clients'), h('option',{value:'-', selected: S.dyClient === '-' ? true : null}, 'Without a client'),
+    clients.map(c => h('option',{value:c, selected: S.dyClient === c ? true : null}, c)));
+  if (S.dyClient && S.dyClient !== '-' && !clients.includes(S.dyClient)) csel.append(h('option',{value:S.dyClient, selected:true}, S.dyClient));
+  const list = h('div',{});
+  root.append(h('div',{class:'row', style:'gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap'}, q, csel,
+    S.dyClient ? h('button',{type:'button', class:'linkbtn', onclick:() => { S.dyClient = ''; renderDiary(); }}, 'Show all') : ''), list);
+  const match = x => {
+    if (S.dyClient === '-' ? x.client : S.dyClient && normC(x.client) !== normC(S.dyClient)) return false;
+    const qq = normC(S.dyQ); return !qq || normC((x.text || '') + ' ' + (x.client || '') + ' ' + (x.note || '')).includes(qq);
+  };
+  const draw = () => {
+    list.replaceChildren();
+    if (tab === 'jobs'){ jobsTab(list, match); return; }
+    if (tab === 'todo'){
+      const grp = (title, arr, cls) => arr.length ? h('div',{class:'dygrp'}, h('h3',{class:'dyhead' + (cls ? ' ' + cls : '')}, title + ' (' + arr.length + ')'), arr.map(x => diaryItem(x, {showDate:true}))) : null;
+      const f = a => a.filter(match);
+      const parts = [grp('Overdue', f(o.over), 'late'), grp('Today', f(o.today)), grp('Coming up', f(o.later)), grp('No date', f(o.nodate))].filter(Boolean);
+      list.append(...(parts.length ? parts : [h('div',{class:'empty'}, o.all.length ? 'Nothing matches.' : 'No to-dos. Choose “To-do” above when you write one.')]));
+      const done = diaryList().filter(x => x.kind === 'todo' && x.done && match(x)).sort((a, b) => n0(b.done.at) - n0(a.done.at));
+      if (done.length) list.append(...foldSec('dy-done', false, h('h3',{class:'dyhead', style:'margin:0'}, 'Done (' + done.length + ')'), '', [h('div',{}, done.slice(0, 100).map(x => diaryItem(x, {showDate:true})))], 'margin-top:18px'));
+      return;
+    }
+    const all = diaryList().filter(match).sort((a, b) => String(b.date).localeCompare(String(a.date)) || n0(b.createdAt) - n0(a.createdAt));
+    if (!all.length){ list.append(h('div',{class:'empty'}, S.diary.size ? 'Nothing matches.' : 'Nothing written yet. Write your first note above.')); return; }
+    const days = new Map(); for (const x of all){ if (!days.has(x.date)) days.set(x.date, []); days.get(x.date).push(x); }
+    let shown = 0;
+    for (const [d, arr] of days){
+      if (shown >= (S.dyMore || 60)) break;
+      shown += arr.length;
+      list.append(h('div',{class:'dygrp'}, h('h3',{class:'dyhead'}, dyDayName(d), h('span',{class:'note', style:'font-weight:400;margin-left:8px'}, arr.length + (arr.length === 1 ? ' entry' : ' entries'))), arr.map(x => diaryItem(x))));
+    }
+    if (shown < all.length) list.append(h('button',{type:'button', class:'btn', style:'margin-top:8px', onclick:() => { S.dyMore = (S.dyMore || 60) + 100; draw(); }}, 'Show older'));
+  };
+  q.addEventListener('input', e => { S.dyQ = e.target.value; draw(); });
+  draw();
+}
+// Home (owner): overdue and today's to-dos, and a quick writing box.
+function diaryHome(){
+  if (!acctOK() || !S.loaded.diary) return [];
+  const o = diaryOpen(), due = [...o.over, ...o.today];
+  return foldSec('diary', true,
+    h('h2',{class:'hsub', style:'margin:0'}, 'My to-dos' + (due.length ? ' (' + due.length + ')' + (o.over.length ? ' · ' + o.over.length + ' overdue' : '') : '')),
+    h('button',{class:'linkbtn', onclick:() => { S.dyTab = 'todo'; go('diary'); }}, 'My notes & to-dos →'),
+    [due.length ? h('div',{class:'dylist'}, due.slice(0, 8).map(x => diaryItem(x, {showDate:true}))) : h('div',{class:'note', style:'margin:6px 0 10px'}, o.all.length ? 'Nothing due today. ' + o.all.length + ' open to-do' + (o.all.length === 1 ? '' : 's') + ' for later.' : 'Nothing due today.'),
+     due.length > 8 ? h('button',{class:'linkbtn', onclick:() => { S.dyTab = 'todo'; go('diary'); }}, 'See all ' + due.length + ' →') : null,
+     jobsOpen().length ? h('div',{class:'row', style:'gap:10px;flex-wrap:wrap;align-items:center;margin:2px 0 12px'},
+       h('button',{type:'button', class:'linkbtn', style:'font-weight:700', onclick:() => { S.dyTab = 'jobs'; S.jbStage = ''; go('diary'); }}, 'Jobs in hand: ' + jobsOpen().length + ' →'),
+       jobsOpen().filter(jobLate).length ? h('button',{type:'button', class:'btn small latechip', onclick:() => { S.dyTab = 'jobs'; S.jbStage = 'late'; go('diary'); }}, jobsOpen().filter(jobLate).length + ' late') : null) : null,
+     diaryAdd(true)], 'margin-top:22px');
+}
+
 // ---------- Home: big tiles for the main sections ----------
 const ICONS = {
   jobs:'<path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
@@ -9727,6 +10005,7 @@ const ICONS = {
   past:'<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8v-13"/><path d="M4.5 12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8"/>',
   samples:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/>',
   pos:'<path d="M2 6h12v10H2z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>',
+  diary:'<path d="M6 3h11a2 2 0 0 1 2 2v16H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 8h7M8 12h7M8 16h4"/><path d="M15.5 15.5l1.5 1.5 3-3.5"/>',
   safety:'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
   acct:'<path d="M3 21h18"/><path d="M4 10h16"/><path d="M12 3l8 5H4z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8"/>',
   ledger:'<path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z"/><path d="M5 19a2 2 0 0 1 2-2h12"/><path d="M9 7h6M9 11h6"/>',
@@ -9748,6 +10027,7 @@ const purSub = k => ({view:'purch', set:() => { S.purTab = k; S.purQ = ''; S.spE
 const acctSub = k => ({view:'acct', when: () => acctOK(), set:() => { S.acctTab = k; S.accOpenId = null; S.accEdit = null; S.expEdit = null; S.jvEdit = null; }, on:() => S.view === 'acct' && (S.acctTab || 'bank') === k});
 const SIDE = [
   {key:'home', n:'Home', icon: SIDE_ICONS.home, view:'home'},
+  {key:'diary', n:'My notes & to-dos', icon: () => ICONS.diary, view:'diary', when: () => acctOK(), badge:() => diaryNeeds()},
   {key:'jobs', n:'Cost calculator', icon: () => ICONS.jobs, view:'jobs', on:() => ['jobs', 'job'].includes(S.view)},
   {key:'cards', n:'Job cards', icon: () => ICONS.cards, view:'cards', on:() => ['cards', 'card'].includes(S.view)},
   {key:'crm', n:'Sales & marketing', icon: () => ICONS.crm, view:'crm', subs:[
@@ -9787,7 +10067,7 @@ function renderSide(){
     const icon = typeof it.icon === 'function' ? it.icon() : it.icon;
     if (!subs.length || (subs.length === 1 && it.view)){
       const one = subs[0] || it;
-      list.append(h('button',{type:'button', class:'sidei', title: it.n, 'aria-current': isOn(one) ? 'page' : 'false', onclick:() => sideGo(one)}, sideSvg(icon), h('span',{class:'sidet'}, it.n)));
+      list.append(h('button',{type:'button', class:'sidei', title: it.n, 'aria-current': isOn(one) ? 'page' : 'false', onclick:() => sideGo(one)}, sideSvg(icon), h('span',{class:'sidet'}, it.n), it.badge && n0(it.badge()) ? h('span',{class:'tabbadge grpb'}, String(it.badge())) : null));
       continue;
     }
     const onAny = x => x.subs ? x.subs.some(isOn) : isOn(x);
@@ -12175,6 +12455,9 @@ function renderHome(){
   root.append(h('hr',{class:'hdivider'}), h('h2',{class:'hsub'}, 'Work'));
   root.append(h('div',{class:'hgrid work'},
     // Raj (Dec 2026): tiles in this order
+    acctOK() ? h('button',{type:'button', class:'htile', onclick:() => go('diary')}, icon('diary'),
+      h('span',{class:'htext'}, h('span',{class:'htitle'}, 'My notes & to-dos', diaryNeeds() ? h('span',{class:'tabbadge', style:'margin-left:8px'}, String(diaryNeeds())) : null),
+        h('span',{class:'hdesc'}, 'Notes from calls and work to do, date-wise'))) : null,
     tile('bills', 'billhub', 'Billing', acctOK() ? 'Sale, purchase, ledger and accounts' : 'Sale, purchase and ledger'),
     tile('jobs', 'jobs', 'Cost calculator', 'Work out cost and quote for an order'),
     tile('orders', 'pos', 'Orders', 'Client POs, parts, delivery requests and dispatches'),
@@ -12187,6 +12470,7 @@ function renderHome(){
         h('span',{class:'hdesc'}, 'Client chats and what the bot collected'))) : null,
     tile('stock', 'stock', 'Stock', 'Materials in stock, what to buy for upcoming jobs'),
     own ? null : tile('past', 'past', 'Database', 'Boxes made before and their selling prices')));
+  root.append(...diaryHome());
   // Raj (Dec 2026): no Running orders list on Home any more; Samples to make keep their own section.
   { const todo = S.db && S.loaded.samples && canView('samples') ? smpTodo() : [];
     if (todo.length) root.append(...foldSec('run-samples', true,
@@ -15644,7 +15928,7 @@ async function boot(){
   const user = window.claude.use ? await window.claude.use('user') : null;
   S.user = user;
   const owner = user ? await user.isOwner() : false;
-  if (user && user.me) user.me().then(m => { S.myName = String((m && m.name) || '').trim().split(/[\s,–-]+/)[0] || ''; S.trueOwner = window.FIRSTBOX_CLOUD ? (m && m.role) === 'owner' : owner; homeSoon(); if (S.trueOwner && ['#acct', '#safety'].includes(location.hash) && S.view !== location.hash.slice(1)) go(location.hash.slice(1)); else if (S.view === 'billhub') render(); else renderSide(); }).catch(() => {});
+  if (user && user.me) user.me().then(m => { S.myName = String((m && m.name) || '').trim().split(/[\s,–-]+/)[0] || ''; S.trueOwner = window.FIRSTBOX_CLOUD ? (m && m.role) === 'owner' : owner; homeSoon(); if (S.trueOwner && ['#acct', '#safety', '#diary'].includes(location.hash) && S.view !== location.hash.slice(1)) go(location.hash.slice(1)); else if (S.view === 'billhub') render(); else renderSide(); }).catch(() => {});
   db.doc('shared/billing').onSnapshot(s => {
     S.billingSrv = s.exists ? (s.data() || {}) : null;
     if (busy('shared/billing')) return;
@@ -15800,6 +16084,16 @@ async function boot(){
         purView();
       }, () => { S.loaded.gst2b = true; purView(); });
     }
+    // My notes & to-dos (Raj, Dec 2026): only the owner's own page
+    if (S.role === 'owner') db.collection('diary').onSnapshot(snap => {
+      const m = new Map();
+      for (const d of snap.docs){ const path = 'diary/' + d.id; m.set(d.id, busy(path) && S.diary.has(d.id) ? S.diary.get(d.id) : {...d.data(), id:d.id}); }
+      for (const [id, x] of S.diary) if (!m.has(id) && busy('diary/' + id)) m.set(id, x);
+      S.diary = m; if (!snap.metadata.fromCache) S.loaded.diary = true;
+      const act = document.activeElement, typing = act && (act.closest('.dyadd') || act.closest('.dyitem.editing') || act.closest('.jbform'));
+      if (!typing){ if (S.view === 'diary') renderDiary(); else homeSoon(); }
+      renderSide();
+    }, () => { S.loaded.diary = true; });
     // Accounts (Raj, Dec 2026): bank & cash accounts, expenses, journal entries — owner/admin + accounts team
     if (S.role === 'owner' || canView('acct')) for (const [col, key, done] of [['accounts', 'accounts', () => seedAccounts()], ['expenses', 'expenses'], ['journals', 'journals']])
       db.collection(col).onSnapshot(snap => {
