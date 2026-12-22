@@ -7093,14 +7093,16 @@ async function buildBillPdf(b, opt){
   // start at the same line and are the same height, so the bottom of the bill looks even.
   const bankRows = [['Account Name', cfg.accName], ['Account Number', cfg.accNo], ['IFSC', cfg.ifsc], ['Account Type', cfg.accType], ['Bank', cfg.bank]].filter(r => r[1]);
   const bankOn = !!(!rc && !nt && cfg.accNo && bankRows.length);   // proformas and tax invoices, not receiving copies / notes
-  const words = wrap('Total (in words) : ' + amountWords(calc.total), FB, 9, bankOn ? BW : sumX - M - 20);
-  words.forEach((l, j) => text(l, M, y - j * 13, FB, 9));
+  // Raj (Dec 2026): with the boxes, the amount in words goes inside the totals box, under Total (INR)
+  const words = bankOn ? wrap('Total (in words): ' + amountWords(calc.total), FB, 8, sumR - sumX) : wrap('Total (in words) : ' + amountWords(calc.total), FB, 9, sumX - M - 20);
+  if (!bankOn) words.forEach((l, j) => text(l, M, y - j * 13, FB, 9));
+  const wordsH = bankOn ? 12 + words.length * 11 : 0;
   let boxTop = 0, boxH = 0;
   if (bankOn){
     const nSum = 1 + Object.keys(calc.taxes).length * (inter ? 1 : 2) + calc.adj.length + (calc.round ? 1 : 0);
     const paidH = (paid.got > 0 || paid.cn > 0) ? 16 + ((paid.cns || []).length + pays.length) * 28 - 6 + 30 : 0;
-    const totH = 22 + nSum * 22 - 6 + 32 + paidH + 14, bh = 30 + bankRows.length * 15 + 14;
-    boxTop = y - words.length * 13 - 10; boxH = Math.max(totH, bh);
+    const totH = 22 + nSum * 22 - 6 + 32 + wordsH + paidH + 14, bh = 30 + bankRows.length * 15 + 14;
+    boxTop = y + 4; boxH = Math.max(totH, bh);
     const gap = 16, tx = sumX - 16;
     rrect(M, boxTop, tx - gap - M, boxH, SOFT);
     rrect(tx, boxTop, W - M - tx, boxH, SOFT);
@@ -7123,6 +7125,7 @@ async function buildBillPdf(b, opt){
   text('Total (INR)', sumX, sy - 22, FB, 14); textR(money(calc.total), sumR, sy - 22, FB, 14);
   page.drawLine({start: {x: sumX, y: sy - 32}, end: {x: lineEnd, y: sy - 32}, thickness: 1, color: INK});
   let py = sy - 32;
+  if (bankOn){ words.forEach((l, j) => text(l, sumX, py - 14 - j * 11, FB, 8, GREY)); py -= wordsH; }
   if (paid.got > 0 || paid.cn > 0){
     py -= 16;
     (paid.cns || []).forEach(x => { text('Credit note ' + x.no, sumX, py, F, 9.5); textR('- ' + money(billCalc(x).total), sumR, py, F, 9.5); text(fmtD(x.date), sumX, py - 11, F, 7.5, GREY); py -= 28; });
