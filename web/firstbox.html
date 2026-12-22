@@ -7414,7 +7414,8 @@ function ewbProblems(b){
   if (cl.gstin && !(gstinInfo(cl.gstin) || {}).ok) out.push('Client GSTIN looks wrong');
   if (!ewbState(cl)) out.push('Client state');
   if (!String((sh || cl).address || '').trim()) out.push(sh ? 'Shipping address' : 'Client address');
-  if (!ewbPin(cl.pin)) out.push('Client PIN code, 6 digits');
+  // Raj (Dec 2026): with a separate Shipped To, the e-way bill's "to" PIN is the shipping PIN — the Billed To PIN isn't needed.
+  if (!sh && !ewbPin(cl.pin)) out.push('Client PIN code, 6 digits');
   if (sh && !ewbPin(sh.pin)) out.push('Shipping PIN code, 6 digits');
   if (sh && !ewbState(sh)) out.push('Shipping state');
   const goods = ewbGoods(b);
