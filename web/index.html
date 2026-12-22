@@ -11280,13 +11280,46 @@ function renderSamples(){
 // leads/<id>: {id, name, contact, phone, email, city, source, sourceNote, product (boxType), qty, requirement, stage,
 //   nextFollow (date), followNote, log:[{id, at, date, by, kind, text}], quotes:[{id, date, by, ...details, rows:[{qty, price}], message}],
 //   by, createdAt, updatedAt}. Owner + sales read and write; only the owner deletes. Everyone in sales sees every lead (Raj).
-const LEAD_STAGES = [['new','New enquiry'], ['req','Requirement taken'], ['quote','Quote sent'], ['nego','Negotiating'], ['pf','Proforma sent'], ['won','Won – order received'], ['hold','On hold'], ['lost','Lost']];
-const LEAD_CLOSED = new Set(['won', 'lost']);
-const STAGE_FOLLOW = {new:1, req:2, quote:3, nego:2, pf:3, hold:15};   // automatic next follow-up, in days, when the stage changes
+// Raj (Dec 2026): only these six stages. Older leads: New enquiry → Requirements taken, Negotiating → Quotation sent, Won → In production
+// (read that way when they load, `STAGE_MAP`); On hold stays until someone picks a new stage.
+const LEAD_STAGES = [['req','Requirements taken'], ['quote','Quotation sent'], ['sample','Sampling in process'], ['pf','Proforma sent'], ['prod','In production'], ['lost','Not interested']];
+const OLD_STAGES = {new:'New enquiry', nego:'Negotiating', won:'Won – order received', hold:'On hold'};
+const STAGE_MAP = {new:'req', nego:'quote', won:'prod'};
+const LEAD_CLOSED = new Set(['prod', 'lost', 'won']);
+const STAGE_FOLLOW = {req:2, quote:3, sample:4, pf:3, hold:15};   // automatic next follow-up, in days, when the stage changes
+// the stage menu: the six stages, plus an older lead's own stage while it still has one
+const stageOpts = cur => !cur || LEAD_STAGES.some(x => x[0] === cur) ? LEAD_STAGES : [...LEAD_STAGES, [cur, stageName(cur) + ' (old)']];
+// Not interested: why (Raj: e.g. low MOQ, price mismatch, order needed urgently)
+const LOST_WHY = ['Low MOQ', 'Price mismatch', 'Order needed urgently', 'Went with another supplier', 'No response', 'Other'];
+const lostText = w => w ? w.reason + (w.note ? ' — ' + w.note : '') : '';
+// Ask why the client is not interested; ok(x) gets the lead with the stage set and the reason saved.
+function lostAsk(x, ok, cancel){
+  const old = $('#lost-dlg'); if (old) old.remove();
+  const st = {reason: '', note: ''};
+  const err = h('p',{class:'bad', hidden:true});
+  const close = () => { dlg.close(); dlg.remove(); };
+  const picks = h('div',{class:'row', style:'gap:6px;flex-wrap:wrap'});
+  const draw = () => picks.replaceChildren(...LOST_WHY.map(r => h('button',{type:'button', class:'btn small' + (st.reason === r ? ' primary' : ''), onclick:() => { st.reason = r; err.hidden = true; draw(); }}, r)));
+  draw();
+  const note = h('textarea',{rows:'3', style:'width:100%', placeholder:'e.g. Needs only 300 pcs / our price ₹42, they got ₹35 / needs delivery in 5 days', oninput:e => st.note = e.target.value});
+  const dlg = h('dialog',{id:'lost-dlg', class:'leave', 'aria-labelledby':'lost-t'},
+    h('h2',{id:'lost-t'}, 'Why is ' + (x.name || 'the client') + ' not interested?'),
+    picks, h('div',{style:'margin-top:10px'}, h('span',{class:'sub'}, 'Note'), note), err,
+    h('div',{class:'row', style:'margin-top:12px'},
+      h('button',{class:'btn primary', onclick:() => {
+        st.note = String(st.note || '').trim();
+        if (!st.reason){ err.textContent = 'Choose a reason.'; err.hidden = false; return; }
+        if (st.reason === 'Other' && !st.note){ err.textContent = 'Write the reason in the note.'; err.hidden = false; note.focus(); return; }
+        x.lostWhy = {reason: st.reason, note: st.note, at: Date.now(), by: myName()};
+        setStage(x, 'lost'); close(); ok(x); }}, 'Save'),
+      h('button',{class:'btn', onclick:() => { close(); if (cancel) cancel(); }}, 'Cancel')));
+  dlg.addEventListener('cancel', e => { e.preventDefault(); close(); if (cancel) cancel(); });
+  document.body.append(dlg); dlg.showModal();
+}
 const LEAD_SOURCES = [['online','Online enquiry'], ['indiamart','IndiaMART'], ['whatsapp','WhatsApp'], ['reference','Reference'], ['other','Other']];
 const LOG_KINDS = [['call','Call'], ['whatsapp','WhatsApp'], ['meeting','Meeting'], ['visit','Visit'], ['email','Email'], ['note','Note']];
 const QUOTE_PRINT = [['none','No printing'], ['1c','1 colour'], ['2c','2 colour'], ['4c','4 colour (CMYK)'], ['4c+p','4 colour + Pantone'], ['pantone','Pantone only']];
-const stageName = k => (LEAD_STAGES.find(s => s[0] === k) || [k, k || '—'])[1];
+const stageName = k => (LEAD_STAGES.find(s => s[0] === k) || [k, OLD_STAGES[k] || k || '—'])[1];
 const sourceName = k => (LEAD_SOURCES.find(s => s[0] === k) || [k, k || '—'])[1];
 const canCrm = () => S.role === 'owner' || S.role === 'sales';
 const addDays = (d, n) => { const x = new Date((d || today()) + 'T00:00:00'); x.setDate(x.getDate() + n); return ymd(x); };
@@ -11394,8 +11427,9 @@ function clientTimeline(l){
 function logLead(l, kind, text){ (l.log = l.log || []).push({id: uid(), at: Date.now(), date: today(), by: myName(), byId: S.myId || '', kind, text}); }
 function setStage(l, stage){
   if (l.stage === stage) return;
-  logLead(l, 'stage', 'Stage: ' + stageName(l.stage) + ' → ' + stageName(stage));
+  logLead(l, 'stage', 'Stage: ' + stageName(l.stage) + ' → ' + stageName(stage) + (stage === 'lost' && l.lostWhy ? ' — ' + lostText(l.lostWhy) : ''));
   l.stage = stage;
+  if (stage !== 'lost') delete l.lostWhy;
   if (LEAD_CLOSED.has(stage)){ l.nextFollow = ''; l.followNote = ''; }
   else if (STAGE_FOLLOW[stage] && (!l.nextFollow || l.nextFollow < today())) l.nextFollow = addDays(today(), STAGE_FOLLOW[stage]);
 }
@@ -11418,14 +11452,15 @@ function followRows(list, compact){
         h('b',{}, l.name), h('div',{class:'sub'}, 'What happened? Next follow-up?'),
         h('div',{class:'grid'},
           fld('How', sel(LOG_KINDS, st.kind, {onchange:e => st.kind = e.target.value})),
-          fld('Stage now', sel(LEAD_STAGES, st.stage, {onchange:e => { st.stage = e.target.value; if (LEAD_CLOSED.has(st.stage)) nextIn.value = ''; }})),
+          fld('Stage now', sel(stageOpts(st.stage), st.stage, {onchange:e => { st.stage = e.target.value; if (LEAD_CLOSED.has(st.stage)) nextIn.value = ''; }})),
           fld('Next follow-up', nextIn = h('input',{type:'date', value: st.next, onchange:e => st.next = e.target.value}))),
         h('textarea',{rows:2, placeholder:'e.g. Spoke to Mr. Mehta, wants price for 5000 pcs too', style:'width:100%', oninput:e => st.text = e.target.value}),
         h('div',{class:'row', style:'gap:8px'},
           h('button',{type:'button', class:'btn small primary', onclick:() => {
             const x = clone(l); logLead(x, st.kind, st.text.trim() || (LOG_KINDS.find(k => k[0] === st.kind) || [, 'Follow-up'])[1] + ' done');
-            setStage(x, st.stage); x.nextFollow = LEAD_CLOSED.has(x.stage) ? '' : (nextIn.value || ''); x.followNote = '';
-            saveLead(x); rerenderCrm();
+            const fin = y => { y.nextFollow = LEAD_CLOSED.has(y.stage) ? '' : (nextIn.value || ''); y.followNote = ''; saveLead(y); rerenderCrm(); };
+            if (st.stage === 'lost' && x.stage !== 'lost') return lostAsk(x, fin);
+            setStage(x, st.stage); fin(x);
           }}, 'Save'),
           h('button',{type:'button', class:'btn small', onclick:() => rerenderCrm()}, 'Cancel'))));
     };
@@ -11443,7 +11478,7 @@ function followRows(list, compact){
 }
 
 function leadForm(ex){
-  const st = ex ? clone(ex) : {name:'', contact:'', phone:'', email:'', city:'', source:'online', sourceNote:'', product:'', qty:null, requirement:'', stage:'new', nextFollow: addDays(today(), 1), followNote:'', note:''};
+  const st = ex ? clone(ex) : {name:'', contact:'', phone:'', email:'', city:'', source:'online', sourceNote:'', product:'', qty:null, requirement:'', stage:'req', nextFollow: addDays(today(), 2), followNote:'', note:''};
   const wrap = h('div',{class:'newjob'}), listId = 'crm-names';
   const followIn = h('input',{type:'date', value: st.nextFollow || '', onchange:e => st.nextFollow = e.target.value});
   // Raj, Dec 2026: same phone number = same client (blocked); a similar name with someone else is only a hint
@@ -11472,7 +11507,7 @@ function leadForm(ex){
       fld('Source details', h('input',{value: st.sourceNote || '', placeholder:'e.g. referred by Kaya / IndiaMART lead no.', oninput:e => st.sourceNote = e.target.value})),
       fld('Product', sel([['', '—'], ...boxOptions(st.product).filter(([k]) => k !== 'printing' || k === st.product)], st.product || '', {onchange:e => st.product = e.target.value})),
       fld('Approx. quantity', numIn(st.qty, x => st.qty = x, {placeholder:'e.g. 5000'})),
-      fld('Stage', sel(LEAD_STAGES, st.stage || 'new', {onchange:e => { const was = st.stage; st.stage = e.target.value;
+      fld('Stage', sel(stageOpts(st.stage || 'req'), st.stage || 'req', {onchange:e => { const was = st.stage; st.stage = e.target.value;
         if (LEAD_CLOSED.has(st.stage)){ st.nextFollow = ''; } else if (STAGE_FOLLOW[st.stage] && was !== st.stage) st.nextFollow = addDays(today(), STAGE_FOLLOW[st.stage]);
         followIn.value = st.nextFollow || ''; }})),
       fld('Next follow-up', followIn),
@@ -11487,9 +11522,11 @@ function leadForm(ex){
         const note = String(st.note || '').trim(); delete st.note;
         if (st.ownerId) st.owner = memberName(st.ownerId) || (st.ownerId === S.myId ? myName() : '');
         let l;
-        if (ex){ l = {...ex, ...st}; if (ex.stage !== st.stage){ l.stage = ex.stage; const nf = st.nextFollow; setStage(l, st.stage); l.nextFollow = nf; }
+        if (st.stage === 'lost' && (!ex || ex.stage !== 'lost') && !st._why){ lostAsk({name: st.name}, y => { st._why = y.lostWhy; wrap.querySelector('.btn.primary').click(); }); return; }
+        const why = st._why; delete st._why;
+        if (ex){ l = {...ex, ...st}; if (why) l.lostWhy = why; if (ex.stage !== st.stage){ l.stage = ex.stage; const nf = st.nextFollow; setStage(l, st.stage); l.nextFollow = nf; }
           if (isOwnerRole() && st.ownerId && st.ownerId !== leadOwnerId(ex)){ logLead(l, 'note', 'Moved from ' + (leadOwnerName(ex) || '—') + ' to ' + (l.owner || '—') + ' by ' + myName()); waPauseForMove(l, st.ownerId); } }
-        else { l = {...st, id: uid(), by: myName(), createdAt: Date.now(), log: [], quotes: []}; logLead(l, 'note', note || 'Added (' + sourceName(l.source) + (l.sourceNote ? ': ' + l.sourceNote : '') + ')'); }
+        else { l = {...st, id: uid(), by: myName(), createdAt: Date.now(), log: [], quotes: []}; if (why) l.lostWhy = why; logLead(l, 'note', note || 'Added (' + sourceName(l.source) + (l.sourceNote ? ': ' + l.sourceNote : '') + ')'); }
         saveLead(l); S.crmNew = false; S.crmEdit = null; S.crmOpen = l.id; renderCrm();
       }}, ex ? 'Save changes' : 'Add client / lead'),
       h('button',{class:'btn', onclick:() => { S.crmNew = false; S.crmEdit = null; renderCrm(); }}, 'Cancel')));
@@ -11508,7 +11545,7 @@ function leadDetail(l){
     h('div',{class:'smpfacts'},
       [['Contact', l.contact], ['Phone', l.phone], ['Email', l.email], ['City', l.city], ['Source', sourceName(l.source) + (l.sourceNote ? ' · ' + l.sourceNote : '')],
        ['Product', BOX[l.product] || ''], ['Approx. quantity', l.qty ? fmtN(l.qty) + ' pcs' : ''], ['Added', (l.by ? l.by + ' · ' : '') + (l.createdAt ? fmtDate(ymd(new Date(l.createdAt))) : '')],
-       ['Salesperson', seesAllLeads() ? leadOwnerName(l) : '']]
+       ['Salesperson', seesAllLeads() ? leadOwnerName(l) : ''], ['Not interested because', l.stage === 'lost' ? lostText(l.lostWhy) : '']]
         .filter(([, v]) => v).map(([k, v]) => h('div',{class:'smpfact'}, h('span',{class:'sub'}, k), h('span',{}, v)))),
     l.requirement ? h('div',{class:'smptext'}, l.requirement) : null,
     own && !isRO() ? h('div',{class:'row', style:'gap:8px;margin:8px 0;align-items:center'}, h('span',{class:'sub'}, 'Move this client to'),
@@ -11582,7 +11619,7 @@ function memberStats(id, name){
     newMonth: ls.filter(l => l.createdAt && ymd(new Date(l.createdAt)).startsWith(month)).length,
     asked: qs.filter(x => qStatus(x.q) === 'asked').length, priced: qs.filter(x => qStatus(x.q) === 'priced').length,
     sentMonth: qs.filter(x => qStatus(x.q) === 'sent' && String(x.q.sentAt ? ymd(new Date(x.q.sentAt)) : x.q.date).startsWith(month)).length,
-    won: ls.filter(l => l.stage === 'won' && (l.log || []).some(e => e.kind === 'stage' && String(e.date).startsWith(month) && /Won/.test(e.text))).length,
+    won: ls.filter(l => ['prod', 'won'].includes(l.stage) && (l.log || []).some(e => e.kind === 'stage' && String(e.date).startsWith(month) && /Won|In production/.test(e.text))).length,
     samples: [...S.samples.values()].filter(x => firstWord(x.by) === firstWord(name) && String(x.date || (x.createdAt ? ymd(new Date(x.createdAt)) : '')).startsWith(month)).length,
     last: acts.length ? n0(acts[0].at) : 0};
 }
@@ -11606,7 +11643,7 @@ function teamPage(root){
     h('div',{class:'tmstats'},
       stat(st.active, 'active clients'), stat(st.doneToday, 'calls & notes today'), stat(st.f.today.length, 'follow-ups today', st.f.today.length ? 'warn' : ''),
       stat(st.f.over.length, 'overdue', st.f.over.length ? 'bad' : ''), stat(st.asked + st.priced, 'quotes in progress'), stat(st.sentMonth, 'quotes sent this month'),
-      stat(st.won, 'won this month', st.won ? 'good' : ''), stat(st.samples, 'samples this month')),
+      stat(st.won, 'in production this month', st.won ? 'good' : ''), stat(st.samples, 'samples this month')),
     h('span',{class:'tmmore'}, 'See their work →')))));
 }
 function memberPage(root, p){
@@ -11619,7 +11656,7 @@ function memberPage(root, p){
     kpi('Calls & notes', String(st.doneToday), 'today · ' + st.doneWeek + ' in 7 days'),
     kpi('Follow-ups due', String(st.f.over.length + st.f.today.length), st.f.over.length ? st.f.over.length + ' overdue' : 'today', st.f.over.length ? 'bad' : ''),
     kpi('Quotes', String(st.sentMonth), 'sent this month' + (st.asked ? ' · ' + st.asked + ' waiting for your price' : '')),
-    kpi('Won', String(st.won), 'this month · ' + st.samples + ' samples')));
+    kpi('In production', String(st.won), 'this month · ' + st.samples + ' samples')));
   if (st.f.over.length || st.f.today.length || st.f.soon.length){
     const box = h('section',{class:'card fupcard'}, h('h2',{class:'crmh', style:'margin-top:0'}, 'Their follow-ups'));
     if (st.f.over.length) box.append(h('div',{class:'fuphead neg'}, 'Overdue (' + st.f.over.length + ')'), followRows(st.f.over));
@@ -11656,7 +11693,9 @@ function leadTable(list){
         seesAllLeads() ? h('td',{}, leadOwnerName(l) || '—') : null,
         h('td',{}, sourceName(l.source), l.sourceNote ? h('div',{class:'sub'}, l.sourceNote) : null),
         h('td',{style:'white-space:normal;min-width:160px'}, [BOX[l.product], l.qty ? fmtN(l.qty) + ' pcs' : ''].filter(Boolean).join(' · ') || '', l.requirement ? h('div',{class:'sub clamp2'}, l.requirement) : null),
-        h('td',{onclick:stop}, sel(LEAD_STAGES, l.stage || 'new', {'aria-label':'Stage', class:'stagesel st-' + (l.stage || 'new'), onchange:e => { const x = clone(l); setStage(x, e.target.value); saveLead(x); renderCrm(); }})),
+        h('td',{onclick:stop}, sel(stageOpts(l.stage || 'req'), l.stage || 'req', {'aria-label':'Stage', class:'stagesel st-' + (l.stage || 'req'), onchange:e => { const x = clone(l);
+          if (e.target.value === 'lost') return lostAsk(x, y => { saveLead(y); renderCrm(); }, () => renderCrm());
+          setStage(x, e.target.value); saveLead(x); renderCrm(); }}), l.stage === 'lost' && l.lostWhy ? h('div',{class:'sub', style:'white-space:normal;max-width:220px'}, lostText(l.lostWhy)) : null),
         h('td',{}, q ? [h('div',{}, quoteLine(q)), h('div',{class:'sub'}, fmtDate(q.date) + (q.by ? ' · ' + q.by : ''))] : h('span',{class:'muted'}, '—')),
         h('td',{onclick:stop}, LEAD_CLOSED.has(l.stage) ? h('span',{class:'muted'}, '—') : [
           h('input',{type:'date', value: l.nextFollow || '', 'aria-label':'Next follow-up', class: dd != null && dd < 0 ? 'late' : '', onchange:e => { const x = clone(l); x.nextFollow = e.target.value; saveLead(x); renderCrm(); }}),
@@ -12062,7 +12101,7 @@ function quoteForm(){
     pickLead(q.name);
     if (!q.leadId){ const d = phoneOwner(q.phone); if (d && d.mine){ q.leadId = d.id; } else if (d){ alert0(wrap, dupMsg(d)); return null; } }   // same phone = same client (Raj, Dec 2026)
     const first = q.items[0];
-    let l = q.leadId && S.leads.get(q.leadId) ? clone(S.leads.get(q.leadId)) : {id: uid(), name: q.name, contact: q.contact, phone: q.phone, source:'other', stage:'new', product: first.product, by: myName(), ownerId: S.myId || '', owner: myName(), createdAt: Date.now(), log: [], quotes: []};
+    let l = q.leadId && S.leads.get(q.leadId) ? clone(S.leads.get(q.leadId)) : {id: uid(), name: q.name, contact: q.contact, phone: q.phone, source:'other', stage:'req', product: first.product, by: myName(), ownerId: S.myId || '', owner: myName(), createdAt: Date.now(), log: [], quotes: []};
     if (!q.leadId) logLead(l, 'note', 'Added with a quotation request');
     if (!l.contact && q.contact) l.contact = q.contact; if (!l.phone && q.phone) l.phone = q.phone;
     const qid = uid();
@@ -12199,7 +12238,7 @@ function proformaFromQuote(l, q){
   if (pi.notes) b.payTerms = (b.payTerms ? b.payTerms + '\n' : '') + pi.notes;
   saveBill(b);
   updQuote(l.id, q.id, (x, ld) => { x.pi = {...(x.pi || {}), status:'made', billId: b.id, billNo: b.no, madeAt: Date.now(), madeBy: myName()};
-    logLead(ld, 'quote', 'Proforma invoice ' + b.no + ' made'); if (!['won', 'lost'].includes(ld.stage)) setStage(ld, 'pf'); if (pi.gstin && !ld.gstin) ld.gstin = pi.gstin; });
+    logLead(ld, 'quote', 'Proforma invoice ' + b.no + ' made'); if (!['won', 'prod', 'lost'].includes(ld.stage)) setStage(ld, 'pf'); if (pi.gstin && !ld.gstin) ld.gstin = pi.gstin; });
   go('bill', b.id);
 }
 // Open a quote in the right step: Raj gives the price, sales sends it.
@@ -12326,7 +12365,7 @@ function renderCrm(){
     kpi('Active', String(all.filter(l => !LEAD_CLOSED.has(l.stage)).length), 'clients & leads'),
     kpi('Follow-ups due', String(f.over.length + f.today.length), f.over.length ? f.over.length + ' overdue' : 'today', f.over.length ? 'bad' : ''),
     kpi('Quotes', String(qs.filter(x => qStatus(x.q) === 'sent' && String(x.q.sentAt ? ymd(new Date(x.q.sentAt)) : x.q.date).startsWith(month)).length), 'sent this month'),
-    kpi('Won', String(all.filter(l => l.stage === 'won' && (l.log || []).some(e => e.kind === 'stage' && String(e.date).startsWith(month) && /Won/.test(e.text))).length), 'this month')));
+    kpi('In production', String(all.filter(l => ['prod', 'won'].includes(l.stage) && (l.log || []).some(e => e.kind === 'stage' && String(e.date).startsWith(month) && /Won|In production/.test(e.text))).length), 'this month')));
   if (f.over.length || f.today.length || f.soon.length){
     const box = h('section',{class:'card fupcard'}, h('h2',{class:'crmh', style:'margin-top:0'}, 'Follow-ups'));
     if (f.over.length) box.append(h('div',{class:'fuphead neg'}, 'Overdue (' + f.over.length + ')'), followRows(f.over));
@@ -12336,16 +12375,16 @@ function renderCrm(){
   }
   // the sheet
   const fs = S.crmStage || 'active';
-  const counts = k => all.filter(l => k === 'active' ? !LEAD_CLOSED.has(l.stage) && l.stage !== 'hold' : k === 'all' ? true : (l.stage || 'new') === k).length;
+  const counts = k => all.filter(l => k === 'active' ? !LEAD_CLOSED.has(l.stage) && l.stage !== 'hold' : k === 'all' ? true : (l.stage || 'req') === k).length;
   const search = h('input',{type:'search', placeholder:'Search client, contact, phone, city or requirement', value:S.crmQ || '', style:'flex:1 1 260px'});
   const tbox = h('div',{});
   root.append(h('div',{class:'row', style:'margin:14px 0 10px;gap:10px'},
-    sel([['active', 'Active (' + counts('active') + ')'], ...LEAD_STAGES.map(([k, n]) => [k, n + ' (' + counts(k) + ')']), ['all', 'All (' + all.length + ')']], fs, {'aria-label':'Show stage', onchange:e => { S.crmStage = e.target.value; renderCrm(); }}),
+    sel([['active', 'Active (' + counts('active') + ')'], ...[...LEAD_STAGES, ...(all.some(l => l.stage === 'hold') ? [['hold', 'On hold (old)']] : [])].map(([k, n]) => [k, n + ' (' + counts(k) + ')']), ['all', 'All (' + all.length + ')']], fs, {'aria-label':'Show stage', onchange:e => { S.crmStage = e.target.value; renderCrm(); }}),
     sel([['', 'All sources'], ...LEAD_SOURCES], S.crmSrc || '', {'aria-label':'Source', onchange:e => { S.crmSrc = e.target.value; renderCrm(); }}),
     search), tbox);
   const draw = () => {
     const q = String(S.crmQ || '').trim().toLowerCase();
-    const list = all.filter(l => fs === 'all' || (fs === 'active' ? !LEAD_CLOSED.has(l.stage) && l.stage !== 'hold' : (l.stage || 'new') === fs))
+    const list = all.filter(l => fs === 'all' || (fs === 'active' ? !LEAD_CLOSED.has(l.stage) && l.stage !== 'hold' : (l.stage || 'req') === fs))
       .filter(l => !S.crmSrc || l.source === S.crmSrc)
       .filter(l => !q || [l.name, ...(l.aka || []), l.contact, l.phone, String(l.phone || '').replace(/\D/g, ''), l.city, l.requirement, l.sourceNote, l.email].join(' ').toLowerCase().includes(q))
       .sort((a, b) => (followDue(a) ?? 1e9) - (followDue(b) ?? 1e9) || n0(b.updatedAt) - n0(a.updatedAt));
@@ -15968,6 +16007,7 @@ async function boot(){
       for (const [id, x] of S.leads) if (!m.has(id) && busy('leads/' + id)) m.set(id, x);
       if (S.role === 'sales') for (const [id, x] of m) if (!isMyLead(x)) m.delete(id);   // Raj, Dec 2026: only their own clients (the database does this too)
       S.waLeads = new Map(); for (const [id, x] of m) if (waHidden(x)){ S.waLeads.set(id, x); m.delete(id); }   // WhatsApp-only, not added yet
+      for (const x of m.values()) if (!x.stage || STAGE_MAP[x.stage]) x.stage = STAGE_MAP[x.stage] || 'req';   // Raj, Dec 2026: older stages read as the new ones
       S.leads = m; if (!snap.metadata.fromCache) S.loaded.leads = true;
       syncLeadGstins(); syncProformaCopies(); syncLeadOwners(); syncLeadNames();
       if (S.view === 'crm' && !$('#view-crm').contains(document.activeElement)) renderCrm();
