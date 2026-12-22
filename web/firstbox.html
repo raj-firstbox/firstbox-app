@@ -6326,7 +6326,7 @@ function renderBill(){
       h('div',{class:'row', style:'justify-content:space-between'}, h('b',{}, cfg.accName || cfg.name || 'Bank account'), own ? linkBtn('edit', 'Edit', () => go('billing')) : null),
       h('div',{class:'row', style:'gap:18px'}, bankRows.map(([k, v]) => h('span',{}, h('b',{}, k + ': '), v))))
       : h('div',{class:'note'}, own ? ['No bank account saved yet. ', h('button',{class:'linkbtn', onclick:() => go('billing')}, 'Add it in Billing details'), '.'] : 'No bank account saved yet.'));
-  paper.append(h('div',{class:'inv-two'}, dc || nt || b.type === 'invoice' ? h('div',{}) : bank, totBox));   // Raj (Dec 2026): no bank details on tax invoices
+  paper.append(h('div',{class:'inv-two'}, dc || nt ? h('div',{}) : bank, totBox));   // bank details on proformas and tax invoices (Raj, Dec 2026: back on tax invoices)
   if (!dc && !cn){ const pp = paymentsPanel(b); pp.dataset.viewOk = '1'; paper.append(pp); }   // payments stay usable in view mode
 
   // Terms and conditions, payment terms / additional info: one line each
@@ -7015,9 +7015,9 @@ async function buildBillPdf(b, opt){
   // GST Rate before Amount; thin separators between the columns.
   const cols = dc ? [['#',22,'l'],['Item',372,'l'],['Quantity',75,'c'],['Unit',70,'c']] : pf
     ? (inter ? [['#',22,'l'],['Item',190,'l'],['Quantity',45,'c'],['Rate',45,'c'],['GST Rate',35,'c'],['Amount',70,'c'],['IGST',62,'c'],['Total',70,'c']]
-             : [['#',22,'l'],['Item',160,'l'],['Quantity',42,'c'],['Rate',42,'c'],['GST Rate',33,'c'],['Amount',66,'c'],['CGST',54,'c'],['SGST',54,'c'],['Total',66,'c']])
+             : [['#',22,'l'],['Item',156,'l'],['Quantity',46,'c'],['Rate',42,'c'],['GST Rate',33,'c'],['Amount',66,'c'],['CGST',54,'c'],['SGST',54,'c'],['Total',66,'c']])
     : (inter ? [['#',22,'l'],['Item',150,'l'],['Quantity',46,'c'],['Unit',32,'c'],['Rate',42,'c'],['GST Rate',34,'c'],['Amount',72,'c'],['IGST',60,'c'],['Total',81,'c']]
-             : [['#',20,'l'],['Item',122,'l'],['Quantity',40,'c'],['Unit',28,'c'],['Rate',38,'c'],['GST Rate',30,'c'],['Amount',68,'c'],['CGST',56,'c'],['SGST',56,'c'],['Total',81,'c']]);
+             : [['#',20,'l'],['Item',116,'l'],['Quantity',46,'c'],['Unit',28,'c'],['Rate',38,'c'],['GST Rate',30,'c'],['Amount',68,'c'],['CGST',56,'c'],['SGST',56,'c'],['Total',81,'c']]);
   const seps = (top, hgt, color, op) => { for (let i = 1; i < cols.length; i++) page.drawLine({start: {x: xs[i], y: top}, end: {x: xs[i], y: top - hgt}, thickness: 0.6, color, opacity: op}); };
   const xs = []; { let x = M; for (const c of cols){ xs.push(x); x += c[1]; } }
   const FS = 8.5;
@@ -7070,9 +7070,27 @@ async function buildBillPdf(b, opt){
   const paid = billPaid(b), pays = paid.ps.length > 3 ? [{sum: true}] : paid.ps;
   newPage();
   const sumX = W - M - 200, sumR = W - M - 12;
-  const words = wrap('Total (in words) : ' + amountWords(calc.total), FB, 9, sumX - M - 20);
+  // Raj (Dec 2026): with bank details, the words go across the page and the bank box (left) and the totals box (right)
+  // start at the same line and are the same height, so the bottom of the bill looks even.
+  const bankRows = [['Account Name', cfg.accName], ['Account Number', cfg.accNo], ['IFSC', cfg.ifsc], ['Account Type', cfg.accType], ['Bank', cfg.bank]].filter(r => r[1]);
+  const bankOn = !!(!rc && !nt && cfg.accNo && bankRows.length);   // proformas and tax invoices, not receiving copies / notes
+  const words = wrap('Total (in words) : ' + amountWords(calc.total), FB, 9, bankOn ? BW : sumX - M - 20);
   words.forEach((l, j) => text(l, M, y - j * 13, FB, 9));
-  let sy = y;
+  let boxTop = 0, boxH = 0;
+  if (bankOn){
+    const nSum = 1 + Object.keys(calc.taxes).length * (inter ? 1 : 2) + calc.adj.length + (calc.round ? 1 : 0);
+    const paidH = (paid.got > 0 || paid.cn > 0) ? 16 + ((paid.cns || []).length + pays.length) * 28 - 6 + 30 : 0;
+    const totH = 22 + nSum * 22 - 6 + 32 + paidH + 14, bh = 30 + bankRows.length * 15 + 14;
+    boxTop = y - words.length * 13 - 10; boxH = Math.max(totH, bh);
+    const gap = 16, tx = sumX - 16;
+    rrect(M, boxTop, tx - gap - M, boxH, SOFT);
+    rrect(tx, boxTop, W - M - tx, boxH, SOFT);
+    const bw = tx - gap - M;
+    const bt = boxTop - Math.max(0, (boxH - bh) / 2);   // bank details sit in the middle of their box when the totals make it taller (Raj)
+    text('Bank Details', M + 18, bt - 20, F, 11, BLUE);
+    bankRows.forEach(([k, v], j) => { text(k, M + 18, bt - 35 - j * 15, FB, 9); text(v, M + 18 + bw * 0.42, bt - 35 - j * 15, F, 9); });
+  }
+  let sy = bankOn ? boxTop - 22 : y; const lineEnd = bankOn ? sumR : W - M;
   const sumLine = (l, v) => { text(l, sumX, sy, F, 9.5); textR(v, sumR, sy, F, 9.5); sy -= 22; };
   sumLine('Amount', money(calc.amount));
   Object.entries(calc.taxes).sort((a, c) => a[0] - c[0]).forEach(([rate, v]) => {
@@ -7082,9 +7100,9 @@ async function buildBillPdf(b, opt){
   calc.adj.forEach(a => sumLine(adjLabel(a), (a.amt < 0 ? '- ' : '+ ') + money(Math.abs(a.amt))));
   if (calc.round) sumLine(calc.round > 0 ? 'Round Up' : 'Round Down', money(Math.abs(calc.round)));
   sy += 6;
-  page.drawLine({start: {x: sumX, y: sy}, end: {x: W - M, y: sy}, thickness: 1, color: INK});
+  page.drawLine({start: {x: sumX, y: sy}, end: {x: lineEnd, y: sy}, thickness: 1, color: INK});
   text('Total (INR)', sumX, sy - 22, FB, 14); textR(money(calc.total), sumR, sy - 22, FB, 14);
-  page.drawLine({start: {x: sumX, y: sy - 32}, end: {x: W - M, y: sy - 32}, thickness: 1, color: INK});
+  page.drawLine({start: {x: sumX, y: sy - 32}, end: {x: lineEnd, y: sy - 32}, thickness: 1, color: INK});
   let py = sy - 32;
   if (paid.got > 0 || paid.cn > 0){
     py -= 16;
@@ -7097,23 +7115,13 @@ async function buildBillPdf(b, opt){
       py -= 28;
     });
     py += 6;
-    page.drawLine({start: {x: sumX, y: py}, end: {x: W - M, y: py}, thickness: 1, color: INK});
+    page.drawLine({start: {x: sumX, y: py}, end: {x: lineEnd, y: py}, thickness: 1, color: INK});
     const bal = Math.max(0, paid.bal);
     text('Balance Payable', sumX, py - 20, FB, 11.5, BLUE); textR(money(bal), sumR, py - 20, FB, 12, BLUE);
-    page.drawLine({start: {x: sumX, y: py - 30}, end: {x: W - M, y: py - 30}, thickness: 1, color: INK});
+    page.drawLine({start: {x: sumX, y: py - 30}, end: {x: lineEnd, y: py - 30}, thickness: 1, color: INK});
     py -= 30;
   }
-  let ly = y - words.length * 13 - 16;
-  // Bank details
-  const bankRows = [['Account Name', cfg.accName], ['Account Number', cfg.accNo], ['IFSC', cfg.ifsc], ['Account Type', cfg.accType], ['Bank', cfg.bank]].filter(r => r[1]);
-  if (!rc && !nt && b.type !== 'invoice' && cfg.accNo && bankRows.length){   // proformas only (Raj, Dec 2026: not on tax invoices), not on receiving copies / notes
-    const bh = 30 + bankRows.length * 15 + 8, bw = sumX - M - 24;
-    rrect(M, ly, bw, bh, SOFT);
-    text('Bank Details', M + 18, ly - 20, F, 11, BLUE);
-    bankRows.forEach(([k, v], j) => { text(k, M + 18, ly - 35 - j * 15, FB, 9); text(v, M + 18 + bw * 0.42, ly - 35 - j * 15, F, 9); });
-    ly -= bh + 18;
-  }
-  y = Math.min(ly, py - 14);
+  y = bankOn ? boxTop - boxH - 18 : Math.min(y - words.length * 13 - 16, py - 14);
   }
   // Terms and payment terms
   const list = (title, body) => {
