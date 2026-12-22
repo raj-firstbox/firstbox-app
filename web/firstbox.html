@@ -5391,6 +5391,25 @@ function cdnList(box){
   draw();
 }
 // "Make credit note / debit note" from a tax invoice: same client and lines, linked to the invoice.
+// Duplicate (Raj, Dec 2026): a new proforma / tax invoice / challan for the same company, faster. Copies the client, the
+// delivery address, the lines (no client-PO link), discounts / charges and the terms. New number, today's date. Not copied:
+// transport, e-way bill, e-invoice, payments, links to quotes / costings / POs / other bills.
+function duplicateBill(src){
+  { const miss = docMissing(); if (miss){ saveBlocked(miss); return; } }
+  saveAll();
+  const c = billCfg(), keepPay = !(src.fromPo || src.fromSample || src.fromQuote);
+  const b = newBill(src.type, {client: clone(src.client || {}),
+    items: clone(src.items || []).map(it => { const x = {...it, id: uid()}; delete x.po; return x; }),
+    adj: clone(src.adj || []).filter(a => !/Sampling charge adjusted/i.test(a.label || '')).map(a => ({...a, id: uid()})),
+    roundOff: false, roundMode: 'auto',
+    terms: src.terms != null ? src.terms : undefined,
+    payTerms: keepPay && src.payTerms != null ? src.payTerms : (src.type === 'proforma' ? c.pfPayTerms : ''),
+    copiedFrom: {id: src.id, no: src.no}});
+  if (src.ship && src.type !== 'proforma') b.ship = clone(src.ship);
+  if (src.note) b.note = src.note;
+  if (b.terms === undefined) delete b.terms;
+  S.bills.set(b.id, b); NEWDOC.add(b.id); go('bill', b.id); pageSave('invoices/' + b.id, () => clone(S.bdraft || b));
+}
 function noteFromInvoice(inv, type){
   { const miss = docMissing(); if (miss){ saveBlocked(miss); return; } }
   saveAll();
@@ -5705,6 +5724,7 @@ function renderBill(){
       // Raj: these four live in the ⋮ menu at the end of the row
       dotsMenu([
         b.type === 'invoice' ? (b.challanId && S.bills.has(b.challanId) ? ['Open challan ' + S.bills.get(b.challanId).no, () => go('bill', b.challanId)] : ['Make delivery challan', () => challanFromInvoice(b)]) : null,
+        ['proforma', 'invoice', 'challan'].includes(b.type) && !b.fromSample ? ['Duplicate ' + kindWord, () => duplicateBill(b)] : null,
         b.type === 'invoice' ? ['Make credit note', () => noteFromInvoice(b, 'credit')] : null,
         b.type === 'invoice' ? ['Make debit note', () => noteFromInvoice(b, 'debit')] : null,
         b.type === 'invoice' || dc ? ['Get receiving copy', () => pdfVia(true)] : null,
