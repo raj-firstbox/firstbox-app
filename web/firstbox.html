@@ -506,6 +506,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .qst{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap}
 .qst-asked{background:var(--warn-soft);color:var(--warn)}
 .qst-priced{background:var(--accent-soft);color:var(--accent)}
+.qst-rejected{background:var(--bad-soft);color:var(--bad)}
+.qrejwhy{color:var(--bad)}
 .qst-sent{background:var(--good-soft);color:var(--good)}
 .qsent{border-color:var(--good);background:var(--good-soft);margin-bottom:14px}
 .quotesum{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);margin-bottom:12px}
@@ -10050,7 +10052,7 @@ const SIDE = [
   {key:'jobs', n:'Cost calculator', icon: () => ICONS.jobs, view:'jobs', on:() => ['jobs', 'job'].includes(S.view)},
   {key:'cards', n:'Job cards', icon: () => ICONS.cards, view:'cards', on:() => ['cards', 'card'].includes(S.view)},
   {key:'crm', n:'Sales & marketing', icon: () => ICONS.crm, view:'crm', subs:[
-    {n:'Team', ...crmSub('team'), when:() => seesAllLeads()}, {n:'Clients & leads', ...crmSub('leads')}, {n:'Quotations and pricing', ...crmSub('quote'), badge:() => { const qs = allQuotes(); return isOwnerRole() ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => qStatus(x.q) === 'priced').length; }}, {n:'Create sample', ...crmSub('sample'), hideFor:['manager']}, {n:'WhatsApp leads', view:'wa', when:() => waOK(), badge:() => waNeeds().length}]},
+    {n:'Team', ...crmSub('team'), when:() => seesAllLeads()}, {n:'Clients & leads', ...crmSub('leads')}, {n:'Quotations and pricing', ...crmSub('quote'), badge:() => { const qs = allQuotes(); return isOwnerRole() ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => ['priced', 'rejected'].includes(qStatus(x.q))).length; }}, {n:'Create sample', ...crmSub('sample'), hideFor:['manager']}, {n:'WhatsApp leads', view:'wa', when:() => waOK(), badge:() => waNeeds().length}]},
   {key:'samples', n:'Samples', icon: () => ICONS.samples, view:'samples', hideFor:['sales']},
   {key:'orders', n:'Orders', icon: () => ICONS.orders, view:'pos', on:() => ['pos', 'order'].includes(S.view)},
   {key:'bills', n:'Billing', icon: () => ICONS.bills, view:'billhub', subs:[
@@ -10219,6 +10221,7 @@ function notesAll(){
       const qk = 'q:' + q.id;
       if (own && q.askedAt && q.askedBy && q.askedBy !== me && qStatus(q) === 'asked') add(q.reAsked ? 'qa-' + q.id + '-' + q.askedAt : 'qa-' + q.id, q.askedAt, (q.reAsked ? 'Quotation request changed by ' : 'Quotation request from ') + q.askedBy, who, toQuotes, false, qk);
       if (own && q.pi && q.pi.at && q.pi.by !== me && q.pi.status !== 'made') add('pi-' + q.id, q.pi.at, 'Proforma invoice requested' + (q.pi.by ? ' by ' + q.pi.by : ''), who, toQuotes, false, qk);
+      if (role === 'sales' && q.reject && qStatus(q) === 'rejected' && (!q.askedBy || q.askedBy === me)) add('qr-' + q.id + '-' + q.reject.at, q.reject.at, 'Quotation request rejected – ' + ((QREJ_WHY.find(x => x[0] === q.reject.k) || [, ''])[1]).toLowerCase(), who + (q.reject.note ? ' · ' + q.reject.note : ''), toQuotes, false, qk);
       if (role === 'sales' && q.pricedAt && (!q.askedBy || q.askedBy === me) && qStatus(q) === 'priced') add('qp-' + q.id, q.pricedAt, 'Price ready – send it to the client', who, toQuotes, false, qk);
       if (role === 'sales' && q.pi && q.pi.madeAt && (!q.pi.by || q.pi.by === me)) add('pm-' + q.id, q.pi.madeAt, 'Proforma invoice ' + (q.pi.billNo || '') + ' made', who, toQuotes, false, qk);
     }
@@ -11729,7 +11732,50 @@ function leadTable(list){
 
 // ---- Create a quotation (Raj): the salesperson asks Raj → Raj gives the price → the salesperson sends the ready message ----
 // Each quote sits on its lead (`quotes`) with status: 'asked' (waiting for Raj) → 'priced' (Raj gave the price) → 'sent' (sent to the client).
-const QSTAT = {asked:'Waiting for price', priced:'Price ready', sent:'Sent to client'};
+const QSTAT = {asked:'Waiting for price', priced:'Price ready', sent:'Sent to client', rejected:'Rejected'};
+// Raj (Dec 2026): the owner can turn a quotation request down instead of pricing it. The salesperson sees why, fixes the request
+// and sends it again ("Edit request" → back to asked), or leaves it. q.reject {k, note, at, by}; earlier ones in q.rejHist.
+const QREJ_WHY = [['info', 'Insufficient information'], ['details', 'More details required'], ['cant', 'We can’t fulfil this requirement'], ['other', 'Other']];
+const qRejText = r => r ? ((QREJ_WHY.find(x => x[0] === r.k) || [, r.k])[1] + (r.note ? ' — ' + r.note : '')) : '';
+function rejectQuoteAsk(l, q, after){
+  const old = $('#qrej-dlg'); if (old) old.remove();
+  const st = {k: '', note: ''};
+  const err = h('p',{class:'bad', hidden:true});
+  const close = () => { dlg.close(); dlg.remove(); };
+  const picks = h('div',{style:'display:grid;gap:6px'});
+  const note = h('textarea',{rows:'3', style:'width:100%', oninput:e => st.note = e.target.value});
+  const lab = h('span',{class:'sub'});
+  const draw = () => {
+    picks.replaceChildren(...QREJ_WHY.map(([k, t]) => h('button',{type:'button', class:'btn' + (st.k === k ? ' primary' : ''), style:'justify-content:flex-start;text-align:left', onclick:() => { st.k = k; err.hidden = true; draw(); }}, t)));
+    lab.textContent = st.k === 'details' || st.k === 'info' ? 'What is missing? (the salesperson sees this)' : st.k === 'other' ? 'Reason (the salesperson sees this)' : 'Note for the salesperson (optional)';
+    note.placeholder = st.k === 'cant' ? 'e.g. size too big for our machines / quantity too low' : 'e.g. need the size in mm, paper GSM and a picture of the product';
+  };
+  draw();
+  const dlg = h('dialog',{id:'qrej-dlg', class:'leave', 'aria-labelledby':'qrej-t'},
+    h('h2',{id:'qrej-t'}, 'Reject this quotation request?'),
+    h('p',{class:'note', style:'margin:0 0 10px'}, (l.name || q.name || 'Client') + ' · ' + (quoteProducts(q) || '') + (q.askedBy ? ' · asked by ' + q.askedBy : '')),
+    picks, h('div',{style:'margin-top:10px;display:grid;gap:4px'}, lab, note), err,
+    h('div',{class:'row', style:'margin-top:12px'},
+      h('button',{class:'btn danger', onclick:() => {
+        st.note = String(st.note || '').trim();
+        if (!st.k){ err.textContent = 'Choose a reason.'; err.hidden = false; return; }
+        if (st.k !== 'cant' && !st.note){ err.textContent = st.k === 'other' ? 'Write the reason.' : 'Write what is missing, so the salesperson can ask the client.'; err.hidden = false; note.focus(); return; }
+        const r = updQuote(l.id, q.id, (x, ll) => {
+          const rej = {k: st.k, note: st.note, at: Date.now(), by: myName()};
+          if (x.reject) x.rejHist = (x.rejHist || []).concat([x.reject]);
+          Object.assign(x, {status:'rejected', reject: rej});
+          logLead(ll, 'quote', 'Quotation request rejected by ' + myName() + ': ' + qRejText(rej));
+        });
+        close(); if (r && after) after(r);
+      }}, 'Reject request'),
+      h('button',{class:'btn', onclick: close}, 'Cancel')));
+  dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  document.body.append(dlg); dlg.showModal();
+}
+function unrejectQuote(l, q){
+  updQuote(l.id, q.id, (x, ll) => { if (x.reject) x.rejHist = (x.rejHist || []).concat([x.reject]); delete x.reject; x.status = 'asked'; logLead(ll, 'quote', 'Rejection undone by ' + myName() + ' — waiting for price again'); });
+  S.qdraft = null; S.crmTab = 'quote'; renderCrm();
+}
 const qStatus = q => q.status || 'sent';
 const allQuotes = () => [...S.leads.values()].flatMap(l => (l.quotes || []).map(q => ({q, l})));
 const rajPhone = () => waNumber(billCfg().phone);
@@ -12147,8 +12193,9 @@ function quoteForm(){
       if (!isOwnerRole() && qStatus(x) !== 'asked'){
         const was = QSTAT[qStatus(x)] || qStatus(x);
         x.items.forEach(it => { delete it.quoted; });
+        if (x.reject){ x.rejHist = (x.rejHist || []).concat([x.reject]); delete x.reject; }
         Object.assign(x, {status:'asked', askedAt: Date.now(), reAsked: true}); delete x.pricedAt; delete x.message;
-        logLead(l, 'quote', 'Quotation request changed by ' + myName() + ' after the price (' + was + ') — sent back for a new price: ' + quoteQtyText(x));
+        logLead(l, 'quote', 'Quotation request changed by ' + myName() + (was === 'Rejected' ? ' after it was rejected — sent again for a price: ' : ' after the price (' + was + ') — sent back for a new price: ') + quoteQtyText(x));
         return;
       }
       if (qStatus(x) === 'sent' && q.msgEdited === false) x.message = quoteMessage(x, x.askedBy);
@@ -12158,7 +12205,9 @@ function quoteForm(){
   const done = l => { S.qdraft = null; S.crmTab = 'quote'; renderCrm(); };
   const salesReEdit = mode === 'edit' && !own && qStatus(q) !== 'asked';
   const title = mode === 'edit' ? (qStatus(q) === 'asked' || !own ? 'Edit quotation request' : 'Check & edit quote') : mode === 'pi' ? (piDone ? 'Proforma invoice request' : 'Send for proforma invoice') : mode === 'price' ? 'Give the price' : mode === 'send' ? 'Price ready – send to the client' : mode === 'quoted' ? 'Quoted price' : mode === 'view' ? 'Quotation · ' + (q.name || '') + ' · ' + QSTAT[qStatus(q)] : own ? 'Quote' : 'Create a quotation';
-  const help = salesReEdit ? 'This quotation already has a price. Change what the client asked for: box details, quantities or the note. Press “Save & ask for a new price”; it goes back to waiting for price and the change is noted in the client’s history.'
+  const rejLine = qStatus(q) === 'rejected' && q.reject ? 'Rejected by ' + (q.reject.by || 'the owner') + ' on ' + fmtDate(ymd(new Date(q.reject.at))) + ': ' + qRejText(q.reject) + '. ' : '';
+  const help = rejLine ? rejLine + (salesReEdit ? 'Get the missing details from the client, fix the request below and press “Save & ask for a new price” to send it again.' : '')
+    : salesReEdit ? 'This quotation already has a price. Change what the client asked for: box details, quantities or the note. Press “Save & ask for a new price”; it goes back to waiting for price and the change is noted in the client’s history.'
     : mode === 'edit' && qStatus(q) === 'asked' ? 'Correct anything in the request: box details, quantities or the note. Press “Save changes”; it stays waiting for price and the change is noted in the client’s history.'
     : mode === 'edit' ? 'Correct anything that was wrong: box details, quantities or prices. Press “Save changes”; the quote keeps its place and the change is noted in the client’s history.' + (qStatus(q) === 'sent' ? ' This quote was already sent: copy the updated message and send it again if the client needs it.' : '')
     : mode === 'pi' ? (piDone ? (q.pi.status === 'made' ? 'Proforma invoice ' + (q.pi.billNo || '') + ' has been made.' : 'Requested by ' + (q.pi.by || '—') + ' on ' + fmtDate(ymd(new Date(q.pi.at || Date.now()))) + '.') : 'The client has agreed. Enter the client’s GST number (or tick “not available” and give the reason), add any notes, and press “Send for proforma invoice”.')
@@ -12182,7 +12231,8 @@ function quoteForm(){
       const r = updQuote(q.leadId, q.quoteId, (x, l) => { Object.assign(x, {items, gst: q.gst, delivery: q.delivery, validity: QUOTE_VALID, rajNote: q.rajNote || '', status:'priced', pricedAt: Date.now(), pricedBy: myName()});
         logLead(l, 'quote', 'Price given: ' + quoteLine(x) + (items.some(it => it.moq) ? ' · ' + items.filter(it => it.moq).map(moqText).join(', ') : '') + (q.rajNote ? ' (' + q.rajNote + ')' : '')); });
       if (r) done(r.l);
-    }}, 'Send price to ' + (q.askedBy || 'sales')));
+    }}, 'Send price to ' + (q.askedBy || 'sales')),
+      h('button',{type:'button', class:'btn', onclick:() => { const l = S.leads.get(q.leadId), x = l && (l.quotes || []).find(z => z.id === q.quoteId); if (l && x) rejectQuoteAsk(l, x, () => { S.qdraft = null; S.crmTab = 'quote'; renderCrm(); }); }}, 'Reject request'));
   } else if (mode === 'edit'){
     btns.push(h('button',{type:'button', class:'btn primary', onclick:() => { const r = saveEdit(); if (r) done(r.l); }}, salesReEdit ? 'Save & ask for a new price' : 'Save changes'));
     if (qStatus(q) === 'sent' && own) btns.push(h('button',{type:'button', class:'btn', onclick: async e => { const r = saveEdit(); if (!r) return; await copyText(quoteMessage(r.q, r.q.askedBy)); e.target.textContent = 'Saved · message copied'; setTimeout(() => done(r.l), 900); }}, 'Save & copy updated message'));
@@ -12212,7 +12262,7 @@ function quoteForm(){
       h('button',{type:'button', class:'btn', onclick:() => { const m = q.msg || quoteMessage(q, q.askedBy); const ph = waNumber(q.phone); const r = markQuoteSent(q.leadId, q.quoteId, m, q.items); window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(m), '_blank', 'noopener'); if (r) done(r.l); }}, 'Open WhatsApp & mark sent'));
   }
   btns.push(h('button',{type:'button', class:'btn', onclick:() => { S.qdraft = null; renderCrm(); }}, mode === 'view' ? 'Close' : 'Cancel'));
-  wrap.append(h('h2',{}, title), h('div',{class:'note'}, help),
+  wrap.append(h('h2',{}, title), rejLine ? h('div',{class:'banner err', style:'margin:6px 0 10px'}, help) : h('div',{class:'note'}, help),
     h('div',{class:'quotecols' + (own && mode === 'edit' ? ' one' : '')}, body,
       own && mode === 'edit' ? '' : specRight ? h('div',{class:'quoteright'}, h('div',{class:'fl'}, 'Box specification'), specPanel())
       : h('div',{class:'quoteright'}, h('div',{class:'fl'}, showClientMsg ? 'Message for the client' : mode === 'pi' ? 'Proforma invoice request' : 'Quotation request'), msgBox,
@@ -12275,24 +12325,26 @@ function quoteTable(items, inLead){
     h('thead',{}, h('tr',{}, h('th',{},'Date'), inLead ? null : h('th',{},'Client'), h('th',{},'Product'), h('th',{},'Quantity & price'), h('th',{},'Asked by'), h('th',{},'Status'), h('th',{}, h('span',{class:'sr'}, 'Actions')))),
     h('tbody',{}, items.map(({q, l}) => { const st = qStatus(q);
       // Raj (Dec 2026): tapping the line opens the quote — the owner gives the price, sales sends a ready price, otherwise it opens to look at
-      const openMode = own ? (st === 'asked' ? 'price' : piOf(q) && q.pi.status === 'requested' ? 'pi' : 'view') : st === 'priced' ? 'send' : 'view';
+      const openMode = own ? (st === 'asked' ? 'price' : piOf(q) && q.pi.status === 'requested' ? 'pi' : 'view') : st === 'priced' ? 'send' : st === 'rejected' ? 'edit' : 'view';
       return h('tr',{class:'clickrow', tabindex:'0', title:'Open', onclick:() => openQuote(l, q, openMode), onkeydown:e => { if (e.key === 'Enter' && e.target === e.currentTarget) openQuote(l, q, openMode); }},
       h('td',{}, fmtDate(q.date)),
       inLead ? null : h('td',{}, h('b',{}, l.name), l.contact ? h('div',{class:'sub'}, l.contact) : null),
       h('td',{style:'white-space:normal'}, quoteProducts(q) || '—', h('div',{class:'sub'}, quoteItems(q).length > 1 ? quoteItems(q).length + ' boxes' : itemSize(quoteItems(q)[0]))),
-      h('td',{style:'white-space:normal'}, st === 'asked' ? quoteQtyText(q) : quoteLine(q), quoteItems(q).some(it => it.moq) ? h('div',{class:'sub'}, quoteItems(q).filter(it => it.moq).map(moqText).join(' · ')) : null, q.rajNote ? h('div',{class:'sub'}, 'Note: ' + q.rajNote) : null),
+      h('td',{style:'white-space:normal'}, st === 'asked' || st === 'rejected' ? quoteQtyText(q) : quoteLine(q), quoteItems(q).some(it => it.moq) ? h('div',{class:'sub'}, quoteItems(q).filter(it => it.moq).map(moqText).join(' · ')) : null, q.rajNote ? h('div',{class:'sub'}, 'Note: ' + q.rajNote) : null),
       h('td',{}, q.askedBy || q.by || ''),
-      h('td',{}, h('span',{class:'qst qst-' + st}, QSTAT[st]), piOf(q) ? h('div',{class:'sub'}, q.pi.status === 'made' ? 'Proforma ' + (q.pi.billNo || 'made') : 'Proforma requested') : null),
+      h('td',{style: st === 'rejected' ? 'white-space:normal;max-width:260px' : null}, h('span',{class:'qst qst-' + st}, QSTAT[st]), st === 'rejected' && q.reject ? h('div',{class:'sub qrejwhy'}, qRejText(q.reject)) : null, piOf(q) ? h('div',{class:'sub'}, q.pi.status === 'made' ? 'Proforma ' + (q.pi.billNo || 'made') : 'Proforma requested') : null),
       h('td',{}, h('div',{class:'row', style:'gap:6px;flex-wrap:wrap'},
         st === 'asked' && own ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'price'); }}, 'Give price') : null,
+        st === 'asked' && own ? h('button',{type:'button', class:'btn small', title:'Turn this request down — insufficient information, details needed, or we can’t make it', onclick:e => { e.stopPropagation(); rejectQuoteAsk(l, q, () => renderCrm()); }}, 'Reject') : null,
+        st === 'rejected' && own ? h('button',{type:'button', class:'btn small', title:'Put it back to waiting for price', onclick:e => { e.stopPropagation(); unrejectQuote(l, q); }}, 'Undo reject') : null,
         st === 'priced' ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'send'); }}, 'Send to client') : null,
         st === 'sent' ? h('button',{type:'button', class:'btn small', onclick: async e => { e.stopPropagation(); const b = e.currentTarget; await copyText(q.message || ''); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy message', 1500); }}, 'Copy message') : null,
-        (own && st !== 'asked') || (S.role === 'sales' && !piOf(q)) ? h('button',{type:'button', class:'btn small', title: st === 'asked' ? 'Correct this quotation request' : own ? 'Check and correct this quote' : 'Change this request — it goes back for a new price', onclick:e => { e.stopPropagation(); openQuote(l, q, 'edit'); }}, st === 'asked' || !own ? 'Edit request' : 'Edit quote') : null,
+        (own && st !== 'asked' && st !== 'rejected') || (S.role === 'sales' && !piOf(q)) ? h('button',{type:'button', class:'btn small' + (st === 'rejected' && !own ? ' primary' : ''), title: st === 'asked' ? 'Correct this quotation request' : own ? 'Check and correct this quote' : 'Change this request — it goes back for a new price', onclick:e => { e.stopPropagation(); openQuote(l, q, 'edit'); }}, st === 'asked' || !own ? 'Edit request' : 'Edit quote') : null,
         st === 'sent' && !piOf(q) && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, 'Send for proforma invoice') : null,
         piOf(q) && q.pi.status === 'made' && (S.bills.get(q.pi.billId) || q.pi.pdf) ? h('button',{type:'button', class:'btn small primary', title:'Download proforma ' + (q.pi.billNo || ''), onclick:e => { e.stopPropagation(); downloadBill(S.bills.get(q.pi.billId) || q.pi.pdf, e.currentTarget); }}, '⬇ Proforma ' + (q.pi.billNo || 'PDF')) : null,
         piOf(q) ? h('button',{type:'button', class:'btn small' + (own && q.pi.status === 'requested' ? ' primary' : ''), onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, own && q.pi.status === 'requested' ? 'Make proforma' : 'Proforma request') : null,
         st === 'sent' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small', title:'The price you quoted or agreed with the client', onclick:e => { e.stopPropagation(); openQuote(l, q, 'quoted'); }}, 'Quoted price') : null,
-        st !== 'asked' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small', title:'Same boxes, new quantities', onclick:e => { e.stopPropagation(); requoteQty(l, q); }}, 'Request another quantity') : null,
+        st !== 'asked' && st !== 'rejected' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small', title:'Same boxes, new quantities', onclick:e => { e.stopPropagation(); requoteQty(l, q); }}, 'Request another quantity') : null,
         st === 'sent' && waNumber(l.phone) ? h('a',{class:'btn small', href:'https://wa.me/' + waNumber(l.phone) + '?text=' + encodeURIComponent(q.message || ''), target:'_blank', rel:'noopener', onclick:e => e.stopPropagation()}, 'WhatsApp') : null,
         inLead ? null : h('button',{type:'button', class:'linkbtn', onclick:e => { e.stopPropagation(); S.crmTab = 'leads'; S.crmOpen = l.id; renderCrm(); }}, 'Client')))); }))));
 }
@@ -12309,12 +12361,14 @@ function quotePage(root){
     h('div',{class:'note', style:'margin:0'}, own ? 'Quotation requests from the sales team, and quotes sent to clients.' : 'Request a quotation, then send the ready message to the client.'),
     h('button',{class:'btn primary', onclick:() => { S.qdraft = newQuote(null); S.qsentText = null; renderCrm(); }}, own ? '+ Quote' : '+ Create a quotation')));
   const sec = (title, list, empty) => { root.append(h('h3',{class:'crmh'}, title + ' (' + list.length + ')'), list.length ? quoteTable(list) : h('div',{class:'muted', style:'margin-bottom:10px'}, empty)); };
-  const asked = all.filter(x => qStatus(x.q) === 'asked'), priced = all.filter(x => qStatus(x.q) === 'priced'), sent = all.filter(x => qStatus(x.q) === 'sent');
+  const asked = all.filter(x => qStatus(x.q) === 'asked'), priced = all.filter(x => qStatus(x.q) === 'priced'), sent = all.filter(x => qStatus(x.q) === 'sent'), rejected = all.filter(x => qStatus(x.q) === 'rejected');
+  if (!own && rejected.length) sec('Rejected — fix the request and send it again', rejected, '');
   const piReq = piRequests();
   if (own && piReq.length) sec('Proforma invoice requests', piReq, '');
   if (own){ sec('Waiting for your price', asked, 'No requests waiting.'); sec('Price given – sales to send', priced, 'Nothing waiting to be sent.'); }
   else { sec('Price ready – send to the client', priced, 'No prices waiting to be sent.'); sec('Waiting for price', asked, 'Nothing waiting.'); }
   root.append(h('details',{open: sent.length <= 5}, h('summary',{class:'crmh', style:'cursor:pointer'}, 'Sent to clients (' + sent.length + ')'), sent.length ? quoteTable(sent.slice(0, 100)) : h('div',{class:'muted'}, 'None yet.')));
+  if (own && rejected.length) root.append(h('details',{}, h('summary',{class:'crmh', style:'cursor:pointer'}, 'Rejected (' + rejected.length + ')'), quoteTable(rejected.slice(0, 100))));
 }
 
 const seesAllLeads = () => isOwnerRole() || S.role === 'manager';
@@ -12342,7 +12396,7 @@ function renderCrm(){
   if (!S.loaded.leads){ root.append(h('div',{class:'card empty'},'Loading…')); return; }
   if (S.crmOwner && !salesPeople().some(x => x.id === S.crmOwner)) S.crmOwner = '';
   const all = [...S.leads.values()].filter(l => tab !== 'leads' || !S.crmOwner || leadOwnerId(l) === S.crmOwner), qs = allQuotes();
-  const waiting = own ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => qStatus(x.q) === 'priced').length;
+  const waiting = own ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => ['priced', 'rejected'].includes(qStatus(x.q))).length;
   const t = (k, n, badge) => h('button',{type:'button', class:'jctab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.crmTab = k; if (k === 'team') S.crmMember = null; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; S.smpPrefill = null; renderCrm(); }}, n, badge ? h('span',{class:'tabbadge'}, String(badge)) : null);
   root.append(h('nav',{class:'jump crmtabs', 'aria-label':'Sales & marketing sections', style:'position:static;margin-bottom:14px'},
     seesAllLeads() ? t('team', 'Team') : null, t('leads', seesAllLeads() ? 'All clients & leads' : 'My clients & leads'), t('quote', 'Quotations and pricing', waiting), isRO() ? null : t('sample', S.role === 'sales' ? 'Request a sample' : 'Create sample', S.loaded.samples ? [...S.samples.values()].filter(x => x.status === 'declined' && firstWord(x.by) === firstWord(myName())).length : 0),
