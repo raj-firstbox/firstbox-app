@@ -1047,6 +1047,7 @@ body.has-side .side{display:flex}
 .dygrp{margin-bottom:18px}
 .dyhead{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0 0 6px}
 .dyhead.late{color:#C0392B}
+.dyno{display:inline-block;min-width:22px;margin-right:4px;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
 .dyitem{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:6px}
 .dyitem.editing{display:grid;gap:10px;border-color:var(--accent)}
 .dyitem.done .dytext{text-decoration:line-through;color:var(--muted)}
@@ -9876,7 +9877,7 @@ function diaryItem(x, opts){
   else meta.push(h('span',{class:'dywhen'}, dyTime(x.createdAt)));
   return h('div',{class:'dyitem' + (x.done ? ' done' : '') + (todo ? ' todo' : '')}, tick,
     h('div',{class:'dybody', title:'Tap to change', onclick:() => { S.dyEdit = x.id; diaryRedraw(); }},
-      h('div',{class:'dytext'}, todo ? h('span',{class:'dytag'}, 'To-do') : null, x.text),
+      h('div',{class:'dytext'}, opts.n ? h('span',{class:'dyno'}, opts.n + '.') : null, todo ? h('span',{class:'dytag'}, 'To-do') : null, x.text),
       h('div',{class:'dymeta'}, meta)));
 }
 
@@ -9915,14 +9916,14 @@ function jobForm(x0){
     msg);
 }
 // One job line: client, job, qty, promised date, stage (changes at once), note
-function jobRow(x){
+function jobRow(x, i){
   if (S.dyEdit === x.id) return jobForm(x);
   const late = jobLate(x), t = today();
   const tick = h('input',{type:'checkbox', class:'dytick', title: x.sent ? 'Not done yet' : 'Done', 'aria-label':'Done', checked: x.sent ? true : null, onchange:async e => {
     const y = clone(x); y.sent = e.target.checked ? {at: Date.now()} : null; await diarySave(y); renderDiary(); }});
   return h('div',{class:'jbrow' + (late ? ' late' : '') + (x.sent ? ' sent' : '')}, tick,
     h('div',{class:'jbmain', title:'Tap to change', onclick:() => { S.dyEdit = x.id; renderDiary(); }},
-      h('div',{class:'jbtitle'}, x.client ? h('b',{}, x.client) : null, x.client && x.text ? ' — ' : '', x.text || '', x.qty ? h('span',{class:'jbqty'}, ' · ' + (isNaN(+String(x.qty).replace(/,/g, '')) ? x.qty : fmtN(+String(x.qty).replace(/,/g, '')) + ' pcs')) : null),
+      h('div',{class:'jbtitle'}, typeof i === 'number' ? h('span',{class:'dyno'}, (i + 1) + '.') : null, x.client ? h('b',{}, x.client) : null, x.client && x.text ? ' — ' : '', x.text || '', x.qty ? h('span',{class:'jbqty'}, ' · ' + (isNaN(+String(x.qty).replace(/,/g, '')) ? x.qty : fmtN(+String(x.qty).replace(/,/g, '')) + ' pcs')) : null),
       x.note ? h('div',{class:'jbnote'}, x.note) : null),
     h('div',{class:'jbdate' + (late ? ' late' : x.promise === t ? ' today' : '')},
       x.sent ? '✓ Done ' + fmtDate(ymd(new Date(x.sent.at))) : x.promise ? (late ? 'Late · ' : x.promise === t ? 'Due today · ' : 'By ') + fmtDate(x.promise) : 'No date'));
@@ -9970,12 +9971,12 @@ function renderDiary(){
     list.replaceChildren();
     if (tab === 'jobs'){ jobsTab(list, match); return; }
     if (tab === 'todo'){
-      const grp = (title, arr, cls) => arr.length ? h('div',{class:'dygrp'}, h('h3',{class:'dyhead' + (cls ? ' ' + cls : '')}, title + ' (' + arr.length + ')'), arr.map(x => diaryItem(x, {showDate:true}))) : null;
+      const grp = (title, arr, cls) => arr.length ? h('div',{class:'dygrp'}, h('h3',{class:'dyhead' + (cls ? ' ' + cls : '')}, title + ' (' + arr.length + ')'), arr.map((x, i) => diaryItem(x, {showDate:true, n: i + 1}))) : null;
       const f = a => a.filter(match);
       const parts = [grp('Overdue', f(o.over), 'late'), grp('Today', f(o.today)), grp('Coming up', f(o.later)), grp('No date', f(o.nodate))].filter(Boolean);
       list.append(...(parts.length ? parts : [h('div',{class:'empty'}, o.all.length ? 'Nothing matches.' : 'No to-dos. Choose “To-do” above when you write one.')]));
       const done = diaryList().filter(x => x.kind === 'todo' && x.done && match(x)).sort((a, b) => n0(b.done.at) - n0(a.done.at));
-      if (done.length) list.append(...foldSec('dy-done', false, h('h3',{class:'dyhead', style:'margin:0'}, 'Done (' + done.length + ')'), '', [h('div',{}, done.slice(0, 100).map(x => diaryItem(x, {showDate:true})))], 'margin-top:18px'));
+      if (done.length) list.append(...foldSec('dy-done', false, h('h3',{class:'dyhead', style:'margin:0'}, 'Done (' + done.length + ')'), '', [h('div',{}, done.slice(0, 100).map((x, i) => diaryItem(x, {showDate:true, n: i + 1})))], 'margin-top:18px'));
       return;
     }
     const all = diaryList().filter(match).sort((a, b) => String(b.date).localeCompare(String(a.date)) || n0(b.createdAt) - n0(a.createdAt));
@@ -9985,7 +9986,7 @@ function renderDiary(){
     for (const [d, arr] of days){
       if (shown >= (S.dyMore || 60)) break;
       shown += arr.length;
-      list.append(h('div',{class:'dygrp'}, h('h3',{class:'dyhead'}, dyDayName(d), h('span',{class:'note', style:'font-weight:400;margin-left:8px'}, arr.length + (arr.length === 1 ? ' entry' : ' entries'))), arr.map(x => diaryItem(x))));
+      list.append(h('div',{class:'dygrp'}, h('h3',{class:'dyhead'}, dyDayName(d), h('span',{class:'note', style:'font-weight:400;margin-left:8px'}, arr.length + (arr.length === 1 ? ' entry' : ' entries'))), arr.map((x, i) => diaryItem(x, {n: i + 1}))));
     }
     if (shown < all.length) list.append(h('button',{type:'button', class:'btn', style:'margin-top:8px', onclick:() => { S.dyMore = (S.dyMore || 60) + 100; draw(); }}, 'Show older'));
   };
@@ -9999,7 +10000,7 @@ function diaryHome(){
   return foldSec('diary', true,
     h('h2',{class:'hsub', style:'margin:0'}, 'My to-dos' + (due.length ? ' (' + due.length + ')' + (o.over.length ? ' · ' + o.over.length + ' overdue' : '') : '')),
     h('button',{class:'linkbtn', onclick:() => { S.dyTab = 'todo'; go('diary'); }}, 'My notes & to-dos →'),
-    [due.length ? h('div',{class:'dylist'}, due.slice(0, 8).map(x => diaryItem(x, {showDate:true}))) : h('div',{class:'note', style:'margin:6px 0 10px'}, o.all.length ? 'Nothing due today. ' + o.all.length + ' open to-do' + (o.all.length === 1 ? '' : 's') + ' for later.' : 'Nothing due today.'),
+    [due.length ? h('div',{class:'dylist'}, due.slice(0, 8).map((x, i) => diaryItem(x, {showDate:true, n: i + 1}))) : h('div',{class:'note', style:'margin:6px 0 10px'}, o.all.length ? 'Nothing due today. ' + o.all.length + ' open to-do' + (o.all.length === 1 ? '' : 's') + ' for later.' : 'Nothing due today.'),
      due.length > 8 ? h('button',{class:'linkbtn', onclick:() => { S.dyTab = 'todo'; go('diary'); }}, 'See all ' + due.length + ' →') : null,
      jobsOpen().length ? h('div',{class:'row', style:'gap:10px;flex-wrap:wrap;align-items:center;margin:2px 0 12px'},
        h('button',{type:'button', class:'linkbtn', style:'font-weight:700', onclick:() => { S.dyTab = 'jobs'; S.jbStage = ''; go('diary'); }}, 'Jobs in hand: ' + jobsOpen().length + ' →'),
