@@ -1049,6 +1049,22 @@ body.has-side .side{display:flex}
 .dygrp{margin-bottom:18px}
 .dyhead{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0 0 6px}
 .dyhead.late{color:#C0392B}
+.rtwrap{display:grid;gap:0;width:100%}
+.rtbar{display:flex;gap:2px;align-items:center;padding:3px;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;background:var(--sunk)}
+.rtbtn{border:0;background:none;min-width:30px;height:28px;padding:0 8px;border-radius:6px;cursor:pointer;font-size:13.5px;color:var(--fg)}
+.rtbtn:hover{background:#fff}
+.rtbtn.on{background:#fff;color:var(--accent);box-shadow:0 0 0 1px var(--line)}
+.rtbtn.b{font-weight:800}.rtbtn.i{font-style:italic;font-family:Georgia,serif}.rtbtn.u{text-decoration:underline}
+.rtsep{width:1px;height:18px;background:var(--line);margin:0 4px}
+.rtbox{border:1px solid var(--line);border-radius:0 0 8px 8px;padding:8px 10px;min-height:52px;max-height:150px;overflow:auto;background:#fff;font-size:14px;line-height:1.45;outline:none;white-space:pre-wrap;overflow-wrap:anywhere}
+.rtbox:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(235,97,35,.12)}
+.rtbox.empty:before{content:attr(data-ph);color:var(--muted);pointer-events:none}
+.rtbox ul,.rtbox ol{margin:0;padding-left:22px}
+.rtbox div{min-height:1.45em}
+.inv.viewonly .rtbar{display:none}
+.inv.viewonly .rtbox{border:0;padding:0;min-height:0;max-height:none;overflow:visible;background:none;box-shadow:none}
+.inv.viewonly .rtbox.empty:before{content:''}
+@media (max-width:640px){.rtbox{font-size:16px}}
 .dypage{background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 16px 12px;max-width:900px}
 .dypage.compact{max-width:none}
 .dypagehead{display:flex;align-items:center;gap:8px;padding:8px 0 10px;border-bottom:2px solid var(--accent);margin-bottom:4px;flex-wrap:wrap}
@@ -4644,6 +4660,100 @@ function packDesc(o, it){
     rows.forEach((r, i) => out.push((named && i === 0 ? vShort(o, v) + '- ' : '') + packLine(it.po.unit, r.n, r.per))); }
   return out.join('\n');
 }
+// ---------- Rich item descriptions (Raj, Dec 2026: Bold / Italic / Underline, bullet and numbered lists, Title Case while typing) ----------
+// Stored in it.desc as text with <b> <i> <u> tags (&lt; &gt; &amp; for those characters); list lines are plain "• " / "1. " lines,
+// so everything that reads descriptions as text still works (descPlain strips the tags).
+const RT_TAG = /(<\/?[biu]>)/i;
+const rtUnesc = t => String(t).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const rtEsc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const descPlain = s => rtUnesc(String(s || '').replace(/<\/?[biu]>/gi, ''));
+// lines of runs: [[{t, b, i, u}]]
+function richLines(s){
+  const lines = [[]], st = {b:0, i:0, u:0};
+  for (const tok of String(s || '').split(RT_TAG)){
+    if (!tok) continue;
+    const m = tok.match(/^<(\/?)([biu])>$/i);
+    if (m){ st[m[2].toLowerCase()] = m[1] ? 0 : 1; continue; }
+    rtUnesc(tok).split('\n').forEach((part, k) => { if (k) lines.push([]); if (part) lines[lines.length - 1].push({t: part, b: st.b, i: st.i, u: st.u}); });
+  }
+  return lines;
+}
+const runsHtml = runs => runs.map(r => { let x = rtEsc(r.t); if (r.u) x = '<u>' + x + '</u>'; if (r.i) x = '<i>' + x + '</i>'; if (r.b) x = '<b>' + x + '</b>'; return x; }).join('');
+function richToHtml(s){
+  const lines = richLines(s); let html = '', list = null;
+  const close = () => { if (list){ html += '</' + list + '>'; list = null; } };
+  for (const runs of lines){
+    const plain = runs.map(r => r.t).join(''), bm = plain.match(/^•\s?/), nm = plain.match(/^\d+\.\s/);
+    if (bm || nm){
+      const kind = bm ? 'ul' : 'ol'; if (list !== kind){ close(); html += '<' + kind + '>'; list = kind; }
+      let cut = (bm || nm)[0].length; const rest = [];
+      for (const r of runs){ if (cut >= r.t.length){ cut -= r.t.length; continue; } rest.push({...r, t: r.t.slice(cut)}); cut = 0; }
+      html += '<li>' + (runsHtml(rest) || '<br>') + '</li>';
+    } else { close(); html += '<div>' + (runsHtml(runs) || '<br>') + '</div>'; }
+  }
+  close(); return html;
+}
+function richFromDom(root){
+  const lines = [[]];
+  const nl = () => { if (lines[lines.length - 1].length) lines.push([]); };
+  const walk = (n, f) => {
+    if (n.nodeType === 3){ const t = n.data.replace(/\u00a0/g, ' ').replace(/\n/g, ' '); if (t) lines[lines.length - 1].push({t, ...f}); return; }
+    if (n.nodeType !== 1) return;
+    const tag = n.tagName, g = {...f}, cs = n.style || {};
+    if (tag === 'B' || tag === 'STRONG' || /^(bold|[6-9]00)$/.test(cs.fontWeight || '')) g.b = 1;
+    if (tag === 'I' || tag === 'EM' || cs.fontStyle === 'italic') g.i = 1;
+    if (tag === 'U' || /underline/.test(cs.textDecoration || cs.textDecorationLine || '')) g.u = 1;
+    if (tag === 'BR'){ if (n.nextSibling){ lines[lines.length - 1].push({t:'', b:0, i:0, u:0}); lines.push([]); } return; }
+    if (tag === 'UL' || tag === 'OL'){
+      let k = 0;
+      for (const c of n.childNodes){ if (c.tagName === 'LI'){ k++; nl(); lines[lines.length - 1].push({t: tag === 'UL' ? '• ' : k + '. ', b:0, i:0, u:0}); [...c.childNodes].forEach(x => walk(x, g)); } else walk(c, g); }
+      return;
+    }
+    const block = tag === 'DIV' || tag === 'P' || tag === 'LI';
+    if (block) nl();
+    if (block && !n.textContent.trim() && !n.querySelector('li')){ lines[lines.length - 1].push({t:'', b:0, i:0, u:0}); return; }   // an empty line the person left
+    [...n.childNodes].forEach(c => walk(c, g));
+  };
+  [...root.childNodes].forEach(c => walk(c, {b:0, i:0, u:0}));
+  while (lines.length && !lines[lines.length - 1].map(r => r.t).join('').trim()) lines.pop();
+  return lines.map(runs => { const m = []; for (const r of runs){ const p = m[m.length - 1]; if (p && p.b === r.b && p.i === r.i && p.u === r.u) p.t += r.t; else m.push({...r}); }
+    const lst = m[m.length - 1]; if (lst) lst.t = lst.t.replace(/\s+$/, '');
+    return m.filter(r => r.t).map(r => { let x = rtEsc(r.t); if (r.u) x = '<u>' + x + '</u>'; if (r.i) x = '<i>' + x + '</i>'; if (r.b) x = '<b>' + x + '</b>'; return x; }).join(''); }).join('\n');
+}
+// Title Case while typing (Raj: every word) — units, words with numbers and e-mail / web addresses stay as typed.
+const TC_KEEP = new Set(['mm', 'cm', 'm', 'in', 'inch', 'inches', 'ft', 'kg', 'g', 'gm', 'gms', 'ml', 'l', 'ltr', 'pcs', 'pc', 'nos', 'no', 'x', 'sq']);
+const tcWord = w => { if (!/^[a-z]/.test(w) || /\d|@|\.\w/.test(w) || TC_KEEP.has(w.toLowerCase().replace(/[^a-z]/g, ''))) return w; return w[0].toUpperCase() + w.slice(1); };
+function titleCaseNode(t){ const v = t.data.replace(/(^|[\s(\-\/:•])([a-z][^\s(\-\/:]*)/g, (m, a, w) => a + tcWord(w)); if (v !== t.data) t.data = v; }
+// The editor: toolbar + box. Grows to about 6 lines while typing, then scrolls inside (Raj: the line kept stretching).
+function descEditor(value, onChange, placeholder){
+  const box = h('div',{class:'rtbox', contenteditable:'true', role:'textbox', 'aria-multiline':'true', 'aria-label':'Description', 'data-ph': placeholder || ''});
+  box.innerHTML = richToHtml(value || '');
+  let typed = false;
+  const emit = () => { const v = richFromDom(box); box.classList.toggle('empty', !box.textContent.trim() && !box.querySelector('li')); onChange(v); };
+  const cmd = (c, label, title, k) => h('button',{type:'button', class:'rtbtn' + (k ? ' ' + k : ''), title, 'aria-label':title, tabIndex:-1,
+    onmousedown:e => e.preventDefault(), onclick:() => { box.focus(); document.execCommand(c, false, null); typed = true; emit(); paint(); }}, label);
+  const btns = [cmd('bold', 'B', 'Bold (⌘/Ctrl + B)', 'b'), cmd('italic', 'I', 'Italic (⌘/Ctrl + I)', 'i'), cmd('underline', 'U', 'Underline (⌘/Ctrl + U)', 'u'),
+    h('span',{class:'rtsep'}), cmd('insertUnorderedList', '•  List', 'Bullet points'), cmd('insertOrderedList', '1.  List', 'Numbered list')];
+  const names = ['bold', 'italic', 'underline', '', 'insertUnorderedList', 'insertOrderedList'];
+  const paint = () => btns.forEach((b, k) => { if (names[k]) try { b.classList.toggle('on', document.activeElement === box && document.queryCommandState(names[k])); } catch(_){} });
+  box.addEventListener('input', e => {
+    typed = true;
+    if (e.inputType === 'insertText' && e.data && /[\s.,;:)]/.test(e.data)){
+      const sl = getSelection(); const n = sl.anchorNode, off = sl.anchorOffset;
+      if (n && n.nodeType === 3){ const before = n.data.slice(0, off), m = before.match(/([a-z][^\s(\-\/:]*)[\s.,;:)]$/);
+        if (m){ const w = m[1], at = off - 1 - w.length, nw = tcWord(w); if (nw !== w && (at === 0 || /[\s(\-\/:•]/.test(n.data[at - 1]))){ n.data = n.data.slice(0, at) + nw + n.data.slice(at + w.length); sl.collapse(n, off); } } }
+    }
+    emit(); paint();
+  });
+  box.addEventListener('blur', () => { if (!typed) return; const w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) titleCaseNode(t); emit(); typed = false; paint(); });
+  box.addEventListener('paste', e => { e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData('text/plain'); document.execCommand('insertText', false, t); });
+  ['keyup', 'mouseup', 'focus', 'blur'].forEach(ev => box.addEventListener(ev, paint));
+  box.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && /^[biu]$/i.test(e.key)){ e.preventDefault(); document.execCommand({b:'bold', i:'italic', u:'underline'}[e.key.toLowerCase()]); typed = true; emit(); paint(); } });
+  box.classList.toggle('empty', !String(value || '').trim());
+  const wrap = h('div',{class:'rtwrap'}, h('div',{class:'rtbar', role:'toolbar', 'aria-label':'Text style'}, ...btns), box);
+  wrap.setValue = v => { box.innerHTML = richToHtml(v || ''); box.classList.toggle('empty', !String(v || '').trim()); };
+  return wrap;
+}
 function invLineSplit(b, it){
   if (it.po && it.po.all) return null;   // the all-POs dispatch box is split by invAlloc
   const o = it.po && S.orders.get(it.po.o); if (!o) return null;
@@ -4660,7 +4770,7 @@ function invLineSplit(b, it){
   const startsWith = line => { const l = normC(line); const m = names.find(x => l === x.k || (l.startsWith(x.k) && /^[^a-z0-9]/.test(l.slice(x.k.length)))); return m ? m.v : null; };
   const qtyOf = line => { const eq = line.split('=').pop(), nums = (eq.match(/\d[\d,]*(?:\.\d+)?/g) || []); return nums.length ? n0(nums[nums.length - 1].replace(/,/g, '')) : 0; };
   let cur = null;
-  for (const raw of String(it.desc || '').split('\n')){
+  for (const raw of descPlain(it.desc).split('\n')){
     const line = raw.trim(); if (!line) continue;
     if (/^(po\b|dimension|size|hsn)/i.test(line)){ cur = null; continue; }
     const v = startsWith(line), q = qtyOf(line);
@@ -5647,7 +5757,7 @@ function savedItemsList(box){
     tbox.append(h('table',{class:'jobs'},
       h('thead',{}, h('tr',{}, h('th',{},'Item'), h('th',{},'HSN/SAC'), h('th',{},'Unit'), h('th',{class:'n'},'Last rate'), h('th',{},'Saved on'), h('th',{},'Last used'), h('th',{class:'n'},'On invoices'), own ? h('th',{class:'act'}, h('span',{class:'sr'},'Delete')) : null)),
       h('tbody',{}, rows.map(x => { const u = used[normC(x.name)] || {n:0, last:0}; return h('tr',{},
-        h('td',{}, h('b',{}, x.name), x.desc || x.size ? h('div',{class:'sub', style:'white-space:pre-line'}, x.desc || x.size) : null), h('td',{}, x.hsn || '—'), h('td',{}, x.unit || '—'),
+        h('td',{}, h('b',{}, x.name), x.desc || x.size ? h('div',{class:'sub', style:'white-space:pre-line'}, descPlain(x.desc) || x.size) : null), h('td',{}, x.hsn || '—'), h('td',{}, x.unit || '—'),
         h('td',{class:'n'}, x.rate == null || x.rate === '' ? '—' : rs2(x.rate)), h('td',{}, fmtWhen(x.savedAt)), h('td',{}, fmtWhen(Math.max(u.last, n0(x.updatedAt)))), h('td',{class:'n'}, String(u.n)),
         own ? h('td',{class:'act'}, rowDelete('saved item ' + x.name, async () => { S.billItems.delete(x.id); await removeDoc('billItems/' + x.id); renderItems(); })) : null); }))));
   };
@@ -5710,6 +5820,7 @@ function dotsMenu(items, label){
 function billEditing(b){ return S.billEdit === b.id || NEWDOC.has(b.id) || (n0(b.createdAt) && Date.now() - n0(b.createdAt) < 3 * 60000 && !(S.billDone && S.billDone.has(b.id))) || isDirty(); }
 function lockView(root){
   const run = n => { if (!(n instanceof Element)) return;
+    for (const ed of [...(n.matches('[contenteditable="true"]') ? [n] : []), ...n.querySelectorAll('[contenteditable="true"]')]) if (!ed.closest('[data-view-ok]')) ed.setAttribute('contenteditable', 'false');
     const els = [...(n.matches('input,select,textarea,button,label.btn,.combo') ? [n] : []), ...n.querySelectorAll('input,select,textarea,button,label.btn,.combo')];
     for (const el of els){
       if (el.closest('[data-view-ok]')) continue;
@@ -6256,7 +6367,7 @@ function renderBill(){
       let qtyEl = null, descEl = null;
       // the dispatch box changed: show its quantity and description on the line without redrawing (keeps the cursor in the box)
       let rateEl = null;
-      const packChanged = () => { if (qtyEl) qtyEl.value = it.qty ?? ''; if (name && name.value !== (it.name || '')) name.value = it.name || ''; if (rateEl && String(rateEl.value) !== String(it.rate ?? '')) rateEl.value = it.rate ?? ''; if (descEl){ descEl.value = it.desc || ''; descEl.rows = Math.min(12, Math.max(2, String(it.desc || '').split('\n').length)); } upd(); touch(); };
+      const packChanged = () => { if (qtyEl) qtyEl.value = it.qty ?? ''; if (name && name.value !== (it.name || '')) name.value = it.name || ''; if (rateEl && String(rateEl.value) !== String(it.rate ?? '')) rateEl.value = it.rate ?? ''; if (descEl) descEl.setValue(it.desc || ''); upd(); touch(); };
       const poBox = h('div',{style:'width:100%'}), drawPo = () => poBox.replaceChildren(...(invPoOK(b) ? [poLink(it, packChanged)] : []).filter(Boolean));
       const set = (k, v) => { it[k] = v; upd(); touch(); };   // Raj (Dec 2026): items are remembered when the bill is saved, not on every letter
       const name = h('input',{value: it.name || '', placeholder:'Item name', list:listId, 'aria-label':'Item ' + (i + 1) + ' name',
@@ -6268,7 +6379,7 @@ function renderBill(){
       if (it.size){ it.desc = 'Dimensions: ' + it.size + (it.desc ? '\n' + it.desc : ''); it.size = ''; }
       const showDesc = it.desc || it._showDesc || (it.po && it.po.pk);
       const extra = h('div',{class:'inv-extra'},
-        showDesc ? fld('Description', descEl = h('textarea',{rows: String(Math.min(12, Math.max(2, String(it.desc || '').split('\n').length))), placeholder:'e.g. Dimensions: 200 × 150 × 60 mm — one line each, prints under the item', oninput:e => set('desc', e.target.value)}, it.desc || '')) : null);
+        showDesc ? fld('Description', descEl = descEditor(it.desc || '', v => set('desc', v), 'e.g. Dimensions: 200 × 150 × 60 mm — one line each, prints under the item')) : null);
       upd();
       return h('div',{class:'inv-row'},
         h('div',{class:'row', style:'justify-content:space-between'}, h('b',{}, (i + 1) + '.'), h('div',{class:'row', style:'gap:2px'},
@@ -6957,6 +7068,27 @@ async function buildBillPdf(b, opt){
   const RUP = 0.6;
   const tw = (t, f, s) => String(t == null ? '' : t).split('₹').reduce((a, p) => a + f.widthOfTextAtSize(pdfSafe(p), s), 0) + (String(t == null ? '' : t).split('₹').length - 1) * RUP * s;
   const rupee = (x, y, s, color, bold) => page.drawSvgPath('M 60 -700 L 540 -700 M 60 -555 L 540 -555 M 175 -700 C 470 -700 470 -400 175 -400 L 120 -400 L 470 0', {x, y, scale: s / 1000, borderColor: color, borderWidth: bold ? 85 : 62});
+  // Rich descriptions (Raj, Dec 2026): bold / italic / underline runs, bullet and numbered lines with a hanging indent.
+  const FI = await doc.embedFont(StandardFonts.HelveticaOblique), FBI = await doc.embedFont(StandardFonts.HelveticaBoldOblique);
+  const rfont = sg => sg.b && sg.i ? FBI : sg.b ? FB : sg.i ? FI : F;
+  const richWrap = (src, maxW, size) => {
+    const out = [];
+    for (const runs of richLines(src)){
+      const plain = runs.map(r => r.t).join(''); if (!plain.trim()) continue;
+      const pm = plain.match(/^(•\s?|\d+\.\s)/), indent = pm ? tw(pm[0], F, size) : 0;
+      let line = [], x = 0;
+      const push = () => { if (line.length) out.push({segs: line}); line = []; x = indent; };
+      for (const r of runs) for (const piece of r.t.split(/(\s+)/)){
+        if (!piece) continue;
+        const fo = rfont(r), w = tw(piece, fo, size);
+        if (/^\s+$/.test(piece)){ if (line.length){ line.push({t: piece, x, b: r.b, i: r.i, u: r.u}); x += w; } continue; }
+        if (x + w > maxW && line.length && x > indent){ while (line.length && /^\s+$/.test(line[line.length - 1].t)) line.pop(); push(); }
+        line.push({t: piece, x, b: r.b, i: r.i, u: r.u}); x += w;
+      }
+      push();
+    }
+    return out;
+  };
   const text = (t, x, y, f, s, color) => { color = color || INK; let cx = x; String(t == null ? '' : t).split('₹').forEach((p, i) => { if (i){ rupee(cx, y, s, color, f === FB); cx += RUP * s; } if (p){ const q = pdfSafe(p); page.drawText(q, {x: cx, y, size: s, font: f, color}); cx += f.widthOfTextAtSize(q, s); } }); return cx; };
   const textR = (t, xr, y, f, s, c) => text(t, xr - tw(t, f, s), y, f, s, c);
   const textC = (t, xc, y, f, s, c) => text(t, xc - tw(t, f, s) / 2, y, f, s, c);
@@ -7079,7 +7211,7 @@ async function buildBillPdf(b, opt){
     if (hsnT && !hsnSame) nameLines.push('');
     const extra = [];
     if (it.size) extra.push({k: 'Dimensions: ', t: it.size});
-    for (const ln of wrap(it.desc || '', F, 8.5, itemW)) if (ln) extra.push({t: ln});
+    for (const l of richWrap(it.desc || '', itemW, 8.5)) extra.push(l);
     const rowH = 10 + nameLines.length * 12 + (extra.length ? 8 + extra.length * 12 : 0) + 8;
     newPage();
     page.drawRectangle({x: M, y: y - rowH, width: BW, height: rowH, color: i % 2 ? SOFT : ROWA});
@@ -7088,7 +7220,9 @@ async function buildBillPdf(b, opt){
     nameLines.forEach((l, j) => text(l, xs[1] + 4, top - j * 12, F, 9));
     if (hsnT){ const li = nameLines.length - 1, lx = hsnSame ? xs[1] + 4 + tw(nameLines[li] + ' ', F, 9) : xs[1] + 4; text(hsnT, lx, top - li * 12, F, 7.5, GREY); }
     let ey = top - nameLines.length * 12 - 8;
-    for (const e of extra){ let cx = xs[1] + 4; if (e.k) cx = text(e.k, cx, ey, FB, 8.5); text(e.t, cx, ey, F, 8.5); ey -= 12; }
+    for (const e of extra){ let cx = xs[1] + 4; if (e.k){ cx = text(e.k, cx, ey, FB, 8.5); text(e.t, cx, ey, F, 8.5); }
+      else for (const sg of e.segs){ const fo = rfont(sg); text(sg.t, cx + sg.x, ey, fo, 8.5); if (sg.u) page.drawLine({start:{x: cx + sg.x, y: ey - 1.6}, end:{x: cx + sg.x + tw(sg.t, fo, 8.5), y: ey - 1.6}, thickness:0.5, color: rgb(0.2, 0.2, 0.2)}); }
+      ey -= 12; }
     const vals = {'Quantity': fmtN(it.qty, 3), 'Unit': it.unit || '', 'HSN/SAC': it.hsn || '', 'Rate': rateTxt(it.rate), 'GST Rate': n0(it.gst) + '%', 'Amount': money(r.amt),
       'IGST': money(r.tax), 'CGST': money(half(r.tax)), 'SGST': money(r.tax - half(r.tax)), 'Total': money(r.total)};
     cols.forEach(([lab, w], k) => { if (vals[lab] != null && k > 1) textC(vals[lab], xs[k] + w / 2, top, F, FS); });
