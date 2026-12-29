@@ -403,17 +403,20 @@
       return data && data.po;
     }
   });
-  // New enquiries (Raj, Dec 2026): the lead-intake Edge Function reads the enquiry mailbox.
-  window.firstboxLeads = Object.freeze({
-    async check(now) {
-      const { data, error } = await sb.functions.invoke('lead-intake', { body: { action: 'mail', now: !!now } });
-      if (error) {
-        let msg = error.message || 'Could not check the e-mail';
-        try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* keep the message */ }
-        throw new Error(msg);
-      }
-      return data || {};
+  // Enquiry e-mails (Raj, Dec 2026): the lead-intake Edge Function reads the mailbox, sends replies and saves every change to an enquiry.
+  const inqCall = async (body) => {
+    const { data, error } = await sb.functions.invoke('lead-intake', { body });
+    if (error) {
+      let msg = 'Could not reach the e-mail service. Check the internet and try again.';
+      try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* keep the message */ }
+      throw new Error(msg);
     }
+    return data || {};
+  };
+  window.firstboxLeads = Object.freeze({
+    check: (now) => inqCall({ action: 'mail', now: !!now }),
+    reply: (id, rid, text) => inqCall({ action: 'reply', id, rid, text }),
+    set: (id, o) => inqCall({ action: 'set', id, ...o })
   });
   window.firstboxWa = Object.freeze({
     async send(phone, text) {

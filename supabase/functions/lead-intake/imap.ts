@@ -1,5 +1,5 @@
 // A very small, read-only IMAP client (Raj, Dec 2026): opens the inbox with EXAMINE and BODY.PEEK, so nothing is ever marked read,
-// moved or deleted. Only what lead-intake needs: log in, find new messages, read them.
+// moved or deleted. Only what lead-intake needs: log in, find new messages, read them, and keep a copy of a sent reply in Sent.
 type Conn = { read(p: Uint8Array): Promise<number | null>; write(p: Uint8Array): Promise<number>; close(): void };
 const enc = new TextEncoder(), latin = new TextDecoder('latin1');
 const q = (s: string) => '"' + s.replace(/[\r\n]/g, '').replace(/(["\\])/g, '\\$1') + '"';
@@ -67,6 +67,14 @@ export class Imap {
   async message(uid: number, max: number): Promise<Uint8Array | null> {
     const r = await this.cmd('UID FETCH ' + uid + ' (BODY.PEEK[]<0.' + max + '>)');
     return r.lits[0] || null;
+  }
+  // Puts a copy of a reply in the mailbox's Sent folder, so it also shows in the normal mail app.
+  async saveSent(raw: string) {
+    const r = await this.cmd('LIST "" "*"'), l = r.lines.find((x) => /\\Sent\b/i.test(x)) || r.lines.find((x) => /(^|[."/ ])Sent"?$/i.test(x)), m = l && /(?:"((?:[^"\\]|\\.)*)"|(\S+))$/.exec(l);
+    if (!m) return;
+    const b = enc.encode(raw), tag = 'a' + (++this.n), put = async (x: Uint8Array) => { for (let i = 0; i < x.length;) i += await this.c.write(x.subarray(i)); };
+    await put(enc.encode(tag + ' APPEND ' + (m[1] != null ? '"' + m[1] + '"' : m[2]) + ' (\\Seen) {' + b.length + '}\r\n'));
+    for (;;) { const x = await this.line(); if (x.startsWith('+')) { await put(b); await put(enc.encode('\r\n')); } else if (x.startsWith(tag + ' ')) return; }
   }
   async bye() { try { await this.cmd('LOGOUT'); } catch { /* closing anyway */ } try { this.c.close(); } catch { /* closed */ } }
 }

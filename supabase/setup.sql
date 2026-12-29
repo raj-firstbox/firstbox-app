@@ -126,6 +126,11 @@ create policy docs_delete on public.docs for delete to authenticated using (
   or (public.my_role() = 'jobcards' and col in ('podPics','invoices','purchases'))   -- accounts team: delivery photos, bills, purchase bills (Raj, Dec 2026)
 );
 
+-- E-mail enquiries: a salesperson reads the ones given to them (= enquiries-sales.sql).
+drop policy if exists docs_inq_sales_read on public.docs;
+create policy docs_inq_sales_read on public.docs for select to authenticated
+  using (public.my_role() = 'sales' and col = 'inbox' and data->>'to' = auth.uid()::text);
+
 grant select, insert, update, delete on public.docs to authenticated;
 grant select, update, delete on public.members to authenticated;
 grant execute on function public.my_role() to authenticated;

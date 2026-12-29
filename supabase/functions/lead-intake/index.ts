@@ -1,14 +1,17 @@
 // Firstbox: enquiry e-mails come into the app by themselves (Raj, Dec 2026) — Supabase Edge Function "lead-intake".
 //
-// The enquiry mailbox: POST {action:'mail'} with a Firstbox login (owner, admin or sales; the app sends it every few minutes
-// while it is open) → reads new e-mails, Claude decides which are real enquiries → inbox/em-<uidvalidity>-<uid>.
-// Nothing in the mailbox is changed: it is opened read-only.
-// Nothing becomes a client here: the owner gives each enquiry to a salesperson, or ignores it, in the app.
-// Secrets: LEAD_MAIL_USER, LEAD_MAIL_PASSWORD, ANTHROPIC_API_KEY. Optional: LEAD_MAIL_HOST, ANTHROPIC_MAIL_MODEL.
+// POST with a Firstbox login (owner, admin or sales):
+//   {action:'mail', now}              read new e-mails (the app sends it every few minutes while it is open). The mailbox is opened read-only.
+//   {action:'reply', id, rid, text}   answer an enquiry by e-mail, only ever to the person who wrote (rid = the app's own number, so it can't go twice)
+//   {action:'set', id, to|status|leadId|why}   give to someone / not interested / bring back / made a client / seen
+// inbox/<id> {status new|client|closed, to, toName, email, key, msgs [{id, dir in|out, at, by, text, mid, state}], leadId, ...}. Only this function writes
+// it. A new enquiry goes to a salesperson in turn. Nobody becomes a client here: a person presses "Make client" in the app.
+// Secrets: LEAD_MAIL_USER, LEAD_MAIL_PASSWORD, ANTHROPIC_API_KEY. Optional: LEAD_MAIL_HOST, LEAD_SMTP_HOST, ANTHROPIC_MAIL_MODEL.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import PostalMime from 'npm:postal-mime@2';
 import { Imap } from './imap.ts';
+import { buildMail, goodAddress, sendMail } from './smtp.ts';
 
 const env = (k: string, d = '') => Deno.env.get(k) ?? d;
 const sb = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
@@ -26,6 +29,26 @@ async function addEnquiry(id: string, data: unknown): Promise<boolean> {
   const { error } = await sb.from('docs').insert({ col: 'inbox', id, data });
   if (error && error.code !== '23505') throw error;
   return !error;
+}
+
+// Changes one enquiry safely: if someone else changed it in between, it is read again and the change repeated.
+async function patch(id: string, fn: (d: any) => any): Promise<any> {
+  for (let i = 0; i < 6; i++) {
+    const { data, error } = await sb.from('docs').select('data,updated_at').eq('col', 'inbox').eq('id', id).maybeSingle();
+    if (error) throw error; if (!data) return null;
+    const next = fn(structuredClone(data.data)); if (!next) return data.data;
+    const { data: done, error: e2 } = await sb.from('docs').update({ data: next, updated_at: new Date().toISOString() }).eq('col', 'inbox').eq('id', id).eq('updated_at', data.updated_at).select('id');
+    if (e2) throw e2; if (done?.length) return next;
+    await new Promise((ok) => setTimeout(ok, 40 + Math.random() * 120));
+  }
+  throw new Error('Someone else is changing this enquiry. Try again.');
+}
+// Whose turn: the salesperson who has waited longest for an enquiry. With one salesperson, always them; with none, the owner decides.
+async function nextPerson(): Promise<{ to: string; toName: string }> {
+  const { data } = await sb.from('members').select('user_id,name').eq('role', 'sales');
+  const turn = await getDoc('leadTurn'), p = (data || []).sort((a: any, b: any) => (turn[a.user_id] || 0) - (turn[b.user_id] || 0))[0];
+  if (!p) return { to: '', toName: '' };
+  await putDoc('leadTurn', { ...turn, [p.user_id]: Date.now() }); return { to: p.user_id, toName: str(p.name, 80) };
 }
 
 // ---------- E-mail ----------
@@ -51,6 +74,10 @@ async function readMail(m: { from: string; subject: string; text: string }): Pro
 const plain = (html: string) => html.replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, '\n').replace(/<[^>]+>/g, ' ')
   .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n\n').trim();
 
+// Only the new words of a reply, without the older e-mails quoted under it.
+const fresh = (t: string) => { const m = /^\s*(On .{5,200}wrote:|-{2,} ?Original Message ?-{2,}|_{8,}|From: .+)\s*$/im.exec(t) || /^On [^\n]{5,120}\n?[^\n]{0,120}wrote:/im.exec(t); const cut = (m && m.index > 0 ? t.slice(0, m.index) : t).split('\n').filter((l) => !l.startsWith('>')).join('\n').trim(); return cut || t.trim(); };
+const addMsg = (d: any, m: any) => { d.msgs = d.msgs || []; if (d.msgs.some((x: any) => x.id === m.id || (m.mid && x.mid === m.mid))) return null; d.msgs.push(m); d.msgs = d.msgs.slice(-80); d.lastAt = m.at; return d; };
+
 const FIRST_DAYS = 3, MAX = 15, SIZE = 200000;
 async function checkMail(): Promise<{ read: number; found: number; left: number }> {
   const user = env('LEAD_MAIL_USER').trim(), pass = env('LEAD_MAIL_PASSWORD').trim();   // a pasted space or line break must not matter
@@ -74,13 +101,24 @@ async function checkMail(): Promise<{ read: number; found: number; left: number 
         const addr = str(m.from?.address, 160), indiamart = /@([\w-]+\.)*indiamart\.com$/i.test(addr);
         const bulk = indiamart || (head('list-unsubscribe') || /^(bulk|list|junk)$/i.test(head('precedence')) || /^auto-(replied|generated)/i.test(head('auto-submitted')) && !/form|enquir|inquir|contact/i.test(m.subject || ''));
         if (!bulk) {   // newsletters and IndiaMART's e-mails are left out (Raj, Dec 2026)
-          const text = str(m.text || plain(m.html || ''), 6000), a = await readMail({ from: str(m.from?.name, 120) + ' <' + addr + '>', subject: str(m.subject, 200), text });
-          if (!a || a.enquiry === true) {   // an unclear answer: show the e-mail rather than lose it
-            const t = Date.parse(m.date || '');
-            if (await addEnquiry('em-' + box.uidv + '-' + uid, {
-              src: 'email', status: 'new', at: Date.now(), sentAt: isNaN(t) ? Date.now() : t, kind: 'E-mail', name: str(a?.name || m.from?.name, 120), company: str(a?.company, 160), phone: str(a?.phone, 30),
-              email: str(a?.email || m.replyTo?.[0]?.address || addr, 160), city: str(a?.city, 80), product: str(a?.product, 160), qty: Number(a?.qty) > 0 ? Number(a?.qty) : null, summary: str(a?.summary, 600), subject: str(m.subject, 200), message: text.slice(0, 3000),
-            })) found++;
+          const full = str(m.text || plain(m.html || ''), 9000), t = Date.parse(m.date || ''), at = isNaN(t) ? Date.now() : Math.min(t, Date.now()), me = addr.toLowerCase() === user.toLowerCase();
+          const mid = str(m.messageId, 300), refs = (str(m.inReplyTo, 300) + ' ' + str(m.references, 4000)).match(/<[^<>\s]+>/g) || [], who = addr.toLowerCase();
+          const msg = { id: 'in-' + box.uidv + '-' + uid, dir: 'in', at, by: str(m.from?.name || addr, 120), text: fresh(full).slice(0, 8000), mid, files: (m.attachments || []).map((f: any) => str(f.filename, 120)).filter(Boolean).slice(0, 10) };
+          // Someone we already have an enquiry from: it joins that conversation and stays what it is.
+          let old: any[] = []; if (!me && who) { const { data, error } = await sb.from('docs').select('id,data').eq('col', 'inbox').eq('data->>key', who).order('updated_at', { ascending: false }).limit(10); if (error) throw error; old = data || []; }
+          const hit = old.find((o) => (o.data.msgs || []).some((x: any) => x.mid && refs.includes(x.mid))) || old.find((o) => o.data.status !== 'closed') || old[0];
+          if (hit) { await patch(hit.id, (d) => { const n = addMsg(d, msg); if (n && n.status === 'closed') { n.status = 'new'; n.back = Date.now(); } return n; }); read++; await save({ lastUid: uid }); continue; }
+          // Already a client: it shows on their page, with their salesperson.
+          let lead: any = null; if (!me && who) { const { data, error } = await sb.from('docs').select('id,data').eq('col', 'leads').ilike('data->>email', who.replace(/([\\%_])/g, '\\$1')).limit(1); if (error) throw error; lead = data?.[0] || null; }
+          const base = { src: 'email', at: Date.now(), sentAt: at, lastAt: at, subject: str(m.subject, 200), msgs: [msg] }, id = 'em-' + box.uidv + '-' + uid;
+          if (lead) { if (await addEnquiry(id, { ...base, status: 'client', leadId: lead.id, to: str(lead.data.ownerId, 60), toName: str(lead.data.owner, 80), name: str(m.from?.name, 120), company: str(lead.data.name, 160), email: addr, key: who })) found++; }
+          else {
+            const a = await readMail({ from: str(m.from?.name, 120) + ' <' + addr + '>', subject: str(m.subject, 200), text: full });
+            if (!a || a.enquiry === true) {   // an unclear answer: show the e-mail rather than lose it
+              const email = str(a?.email || m.replyTo?.[0]?.address || addr, 160);
+              if (await addEnquiry(id, { ...base, status: 'new', name: str(a?.name || m.from?.name, 120), company: str(a?.company, 160), phone: str(a?.phone, 30), email, key: email.toLowerCase(),
+                city: str(a?.city, 80), product: str(a?.product, 160), qty: Number(a?.qty) > 0 ? Number(a?.qty) : null, summary: str(a?.summary, 600) })) { found++; const p = await nextPerson(); if (p.to) await patch(id, (d) => ({ ...d, ...p, givenAt: Date.now() })); }
+            }
           }
         }
       }
@@ -88,6 +126,34 @@ async function checkMail(): Promise<{ read: number; found: number; left: number 
     }
     return { read, found, left };
   } finally { clearTimeout(timer); await box.bye(); }
+}
+
+// ---------- Replying ----------
+async function reply(id: string, rid: string, text: string, by: string, allowed: (d: any) => boolean): Promise<string> {
+  const user = env('LEAD_MAIL_USER').trim(), pass = env('LEAD_MAIL_PASSWORD').trim(); if (!user || !pass) return 'The e-mail address and password are not saved in Supabase yet.';
+  if (!/^[\w-]{6,60}$/.test(rid)) return 'Try again.'; if (!text) return 'Write the reply first.';
+  let why = 'This enquiry was not found.', first = false; const mid = '<' + crypto.randomUUID() + '@' + (user.split('@')[1] || 'firstbox.app') + '>';
+  const d = await patch(id, (x) => {
+    first = false; if (!allowed(x)) { why = 'This enquiry is with someone else.'; return null; } if (!goodAddress(str(x.email, 200))) { why = 'There is no proper e-mail address to reply to.'; return null; }
+    const same = (x.msgs || []).find((m: any) => m.id === rid);   // the same press twice
+    if (same) { why = same.state === 'failed' ? (same.error || 'Not sent.') : same.state === 'sending' ? 'This reply is still being sent. Look again in a minute.' : ''; return null; }
+    first = true; return addMsg(x, { id: rid, dir: 'out', at: Date.now(), by, text, mid, state: 'sending' });
+  });
+  if (!d || !first) return why;
+  const mark = (state: string, error = '') => patch(id, (x) => { const m = (x.msgs || []).find((y: any) => y.id === rid); if (!m) return null; m.state = state; if (error) m.error = error; else delete m.error; return x; });
+  const before = d.msgs.filter((m: any) => m.id !== rid && m.mid), last = [...before].reverse().find((m: any) => m.dir === 'in') || before[before.length - 1], lastIn = [...d.msgs].reverse().find((m: any) => m.dir === 'in');
+  const quote = lastIn ? '\n\nOn ' + new Date(lastIn.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ', ' + lastIn.by + ' wrote:\n' + String(lastIn.text).slice(0, 3000).split('\n').map((l: string) => '> ' + l).join('\n') : '';
+  const raw = buildMail({ from: user, fromName: by + ' from FirstBox', to: d.email, subject: /^re:/i.test(d.subject || '') ? d.subject : 'Re: ' + (d.subject || 'Your enquiry'), text: text + quote, id: mid, inReplyTo: last?.mid, references: before.map((m: any) => m.mid) });
+  let c: any = null, timer: any; try {
+    c = await Deno.connectTls({ hostname: env('LEAD_SMTP_HOST', 'smtp.hostinger.com'), port: 465 }); timer = setTimeout(() => { try { c.close(); } catch { /* closed */ } }, 40000);
+    await sendMail(c, user, pass, d.email, raw);
+  } catch (e) { const t = 'Not sent. ' + (e as Error).message; await mark('failed', t); return t; } finally { clearTimeout(timer); try { c?.close(); } catch { /* closed */ } }
+  await mark('sent');
+  try {   // a copy in Sent; the reply has gone out even if this fails
+    const i = await Deno.connectTls({ hostname: env('LEAD_MAIL_HOST', 'imap.hostinger.com'), port: 993 }), tm = setTimeout(() => { try { i.close(); } catch { /* closed */ } }, 20000), box = new Imap(i);
+    try { await box.hello(); await box.login(user, pass); await box.saveSent(raw); } finally { clearTimeout(tm); await box.bye(); }
+  } catch (e) { console.error('sent copy', (e as Error).message); }
+  return '';
 }
 
 Deno.serve(async (req: Request) => {
@@ -98,10 +164,29 @@ Deno.serve(async (req: Request) => {
 
   const { data: u } = await sb.auth.getUser((req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''));
   if (!u?.user) return json({ error: 'Please sign in again.' }, 401);
-  const { data: mem } = await sb.from('members').select('role').eq('user_id', u.user.id).maybeSingle();
+  const { data: mem } = await sb.from('members').select('role,name').eq('user_id', u.user.id).maybeSingle();
   if (!mem || !['owner', 'admin', 'sales'].includes(mem.role)) return json({ error: 'Not allowed' }, 403);
+  const boss = mem.role !== 'sales', mine = (d: any) => boss || d.to === u.user.id, by = str(mem.name, 60).replace(/@.*/, '') || (boss ? 'FirstBox' : 'Sales team');
+  if (body?.action === 'reply') {
+    try { const e = await reply(str(body.id, 80), str(body.rid, 60), str(body.text, 10000), by, mine); return e ? json({ error: e }, 422) : json({ ok: true }); }
+    catch (e) { console.error('reply', (e as Error).message); return json({ error: 'The reply may not have gone out. Look at the conversation before sending again.' }, 500); }
+  }
+  if (body?.action === 'set') {
+    try {
+      let no = 'This enquiry was not found.', who: any = null;
+      if (body.to != null) { if (!boss) return json({ error: 'Not allowed' }, 403); const { data } = await sb.from('members').select('user_id,name,role').eq('user_id', str(body.to, 60)).maybeSingle(); if (!data || !['owner', 'admin', 'sales'].includes(data.role)) return json({ error: 'That person is not in the sales team.' }, 422); who = data; }
+      const d = await patch(str(body.id, 80), (x) => {
+        if (!mine(x)) { no = 'This enquiry is with someone else.'; return null; } no = '';
+        if (who) { x.to = who.user_id; x.toName = str(who.name, 80); x.givenAt = Date.now(); }
+        if (['new', 'closed', 'client'].includes(body.status)) { x.status = body.status; x.doneAt = Date.now(); x.doneBy = by; if (body.status === 'closed') x.why = str(body.why, 200); if (body.status === 'client') x.leadId = str(body.leadId, 80); }
+        if (body.handled) x.handledAt = Date.now();
+        return x;
+      });
+      return !d || no ? json({ error: no }, 422) : json({ ok: true });
+    } catch (e) { console.error('set', (e as Error).message); return json({ error: 'Could not save. Try again.' }, 500); }
+  }
   if (body?.action !== 'mail') return json({ error: 'Nothing to do' }, 400);
-  const boss = mem.role !== 'sales', wait = body.now && boss ? 20000 : 240000;
+  const wait = body.now && boss ? 20000 : 240000;
   try {
     const st = await getDoc('leadMail'); if (Date.now() - (st.at || 0) < wait) return json({ ok: true, skipped: true });
     if (!body.now && /did not accept/.test(st.error || '')) return json({ ok: true, skipped: true });   // a refused password is not tried again by itself (the mailbox could get blocked): Check now tries it

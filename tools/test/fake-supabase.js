@@ -22,7 +22,7 @@
   const mine = r => !r || !r.data || r.data.ownerId === uidNow();
   // Raj, Dec 2026 (= supabase/whatsapp-sales.sql): a salesperson reads the WhatsApp chat / messages of clients assigned to them.
   const waMine = r => { const id = r && r.data && r.data.leadId; if (!id) return false; const l = load().docs.find(x => x.col === 'leads' && x.id === id); return !!(l && l.data && l.data.ownerId === uidNow()); };
-  const canRead = (r) => isAdm() || (role() === 'sales' && (r.col === 'waChats' || r.col === 'waMsgs') && waMine(r)) || ((READ[role()] || []).includes(r.col) && !(role() === 'sales' && r.col === 'leads' && !mine(r)));
+  const canRead = (r) => isAdm() || (role() === 'sales' && r.col === 'inbox' && !!r.data && r.data.to === uidNow()) || (role() === 'sales' && (r.col === 'waChats' || r.col === 'waMsgs') && waMine(r)) || ((READ[role()] || []).includes(r.col) && !(role() === 'sales' && r.col === 'leads' && !mine(r)));
   const canWrite = (col, id) => isAdm() || (WRITE[role()] || []).includes(col) || (role() === 'jobcards' && col === 'shared' && id === 'billing');   // = supabase/accounts-billing.sql
   // Delete rules (= docs_delete in setup.sql): a refused delete removes nothing and gives no error, like Postgres row-level security.
   const DEL = {jobcards:['podPics','invoices','purchases'], sales:['samplePics','leads','leadIndex'], inventory:['stock','samplePics']};
@@ -130,6 +130,11 @@
         if (name === 'po-reader'){ if (!['owner','admin','jobcards'].includes(role())) return {data:null, error:{message:'403', context:{json: async () => ({error:'Only the owner, an admin or the accounts team can add POs.'})}}};
           return {data:{ok:true, po: window.__poReply || {client:'Perfume House Pvt Ltd', gstin:'27AAPFU0939F1ZV', poNo:'PH/PO/2291', poDate:'2026-12-12', due:'2027-01-10', notes:'Deliver to Andheri warehouse', readable:true,
             parts:[{name:'Bombay Musk Box', rate:22.5, variants:[{name:'Oud', qty:5000},{name:'Rose', qty:3000}]},{name:'Thank you card', rate:2, variants:[{name:'', qty:8000}]}]}}, error:null}; }
+        if (name === 'lead-intake' && b.action !== 'mail'){ const d = load(), x = d.docs.find(r => r.col === 'inbox' && r.id === b.id), bad = m => ({data:null, error:{message:'422', context:{json: async () => ({error:m})}}});
+          if (window.__inqFail) return bad(window.__inqFail); if (!x || !(isAdm() || x.data.to === uidNow())) return bad('This enquiry is with someone else.');
+          if (b.action === 'reply'){ if (!(x.data.msgs || []).some(m => m.id === b.rid)) x.data.msgs = (x.data.msgs || []).concat([{id:b.rid, dir:'out', at:Date.now(), by:'Test', text:b.text, state:'sent'}]); }
+          else { for (const k of ['status','leadId','to']) if (b[k] != null) x.data[k] = b[k]; if (b.handled) x.data.handledAt = Date.now(); }
+          save(d); notify('docs', {eventType:'UPDATE', new:{col:'inbox', id:x.id, data:x.data}, old:{}}); return {data:{ok:true}, error:null}; }
         if (name === 'lead-intake') return {data: window.__mailReply || {ok:true, notSet:true}, error:null};
         if (name !== 'whatsapp-webhook') return {data:null, error:{message:'Function not found', context:{json: async () => ({})}}};
         return {data:{ok:true, id:'wamid.test' + Date.now()}, error:null}; } },

@@ -1278,9 +1278,12 @@ body.desk main.wrap{max-width:1360px}
 .sdhello h1{font-size:clamp(27px,3.1vw,38px);line-height:1.05;font-weight:800}.sdhello p{margin:8px 0 0;font-size:16px;font-weight:500}
 .sdweek{display:flex;gap:8px}.sdweek button{width:64px;padding:8px 0;border:0;border-radius:14px;background:rgba(80,24,2,.34);color:#fff;font-size:14px;line-height:1.25}.sdweek b{display:block;font:800 20px/1.2 var(--font-display)}.sdweek span{font-size:13px}.sdweek [aria-pressed=true]{background:#fff;color:#231A15}
 .sdgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px;align-items:start}.sdgrid.even{align-items:stretch}.sdcol{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-content:start}
-#view-crm .dn,#sdmsg .dn{color:var(--muted);font-size:14px;margin:0}#view-crm .whocard{border:0;border-radius:16px;box-shadow:var(--dsh);margin-top:16px}.inq{padding:16px 0;border-top:1px solid var(--sline)}.inq:first-child{border-top:0}.inqm{display:flex;gap:13px;align-items:flex-start}.inqt{flex:1;min-width:0;overflow-wrap:anywhere}.inqt>b{font-weight:600;font-size:16px}.inqt p{margin:6px 0 4px;max-width:75ch}.inqs{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}.inqa{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 0 0 55px}.inqa select{min-height:42px;width:auto;max-width:200px}.inqmsg{background:var(--track);border-radius:12px;padding:12px;margin-top:8px;white-space:pre-wrap;font-size:14px;max-height:320px;overflow:auto}
+#view-crm .dn,#sdmsg .dn{color:var(--muted);font-size:14px;margin:0}#view-crm .whocard{border:0;border-radius:16px;box-shadow:var(--dsh);margin-top:16px}.inq{display:flex;gap:13px;align-items:flex-start;width:100%;text-align:left;padding:15px 8px;border:0;border-top:1px solid var(--sline);background:none;color:var(--fg);font-size:15px}.inq:first-child{border-top:0}.inqt{flex:1;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}.inqt>b{font-weight:600;font-size:16px}.inqp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.inqs{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}
+@media (hover:hover){.inq:hover{background:#FBF7F4}}
+.inqmsgs{display:grid;gap:12px}.inqb{max-width:88%;background:var(--track);border-radius:16px 16px 16px 5px;padding:11px 14px;justify-self:start;overflow-wrap:anywhere;font-size:15px}.inqb.out{justify-self:end;background:#FFE9DC;border-radius:16px 16px 5px 16px}.inqb.bad{box-shadow:inset 0 0 0 1.5px #B3322A}.inqw{display:flex;justify-content:space-between;gap:14px;font-size:13px;margin-bottom:4px}.inqw b{font-weight:600}.inqw time{color:var(--muted);white-space:nowrap}.inqx{white-space:pre-wrap;line-height:1.45}.inqe{color:#B3322A;font-size:13px;margin-top:6px}
+.inqr{margin-top:18px;border-top:1px solid var(--sline);padding-top:14px;display:grid;gap:9px}.inqr textarea{width:100%;font-size:15px;line-height:1.45;border-radius:14px;padding:12px;resize:vertical}.inqtalk+.inqtalk{margin-top:26px}
 .inqc{margin-top:18px;max-width:640px}.inqol{margin:10px 0;padding-left:20px;display:grid;gap:7px;font-size:14px}
-@media (max-width:760px){.inqm{flex-wrap:wrap}.inqs{flex-direction:row;width:100%;align-items:center;order:-1;justify-content:space-between}.inqa{padding-left:0}.inqa>*{flex:1 1 40%;max-width:none!important}}
+@media (max-width:640px){.inq{flex-wrap:wrap}.inqs{flex-direction:row;width:100%;padding-left:55px;align-items:center}.inqb{max-width:94%}.inqr textarea{font-size:16px}}
 #view-crm .dcard h2{font-size:18px}#view-crm .dcard .dtr i{background:var(--c,#EB6123)}
 .sdseg{display:flex;background:var(--track);border-radius:12px;padding:4px}.sdseg button{border:0;background:none;color:var(--fg);min-height:36px;padding:0 13px;border-radius:9px;font-size:14px;font-weight:500;white-space:nowrap}.sdseg [aria-pressed=true]{background:var(--dbtn);color:#fff;font-weight:600}
 .sdrow{border-top:1px solid var(--sline);padding:13px 0}.sdrow:first-child{border-top:0}.sdmain{display:flex;gap:13px;align-items:center}
@@ -1411,7 +1414,7 @@ body.desk main.wrap{max-width:1360px}
 <script src="vendor/supabase.js"></script>
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="config.js?v=df28e7afb3"></script>
-<script src="firstbox-cloud.js?v=b250995a44"></script>
+<script src="firstbox-cloud.js?v=f0cea65f6d"></script>
 <script>
 /* QRCode for JavaScript — Copyright (c) 2009 Kazuhiko Arase, MIT license (http://www.d-project.com/). "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
    Bundled from qrcode-terminal 0.12.0 vendor/QRCode for the Firstbox app (e-invoice QR codes). */
@@ -3745,7 +3748,7 @@ function go(view, id, force){
   if (!same && NEWDOC.has(leavingId)){ NEWDOC.delete(leavingId); if (leavingView === 'bill') S.bills.delete(leavingId); else if (leavingView === 'pay') S.payments.delete(leavingId); else if (leavingView === 'purchase') S.purchases.delete(leavingId); }
   if (view !== 'card' || id !== S.cardId){ S.addOrder = null; S.addOrderQ = null; }
   if (view !== 'order' || id !== S.orderId){ S.ordEdit = false; S.dispEdit = null; S.dispOpen = false; S.dispReq = ''; S.reqEdit = null; }
-  if (leavingView === 'crm' && view !== 'crm'){ S.crmOpen = null; S.sdDone = null; S.sdEd = null; }
+  if (leavingView === 'crm' && view !== 'crm'){ S.crmOpen = null; S.inqOpen = null; S.sdDone = null; S.sdEd = null; }
   S.view = view; S.jobId = view === 'job' ? (id || null) : null; S.cardId = view === 'card' ? (id || null) : null; S.orderId = view === 'order' ? (id || null) : null;
   if (view !== 'bill' || id !== S.billId){ S.clientEdit = false; S.billEdit = null; }
   if (view === 'pay'){ const p = S.payments.get(id); S.paydraft = p ? clone(p) : (S.paydraft && S.paydraft.id === id ? S.paydraft : null); S.payId = id; } else { S.paydraft = null; S.payId = null; }
@@ -9924,7 +9927,7 @@ let acctT = null;
 function acctSoon(){ if (S.view !== 'acct' || S.expEdit || S.jvEdit || S.accEdit) return; clearTimeout(acctT); acctT = setTimeout(() => { if (S.view === 'acct' && !$('#view-acct').contains(document.activeElement)) renderAcct(); }, 150); }
 
 // ---------- Backups & history (Raj, Dec 2026; owner only): full backup file + every earlier version kept by supabase/safety.sql ----------
-const COL_NAMES = {inbox:'New enquiry', invoices:'Bill', payments:'Payment receipt', jobcards:'Job card', jobs:'Costing', leads:'Client / lead', orders:'Client PO', stock:'Stock item', stockLog:'Stock entry',
+const COL_NAMES = {inbox:'Enquiry', invoices:'Bill', payments:'Payment receipt', jobcards:'Job card', jobs:'Costing', leads:'Client / lead', orders:'Client PO', stock:'Stock item', stockLog:'Stock entry',
   purchases:'Purchase bill', supPayments:'Payment to supplier', suppliers:'Supplier', clients:'Client book', expenses:'Expense', journals:'Journal entry', accounts:'Account',
   samples:'Sample', rates:'Rate', rateHistory:'Price history', pastwork:'Database entry', priceBook:'Price book', billItems:'Saved item', shared:'Settings', config:'Settings',
   gst2b:'GSTR-2B', poRates:'PO rate', tmpCards:'Temporary job card', samplePics:'Sample photo', leadIndex:'Client index'};
@@ -10698,7 +10701,7 @@ function notesAll(){
   const done = notesDone();
   const add = (id, at, title, sub, open, old, key) => { at = n0(at); if (at > since && !done[id] && !(key && n0(notesVisited.get(key)) >= at)) out.push({id, at, title, sub: sub || '', open, old: !!old, key: key || ''}); };
   const toQuotes = () => { S.crmTab = 'quote'; S.qdraft = null; go('crm'); };
-  if (own){ const q = inqNew(); if (q.length){ const x = q.reduce((a, b) => n0(b.at) > n0(a.at) ? b : a); add('inq-' + x.id, x.at, sdPl(q.length, 'new enquiry', 'new enquiries') + ' to give out', 'Latest: ' + inqName(x) + (x.src === 'email' ? ', by e-mail' : ', from IndiaMART'), () => { S.crmTab = 'inbox'; S.inqTab = 'new'; S.qdraft = null; go('crm'); }); } }
+  if (canInq()){ const q = inqNew(); if (q.length){ const x = q.reduce((a, b) => n0(inqLast(b).at) > n0(inqLast(a).at) ? b : a), at = Math.max(n0(x.at), n0(inqLast(x).at)); add('inq-' + x.id + '-' + inqLast(x).id, at, inqMsgs(x).length > 1 ? inqName(x) + ' wrote back' : 'New enquiry from ' + inqName(x), sdPl(q.length, 'enquiry', 'enquiries') + ' waiting for a reply', () => inqGo(x)); } }
   if ((own || role === 'sales') && S.loaded.leads){
     for (const {q, l} of allQuotes()){
       const who = l.name || q.name || 'a client';
@@ -13011,58 +13014,84 @@ function sdFresh(l, give){
     : h('button',{type:'button', class:'sdb o', onclick:() => sdCompose(l, true)}, dSvg(SDI.wa), 'Send first reply'));
 }
 function sdGive(l, to){ const x = clone(l), was = leadOwnerName(l); x.ownerId = to; x.owner = memberName(to) || (to === S.myId ? myName() : ''); sdLog(x, 'note', 'Moved from ' + (was || '—') + ' to ' + (x.owner || '—') + ' by ' + myName(), {auto: true}); if (x.fresh) giveLead(x); waPauseForMove(x, to); sdSave(x); sdToast((x.name || 'Client') + ' given to ' + (x.owner || 'them')); }
-// ---- New enquiries (Raj, Dec 2026): enquiry e-mails come in by themselves (Edge Function lead-intake); IndiaMART was removed again ----
-// inbox/<id> {src indiamart|email, status new|added|ignored, at, sentAt, kind, name, company, phone, email, city, product, qty, summary, subject, message}.
-// Only the owner / admins see them; nothing is a client until it is given to someone here.
-const inqAll = () => [...(S.inbox || new Map()).values()], inqNew = () => inqAll().filter(x => x.status === 'new').sort((a, b) => n0(b.sentAt) - n0(a.sentAt));
+// ---- Enquiries (Raj, Dec 2026): e-mails from people asking about boxes, with replies from here (Edge Function lead-intake) ----
+// inbox/<id> {status new|client|closed, to, toName, name, company, phone, email, city, product, qty, summary, subject, leadId, msgs [{id, dir in|out, at, by, text, state, files}]}.
+// Only the function writes them (window.firstboxLeads.set / reply). Someone who writes, or writes back, stays an enquiry until
+// "Make client" is pressed (Raj). Salespeople see the enquiries given to them; the owner / admins see all and can answer any.
+const inqAll = () => [...(S.inbox || new Map()).values()], inqMsgs = x => x.msgs && x.msgs.length ? x.msgs : [{id:'m', dir:'in', at: n0(x.sentAt || x.at), by: x.name || x.email, text: x.message || x.summary || ''}];
+const inqLast = x => { const m = inqMsgs(x); return m[m.length - 1]; };
+const inqWaits = x => { const m = [...inqMsgs(x)].reverse().find(y => y.dir === 'in' || y.state !== 'failed'); return x.status !== 'closed' && !!m && m.dir === 'in' && n0(x.handledAt) < n0(m.at); };
+const inqNew = () => inqAll().filter(inqWaits).sort((a, b) => n0(inqLast(a).at) - n0(inqLast(b).at));
 const inqName = x => x.company || x.name || x.email || x.phone || 'No name';
+const canInq = () => !isRO() && (isOwnerRole() || S.role === 'sales');
+const inqGo = x => { S.crmTab = 'inbox'; S.inqTab = 'wait'; S.inqOpen = x ? x.id : null; S.crmOpen = null; S.qdraft = null; if (S.view === 'crm'){ renderCrm(); window.scrollTo(0, 0); } else go('crm'); };
 function inqSame(x){   // already a client: same phone number, else same e-mail address
-  const d = phoneOwner(x.phone) || phoneOwner(x.phone2); if (d && S.leads.has(d.id)) return S.leads.get(d.id);
+  const d = phoneOwner(x.phone); if (d) return S.leads.get(d.id) || {other: true, name: d.name, owner: d.owner};
   const e = String(x.email || '').trim().toLowerCase(); return e ? [...S.leads.values()].find(l => String(l.email || '').trim().toLowerCase() === e) || null : null;
 }
 const inqBox = x => { const t = [x.product, x.subject, x.summary].join(' ').toLowerCase(), hit = [['magnetic', /magnet/], ['collapsible', /collapsib|foldable rigid/], ['corrugated', /corrugat/], ['mdf', /\bmdf\b|wooden/], ['mono', /mono ?carton/]].filter(([, re]) => re.test(t)); return hit.length === 1 ? hit[0][0] : ''; };
-const inqText = x => [x.product, x.qty ? fmtN(x.qty) + ' pcs' : '', x.summary || x.message].filter(Boolean).join('\n').slice(0, 1200);
-function inqSave(x, o){ const y = {...x, ...o}; S.inbox.set(x.id, y); const snap = clone(y); delete snap.id; flush('inbox/' + x.id, () => snap); }
-function inqAdd(x, to){
-  const l = {id: uid(), name: inqName(x), contact: x.company && x.name ? x.name : '', phone: x.phone || '', email: x.email || '', city: x.city || '', source: x.src === 'email' ? 'email' : 'indiamart', sourceNote: x.kind && x.src !== 'email' ? x.kind : '',
-    product: inqBox(x), qty: x.qty || null, requirement: inqText(x), stage: 'req', nextFollow: today(), followNote: 'New enquiry', ownerId: to, owner: memberName(to) || (to === S.myId ? myName() : ''), by: myName(), createdAt: Date.now(), log: [], quotes: []};
-  if (to !== S.myId) giveLead(l);
-  logLead(l, 'note', 'Added (' + sourceName(l.source) + (l.sourceNote ? ': ' + l.sourceNote : '') + ')'); saveLead(l);
-  inqSave(x, {status: 'added', leadId: l.id, doneAt: Date.now(), doneBy: myName()}); return l;
+const inqText = x => [x.product, x.qty ? fmtN(x.qty) + ' pcs' : '', x.summary || inqMsgs(x)[0].text].filter(Boolean).join('\n').slice(0, 1200);
+async function inqSet(x, o, said){
+  const was = S.inbox.get(x.id) || x; S.inbox.set(x.id, {...was, ...o}); renderCrm(); notifySoon();
+  try { await window.firstboxLeads.set(x.id, o); if (said) sdToast(said); return true; }
+  catch(e){ S.inbox.set(x.id, was); renderCrm(); sdToast(e.message); return false; }
 }
-function inqJoin(x, l){
-  const y = clone(S.leads.get(l.id) || l); logLead(y, 'req', 'New enquiry from ' + (x.src === 'email' ? 'e-mail' : 'IndiaMART') + ': ' + inqText(x)); y.nextFollow = today(); y.followNote = 'Sent a new enquiry';
-  if (y.stage === 'lost' || y.stage === 'prod') setStage(y, 'req'), y.nextFollow = today(); saveLead(y); inqSave(x, {status: 'added', leadId: y.id, doneAt: Date.now(), doneBy: myName()});
+function inqMakeClient(x){
+  const to = x.to || S.myId, l = {id: uid(), name: inqName(x), contact: x.company && x.name ? x.name : '', phone: x.phone || '', email: x.email || '', city: x.city || '', source: 'email', sourceNote: '',
+    product: inqBox(x), qty: x.qty || null, requirement: inqText(x), stage: 'req', nextFollow: addDays(today(), STAGE_FOLLOW.req), followNote: 'Follow up on the e-mail enquiry', ownerId: to, owner: memberName(to) || (to === S.myId ? myName() : x.toName || ''), by: myName(), createdAt: Date.now(), log: [], quotes: []};
+  logLead(l, 'note', 'Added (E-mail)'); saveLead(l); inqSet(x, {status: 'client', leadId: l.id}, l.name + ' is now a client');
+}
+const inqFirst = x => { const who = String(x.name || '').trim().split(/\s+/)[0], ask = ['the size (length × width × height)', x.qty ? '' : 'the quantity', 'the printing and finish you want'].filter(Boolean);
+  return 'Hello' + (who && !/@/.test(who) ? ' ' + who : '') + ',\n\nThank you for writing to FirstBox' + (x.product ? ' about ' + (x.qty ? fmtN(x.qty) + ' pcs of ' : '') + x.product.charAt(0).toLowerCase() + x.product.slice(1) : '') + '.\n\nTo give you the right price, please share ' + ask.join(', ') + ', and the date you need them by. If you have a photo or artwork, please attach it.\n\nRegards,\n' + myName() + '\nFirstBox'; };
+const inqDraft = x => { const D = S.inqDrafts = S.inqDrafts || {}; return D[x.id] != null ? D[x.id] : x.status === 'client' || inqMsgs(x).some(m => m.dir === 'out') ? 'Hello,\n\n\n\nRegards,\n' + myName() + '\nFirstBox' : inqFirst(x); };
+// The conversation and the reply box (also a tab on the client's page).
+function inqTalk(x){
+  const D = S.inqDrafts = S.inqDrafts || {}, ro = isRO() || !window.firstboxLeads, time = t => fmtDate(ymd(new Date(t))) + ', ' + new Date(t).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'});
+  const say = h('p',{class:'dn', role:'status'}), area = h('textarea',{rows:13, 'aria-label':'Your reply', oninput:e => { D[x.id] = e.target.value; }}, inqDraft(x));
+  const send = h('button',{type:'button', class:'sdb o', onclick:async () => {
+    const text = area.value.trim(); if (!text || /^Hello,\s*Regards,/.test(text.replace(/\s+/g, ' '))){ say.textContent = 'Write the reply first.'; area.focus(); return; }
+    send.disabled = area.disabled = true; say.textContent = 'Sending…'; const R = S.inqRid = S.inqRid || {}, rid = R[x.id] = R[x.id] || 'r' + uid().replace(/[^\w-]/g, '') + Date.now().toString(36);
+    try { await window.firstboxLeads.reply(x.id, rid, text); delete D[x.id]; delete R[x.id]; const cur = S.inbox.get(x.id); if (cur && !inqMsgs(cur).some(m => m.id === rid)) S.inbox.set(x.id, {...cur, msgs: [...inqMsgs(cur), {id: rid, dir:'out', at: Date.now(), by: myName(), text, state:'sent'}]}); sdToast('Reply sent to ' + x.email); send.blur(); renderCrm(); notifySoon(); }
+    catch(e){ if (/^Not sent/.test(e.message)) delete R[x.id]; send.disabled = area.disabled = false; say.textContent = e.message; }
+  }}, 'Send reply');
+  return h('div',{class:'inqtalk'}, h('div',{class:'inqmsgs'}, inqMsgs(x).map(m => h('div',{class:'inqb ' + m.dir + (m.state === 'failed' ? ' bad' : '')}, h('div',{class:'inqw'}, h('b',{}, m.dir === 'out' ? (m.by || 'FirstBox') : m.by || inqName(x)), h('time',{}, time(n0(m.at)))), h('div',{class:'inqx'}, m.text || '(no text)'),
+      (m.files || []).length ? h('div',{class:'dn'}, 'Attached: ' + m.files.join(', ') + '. Open it in the mailbox.') : null, m.state === 'failed' ? h('div',{class:'inqe'}, m.error || 'Not sent.') : m.state === 'sending' ? h('div',{class:'dn'}, 'Sending. If this stays, check the Sent folder of the mailbox before sending again.') : null))),
+    ro ? null : !x.email ? h('p',{class:'dn'}, 'No e-mail address to reply to. Please call.') : h('div',{class:'inqr'}, h('label',{class:'dn'}, 'Reply to ' + x.email + '. Check it before you send.'), area, h('div',{class:'row', style:'gap:8px;align-items:center'}, send, inqWaits(x) ? h('button',{type:'button', class:'sdb', onclick:() => inqSet(x, {handled: true, handledAt: Date.now()}, 'Marked as answered')}, 'No reply needed') : null, say)));
+}
+function inqPanel(root){
+  const x = S.inqOpen && (S.inbox || new Map()).get(S.inqOpen); if (!x || S.crmOpen){ S.inqShown = null; return; }
+  const close = () => { S.inqOpen = null; renderCrm(); }, inNow = S.inqShown !== x.id, lead = x.leadId && S.leads.get(x.leadId), same = x.status === 'client' ? null : inqSame(x), own = isOwnerRole(); S.inqShown = x.id;
+  const fact = (k, v) => h('div',{}, h('span',{}, k), h('b',{}, v || '—'));
+  const body = h('div',{class:'sdpb'}, x.summary ? h('p',{style:'margin:0 0 14px'}, x.summary) : null, inqTalk(x));
+  const people = own ? [...salesPeople(), ...(salesPeople().some(p => p.id === S.myId) ? [] : [{id: S.myId, name: myName()}])] : [];
+  root.append(h('div',{class:'sdshade', onclick: close}), h('aside',{class:'sdpanel' + (inNow ? ' in' : ''), role:'dialog', 'aria-label': inqName(x)},
+    h('div',{class:'sdph'}, h('div',{class:'sdmain'}, h('span',{class:'sdav', 'aria-hidden':'true'}, sdInit(inqName(x))), h('div',{style:'flex:1;min-width:0'}, h('h2',{}, inqName(x)), h('span',{class:'dn', style:'overflow-wrap:anywhere'}, [x.company && x.name ? x.name : '', x.city, x.phone, x.email].filter(Boolean).join(', '))),
+        sdChip(x.status === 'client' ? 'Client' : x.status === 'closed' ? 'Not interested' : 'Enquiry', x.status === 'client' ? 'g' : x.status === 'closed' ? '' : 'w'), h('button',{type:'button', class:'sdx', 'aria-label':'Close', onclick: close}, '×')),
+      h('div',{class:'sdfx'}, fact('Needs', x.product), fact('Quantity', x.qty ? fmtN(x.qty) + ' pcs' : ''), fact('Came', fmtDate(ymd(new Date(n0(x.sentAt || x.at))))), fact('With', x.to === S.myId ? myName() : memberName(x.to) || x.toName)),
+      same ? h('div',{class:'dupnote soft', style:'margin-top:12px'}, 'Same phone or e-mail as the client ' + (same.name || '') + ', with ' + ((same.other ? same.owner : leadOwnerName(same)) || '—') + '.') : null,
+      own && x.status !== 'client' && people.length ? h('div',{class:'row', style:'gap:8px;align-items:center;margin-top:12px'}, h('span',{class:'dn'}, 'Give to'), sel([...(x.to ? [] : [['', 'Choose']]), ...people.map(p => [p.id, p.id === S.myId ? 'Me' : p.name])], x.to || '', {'aria-label':'Give this enquiry to', style:'width:auto', onchange:e => { const to = e.target.value; if (to && to !== x.to) inqSet(x, {to, toName: memberName(to) || myName()}, 'Given to ' + (memberName(to) || 'you')); }})) : null),
+    body,
+    h('div',{class:'sdpf'}, x.phone ? sdCall({phone: x.phone, name: inqName(x)}) : null, x.status === 'client' ? (lead ? h('button',{type:'button', class:'sdb o', onclick:() => { S.inqOpen = null; sdOpen(lead.id, 'mail'); }}, 'Open client') : null)
+      : x.status === 'closed' ? h('button',{type:'button', class:'sdb', onclick:() => inqSet(x, {status: 'new'}, 'Back in enquiries')}, 'Bring back')
+      : [h('button',{type:'button', class:'sdb', onclick:() => { S.inqOpen = null; inqSet(x, {status: 'closed'}, 'Moved to Not interested'); }}, 'Not interested'),
+        same && same.other ? null : same ? h('button',{type:'button', class:'sdb win', onclick:() => { const y = clone(S.leads.get(same.id)); logLead(y, 'req', 'New enquiry by e-mail: ' + inqText(x)); y.nextFollow = today(); y.followNote = 'Sent a new enquiry'; if (!y.email) y.email = x.email || ''; saveLead(y); inqSet(x, {status: 'client', leadId: y.id}, 'Added to ' + y.name); }}, 'Add to this client')
+        : h('button',{type:'button', class:'sdb win', onclick:() => inqMakeClient(x)}, dSvg(SDI.ok), 'Make client')])));
+  if (inNow) body.scrollTop = 0;
 }
 function inqRow(x){
-  const same = x.status === 'new' ? inqSame(x) : null, open = S.inqOpen === x.id, msg = String(x.message || '').trim(), next = nextInTurn();
-  const done = t => { sdToast(t); renderCrm(); notifySoon(); };
-  const give = to => { const l = inqAdd(x, to); done(l.name + ' given to ' + (l.owner || 'you')); };
-  return h('div',{class:'inq'}, h('div',{class:'inqm'}, h('span',{class:'sdav', 'aria-hidden':'true'}, sdInit(inqName(x))),
-      h('div',{class:'inqt'}, h('b',{}, inqName(x)), h('div',{class:'dn'}, [x.company && x.name ? x.name : '', x.city, x.phone, x.email].filter(Boolean).join(', ') || 'No contact details'),
-        h('p',{}, x.summary || [x.product, x.subject && x.subject !== x.product ? x.subject : ''].filter(Boolean).join('. ') || msg.slice(0, 160)),
-        x.summary && (x.product || x.qty) ? h('div',{class:'dn'}, [x.product, x.qty ? fmtN(x.qty) + ' pcs' : ''].filter(Boolean).join(', ')) : null,
-        msg ? h('button',{type:'button', class:'linkbtn', onclick:() => { S.inqOpen = open ? null : x.id; renderCrm(); }}, open ? 'Hide the message' : 'Read the message') : null,
-        open ? h('div',{class:'inqmsg'}, x.subject ? h('b',{}, x.subject) : null, h('div',{}, msg)) : null,
-        same ? h('div',{class:'dupnote soft'}, 'Already a client: ' + (same.name || '') + ', with ' + (leadOwnerName(same) || '—') + '.') : null),
-      h('div',{class:'inqs'}, sdChip(x.src === 'email' ? 'E-mail' : 'IndiaMART' + (x.kind ? ', ' + x.kind.toLowerCase() : '')), h('span',{class:'dn'}, sdRemTime(n0(x.sentAt || x.at))))),
-    h('div',{class:'inqa'}, x.status !== 'new' ? [h('span',{class:'dn'}, (x.status === 'added' ? 'Added' : 'Ignored') + ' by ' + (x.doneBy || '—')), x.status === 'added' && S.leads.has(x.leadId) ? h('button',{type:'button', class:'sdb', onclick:() => sdOpen(x.leadId)}, 'Open client') : null,
-        x.status === 'ignored' ? h('button',{type:'button', class:'sdb', onclick:() => { inqSave(x, {status: 'new'}); done('Back in new enquiries'); }}, 'Bring back') : null]
-      : same ? [h('button',{type:'button', class:'sdb o', onclick:() => { inqJoin(x, same); done('Added to ' + same.name + ', to follow up today'); }}, 'Add to this client'), h('button',{type:'button', class:'sdb', onclick:() => sdOpen(same.id)}, 'Open client'), h('button',{type:'button', class:'sdb', onclick:() => { inqSave(x, {status: 'ignored', doneAt: Date.now(), doneBy: myName()}); done('Ignored'); }}, 'Ignore')]
-      : [next ? h('button',{type:'button', class:'sdb o', title:'The salesperson who has waited longest for a new lead', onclick:() => give(next)}, 'Give to ' + (memberName(next) || 'next salesperson')) : null,
-        sel([['', next ? 'Someone else' : 'Give to'], ...salesPeople().filter(p => p.id !== next).map(p => [p.id, p.id === S.myId ? 'Me' : p.name]), ...(salesPeople().some(p => p.id === S.myId) ? [] : [[S.myId, 'Me']])], '', {'aria-label':'Give this enquiry to', onchange:e => { if (e.target.value) give(e.target.value); }}),
-        h('button',{type:'button', class:'sdb', onclick:() => { inqSave(x, {status: 'ignored', doneAt: Date.now(), doneBy: myName()}); done('Ignored'); }}, 'Ignore')]));
+  const m = inqLast(x), w = inqWaits(x), mins = (Date.now() - n0(m.at)) / 6e4, ago = mins < 60 ? Math.max(1, Math.round(mins)) + ' min' : mins < 1440 ? sdPl(Math.round(mins / 60), 'hour') : sdPl(Math.round(mins / 1440), 'day');
+  return h('button',{type:'button', class:'inq', onclick:() => { S.inqOpen = x.id; renderCrm(); }}, h('span',{class:'sdav', 'aria-hidden':'true'}, sdInit(inqName(x))),
+    h('span',{class:'inqt'}, h('b',{}, inqName(x)), h('span',{class:'dn'}, [x.product, x.qty ? fmtN(x.qty) + ' pcs' : '', x.city].filter(Boolean).join(', ') || x.subject || ''), h('span',{class:'inqp'}, (m.dir === 'out' ? (m.by || 'FirstBox') + ': ' : '') + String(m.text || '').replace(/\s+/g, ' ').slice(0, 180))),
+    h('span',{class:'inqs'}, m.state === 'failed' ? sdChip('Not sent', 'b') : sdChip(w ? 'Waiting ' + ago : x.status === 'closed' ? 'Not interested' : 'Answered', w ? (mins > 1440 ? 'b' : 'w') : 'g'), isOwnerRole() ? h('span',{class:'dn'}, x.to ? 'With ' + (x.to === S.myId ? 'you' : memberName(x.to) || x.toName || '—') : 'With nobody') : null));
 }
 function sdInbox(root){
-  const tab = S.inqTab || 'new', all = inqAll(), nw = inqNew(), max = S.sdMore || 30;
-  const list = tab === 'new' ? nw : all.filter(x => x.status === tab).sort((a, b) => n0(b.doneAt) - n0(a.doneAt));
-  const free = nw.filter(x => !inqSame(x)), turn = !!nextInTurn();
-  root.append(h('header',{class:'sdhello'}, h('div',{}, h('h1',{}, 'New enquiries'), h('p',{}, nw.length ? sdPl(nw.length, 'enquiry', 'enquiries') + ' to give to your team.' : 'Enquiries that come by e-mail land here.')),
-    turn && free.length > 1 && tab === 'new' ? h('button',{type:'button', class:'sdb p', onclick:e => { const b = e.currentTarget; if (!b.dataset.ok){ b.dataset.ok = '1'; b.textContent = 'Tap again to give all ' + free.length; setTimeout(() => { if (b.isConnected){ delete b.dataset.ok; b.textContent = 'Give all in turn'; } }, 4000); return; }
-      let n = 0; for (const x of free.slice().reverse()){ if (inqSame(x)) continue; inqAdd(x, nextInTurn()); n++; } sdToast(sdPl(n, 'enquiry', 'enquiries') + ' given out in turn'); renderCrm(); notifySoon(); }}, 'Give all in turn') : null));
-  root.append(h('section',{class:'dcard'}, sdTabs([['new','New', nw.length], ['added','Added', all.filter(x => x.status === 'added').length], ['ignored','Ignored', all.filter(x => x.status === 'ignored').length]], tab, k => { S.inqTab = k; S.sdMore = 0; renderCrm(); }),
-    !S.loaded.inbox ? h('div',{class:'sdempty'}, 'Loading…') : list.length ? h('div',{style:'margin-top:8px'}, list.slice(0, max).map(inqRow)) : h('div',{class:'sdempty'}, h('h3',{}, 'Nothing here'), h('p',{class:'dn'}, tab === 'new' ? 'New enquiries show here by themselves once e-mail is connected below.' : 'None yet.')),
-    list.length > max ? h('button',{type:'button', class:'sdb', onclick:() => { S.sdMore = max + 30; renderCrm(); }}, 'Show more') : null), inqConnect());
+  const own = isOwnerRole(), all = inqAll(), by = f => all.filter(f), newest = (a, b) => n0(inqLast(b).at) - n0(inqLast(a).at), max = S.sdMore || 40, tab = S.inqTab || 'wait';
+  const L = {wait: inqNew(), sent: by(x => x.status === 'new' && !inqWaits(x)).sort(newest), client: by(x => x.status === 'client').sort(newest), closed: by(x => x.status === 'closed').sort(newest)}, list = L[tab] || L.wait;
+  root.append(h('header',{class:'sdhello'}, h('div',{}, h('h1',{}, 'Enquiries'), h('p',{}, L.wait.length ? sdPl(L.wait.length, 'enquiry', 'enquiries') + ' waiting for a reply.' : 'E-mails from people asking about boxes land here.'))));
+  root.append(h('section',{class:'dcard'}, sdTabs([['wait','To reply', L.wait.length], ['sent','Answered', L.sent.length], ['client','Made clients', L.client.length], ['closed','Not interested', L.closed.length]], tab, k => { S.inqTab = k; S.sdMore = 0; renderCrm(); }),
+    !S.loaded.inbox ? h('div',{class:'sdempty'}, 'Loading…') : list.length ? h('div',{style:'margin-top:8px'}, list.slice(0, max).map(inqRow)) : h('div',{class:'sdempty'}, h('h3',{}, 'Nothing here'), h('p',{class:'dn'}, tab === 'wait' ? (own && !(S.leadMail || {}).okAt ? 'Enquiries show here by themselves once e-mail is connected below.' : 'No one is waiting for a reply.') : 'None yet.')),
+    list.length > max ? h('button',{type:'button', class:'sdb', onclick:() => { S.sdMore = max + 40; renderCrm(); }}, 'Show more') : null), own ? inqConnect() : '');
+  inqPanel(root);
 }
 // The e-mail connection, with what to do to switch it on.
 function inqConnect(){
@@ -13154,7 +13183,7 @@ function sdOverview(root){
   root.append(h('header',{class:'sdhello'}, h('div',{}, h('h1',{}, 'Good ' + (hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening') + (S.myName ? ', ' + S.myName : '')), h('p',{}, (over.length ? sdPl(over.length, 'new lead') + (over.length === 1 ? ' has' : ' have') + ' waited too long, and ' : '') + sdPl(late, 'follow-up') + (late === 1 ? ' is' : ' are') + ' late.'))));
   if (!people.length){ root.append(h('div',{class:'dcard'}, 'No salespeople yet. Add logins for your sales team in Settings › Team & access (role: Sales team).')); return; }
   const inq = own ? inqNew() : [];
-  const need = [inq.length ? h('div',{class:'sdlead'}, h('b',{style:'font-weight:600'}, sdPl(inq.length, 'new enquiry', 'new enquiries')), h('p',{class:'dn'}, inq.slice(0, 3).map(inqName).join(', ') + (inq.length > 3 ? ' and more' : '')), h('button',{type:'button', class:'sdb o', onclick:() => { S.crmTab = 'inbox'; S.inqTab = 'new'; renderCrm(); window.scrollTo(0, 0); }}, 'Give to your team')) : null, ...over.map(l => sdFresh(l, true)),
+  const need = [inq.length ? h('div',{class:'sdlead'}, h('b',{style:'font-weight:600'}, sdPl(inq.length, 'enquiry', 'enquiries') + ' waiting for a reply'), h('p',{class:'dn'}, inq.slice(0, 3).map(inqName).join(', ') + (inq.length > 3 ? ' and more' : '')), h('button',{type:'button', class:'sdb o', onclick:() => inqGo()}, 'Open enquiries')) : null, ...over.map(l => sdFresh(l, true)),
     asked.length && own ? h('div',{class:'sdlead'}, h('b',{style:'font-weight:600'}, sdPl(asked.length, 'quote') + ' waiting for your price'), h('p',{class:'dn'}, asked.slice(0, 3).map(x => x.l.name).join(', ') + (asked.length > 3 ? ' and more' : '')), h('button',{type:'button', class:'sdb o', onclick: quotes}, 'Give prices')) : null,
     pis.length && own ? h('div',{class:'sdlead'}, h('b',{style:'font-weight:600'}, sdPl(pis.length, 'proforma') + ' to make'), h('p',{class:'dn'}, pis.slice(0, 3).map(x => x.l.name).join(', ')), h('button',{type:'button', class:'sdb o', onclick: quotes}, 'Open')) : null].filter(Boolean);
   const src = count(ls.filter(l => l.createdAt && Date.now() - new Date(l.createdAt) < 90 * 864e5), l => l.source ? sourceName(l.source) : 'Not noted'), why = count(ls.filter(l => l.stage === 'lost'), l => l.lostWhy && l.lostWhy.reason), worst = [...people].sort((a, b) => b.late - a.late)[0];
@@ -13172,13 +13201,14 @@ function sdOverview(root){
 }
 // ---- the client panel ----
 const sdClose = () => { S.crmOpen = null; S.sdDone = null; S.sdEd = null; if (S.view === 'crm') renderCrm(); };
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.view === 'crm' && document.querySelector('.sdpanel') && !document.querySelector('dialog[open]') && !document.querySelector('.sp-panel')) sdClose(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.view === 'crm' && document.querySelector('.sdpanel') && !document.querySelector('dialog[open]') && !document.querySelector('.sp-panel')){ S.inqOpen = null; sdClose(); } });
 function sdPanel(root){
   const l = S.crmOpen && S.leads.get(S.crmOpen); if (!l){ S.sdShown = null; return; }
   const same = S.sdShown === l.id, old = DASH.sdTop && DASH.sdTop.id === l.id && DASH.sdTop.tab === (S.sdTab || 'time') ? DASH.sdTop.top : 0; S.sdShown = l.id; if (!same){ S.sdEd = null; }
   const ro = isRO(), tab = S.sdTab || 'time', q = lastQuote(l) && [...l.quotes].reverse().find(x => qStatus(x) === 'sent'), st = q ? trackStat(l, q) : '', live = liveQuote(l), notes = leadNotes(l), rem = l.rem || [], pin = (l.log || []).find(e => e.pin), v = q ? quoteValue(q) : 0;
+  const mails = [...(S.inbox || new Map()).values()].filter(x => x.leadId === l.id).sort((a, b) => n0(inqLast(b).at) - n0(inqLast(a).at));
   const fact = (k, x) => h('div',{}, h('span',{}, k), h('b',{}, x || '—'));
-  const body = h('div',{class:'sdpb'}, tab === 'notes' ? sdNotes(l) : tab === 'rem' ? sdRemTab(l) : tab === 'det' ? leadDetail(l) : sdTimeline(l));
+  const body = h('div',{class:'sdpb'}, tab === 'notes' ? sdNotes(l) : tab === 'rem' ? sdRemTab(l) : tab === 'det' ? leadDetail(l) : tab === 'mail' && mails.length ? mails.map(inqTalk) : sdTimeline(l));
   body.addEventListener('scroll', () => { DASH.sdTop = {id: l.id, tab, top: body.scrollTop}; }, {passive: true});
   root.append(h('div',{class:'sdshade', onclick: sdClose}), h('aside',{class:'sdpanel' + (same ? '' : ' in'), role:'dialog', 'aria-label': l.name || 'Client'},
     h('div',{class:'sdph'}, h('div',{class:'sdmain'}, h('span',{class:'sdav', 'aria-hidden':'true'}, sdInit(l.name)), h('div',{style:'flex:1;min-width:0'}, h('h2',{}, l.name || 'No name'), h('span',{class:'dn'}, [l.contact, l.city, l.phone].filter(Boolean).join(', ') || sourceName(l.source))),
@@ -13187,7 +13217,7 @@ function sdPanel(root){
       q ? h('div',{class:'sdduo'}, h('div',{class: st === 'quiet' ? 'bad' : ''}, h('b',{}, st === 'quiet' ? 'Quiet for ' + sdPl(quietDays(q), 'day') : st === 'sent' ? 'Just sent' : TRACK[st][0]), h('span',{class:'dn'}, st === 'quiet' ? 'No answer yet' : st === 'sent' ? 'Give it a day or two' : 'Follow-ups stopped')),
         h('div',{}, sdPills(l, q), h('span',{class:'dn'}, fuN(q) + ' of 5 sent' + (live ? (fuN(q) >= 5 ? '' : sdDue(l) < 0 ? '. Next is late' : l.nextFollow ? '. Next ' + sdDay(l.nextFollow) : '') : '')))) : null,
       pin ? h('div',{class:'sdpin'}, pin.text) : null,
-      sdTabs([['time', 'Timeline'], ['notes', 'Notes', notes.length || ''], ['rem', 'Reminders', rem.length || ''], ['det', 'Details']], tab, k => { S.sdTab = k; S.sdEd = null; DASH.sdTop = null; renderCrm(); })),
+      sdTabs([['time', 'Timeline'], ['notes', 'Notes', notes.length || ''], ['rem', 'Reminders', rem.length || ''], ...(mails.length ? [['mail', 'E-mails', mails.filter(inqWaits).length || '']] : []), ['det', 'Details']], tab, k => { S.sdTab = k; S.sdEd = null; DASH.sdTop = null; renderCrm(); })),
     body,
     ro ? null : h('div',{class:'sdpf'}, h('button',{type:'button', class:'sdb wa', onclick:() => sdCompose(l, l.fresh || (sdDue(l) != null && sdDue(l) <= 0))}, dSvg(SDI.wa), 'WhatsApp'), sdCall(l), LEAD_CLOSED.has(l.stage) ? null : h('button',{type:'button', class:'sdb win', onclick:() => sdMove(l.id, 'prod')}, dSvg(SDI.ok), 'Mark as won'))));
   if (old) body.scrollTop = old;
@@ -13259,12 +13289,12 @@ function renderCrm(){
   const waiting = own ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => ['priced', 'rejected'].includes(qStatus(x.q))).length;
   const t = (k, n, badge) => h('button',{type:'button', class:'jctab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.crmTab = k; if (k === 'team') S.crmMember = null; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; S.smpPrefill = null; S.crmOpen = null; S.sdDone = null; S.sdMore = 0; renderCrm(); window.scrollTo(0, 0); }}, n, badge ? h('span',{class:'tabbadge'}, String(badge)) : null);
   root.append(h('nav',{class:'jump crmtabs', 'aria-label':'Sales & marketing sections', style:'position:static;margin-bottom:14px'},
-    seesAllLeads() ? t('team', 'Overview') : null, own ? t('inbox', 'New enquiries', inqNew().length) : null, t('today', seesAllLeads() ? 'Follow-ups' : 'Today', seesAllLeads() ? 0 : [...S.leads.values()].filter(l => sdDue(l) != null && sdDue(l) <= 0).length), t('quote', 'Quotes', waiting), t('leads', 'Clients'), isRO() ? null : t('sample', S.role === 'sales' ? 'Request a sample' : 'Create sample', S.loaded.samples ? [...S.samples.values()].filter(x => x.status === 'declined' && firstWord(x.by) === firstWord(myName())).length : 0),
+    seesAllLeads() ? t('team', 'Overview') : null, canInq() && own ? t('inbox', 'Enquiries', inqNew().length) : null, t('today', seesAllLeads() ? 'Follow-ups' : 'Today', seesAllLeads() ? 0 : [...S.leads.values()].filter(l => sdDue(l) != null && sdDue(l) <= 0).length), canInq() && !own ? t('inbox', 'Enquiries', inqNew().length) : null, t('quote', 'Quotes', waiting), t('leads', 'Clients'), isRO() ? null : t('sample', S.role === 'sales' ? 'Request a sample' : 'Create sample', S.loaded.samples ? [...S.samples.values()].filter(x => x.status === 'declined' && firstWord(x.by) === firstWord(myName())).length : 0),
     // Raj (Dec 2026): no WhatsApp leads tab here any more — it opens from the left menu and from Home.
     null));
   if (tab === 'team'){ if (S.crmMember) teamPage(root); else sdOverview(root); sdPanel(root); return; }
   if (tab === 'today'){ sdToday(root); sdPanel(root); return; }
-  if (tab === 'inbox' && own){ sdInbox(root); sdPanel(root); return; }
+  if (tab === 'inbox' && canInq()){ sdInbox(root); sdPanel(root); return; }
   if (tab === 'sample'){
     if (S.crmSampleDone && S.samples.has(S.crmSampleDone)){
       const s = S.samples.get(S.crmSampleDone);
@@ -13440,7 +13470,7 @@ function dashOrderKind(o){
 // Everything waiting for the owner: [title, note, main button, open, extra button]
 function dashNeeds(){
   const inq = isOwnerRole() ? inqNew() : [];
-  const out = inq.length ? [{t: sdPl(inq.length, 'new enquiry', 'new enquiries'), s: inq.slice(0, 3).map(inqName).join(', '), b:'Open', f:() => { S.crmTab = 'inbox'; S.inqTab = 'new'; S.qdraft = null; go('crm'); }}] : [], qtxt = (q, by) => [quoteProducts(q), quoteQtyText(q), by ? 'asked by ' + by : ''].filter(Boolean).join(', ');
+  const out = inq.length ? [{t: sdPl(inq.length, 'enquiry', 'enquiries') + ' waiting for a reply', s: inq.slice(0, 3).map(inqName).join(', '), b:'Open', f:() => inqGo()}] : [], qtxt = (q, by) => [quoteProducts(q), quoteQtyText(q), by ? 'asked by ' + by : ''].filter(Boolean).join(', ');
   if (S.loaded.leads){
     for (const {q, l} of allQuotes().filter(x => qStatus(x.q) === 'asked').sort((a, b) => n0(a.q.askedAt) - n0(b.q.askedAt)))
       out.push({t:'Give a price: ' + (l.name || 'client'), s: qtxt(q, q.askedBy || q.by), b:'Give price', f:() => openQuote(l, q, 'price')});
@@ -17236,14 +17266,14 @@ async function boot(){
         purView();
       }, () => { S.loaded.gst2b = true; purView(); });
     }
-    // New enquiries from IndiaMART and e-mail (Raj, Dec 2026): owner / admins
-    if (S.role === 'owner'){
-      const again = () => { notifySoon(); homeSoon(); const v = $('#view-crm'); if (S.view === 'crm' && !S.qdraft && ['team', 'inbox', ''].includes(S.crmTab || '') && !S.crmOpen && !v.contains(document.activeElement)) renderCrm(); };
+    // Enquiry e-mails (Raj, Dec 2026): owner / admins see all, a salesperson the ones given to them (supabase/enquiries-sales.sql)
+    if (S.role === 'owner' || S.role === 'sales'){
+      const again = () => { notifySoon(); homeSoon(); const v = $('#view-crm'); if (S.view === 'crm' && !S.qdraft && ['team', 'inbox', 'today', ''].includes(S.crmTab || '') && !S.crmOpen && !v.contains(document.activeElement)) renderCrm(); };
       db.collection('inbox').onSnapshot(snap => {
-        const m = new Map(); for (const d of snap.docs) m.set(d.id, busy('inbox/' + d.id) && S.inbox && S.inbox.has(d.id) ? S.inbox.get(d.id) : {...d.data(), id:d.id});
+        const m = new Map(); for (const d of snap.docs){ const x = {...d.data(), id:d.id}; x.status = {added:'client', ignored:'closed'}[x.status] || x.status; m.set(d.id, x); }   // added / ignored = the first version's words
         S.inbox = m; if (!snap.metadata.fromCache) S.loaded.inbox = true; again();
       }, () => { S.loaded.inbox = true; });
-      for (const k of ['leadMail']) db.doc('config/' + k).onSnapshot(s => { if (busy('config/' + k)) return; S[k] = s.exists ? s.data() : null; if (S.crmTab === 'inbox') again(); }, () => {});
+      if (S.role === 'owner') db.doc('config/leadMail').onSnapshot(s => { S.leadMail = s.exists ? s.data() : null; if (S.crmTab === 'inbox') again(); }, () => {});
     }
     // My notes & to-dos (Raj, Dec 2026): only the owner's own page
     if (S.role === 'owner') db.collection('diary').onSnapshot(snap => {
