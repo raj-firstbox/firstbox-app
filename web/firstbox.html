@@ -1193,9 +1193,9 @@ body.dash #view-home{max-width:none;padding:0}
 .dtile .num{font:800 30px/1 var(--font-display);letter-spacing:-.015em;margin:16px 0 5px}
 .dtile strong{font-weight:600;font-size:15px;line-height:1.25}.dtile .dn{margin-top:3px;font-size:13px}
 .dch{font-size:13px;font-weight:600;border-radius:20px;padding:2px 8px;background:var(--track);color:var(--fg);white-space:nowrap}.dch.g{background:var(--good-soft);color:var(--good)}.dch.b{background:var(--bad-soft);color:var(--bad)}
-.dcl{display:grid;gap:6px;margin-top:12px}
-.dcl button{border:0;background:none;color:var(--fg);padding:5px 8px;margin-inline:-8px;border-radius:10px;text-align:left;font-size:15px}.dcl button:hover{background:var(--track)}
-.dcl .l{display:flex;justify-content:space-between;gap:10px;margin-bottom:5px}.dcl .l span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dcl .l b{font-weight:600;white-space:nowrap}
+.dcl{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-top:12px}
+.dcl button{min-width:0;border:0;background:none;color:var(--fg);padding:5px 8px;margin-inline:-8px;border-radius:10px;text-align:left;font-size:15px}.dcl button:hover{background:var(--track)}
+.dcl .l{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin-bottom:5px;line-height:1.3}.dcl .l span{min-width:0;overflow-wrap:anywhere}.dcl .l b{flex:none;font-weight:600;white-space:nowrap}
 .dtr{display:block;height:9px;border-radius:6px;background:var(--track);overflow:hidden}.dtr i{display:block;height:100%;width:var(--v);background:#EB6123;border-radius:6px}
 .an .dtr i{animation:dwide .9s cubic-bezier(.2,.8,.2,1) var(--ad,0ms) backwards}
 .dtm{margin-top:8px}.dtm button{display:flex;align-items:center;gap:12px;width:100%;padding:11px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--fg);text-align:left;font-size:15px}.dtm button:first-child{border-top:0}
@@ -1204,6 +1204,11 @@ body.dash #view-home{max-width:none;padding:0}
 .dcard .linkbtn{color:var(--accink)}
 .dcard .dypage{background:none;border:0;padding:4px 0 0}
 .dcard .dyrow{border-color:var(--line)}
+/* a long diary scrolls inside its card (the writing line stays in view), so the cards beside it don't become tall and empty */
+.dcard .dylines{max-height:430px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
+.dcard .dyrow{gap:8px}
+@media (hover:hover){.dcard .dyrow:not(:hover) .dydel:not(.sure){display:none}}
+.dcard .dyrow.new{position:sticky;bottom:0;background:var(--surface);z-index:1}
 .dcard .dypage.compact .dyfrom,.dcard .dypage.compact .dysubbtn{display:none}
 .dcard input.dyline{color:var(--fg)}.dcard input.dyline:focus{background:var(--sunk)}
 .dcard .dyrow .dynum{border-color:var(--muted)}
@@ -10331,7 +10336,7 @@ function diaryPage(compact){
   const del = async x => { for (const k of dyKids(x.id)){ S.diary.delete(k.id); await removeDoc('diary/' + k.id); } S.diary.delete(x.id); await removeDoc('diary/' + x.id); redraw(); };
   const row = (x, n, sub, prevMain) => {
     let sure = false;
-    const inp = h('input',{class:'dyline', value: S.dyDrafts[x.id] != null ? S.dyDrafts[x.id] : (x.text || ''), 'data-dyline': x.id, 'aria-label':'Line ' + n,
+    const inp = h('input',{class:'dyline', title: x.text || '', value: S.dyDrafts[x.id] != null ? S.dyDrafts[x.id] : (x.text || ''), 'data-dyline': x.id, 'aria-label':'Line ' + n,
       oninput:e => { S.dyDrafts[x.id] = e.target.value; },
       onfocus:() => { S.dyFocus = x.id; },
       onblur:e => { saveText(x, e.target.value); lostFocus(e.target, x.id); },
@@ -13103,6 +13108,7 @@ function dashTeamCard(cls){
 function dashSetDark(on){ document.body.classList.toggle('dark', on); try { localStorage.setItem('fb-dash-dark', on ? '1' : ''); } catch(e){} }
 function renderDash(root){
   const hr = new Date().getHours(), needs = dashNeeds(), mine = acctOK();
+  const oldL = root.querySelector('.dylines'), dyTop = oldL ? oldL.scrollTop : 0;
   const inp = dashSearch().querySelector('input'), had = document.activeElement === inp, was = !DASH.search.querySelector('.dres').hidden;
   const btn = h('button',{type:'button', class:'dneed', 'aria-expanded': String(DASH.open), 'aria-controls':'dneeds', onclick:() => { DASH.open = !DASH.open; fold.classList.toggle('open', DASH.open); btn.setAttribute('aria-expanded', String(DASH.open)); }},
     needs.length ? needs.length + (needs.length === 1 ? ' thing needs' : ' things need') + ' your attention' : 'All clear for now', dSvg(SIDE_ICONS.chev));
@@ -13117,6 +13123,7 @@ function renderDash(root){
     h('header',{class:'dhello'}, h('div',{}, h('h1',{}, 'Good ' + (hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening') + (S.myName ? ', ' + S.myName : '')), h('p',{}, new Date().toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long', year:'numeric'}))), btn),
     fold,
     h('div',{class:'dgrid'}, mine ? dashSalesCard() : null, dashRingCard(), mine ? null : dashTeamCard('ds8'), dashTiles(), diary, mine ? dashClientsCard() : null, mine ? dashTeamCard('ds3') : null));
+  { const nl = root.querySelector('.dylines'); if (nl) nl.scrollTop = S.dyFocus === 'new' ? nl.scrollHeight : dyTop; }
   drawBells();
   if (had){ inp.focus(); if (!was) DASH.search.querySelector('.dres').hidden = true; }
 }
