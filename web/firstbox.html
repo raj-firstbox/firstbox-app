@@ -732,7 +732,7 @@ body:not(.show-rates) .adv{display:none}
 body.side-open .side{transform:none}
 body.side-open .sideshade{display:block;position:fixed;inset:0;z-index:40;background:rgba(31,26,22,.25)}
 /* Raj: no menu on Home (the tiles show everything); elsewhere it stays tucked away behind ☰ and opens when the mouse goes over ☰ */
-.on-home .menubtn,.on-home .side,.on-home .sideshade{display:none!important}
+.on-home .menubtn,.on-home:not(.dash) .side,.on-home:not(.dash) .sideshade{display:none!important}
 body.has-side .side{display:flex}
 .sidenav{display:grid;gap:3px}
 .sidei{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:9px 12px;border:0;border-radius:10px;background:none;font:inherit;font-size:15px;color:var(--fg);text-align:left;cursor:pointer}
@@ -1123,6 +1123,130 @@ input.dyline:focus{background:#FAFAFB}
 .jbdate.today{color:var(--accent);font-weight:700}
 .btn.latechip{color:#C0392B;border-color:#E8B4AE}
 @media (max-width:640px){.jbrow{grid-template-columns:auto minmax(0,1fr)}.jbrow .jbdate{grid-column:2}}
+/* ===== Owner's Home dashboard (Raj, Dec 2026: "make it more appealing" — approved sample: orange ground, white cards, charts that move).
+   Only on body.dash (Home of owner / admins). Everyone else keeps the tile Home. body.dash.dark = the dark look (moon button, per computer). ===== */
+.on-home.dash{--g1:#BF4410;--g2:#EB6123;--g3:#F9A268;--dcard:rgba(255,255,255,.95);--dside:rgba(255,255,255,.95);--track:#F3EAE4;--faint:#F6B690;--dbtn:#231A15;--dbtni:#fff;--accink:#B8420F;--k1:#EB6123;--k2:#2a78d6;--k3:#eda100;--k4:#1baf7a;--k5:#e87ba4;--k6:#7A6AD8;--k0:#A89B92;--dsh:0 10px 28px rgba(96,30,2,.16);--fg:#231A15;--muted:#665B54;--line:#EDE4DE;--sunk:#F7F1ED;--soft:#F7F1ED;background:var(--g2)}
+.on-home.dash.dark{--g1:#5A210A;--g2:#2A1710;--g3:#17110E;--dcard:rgba(38,30,26,.95);--dside:rgba(28,21,18,.96);--track:#3B2F29;--faint:#8A4522;--dbtn:#F6EEE9;--dbtni:#231A15;--accink:#FF9A63;--accent:#FF8A4C;--accent-soft:#3B2F29;--k2:#3987e5;--k3:#c98500;--k4:#199e70;--dsh:0 10px 28px rgba(0,0,0,.35);--fg:#F6EEE9;--muted:#B9ABA2;--line:#40332D;--sunk:#33281F;--soft:#33281F;--surface:#261E1A;--good:#7FD3A2;--good-soft:#1D3A2A;--bad:#FF9C92;--bad-soft:#4A211D;color-scheme:dark}
+body.dash::before{background:var(--g1)}
+body.dash::after{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(90% 70% at 100% 100%,var(--g3),transparent 70%),linear-gradient(165deg,var(--g1),var(--g2) 62%)}
+body.dash main.wrap{max-width:1300px;padding:16px 20px 40px}
+body.dash #view-home{max-width:none;padding:0}
+.dash .side{background:var(--surface)}
+.dsidelogo{display:flex;align-items:center;gap:10px;padding:2px 6px 10px;font:800 21px/1 var(--font-display);color:var(--fg);border:0;background:none;cursor:pointer;text-align:left}
+.dsidelogo svg{width:36px;height:42px;flex:none}.dsidelogo i{font-style:normal;color:#EB6123}
+.dash .sidei[aria-current="page"]{background:#EB6123;color:#fff}.dash .sidei[aria-current="page"] .sico{color:#fff}
+.dtop{display:flex;gap:10px;align-items:center;position:relative;z-index:6}
+.dsearch{position:relative;flex:1;max-width:520px;margin-right:auto;min-width:0}
+.dsearch input{width:100%;height:46px;border:0;border-radius:14px;background:var(--dcard);color:var(--fg);padding:0 14px 0 46px;font-size:16px;box-shadow:var(--dsh)}
+.dsearch input::placeholder{color:var(--muted);opacity:1}
+.dsearch>svg{position:absolute;left:15px;top:13px;color:var(--muted);pointer-events:none}
+.dres{position:absolute;top:54px;left:0;right:0;background:var(--surface);border-radius:14px;box-shadow:0 18px 44px rgba(60,20,0,.3);padding:6px;max-height:min(460px,70vh);overflow:auto;animation:dpop .16s ease-out;transform-origin:top}
+.dres[hidden]{display:none}
+.dres button{display:flex;width:100%;gap:12px;padding:8px 12px;border:0;background:none;color:var(--fg);border-radius:10px;text-align:left;min-height:46px;align-items:center;font-size:15px}
+.dres button.on,.dres button:hover{background:var(--track)}
+.dres button>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.dres small{display:block;font-size:13px;color:var(--muted)}.dres .k{color:var(--muted);font-size:13px;white-space:nowrap}
+.dres p{margin:0;padding:12px;color:var(--muted)}
+.dash .dtop .bellwrap{gap:10px}
+.dash .dtop .bellbtn,.dash .dtop .dib{width:46px;height:46px;border:0;border-radius:14px;background:var(--dcard);color:var(--fg);box-shadow:var(--dsh);display:grid;place-items:center;flex:none;padding:0}
+.dash .dtop .bellbtn[hidden]{display:none}
+.dhello{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;color:#fff;margin:26px 0 18px}
+.dhello h1{font-size:clamp(28px,3.2vw,40px);line-height:1.05;font-weight:800}
+.dhello p{margin:8px 0 0;font-size:16px;font-weight:500}
+.dneed{display:flex;align-items:center;gap:10px;min-height:46px;border:0;background:#231A15;color:#fff;border-radius:14px;padding:0 16px;font-weight:600;font-size:15px}
+.dneed svg{transition:transform .2s}.dneed[aria-expanded=true] svg{transform:rotate(180deg)}
+.dfold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease}.dfold.open{grid-template-rows:1fr}
+.dfold>div{overflow:hidden;visibility:hidden;transition:visibility .28s;min-width:0}.dfold.open>div{visibility:visible}
+.dcard{background:var(--dcard);border-radius:20px;padding:20px;box-shadow:var(--dsh);color:var(--fg);min-width:0}
+.dcard h2{font-size:17px;font-weight:700}
+.dcard .dn{color:var(--muted);font-size:14px;margin:0}
+.dfold .dcard{padding:6px 20px;margin-bottom:18px;box-shadow:none}
+.dtodo{display:flex;align-items:center;gap:14px;padding:11px 0;border-top:1px solid var(--line)}.dtodo:first-child{border:0}
+.dtodo>div:first-child{flex:1;min-width:0}.dtodo b{display:block;font-weight:600;font-size:15px}.dtodo .dacts{display:flex;gap:8px;flex:none}
+.dact{border:0;background:var(--dbtn);color:var(--dbtni);border-radius:11px;min-height:40px;padding:0 14px;font-weight:600;font-size:14px;white-space:nowrap}
+.dact.quiet{background:var(--track);color:var(--fg)}
+.dgrid{display:grid;gap:18px;grid-template-columns:repeat(12,minmax(0,1fr))}
+.ds3{grid-column:span 3}.ds4{grid-column:span 4}.ds5{grid-column:span 5}.ds8{grid-column:span 8}.ds12{grid-column:1/-1}
+.dhd{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;justify-content:space-between}.dhd>div:first-child{flex:1 1 270px}
+.dseg{display:flex;background:var(--track);border-radius:12px;padding:4px}
+.dseg button{border:0;background:none;color:var(--fg);min-height:36px;padding:0 13px;border-radius:9px;font-weight:500;font-size:14px;white-space:nowrap}
+.dseg button[aria-pressed=true]{background:var(--dbtn);color:var(--dbtni);font-weight:600}
+.dbig{font:800 32px/1.1 var(--font-display);letter-spacing:-.015em;margin:6px 0 2px}
+.dchart{position:relative;height:290px;margin-top:18px}
+.dgl{position:absolute;left:54px;right:0;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}.dgl span{position:absolute;right:calc(100% + 8px);top:-10px;white-space:nowrap}
+.dbars{position:absolute;inset:0 0 28px 54px;display:flex;justify-content:space-around;gap:4px}
+.dbar{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+.dbar i{display:block;width:min(46px,68%);height:var(--v);background:var(--faint);border-radius:7px 7px 0 0;transition:background .15s}
+.dbar:last-child i,.dbar:hover i,.dbar:focus i{background:#EB6123}.dbar:focus{outline:none}
+.dbar u{position:absolute;top:calc(100% + 6px);text-decoration:none;font-size:14px;color:var(--muted)}
+.dbar s{position:absolute;bottom:calc(var(--v) + 6px);text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap;opacity:0;transition:opacity .2s}
+.dbar:last-child s,.dbar:hover s,.dbar:focus s{opacity:1}.dbars:hover .dbar:last-child:not(:hover) s{opacity:0}
+.an .dbar i{animation:dbar .75s cubic-bezier(.2,.8,.2,1) var(--ad,0ms) backwards}
+.dringw{position:relative;width:186px;margin:16px auto 14px}.dringw svg{display:block;width:100%;transform:rotate(-90deg)}
+.dringw circle{fill:none;stroke-width:15;transition:stroke-width .15s,opacity .15s}
+.an .dringw circle{animation:dring .9s cubic-bezier(.2,.8,.2,1) var(--ad,0ms) backwards}
+.dmid{position:absolute;inset:0;display:grid;place-content:center;text-align:center}.dmid b{font:800 36px/1 var(--font-display)}
+.dleg button{display:flex;width:100%;align-items:center;gap:10px;min-height:34px;border:0;background:none;color:var(--fg);border-radius:9px;padding:0 8px;text-align:left;font-size:15px}
+.dleg button:hover,.dleg button:focus{background:var(--track)}.dleg i{width:11px;height:11px;border-radius:4px;flex:none}.dleg b{margin-left:auto;font-weight:600}
+.dtiles{grid-column:1/-1;display:grid;gap:14px;grid-template-columns:repeat(6,minmax(0,1fr))}
+.dtile{border:0;text-align:left;padding:16px;display:flex;flex-direction:column;transition:transform .16s,box-shadow .16s}
+.dtile .r{min-height:26px;display:flex;justify-content:space-between;align-items:center;color:var(--accink)}
+.dtile .num{font:800 30px/1 var(--font-display);letter-spacing:-.015em;margin:16px 0 5px}
+.dtile strong{font-weight:600;font-size:15px;line-height:1.25}.dtile .dn{margin-top:3px;font-size:13px}
+.dch{font-size:13px;font-weight:600;border-radius:20px;padding:2px 8px;background:var(--track);color:var(--fg);white-space:nowrap}.dch.g{background:var(--good-soft);color:var(--good)}.dch.b{background:var(--bad-soft);color:var(--bad)}
+.dcl{display:grid;gap:6px;margin-top:12px}
+.dcl button{border:0;background:none;color:var(--fg);padding:5px 8px;margin-inline:-8px;border-radius:10px;text-align:left;font-size:15px}.dcl button:hover{background:var(--track)}
+.dcl .l{display:flex;justify-content:space-between;gap:10px;margin-bottom:5px}.dcl .l span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dcl .l b{font-weight:600;white-space:nowrap}
+.dtr{display:block;height:9px;border-radius:6px;background:var(--track);overflow:hidden}.dtr i{display:block;height:100%;width:var(--v);background:#EB6123;border-radius:6px}
+.an .dtr i{animation:dwide .9s cubic-bezier(.2,.8,.2,1) var(--ad,0ms) backwards}
+.dtm{margin-top:8px}.dtm button{display:flex;align-items:center;gap:12px;width:100%;padding:11px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--fg);text-align:left;font-size:15px}.dtm button:first-child{border-top:0}
+.dtm .av{width:38px;height:38px;border-radius:50%;background:var(--track);display:grid;place-items:center;font-weight:600;flex:none}.dtm .w{flex:1;min-width:0}.dtm .w b{display:block;font-weight:600}.dtm button:hover .w b{color:var(--accink)}
+.dtm .dch{display:inline-block;margin-top:5px}
+.dcard .linkbtn{color:var(--accink)}
+.dcard .dypage{background:none;border:0;padding:4px 0 0}
+.dcard .dyrow{border-color:var(--line)}
+.dcard .dypage.compact .dyfrom,.dcard .dypage.compact .dysubbtn{display:none}
+.dcard input.dyline{color:var(--fg)}.dcard input.dyline:focus{background:var(--sunk)}
+.dcard .dyrow .dynum{border-color:var(--muted)}
+.dcard .dytick:checked + .dytickmark{animation:dbump .3s}
+@keyframes dbar{from{height:0}}@keyframes dwide{from{width:0}}@keyframes dring{from{stroke-dasharray:0 400}}
+@keyframes dpop{from{transform:scaleY(.94);opacity:0}}@keyframes dbump{50%{transform:scale(1.2)}}
+@media (hover:hover){.dtile:hover{transform:translateY(-4px);box-shadow:0 18px 34px rgba(96,30,2,.28)}}
+.dash .dtop .dmenu{display:grid}
+@media (hover:hover) and (pointer:fine) and (min-width:641px){
+  .dash .dtop .dmenu{display:none}
+  body.dash.has-side .side{top:16px;left:16px;bottom:16px;border:0;border-radius:22px;box-shadow:var(--dsh);background:var(--dside)}
+  body.dash.has-side main.wrap{margin-left:max(104px,calc((100vw - 1300px + 88px)/2));margin-right:auto}
+  body.dash:not(.side-open) .side .dsidelogo span{display:none}
+}
+@media (hover:hover) and (pointer:fine) and (min-width:1241px){
+  body.dash.has-side .side,body.dash.has-side.side-open .side{width:264px;box-shadow:var(--dsh);transition:none}
+  body.dash .sidenav{grid-template-columns:minmax(0,1fr)}body.dash .side .sidei{gap:10px}
+  body.dash.has-side main.wrap{margin-left:max(286px,calc((100vw - 1300px + 270px)/2))}
+  body.dash.has-side .side .dsidelogo span,body.dash.has-side .side .sidet,body.dash.has-side .side .schev{display:block}
+  body.dash.has-side .side .sidesubs,body.dash.has-side .side .sidefoot{display:grid}
+  body.dash.has-side .side .sidei{width:100%;justify-content:flex-start}
+  body.dash.has-side .side .sidei:not(.sub){padding:9px 12px}
+  body.dash.has-side .side .sidei .tabbadge{position:static;min-width:20px;height:20px;padding:0 6px;font-size:12px}
+  body.dash.has-side .side .sidei.grp[aria-expanded="true"] .grpb{display:none}
+}
+@media (max-width:1240px){.dtiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1100px){.ds3,.ds4,.ds5,.ds8{grid-column:1/-1}.dchart{height:236px}.drb{display:flex;gap:28px;align-items:center}.dringw{margin:12px 0}.dleg{flex:1}}
+@media (max-width:640px){
+  body.dash main.wrap{padding:12px 14px calc(92px + env(safe-area-inset-bottom,0px))}
+  .on-home.dash .bar{display:block;position:static;height:0;border:0;background:none}
+  .dash .bar .wrap{display:contents}.dash .bar .wrap>*:not(nav){display:none!important}
+  .dash .bar nav{background:var(--surface)}
+  .dtiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .dcard{padding:16px}.dfold .dcard{padding:4px 16px}
+  .drb{display:block}.dringw{margin:14px auto}
+  .dneed{width:100%;justify-content:space-between}
+  .dseg{width:100%}.dseg button{flex:1;padding:0 6px}
+  .dtop{gap:8px}.dash .dtop .bellwrap{gap:8px}.dash .dtop .bellbtn,.dash .dtop .dib{width:42px;height:42px}
+  .dsearch input{height:42px;padding:0 8px 0 38px}.dsearch>svg{left:11px;top:11px}.dres{position:fixed;left:14px;right:14px;top:62px}
+  .dbar s{font-size:13px}
+  .dtodo{flex-wrap:wrap;gap:8px 12px}.dtodo>div:first-child{flex:1 1 60%}
+}
+@media (prefers-reduced-motion:reduce){.an *,.dres,.dcard .dytickmark{animation:none!important}.dfold,.dfold>div,.dtile{transition:none}}
 </style>
 
 <header class="bar">
@@ -3581,6 +3705,9 @@ function render(){
   $('#view-past').hidden = S.view !== 'past';
   $('#tab-past').setAttribute('aria-current', S.view === 'past' ? 'page' : 'false');
   document.body.classList.toggle('on-home', S.view === 'home');
+  document.body.classList.toggle('dash', isDash());
+  { let dk = false; try { dk = !!localStorage.getItem('fb-dash-dark'); } catch(e){} document.body.classList.toggle('dark', isDash() && dk); }
+  if (S.view !== 'home') DASH.t0.clear();   // the Home animations play again on the next visit
   $('#view-jobs').hidden = S.view !== 'jobs';
   $('#view-job').hidden = S.view !== 'job';
   $('#view-rates').hidden = S.view !== 'rates';
@@ -10364,7 +10491,11 @@ function renderSide(){
   }
   const foot = h('div',{class:'sidefoot'});
   for (const id of ['rolechip', 'savestate']){ const el = document.getElementById(id); if (el) foot.append(el); }
-  side.replaceChildren(list, foot);
+  const so = document.getElementById('fbc-signout');
+  if (isDash() && so) foot.append(h('button',{type:'button', class:'btn small', onclick:() => so.click()}, 'Sign out'));   // Home has no top bar
+  const logo = isDash() ? h('div',{class:'dsidelogo', 'aria-label':'Firstbox'}) : null;
+  if (logo){ const m = loadingLogo().querySelector('svg'); m.removeAttribute('class'); m.querySelectorAll('path').forEach(p => { p.setAttribute('fill', p.classList.contains('fbl-one') ? '#EB6123' : 'currentColor'); p.removeAttribute('class'); }); logo.append(m, h('span',{}, 'FIRST', h('i',{}, 'BOX'))); }
+  side.replaceChildren(...[logo, list, foot].filter(Boolean));
 }
 // ☰ opens the menu on tablets and phones; tapping outside or Escape closes it.
 $('#menubtn') && $('#menubtn').addEventListener('click', () => { if (window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches) document.body.classList.add('side-open'); else document.body.classList.toggle('side-open'); $('#menubtn').setAttribute('aria-expanded', String(document.body.classList.contains('side-open'))); });
@@ -12807,8 +12938,192 @@ function syncPriceBook(){
   }, 1500);
 }
 
+// ---------- Owner's Home dashboard (Raj, Dec 2026) ----------
+// Raj sent a dashboard with charts and motion he liked; the sample he approved: orange ground, white cards, menu always open on a
+// computer, search for everything, "N things need your attention", sales bars, orders ring, number cards, diary, top clients, sales team.
+// Owner / admins only (isDash); sales, top clients and the diary only on Raj's own login (acctOK). Other logins keep the tile Home.
+const isDash = () => S.view === 'home' && isOwnerRole();
+const DASH = {t0: new Map(), n: 6, open: false};
+const dashCalm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
+// An animation plays once per visit to Home. The page redraws whenever data arrives, so each one keeps its start time and a redraw
+// carries on from there (negative delay) instead of starting again or jumping to the end.
+function dashAnim(key){
+  const now = performance.now(); if (!DASH.t0.has(key)) DASH.t0.set(key, now);
+  const gone = now - DASH.t0.get(key); return gone < 950 && !dashCalm() ? gone : -1;
+}
+const dashOn = (el, gone) => { if (gone >= 0){ el.classList.add('an'); el.style.setProperty('--ad', '-' + Math.round(gone) + 'ms'); } return el; };
+function dashCount(el, to, fmt, gone){
+  el.textContent = fmt(to); if (gone < 0 || !to) return el;
+  const t0 = performance.now() - gone, step = t => { if (el._stop || !document.contains(el)) return; const p = Math.min(1, Math.max(0, (t - t0) / 900)); el.textContent = fmt(p < 1 ? to * (1 - (1 - p) ** 3) : to); if (p < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step); setTimeout(() => { if (!el._stop){ el._stop = true; el.textContent = fmt(to); } }, 1200 - gone); return el;
+}
+const dSvg = d => { const s = document.createElement('span'); s.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; return s.firstChild; };
+const dMoney = v => { const a = Math.abs(v), m = v < 0 ? '−' : ''; return a >= 1e7 ? m + '₹' + (a / 1e7).toFixed(2) + ' crore' : a >= 1e5 ? m + '₹' + (a / 1e5).toFixed(1) + ' lakh' : rs(v); };
+const dShort = v => { const a = Math.abs(v), m = v < 0 ? '−' : '', t = (x, u) => m + '₹' + (Math.round(x * 10) / 10) + u; return !v ? '0' : a >= 1e7 ? t(a / 1e7, 'Cr') : a >= 1e5 ? t(a / 1e5, 'L') : a >= 1e3 ? t(a / 1e3, 'K') : m + '₹' + Math.round(a); };
+const dMon = ym => new Date(ym + '-01T00:00:00').toLocaleDateString('en-IN', {month:'short'});
+const dMonAdd = (ym, n) => { const d = new Date(ym + '-01T00:00:00'); d.setMonth(d.getMonth() + n); return ymd(d).slice(0, 7); };
+// Net sales before GST: tax invoices, less credit notes, plus debit notes (same as Profit & loss).
+function dashSales(){
+  return [...S.bills.values()].filter(b => (b.type === 'invoice' || isNote(b)) && !NEWDOC.has(b.id) && b.date && String((b.client || {}).name || '').trim())
+    .map(b => ({date: String(b.date), name: String(b.client.name).trim(), gstin: upc(b.client.gstin), amt: billCalc(b).amount * (b.type === 'credit' ? -1 : 1)}));
+}
+const dashFY = () => { const t = today(), y = +t.slice(0, 4), m = +t.slice(5, 7); return (m >= 4 ? y : y - 1) + '-04'; };
+// Which product an order is: its linked job cards; if none is linked, the words in its name. Each order counts once.
+function dashOrderKind(o){
+  const by = new Map();
+  for (const p of partsOf(o)){ let g = partGroups(p)[0];
+    if (g === 'none'){ const t = (p.name || '') + ' ' + (o.item || '');
+      g = /rigid|magnet|collaps|shoulder|top\s*(&|and)\s*bottom|slider/i.test(t) ? 'rigid' : /corrugat|mailer|peti/i.test(t) ? 'corrugated' : /\bmdf\b/i.test(t) ? 'mdf' : /mono|carton|\bsbs\b|duplex/i.test(t) ? 'mono' : /card|label|sticker|sleeve|booklet|manual|leaflet|brochure|catalog|envelope|diar|calendar/i.test(t) ? 'printing' : 'none'; }
+    by.set(g, (by.get(g) || 0) + p.variants.reduce((a, v) => a + n0(v.qty), 0)); }
+  const ks = [...by].sort((a, b) => b[1] - a[1]), known = ks.find(k => k[0] !== 'none'); return known ? known[0] : 'none';
+}
+// Everything waiting for the owner: [title, note, main button, open, extra button]
+function dashNeeds(){
+  const out = [], qtxt = (q, by) => [quoteProducts(q), quoteQtyText(q), by ? 'asked by ' + by : ''].filter(Boolean).join(', ');
+  if (S.loaded.leads){
+    for (const {q, l} of allQuotes().filter(x => qStatus(x.q) === 'asked').sort((a, b) => n0(a.q.askedAt) - n0(b.q.askedAt)))
+      out.push({t:'Give a price: ' + (l.name || 'client'), s: qtxt(q, q.askedBy || q.by), b:'Give price', f:() => openQuote(l, q, 'price')});
+    for (const {q, l} of piRequests()) out.push({t:'Make a proforma: ' + (l.name || 'client'), s: qtxt(q, q.pi.by), b:'Make proforma', f:() => openQuote(l, q, 'pi')});
+  }
+  if (S.loaded.samples) for (const s of smpRequests()){
+    const see = () => { S.smpTab = 'ask'; S.smpOpen = s.id; if (s.status !== 'asked') S.spfEdit = s.id; go('samples'); };
+    const by = (s.ask || s.spfAsk || {}).by;
+    if (s.status === 'asked') out.push({t:'Approve a sample: ' + (s.client || s.id), s:[s.id, smpWhat(s), smpNeedsOk(s) ? 'price ' + rs(n0(s.special && s.special.charge != null ? s.special.charge : s.charge)) : '', by ? 'asked by ' + by : ''].filter(Boolean).join(', '), b:'Approve', f:e => { e.currentTarget.disabled = true; approveSample(s); homeSoon(); }, x:['See details', see]});
+    else out.push({t:'Make a sample proforma: ' + (s.client || s.id), s:[s.id, rs(n0(s.charge)), by ? 'asked by ' + by : ''].filter(Boolean).join(', '), b:'Make proforma', f:see});
+  }
+  if (acctOK() && S.loaded.diary){
+    const o = diaryOpen(), n = o.over.length + o.today.length, late = jobsOpen().filter(jobLate).length;
+    if (n) out.push({t: n + (n === 1 ? ' to-do' : ' to-dos') + ' due', s: o.over.length ? o.over.length + ' overdue' : 'for today', b:'Open to-dos', f:() => { S.dyTab = 'todo'; go('diary'); }});
+    if (late) out.push({t: late + (late === 1 ? ' job' : ' jobs') + ' in hand running late', s:'past the promised date', b:'See jobs', f:() => { S.dyTab = 'jobs'; S.jbStage = 'late'; go('diary'); }});
+  }
+  if (acctOK() && Date.now() - lastBackup() > 7 * 864e5) out.push({t:'Take a backup', s: lastBackup() ? 'the last one from this computer was more than a week ago' : 'none taken yet from this computer', b:'Take backup', f:() => go('safety')});
+  return out;
+}
+// One search for everything: clients, bills, receipts, orders, job cards, samples, suppliers.
+function dashFind(q){
+  const ws = String(q || '').toLowerCase().trim().split(/\s+/).filter(Boolean); if (!ws.length) return [];
+  const out = [], seen = new Set(), flat = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const add = (kind, title, sub, more, at, open) => { const t = (title + ' ' + sub + ' ' + more).toLowerCase(), tf = flat(title);
+    if (!ws.every(w => t.includes(w) || (flat(w).length > 2 && tf.includes(flat(w))))) return;
+    const full = flat(q); out.push({kind, title, sub, at: n0(at), open, r: tf === full ? 0 : tf.startsWith(full) ? 1 : title.toLowerCase().includes(ws[0]) ? 2 : 3}); };
+  const ts = d => d ? Date.parse(d) || 0 : 0, day = d => d ? fmtDate(d) : '';
+  for (const l of S.leads.values()){ seen.add(coNorm(l.name).join('')); add('Client', l.name || 'Client', [l.contact, l.city].filter(Boolean).join(', '), [l.phone, ...(l.aka || [])].join(' '), l.updatedAt, () => { S.crmTab = 'leads'; S.crmStage = 'all'; S.crmOwner = ''; S.crmSrc = ''; S.crmQ = l.name || ''; S.crmOpen = l.id; go('crm'); }); }
+  for (const c of realClients()) if (!seen.has(coNorm(c.name).join(''))) add('Client', c.name || 'Client', c.gstin || '', c.phone || '', c.updatedAt, () => { S.ledTab = 'client'; S.ledKey = ledKeyOf(c.name, c.gstin); go('ledger'); });
+  for (const s of (S.suppliers || new Map()).values()) add('Supplier', s.name || 'Supplier', s.gstin || '', s.phone || '', s.updatedAt, () => { S.ledTab = 'supplier'; S.ledKey = ledKeyOf(s.name, s.gstin); go('ledger'); });
+  const BN = {proforma:'Proforma', invoice:'Tax invoice', challan:'Delivery challan', credit:'Credit note', debit:'Debit note'};
+  for (const b of S.bills.values()) if (!NEWDOC.has(b.id)) add(BN[b.type] || 'Bill', String(b.no || 'No number'), [(b.client || {}).name, day(b.date)].filter(Boolean).join(', '), (BN[b.type] || '') + ' ' + (b.items || []).map(i => i.name).join(' '), ts(b.date), () => go('bill', b.id));
+  for (const p of S.payments.values()) if (!NEWDOC.has(p.id)) add('Receipt', String(p.no || ''), [(p.client || {}).name, rs(n0(p.amount))].filter(Boolean).join(', '), 'receipt payment', ts(p.date), () => go('pay', p.id));
+  for (const o of S.orders.values()) add('Order', o.poNo ? 'PO ' + o.poNo : 'Order', [o.client, o.item].filter(Boolean).join(', '), 'po order', ts(o.poDate), () => go('order', o.id));
+  for (const c of S.cards.values()) add('Job card', c.id, [c.client, BOX[c.boxType]].filter(Boolean).join(', '), 'job card ' + (c.item || ''), c.createdAt, () => go('card', c.id));
+  for (const t of S.tmpCards.values()) add('Job card', String(t.no || ''), [t.party, tmpJobs(t).map(j => j.name).filter(Boolean).join(', ')].filter(Boolean).join(', '), 'temporary job card', ts(t.date), () => { S.cardsTab = 'tmp'; S.tmpDraft = clone(t); S.tmpOpen = t.id; go('cards'); });
+  for (const s of S.samples.values()) add('Sample', s.id, [s.client, smpWhat(s)].filter(Boolean).join(', '), 'sample', s.createdAt, () => { S.smpTab = 'all'; S.smpQ = s.id; S.smpOpen = s.id; go('samples'); });
+  return out.sort((a, b) => a.r - b.r || (b.kind === 'Client') - (a.kind === 'Client') || b.at - a.at).slice(0, 9);
+}
+function dashSearch(){
+  if (DASH.search) return DASH.search;   // kept across redraws, so typing is never lost
+  const res = h('div',{class:'dres', hidden:true, role:'listbox'}); let list = [], at = 0;
+  const shut = () => { res.hidden = true; };
+  const pick = x => { inp.value = ''; shut(); inp.blur(); x.open(); };
+  const mark = () => [...res.querySelectorAll('button')].forEach((b, i) => { b.classList.toggle('on', i === at); if (i === at) b.scrollIntoView({block:'nearest'}); });
+  const find = () => { if (!inp.value.trim()) return shut(); list = dashFind(inp.value); at = 0;
+    res.replaceChildren(...(list.length ? list.map(x => h('button',{type:'button', role:'option', onclick:() => pick(x)}, h('span',{}, x.title, x.sub ? h('small',{}, x.sub) : null), h('span',{class:'k'}, x.kind))) : [h('p',{}, 'Nothing found. Try a client name or a number.')]));
+    res.hidden = false; mark(); };
+  const inp = h('input',{type:'text', autocomplete:'off', 'aria-label':'Search everything', placeholder: PHONE.matches ? 'Search' : 'Client, invoice, PO, job card', oninput:find, onfocus:find,
+    onkeydown:e => { if (e.key === 'Escape'){ shut(); inp.blur(); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ if (!list.length) return; e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length; mark(); } else if (e.key === 'Enter' && !res.hidden && list[at]) pick(list[at]); }});
+  document.addEventListener('pointerdown', e => { if (!DASH.search.contains(e.target)) shut(); });
+  return DASH.search = h('div',{class:'dsearch'}, dSvg('<circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>'), inp, res);
+}
+function dashSalesCard(){
+  const card = h('section',{class:'dcard ds8'});
+  if (!S.loaded.bills){ card.append(h('h2',{}, 'Sales'), h('p',{class:'dn', style:'margin-top:8px'}, 'Loading your invoices…')); return card; }
+  const t = today(), ym = t.slice(0, 7), rows = dashSales(), fy = dashFY();
+  const months = []; for (let m = DASH.n === 'fy' ? fy : dMonAdd(ym, 1 - DASH.n); m <= ym; m = dMonAdd(m, 1)) months.push(m);
+  const sum = f => rows.reduce((a, r) => a + (f(r) ? r.amt : 0), 0), val = months.map(m => sum(r => r.date.startsWith(m))), total = val.reduce((a, v) => a + v, 0);
+  // this month so far against the same days of last month
+  const pm = dMonAdd(ym, -1), cur = sum(r => r.date.startsWith(ym) && r.date <= t), prev = sum(r => r.date.startsWith(pm) && r.date.slice(8) <= t.slice(8)), pc = prev > 0 ? Math.round((cur / prev - 1) * 100) : null;
+  const max = Math.max(...val, 1e5), raw = max / 3, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= raw), top = Math.ceil(max * 1.02 / step) * step;
+  const gone = dashAnim('sales'), set = n => { DASH.n = n; DASH.t0.delete('sales'); card.replaceWith(dashSalesCard()); };
+  const lines = []; for (let v = 0; v <= top + 1; v += step) lines.push(h('div',{class:'dgl', style:'bottom:calc(28px + (100% - 28px) * ' + v / top + ')'}, h('span',{}, dShort(v))));
+  card.append(h('div',{class:'dhd'},
+      h('div',{}, h('h2',{}, 'Sales'), dashCount(h('div',{class:'dbig'}), total, dMoney, gone),
+        h('p',{class:'dn'}, (DASH.n === 'fy' ? (months.length > 1 ? dMon(months[0]) + ' to ' + dMon(ym) : dMon(ym)) : 'Last ' + DASH.n + ' months') + ', before GST.' + (pc == null ? '' : ' ' + dMon(ym) + ' so far is ' + (pc === 0 ? 'the same as' : Math.abs(pc) + '% ' + (pc > 0 ? 'above' : 'below')) + ' the same days of ' + dMon(pm) + '.'))),
+      h('div',{class:'dseg', role:'group', 'aria-label':'Period'}, [[3, '3 months'], [6, '6 months'], ['fy', 'This year']].map(([k, n]) => h('button',{type:'button', 'aria-pressed': String(DASH.n === k), onclick:() => set(k)}, n)))),
+    dashOn(h('div',{class:'dchart'}, lines, h('div',{class:'dbars'}, months.map((m, i) => h('div',{class:'dbar', tabindex:'0', 'aria-label': dMon(m) + ' ' + dMoney(val[i]), style:'--v:' + Math.max(0, val[i] / top * 100) + '%'}, h('s',{}, dShort(val[i])), h('i',{}), h('u',{}, dMon(m)))))), gone));
+  return card;
+}
+function dashRingCard(){
+  const card = h('section',{class:'dcard ds4'}, h('h2',{}, 'Orders this month')), ym = today().slice(0, 7);
+  if (!S.loaded.orders || !S.loaded.cards){ card.append(h('p',{class:'dn', style:'margin-top:8px'}, 'Loading your orders…')); return card; }
+  const n = new Map(); let total = 0;
+  for (const o of S.orders.values()) if (String(o.poDate || (o.createdAt ? ymd(new Date(o.createdAt)) : '')).startsWith(ym)){ const k = dashOrderKind(o); n.set(k, (n.get(k) || 0) + 1); total++; }
+  if (!total){ card.append(h('p',{class:'dn', style:'margin:8px 0 14px'}, 'No client PO added in ' + new Date().toLocaleDateString('en-IN', {month:'long'}) + ' yet.'), h('button',{type:'button', class:'dact', onclick:() => go('pos')}, 'Open Orders')); return card; }
+  const COL = {rigid:'k1', mono:'k2', corrugated:'k3', mdf:'k4', custom:'k5', printing:'k6', none:'k0'}, list = RUN_GROUPS.filter(([k]) => n.get(k)).map(([k, name]) => ({k, name: k === 'none' ? 'Product not set' : name, v: n.get(k)}));
+  const C = 2 * Math.PI * 50, gone = dashAnim('ring'); let off = 0;
+  const ring = h('div',{class:'dringw'}); ring.innerHTML = '<svg viewBox="0 0 120 120" aria-hidden="true">' + list.map(p => { const len = p.v / total * C, s = '<circle cx="60" cy="60" r="50" style="stroke:var(--' + COL[p.k] + ');stroke-dasharray:' + (list.length > 1 ? Math.max(1, len - 2) : len) + ' ' + C + ';stroke-dashoffset:' + (-off) + '"/>'; off += len; return s; }).join('') + '</svg>';
+  const num = dashCount(h('b',{}), total, v => String(Math.round(v)), gone), lbl = h('div',{class:'dn'}, total === 1 ? 'order' : 'orders');
+  ring.append(h('div',{class:'dmid'}, num, lbl));
+  const hot = i => { num._stop = true; ring.querySelectorAll('circle').forEach((c, j) => { c.style.opacity = i < 0 || i === j ? 1 : .25; c.style.strokeWidth = i === j ? 19 : 15; }); num.textContent = String(i < 0 ? total : list[i].v); lbl.textContent = i < 0 ? (total === 1 ? 'order' : 'orders') : Math.round(list[i].v / total * 100) + '% of orders'; };
+  card.append(dashOn(h('div',{class:'drb'}, ring, h('div',{class:'dleg'}, list.map((p, i) => h('button',{type:'button', onmouseenter:() => hot(i), onfocus:() => hot(i), onclick:() => hot(i), onmouseleave:() => hot(-1), onblur:() => hot(-1)}, h('i',{style:'background:var(--' + COL[p.k] + ')'}), p.name, h('b',{}, String(p.v)))))), gone));
+  return card;
+}
+function dashTiles(){
+  const t = today(), ym = t.slice(0, 7), pm = dMonAdd(ym, -1), dOf = x => x.createdAt ? ymd(new Date(x.createdAt)) : String(x.date || '');
+  const cmp = list => { const cur = list.filter(x => dOf(x).startsWith(ym)).length, prev = list.filter(x => dOf(x).startsWith(pm) && dOf(x).slice(8) <= t.slice(8)).length; return {cur, prev, d: cur - prev}; };
+  const chip = c => c.d ? h('span',{title:'Last month: ' + was(c), class:'dch ' + (c.d > 0 ? 'g' : 'b')}, (c.d > 0 ? '+' : '−') + Math.abs(c.d)) : null, pd = new Date(+t.slice(0, 4), +t.slice(5, 7) - 1, 0), was = c => c.prev + ' by ' + fmtDate(ymd(new Date(pd.getFullYear(), pd.getMonth(), Math.min(pd.getDate(), +t.slice(8))))).replace(/\s\d{4}$/, '');
+  const run = runningRows(), left = run.reduce((a, r) => a + r.s.remaining, 0), old = run.map(r => r.o.poDate).filter(Boolean).sort()[0], days = old ? -daysTo(old) : 0;
+  const asked = allQuotes().filter(x => qStatus(x.q) === 'asked').sort((a, b) => n0(a.q.askedAt) - n0(b.q.askedAt)), ad = asked.length && asked[0].q.askedAt ? -daysTo(ymd(new Date(asked[0].q.askedAt))) : 0;
+  const todo = S.loaded.samples ? smpTodo() : [], held = [...S.samples.values()].filter(s => s.status !== 'ready' && !smpIsAsk(s) && smpHeld(s)).length;
+  const lc = cmp([...S.leads.values()]), jc = cmp([...S.cards.values(), ...S.tmpCards.values()]);
+  const T = [
+    ['orders', S.loaded.orders, run.length, 'Open orders', run.length ? (days > 0 ? 'oldest is ' + days + (days === 1 ? ' day' : ' days') : 'all from today') : 'nothing pending', null, () => go('pos')],
+    ['pos', S.loaded.orders, left, 'Pieces to deliver', 'across ' + run.length + (run.length === 1 ? ' order' : ' orders'), null, () => { S.posPend = true; go('pos'); }],
+    ['items', S.loaded.leads, asked.length, 'Quotes to price', asked.length ? 'oldest asked ' + (ad <= 0 ? 'today' : ad === 1 ? 'yesterday' : ad + ' days ago') : 'none waiting', null, () => { S.crmTab = 'quote'; S.qdraft = null; go('crm'); }],
+    ['samples', S.loaded.samples, todo.length, 'Samples to make', held ? held + ' waiting for payment' : 'none waiting for payment', null, () => { S.smpTab = 'todo'; go('samples'); }],
+    ['crm', S.loaded.leads, lc.cur, 'New clients', 'this month', chip(lc), () => { S.crmTab = 'leads'; go('crm'); }],
+    ['cards', S.loaded.cards, jc.cur, 'Job cards made', 'this month', chip(jc), () => go('cards')]];
+  return h('div',{class:'dtiles'}, T.map(([k, ok, v, name, sub, ch, open]) => h('button',{type:'button', class:'dcard dtile', onclick:open}, h('span',{class:'r'}, dSvg(ICONS[k]), ch),
+    ok ? dashCount(h('span',{class:'num'}), v, x => fmtN(Math.round(x)), dashAnim('t-' + k)) : h('span',{class:'num'}, '…'), h('strong',{}, name), h('span',{class:'dn'}, ok ? sub : 'loading'))));
+}
+function dashClientsCard(){
+  const card = h('section',{class:'dcard ds4'}, h('h2',{}, 'Top 5 clients this year')), fy = dashFY(), m = new Map();
+  if (!S.loaded.bills) return card;
+  for (const r of dashSales()) if (r.date >= fy + '-01'){ const k = coNorm(r.name).join(''), e = m.get(k) || {name: r.name, amt: 0, gstin: r.gstin}; e.amt += r.amt; e.gstin = e.gstin || r.gstin; m.set(k, e); }
+  const top = [...m.values()].filter(e => e.amt > 0).sort((a, b) => b.amt - a.amt).slice(0, 5);
+  card.append(top.length ? dashOn(h('div',{class:'dcl'}, top.map(e => h('button',{type:'button', title:'Open the ledger of ' + e.name, onclick:() => { S.ledTab = 'client'; S.ledKey = ledKeyOf(e.name, e.gstin); go('ledger'); }}, h('span',{class:'l'}, h('span',{}, e.name), h('b',{}, dMoney(e.amt))), h('span',{class:'dtr'}, h('i',{style:'--v:' + e.amt / top[0].amt * 100 + '%'}))))), dashAnim('clients')) : h('p',{class:'dn', style:'margin-top:8px'}, 'No tax invoices this year yet.'));
+  return card;
+}
+function dashTeamCard(cls){
+  const card = h('section',{class:'dcard ' + cls}, h('h2',{}, 'Sales team this month'));
+  const rows = S.loaded.leads ? salesPeople().map(p => ({p, st: memberStats(p.id, p.name)})).filter(x => x.p.id !== S.myId) : [];
+  card.append(rows.length ? h('div',{class:'dtm'}, rows.map(({p, st}) => h('button',{type:'button', onclick:() => { S.crmTab = 'team'; S.crmMember = p.id; go('crm'); }}, h('span',{class:'av', 'aria-hidden':'true'}, (p.name || '?').slice(0, 1).toUpperCase()),
+    h('span',{class:'w'}, h('b',{}, p.name), h('span',{class:'dn'}, st.sentMonth + (st.sentMonth === 1 ? ' quote' : ' quotes') + ' sent, ' + st.won + ' in production'), h('br'), st.f.over.length ? h('span',{class:'dch b'}, st.f.over.length + (st.f.over.length === 1 ? ' follow-up' : ' follow-ups') + ' late') : h('span',{class:'dch g'}, 'Follow-ups on time')))))
+    : h('p',{class:'dn', style:'margin-top:8px'}, S.loaded.leads ? 'No sales logins yet. Add them in Settings, Team & access.' : 'Loading…'));
+  return card;
+}
+function dashSetDark(on){ document.body.classList.toggle('dark', on); try { localStorage.setItem('fb-dash-dark', on ? '1' : ''); } catch(e){} }
+function renderDash(root){
+  const hr = new Date().getHours(), needs = dashNeeds(), mine = acctOK();
+  const inp = dashSearch().querySelector('input'), had = document.activeElement === inp, was = !DASH.search.querySelector('.dres').hidden;
+  const btn = h('button',{type:'button', class:'dneed', 'aria-expanded': String(DASH.open), 'aria-controls':'dneeds', onclick:() => { DASH.open = !DASH.open; fold.classList.toggle('open', DASH.open); btn.setAttribute('aria-expanded', String(DASH.open)); }},
+    needs.length ? needs.length + (needs.length === 1 ? ' thing needs' : ' things need') + ' your attention' : 'All clear for now', dSvg(SIDE_ICONS.chev));
+  const fold = h('div',{class:'dfold' + (DASH.open ? ' open' : ''), id:'dneeds'}, h('div',{}, h('div',{class:'dcard'}, needs.length ? needs.map(x => h('div',{class:'dtodo'}, h('div',{}, h('b',{}, x.t), x.s ? h('span',{class:'dn'}, x.s) : null), h('div',{class:'dacts'}, x.x ? h('button',{type:'button', class:'dact quiet', onclick:x.x[1]}, x.x[0]) : null, h('button',{type:'button', class:'dact', onclick:x.f}, x.b)))) : h('div',{class:'dtodo'}, 'Nothing is waiting for you.'))));
+  const diary = !mine ? null : h('section',{class:'dcard ds5'}, h('div',{class:'dhd'}, h('h2',{}, 'My diary today'), h('button',{type:'button', class:'linkbtn', onclick:() => { S.dyTab = 'page'; S.dyDay = today(); go('diary'); }}, 'Open my diary')),
+    S.loaded.diary ? diaryPage(true) : h('p',{class:'dn'}, 'Loading…'),
+    jobsOpen().length ? h('p',{style:'margin:10px 0 0'}, h('button',{type:'button', class:'linkbtn', onclick:() => { S.dyTab = 'jobs'; S.jbStage = ''; go('diary'); }}, 'Jobs in hand: ' + jobsOpen().length)) : null);
+  root.replaceChildren(
+    h('div',{class:'dtop'},
+      h('button',{type:'button', class:'dib dmenu', 'aria-label':'Menu', onclick:() => document.body.classList.toggle('side-open')}, dSvg('<path d="M4 7h16M4 12h16M4 17h16"/>')),
+      dashSearch(), h('button',{type:'button', class:'dib', title:'Dark or light look', 'aria-label':'Switch dark or light look', onclick:() => dashSetDark(!document.body.classList.contains('dark'))}, dSvg('<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>')), bellButton()),
+    h('header',{class:'dhello'}, h('div',{}, h('h1',{}, 'Good ' + (hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening') + (S.myName ? ', ' + S.myName : '')), h('p',{}, new Date().toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long', year:'numeric'}))), btn),
+    fold,
+    h('div',{class:'dgrid'}, mine ? dashSalesCard() : null, dashRingCard(), mine ? null : dashTeamCard('ds8'), dashTiles(), diary, mine ? dashClientsCard() : null, mine ? dashTeamCard('ds3') : null));
+  drawBells();
+  if (had){ inp.focus(); if (!was) DASH.search.querySelector('.dres').hidden = true; }
+}
 function renderHome(){
-  const root = $('#view-home'); root.replaceChildren();
+  const root = $('#view-home');
+  if (isDash()) return renderDash(root);
+  root.replaceChildren();
   const month = today().slice(0, 7), loading = '…';
   const jobs = [...S.jobs.values()], cards = [...S.cards.values()], stock = [...S.stock.values()];
   const short = stock.filter(i => n0(i.qty) < 0).length, low = stock.filter(i => n0(i.qty) >= 0 && n0(i.reorder) > 0 && n0(i.qty) <= n0(i.reorder)).length;
@@ -16331,7 +16646,7 @@ async function boot(){
     // Temporary job cards (Raj, Dec 2026): the team's old format, kept while they move to the new job cards
     if (tmpOK()) db.collection('tmpCards').onSnapshot(snap => {
       const m = new Map(); for (const d of snap.docs){ const path = 'tmpCards/' + d.id; m.set(d.id, busy(path) && S.tmpCards.has(d.id) ? S.tmpCards.get(d.id) : {...d.data(), id:d.id}); }
-      S.tmpCards = m; S.loaded.tmpCards = true;
+      S.tmpCards = m; S.loaded.tmpCards = true; homeSoon();
       if (S.view === 'cards' && S.cardsTab === 'tmp' && !$('#view-cards').contains(document.activeElement)) renderCards();
     }, () => { S.loaded.tmpCards = true; });
     // Clients & leads (owner + sales team)
@@ -16378,7 +16693,7 @@ async function boot(){
         const m = new Map();
         for (const d of snap.docs){ const path = 'invoices/' + d.id; m.set(d.id, busy(path) && S.bills.has(d.id) ? S.bills.get(d.id) : {...d.data(), id:d.id}); }
         for (const [id, x] of S.bills) if (!m.has(id) && (busy('invoices/' + id) || NEWDOC.has(id))) m.set(id, x);
-        S.bills = m; if (!snap.metadata.fromCache) S.loaded.bills = true; ledSoon(); pruneItemsSoon(); syncProformaCopies(); syncSampleProformas();
+        S.bills = m; if (!snap.metadata.fromCache) S.loaded.bills = true; homeSoon(); ledSoon(); pruneItemsSoon(); syncProformaCopies(); syncSampleProformas();
         if (S.view === 'bills' && !$('#view-bills').contains(document.activeElement)) renderBills();
         else if (S.view === 'bill'){
           const fresh = S.bills.get(S.billId);
