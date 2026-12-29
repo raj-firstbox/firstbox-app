@@ -39,7 +39,21 @@ export class Imap {
       if (m) { const k = +m[1]; while (this.buf.length < k) await this.more(); lits.push(this.take(k)); }
     }
   }
-  login(user: string, pass: string) { return this.cmd('LOGIN ' + q(user) + ' ' + q(pass)); }
+  // LOGIN first; if refused, AUTHENTICATE PLAIN once (safe with every kind of character in the password).
+  async login(user: string, pass: string) {
+    try { await this.cmd('LOGIN ' + q(user) + ' ' + q(pass)); return; } catch (first) {
+      try {
+        const tag = 'a' + (++this.n), send = async (t: string) => { const b = enc.encode(t + '\r\n'); for (let i = 0; i < b.length;) i += await this.c.write(b.subarray(i)); };
+        await send(tag + ' AUTHENTICATE PLAIN'); let sent = false;
+        for (;;) {
+          const l = await this.line();
+          if (l.startsWith('+') && !sent) { sent = true; let s = ''; for (const c of enc.encode('\0' + user + '\0' + pass)) s += String.fromCharCode(c); await send(btoa(s)); }
+          else if (l.startsWith(tag + ' ')) { if (/^\S+ OK/i.test(l)) return; break; }
+        }
+      } catch { /* report the first refusal */ }
+      throw first;
+    }
+  }
   async open() {
     const r = await this.cmd('EXAMINE INBOX');
     this.uidv = +((/UIDVALIDITY (\d+)/i.exec(r.lines.join('\n')) || [])[1] || 0);

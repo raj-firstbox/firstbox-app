@@ -109,6 +109,9 @@ Deno.serve(async (req: Request) => {
     await putDoc('leadMail', { ...st, at: Date.now() });
     let r: any = null, error = ''; try { r = await checkMail(); } catch (e) { error = (e as Error).message; console.error('mail', error); }
     const s2 = await getDoc('leadMail'); await putDoc('leadMail', { ...s2, at: Date.now(), error, ...(error ? {} : { okAt: Date.now(), user: env('LEAD_MAIL_USER') }) });
-    return json(boss ? { ok: !error, error, ...r } : { ok: !error });
+    // Shown only on "Check now" to the owner / an admin, never stored: what is saved in Supabase, without the password itself.
+    const p = env('LEAD_MAIL_PASSWORD'), t = p.trim();
+    const saved = /did not accept/.test(error) ? 'Saved in Supabase: address "' + env('LEAD_MAIL_USER').trim() + '", password of ' + t.length + ' characters' + (/^(["']).*\1$/.test(t) ? ', with quote marks around it (remove them)' : /\s/.test(t) ? ', with a space inside it' : '') + '.' : '';
+    return json(boss ? { ok: !error, error, saved, ...r } : { ok: !error });
   } catch (e) { console.error('mail', (e as Error).message); return json({ error: 'Could not check the e-mail.' }, 500); }
 });
