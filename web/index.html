@@ -1279,8 +1279,8 @@ body.desk main.wrap{max-width:1360px}
 .sdweek{display:flex;gap:8px}.sdweek button{width:64px;padding:8px 0;border:0;border-radius:14px;background:rgba(80,24,2,.34);color:#fff;font-size:14px;line-height:1.25}.sdweek b{display:block;font:800 20px/1.2 var(--font-display)}.sdweek span{font-size:13px}.sdweek [aria-pressed=true]{background:#fff;color:#231A15}
 .sdgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px;align-items:start}.sdgrid.even{align-items:stretch}.sdcol{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-content:start}
 #view-crm .dn,#sdmsg .dn{color:var(--muted);font-size:14px;margin:0}#view-crm .whocard{border:0;border-radius:16px;box-shadow:var(--dsh);margin-top:16px}.inq{padding:16px 0;border-top:1px solid var(--sline)}.inq:first-child{border-top:0}.inqm{display:flex;gap:13px;align-items:flex-start}.inqt{flex:1;min-width:0;overflow-wrap:anywhere}.inqt>b{font-weight:600;font-size:16px}.inqt p{margin:6px 0 4px;max-width:75ch}.inqs{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}.inqa{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 0 0 55px}.inqa select{min-height:42px;width:auto;max-width:200px}.inqmsg{background:var(--track);border-radius:12px;padding:12px;margin-top:8px;white-space:pre-wrap;font-size:14px;max-height:320px;overflow:auto}
-.inqc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px;align-items:start}.inqol{margin:10px 0;padding-left:20px;display:grid;gap:7px;font-size:14px}.inqurl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}.inqurl code{flex:1 1 220px;min-width:0;overflow-wrap:anywhere;background:var(--track);border-radius:9px;padding:9px;font-size:12px}
-@media (max-width:760px){.inqc{grid-template-columns:minmax(0,1fr)}.inqm{flex-wrap:wrap}.inqs{flex-direction:row;width:100%;align-items:center;order:-1;justify-content:space-between}.inqa{padding-left:0}.inqa>*{flex:1 1 40%;max-width:none!important}}
+.inqc{margin-top:18px;max-width:640px}.inqol{margin:10px 0;padding-left:20px;display:grid;gap:7px;font-size:14px}
+@media (max-width:760px){.inqm{flex-wrap:wrap}.inqs{flex-direction:row;width:100%;align-items:center;order:-1;justify-content:space-between}.inqa{padding-left:0}.inqa>*{flex:1 1 40%;max-width:none!important}}
 #view-crm .dcard h2{font-size:18px}#view-crm .dcard .dtr i{background:var(--c,#EB6123)}
 .sdseg{display:flex;background:var(--track);border-radius:12px;padding:4px}.sdseg button{border:0;background:none;color:var(--fg);min-height:36px;padding:0 13px;border-radius:9px;font-size:14px;font-weight:500;white-space:nowrap}.sdseg [aria-pressed=true]{background:var(--dbtn);color:#fff;font-weight:600}
 .sdrow{border-top:1px solid var(--sline);padding:13px 0}.sdrow:first-child{border-top:0}.sdmain{display:flex;gap:13px;align-items:center}
@@ -1411,7 +1411,7 @@ body.desk main.wrap{max-width:1360px}
 <script src="vendor/supabase.js"></script>
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="config.js?v=df28e7afb3"></script>
-<script src="firstbox-cloud.js?v=ac148d100b"></script>
+<script src="firstbox-cloud.js?v=b250995a44"></script>
 <script>
 /* QRCode for JavaScript — Copyright (c) 2009 Kazuhiko Arase, MIT license (http://www.d-project.com/). "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
    Bundled from qrcode-terminal 0.12.0 vendor/QRCode for the Firstbox app (e-invoice QR codes). */
@@ -13011,7 +13011,7 @@ function sdFresh(l, give){
     : h('button',{type:'button', class:'sdb o', onclick:() => sdCompose(l, true)}, dSvg(SDI.wa), 'Send first reply'));
 }
 function sdGive(l, to){ const x = clone(l), was = leadOwnerName(l); x.ownerId = to; x.owner = memberName(to) || (to === S.myId ? myName() : ''); sdLog(x, 'note', 'Moved from ' + (was || '—') + ' to ' + (x.owner || '—') + ' by ' + myName(), {auto: true}); if (x.fresh) giveLead(x); waPauseForMove(x, to); sdSave(x); sdToast((x.name || 'Client') + ' given to ' + (x.owner || 'them')); }
-// ---- New enquiries (Raj, Dec 2026): IndiaMART leads and enquiry e-mails come in by themselves (Edge Function lead-intake) ----
+// ---- New enquiries (Raj, Dec 2026): enquiry e-mails come in by themselves (Edge Function lead-intake); IndiaMART was removed again ----
 // inbox/<id> {src indiamart|email, status new|added|ignored, at, sentAt, kind, name, company, phone, email, city, product, qty, summary, subject, message}.
 // Only the owner / admins see them; nothing is a client until it is given to someone here.
 const inqAll = () => [...(S.inbox || new Map()).values()], inqNew = () => inqAll().filter(x => x.status === 'new').sort((a, b) => n0(b.sentAt) - n0(a.sentAt));
@@ -13057,27 +13057,23 @@ function sdInbox(root){
   const tab = S.inqTab || 'new', all = inqAll(), nw = inqNew(), max = S.sdMore || 30;
   const list = tab === 'new' ? nw : all.filter(x => x.status === tab).sort((a, b) => n0(b.doneAt) - n0(a.doneAt));
   const free = nw.filter(x => !inqSame(x)), turn = !!nextInTurn();
-  root.append(h('header',{class:'sdhello'}, h('div',{}, h('h1',{}, 'New enquiries'), h('p',{}, nw.length ? sdPl(nw.length, 'enquiry', 'enquiries') + ' to give to your team.' : 'Enquiries from IndiaMART and e-mail land here.')),
+  root.append(h('header',{class:'sdhello'}, h('div',{}, h('h1',{}, 'New enquiries'), h('p',{}, nw.length ? sdPl(nw.length, 'enquiry', 'enquiries') + ' to give to your team.' : 'Enquiries that come by e-mail land here.')),
     turn && free.length > 1 && tab === 'new' ? h('button',{type:'button', class:'sdb p', onclick:e => { const b = e.currentTarget; if (!b.dataset.ok){ b.dataset.ok = '1'; b.textContent = 'Tap again to give all ' + free.length; setTimeout(() => { if (b.isConnected){ delete b.dataset.ok; b.textContent = 'Give all in turn'; } }, 4000); return; }
       let n = 0; for (const x of free.slice().reverse()){ if (inqSame(x)) continue; inqAdd(x, nextInTurn()); n++; } sdToast(sdPl(n, 'enquiry', 'enquiries') + ' given out in turn'); renderCrm(); notifySoon(); }}, 'Give all in turn') : null));
   root.append(h('section',{class:'dcard'}, sdTabs([['new','New', nw.length], ['added','Added', all.filter(x => x.status === 'added').length], ['ignored','Ignored', all.filter(x => x.status === 'ignored').length]], tab, k => { S.inqTab = k; S.sdMore = 0; renderCrm(); }),
-    !S.loaded.inbox ? h('div',{class:'sdempty'}, 'Loading…') : list.length ? h('div',{style:'margin-top:8px'}, list.slice(0, max).map(inqRow)) : h('div',{class:'sdempty'}, h('h3',{}, 'Nothing here'), h('p',{class:'dn'}, tab === 'new' ? 'New enquiries show here by themselves once IndiaMART and e-mail are connected below.' : 'None yet.')),
+    !S.loaded.inbox ? h('div',{class:'sdempty'}, 'Loading…') : list.length ? h('div',{style:'margin-top:8px'}, list.slice(0, max).map(inqRow)) : h('div',{class:'sdempty'}, h('h3',{}, 'Nothing here'), h('p',{class:'dn'}, tab === 'new' ? 'New enquiries show here by themselves once e-mail is connected below.' : 'None yet.')),
     list.length > max ? h('button',{type:'button', class:'sdb', onclick:() => { S.sdMore = max + 30; renderCrm(); }}, 'Show more') : null), inqConnect());
 }
-// The two connections, with what to do to switch each on.
+// The e-mail connection, with what to do to switch it on.
 function inqConnect(){
-  const L = window.firstboxLeads, key = (S.leadKey || {}).key, im = S.leadIm || {}, m = S.leadMail || {}, url = L && key ? L.link(key) : '', when = t => fmtDate(ymd(new Date(t))) + ', ' + new Date(t).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'});
+  const L = window.firstboxLeads, m = S.leadMail || {}, when = t => fmtDate(ymd(new Date(t))) + ', ' + new Date(t).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'});
   const say = h('p',{class:'dn', role:'status', style:'margin-top:8px'});
-  const imCard = h('section',{class:'dcard'}, h('div',{class:'dhd'}, h('h2',{}, 'IndiaMART'), sdChip(im.at ? 'Connected' : 'Not connected yet', im.at ? 'g' : 'w')),
-    im.at ? h('p',{class:'dn', style:'margin-top:8px'}, 'Last lead received ' + when(im.at) + '.') : null,
-    !L ? h('p',{class:'dn', style:'margin-top:8px'}, 'Set this up in the Firstbox app.') : !key ? h('button',{type:'button', class:'sdb o', style:'margin-top:12px', onclick:() => { const k = [...crypto.getRandomValues(new Uint8Array(20))].map(b => b.toString(16).padStart(2, '0')).join(''); S.leadKey = {key: k}; flush('config/leadKey', () => ({key: k, at: Date.now()})); renderCrm(); }}, 'Make my IndiaMART link')
-    : h('details',{style:'margin-top:10px', open: im.at ? null : true}, h('summary',{style:'cursor:pointer;font-weight:600'}, 'How to connect'), h('ol',{class:'inqol'}, h('li',{}, 'Sign in at seller.indiamart.com and open Lead Manager.'), h('li',{}, 'Open the three-dots menu, then Import/Export Leads, then Push API.'), h('li',{}, 'Choose “Other” as the CRM and type the name Firstbox.'), h('li',{}, 'Paste this link as the Webhook Listener URL:', h('div',{class:'inqurl'}, h('code',{}, url), h('button',{type:'button', class:'sdb', onclick:async e => { const b = e.currentTarget; await copyText(url); b.textContent = 'Copied'; }}, 'Copy link'))), h('li',{}, 'Enter the OTP that comes to your phone, then save.')), h('p',{class:'dn'}, 'Keep this link private: anyone who has it can put leads here.')));
   const mail = h('section',{class:'dcard'}, h('div',{class:'dhd'}, h('h2',{}, 'E-mail'), sdChip(m.error ? 'Needs attention' : m.okAt ? 'Connected' : 'Not connected yet', m.error ? 'b' : m.okAt ? 'g' : 'w')),
     m.okAt ? h('p',{class:'dn', style:'margin-top:8px'}, (m.user || 'Your inbox') + ' last read ' + when(m.okAt) + '. It is read every few minutes while the app is open on any computer or phone.') : null,
     m.error ? h('div',{class:'dupnote'}, m.error) : null,
     m.okAt ? null : h('div',{}, h('ol',{class:'inqol'}, h('li',{}, 'In Supabase, open Edge Functions, then Secrets.'), h('li',{}, 'Add ', h('code',{}, 'LEAD_MAIL_USER'), ' with the e-mail address.'), h('li',{}, 'Add ', h('code',{}, 'LEAD_MAIL_PASSWORD'), ' with that mailbox’s password, and save.'), h('li',{}, 'Come back here and press Check now.'))),
     L ? h('button',{type:'button', class:'sdb', style:'margin-top:12px', onclick:async e => { const b = e.currentTarget; b.disabled = true; say.textContent = 'Reading the inbox…'; let t; try { const a = await L.check(true); t = a.notSet ? 'The e-mail address and password are not saved in Supabase yet.' : a.skipped ? 'It was read a moment ago. Try again in half a minute.' : a.error ? a.error : a.read ? sdPl(a.read, 'new e-mail') + ' read, ' + sdPl(a.found, 'enquiry', 'enquiries') + ' found.' + (a.left ? ' ' + a.left + ' more to read; press again.' : '') : 'No new e-mails.'; } catch(x){ t = x.message; } b.disabled = false; say.textContent = t; if (!say.isConnected) sdToast(t); }}, 'Check now') : null, say);
-  return h('div',{class:'inqc'}, imCard, mail);
+  return h('div',{class:'inqc'}, mail);
 }
 // Reads the enquiry inbox every 5 minutes while the owner's, an admin's or a salesperson's app is open.
 { let off = false; const tick = async () => { if (off || !window.firstboxLeads || !S.db || !S.role || isRO() || !(S.role === 'owner' || S.role === 'sales')) return; try { const a = await window.firstboxLeads.check(false); if (a && a.notSet) off = true; } catch(e){ /* next time */ } };
@@ -17247,7 +17243,7 @@ async function boot(){
         const m = new Map(); for (const d of snap.docs) m.set(d.id, busy('inbox/' + d.id) && S.inbox && S.inbox.has(d.id) ? S.inbox.get(d.id) : {...d.data(), id:d.id});
         S.inbox = m; if (!snap.metadata.fromCache) S.loaded.inbox = true; again();
       }, () => { S.loaded.inbox = true; });
-      for (const k of ['leadKey', 'leadIm', 'leadMail']) db.doc('config/' + k).onSnapshot(s => { if (busy('config/' + k)) return; S[k] = s.exists ? s.data() : null; if (S.crmTab === 'inbox') again(); }, () => {});
+      for (const k of ['leadMail']) db.doc('config/' + k).onSnapshot(s => { if (busy('config/' + k)) return; S[k] = s.exists ? s.data() : null; if (S.crmTab === 'inbox') again(); }, () => {});
     }
     // My notes & to-dos (Raj, Dec 2026): only the owner's own page
     if (S.role === 'owner') db.collection('diary').onSnapshot(snap => {

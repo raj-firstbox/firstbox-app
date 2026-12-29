@@ -403,9 +403,8 @@
       return data && data.po;
     }
   });
-  // New enquiries (Raj, Dec 2026): the lead-intake Edge Function takes IndiaMART leads (its own link) and reads the enquiry mailbox.
+  // New enquiries (Raj, Dec 2026): the lead-intake Edge Function reads the enquiry mailbox.
   window.firstboxLeads = Object.freeze({
-    link(key) { return String((window.FIRSTBOX_CONFIG || {}).url || '').replace(/\/$/, '') + '/functions/v1/lead-intake/' + key; },
     async check(now) {
       const { data, error } = await sb.functions.invoke('lead-intake', { body: { action: 'mail', now: !!now } });
       if (error) {
