@@ -3748,7 +3748,7 @@ function fromHash(){
   else if (hsh.startsWith('purchase-')) go('purchase', hsh.slice(9));
   else go(['home','jobs','rates','history','cards','stock','team','past','orders','pos','samples','crm','bills','billing','clients','items','purch','billhub','ledger','acct','safety','wa','diary'].includes(hsh) ? hsh : homeView());
 }
-document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { closeSettings(); go(b.dataset.go); }));
+document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { closeSettings(); if (b.dataset.go === 'crm') sideGo(SIDE.find(x => x.key === 'crm')); else go(b.dataset.go); }));
 // Settings menu (top-left gear): Rate list and Price history.
 function closeSettings(focusBtn){ const m = $('#setmenu'), b = $('#setbtn'); if (!m || m.hidden) return; m.hidden = true; b.setAttribute('aria-expanded', 'false'); if (focusBtn) b.focus(); }
 $('#setbtn').addEventListener('click', e => { e.stopPropagation(); const m = $('#setmenu'); if (!m.hidden) return closeSettings(); m.hidden = false; $('#setbtn').setAttribute('aria-expanded', 'true'); m.querySelector('button').focus(); });
@@ -10507,8 +10507,9 @@ const SIDE = [
   {key:'diary', n:'My notes & to-dos', icon: () => ICONS.diary, view:'diary', when: () => acctOK(), badge:() => diaryNeeds()},
   {key:'jobs', n:'Cost calculator', icon: () => ICONS.jobs, view:'jobs', on:() => ['jobs', 'job'].includes(S.view)},
   {key:'cards', n:'Job cards', icon: () => ICONS.cards, view:'cards', on:() => ['cards', 'card'].includes(S.view)},
-  {key:'crm', n:'Sales & marketing', icon: () => ICONS.crm, view:'crm', subs:[
-    {n:'Overview', ...crmSub('team'), when:() => seesAllLeads()}, {n:'Follow-ups', ...crmSub('today')}, {n:'Clients', ...crmSub('leads')}, {n:'Quotes', ...crmSub('quote'), badge:() => { const qs = allQuotes(); return isOwnerRole() ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => ['priced', 'rejected'].includes(qStatus(x.q))).length; }}, {n:'Create sample', ...crmSub('sample'), hideFor:['manager']}, {n:'WhatsApp leads', view:'wa', when:() => waOK(), badge:() => waNeeds().length}]},
+  // One button (Raj, Dec 2026): opens Overview (Today for the sales team); the other pages are the tabs on the page.
+  {key:'crm', n:'Sales & marketing', icon: () => ICONS.crm, view:'crm', set: () => crmSub(null).set(), on:() => S.view === 'crm',
+    badge:() => { const qs = allQuotes(); return isOwnerRole() ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => ['priced', 'rejected'].includes(qStatus(x.q))).length; }},
   {key:'samples', n:'Samples', icon: () => ICONS.samples, view:'samples', hideFor:['sales']},
   {key:'orders', n:'Orders', icon: () => ICONS.orders, view:'pos', on:() => ['pos', 'order'].includes(S.view)},
   {key:'bills', n:'Billing', icon: () => ICONS.bills, view:'billhub', subs:[
@@ -13500,7 +13501,7 @@ function renderHome(){
   const icon = k => { const s = h('span',{class:'hicon', 'aria-hidden':'true'}); s.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[k] + '</svg>'; return s; };
   // Everyone gets a Home (Raj): tiles only for the sections this login can open.
   const own = isOwnerRole();
-  const tile = (k, view, title, desc, stat, alert, small) => !(own || canView(view)) || (view === 'samples' && S.role === 'sales') ? null : h('button',{type:'button', class:'htile' + (small ? ' small' : ''), onclick:() => go(view)},
+  const tile = (k, view, title, desc, stat, alert, small) => !(own || canView(view)) || (view === 'samples' && S.role === 'sales') ? null : h('button',{type:'button', class:'htile' + (small ? ' small' : ''), onclick:() => view === 'crm' ? sideGo(SIDE.find(x => x.key === 'crm')) : go(view)},
     icon(k), h('span',{class:'htext'}, h('span',{class:'htitle'}, title), h('span',{class:'hdesc'}, desc)));
   const hr = new Date().getHours();
   const so = document.getElementById('fbc-signout');
