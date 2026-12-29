@@ -76,7 +76,7 @@ const plain = (html: string) => html.replace(/<(style|script)[\s\S]*?<\/\1>/gi, 
 
 const FIRST_DAYS = 3, MAX = 15, SIZE = 200000;
 async function checkMail(): Promise<{ read: number; found: number; left: number }> {
-  const user = env('LEAD_MAIL_USER'), pass = env('LEAD_MAIL_PASSWORD');
+  const user = env('LEAD_MAIL_USER').trim(), pass = env('LEAD_MAIL_PASSWORD').trim();   // a pasted space or line break must not matter
   if (!user || !pass) throw new Error('NOT_SET');
   if (!env('ANTHROPIC_API_KEY')) throw new Error('The reading service is not set up (ANTHROPIC_API_KEY).');
   const st = await getDoc('leadMail'), im = await getDoc('leadIm');
@@ -86,7 +86,7 @@ async function checkMail(): Promise<{ read: number; found: number; left: number 
   const box = new Imap(conn); let read = 0, found = 0, left = 0;
   try {
     await box.hello();
-    try { await box.login(user, pass); } catch (e) { throw new Error('The mail server did not accept the e-mail address or password (' + (e as Error).message + ')'); }
+    try { await box.login(user, pass); } catch (e) { throw new Error('Hostinger did not accept the e-mail address or password. Check LEAD_MAIL_USER is the full address, and use an app password made in Hostinger as LEAD_MAIL_PASSWORD. Then press Check now. (' + (e as Error).message + ')'); }
     await box.open();
     const same = st.uidv === box.uidv, uids = await box.find(same ? st.lastUid || 0 : 0, FIRST_DAYS), now = uids.slice(0, MAX); left = uids.length - now.length;
     if (!same) await save({ uidv: box.uidv, lastUid: 0 });
@@ -136,6 +136,7 @@ Deno.serve(async (req: Request) => {
   const boss = mem.role !== 'sales', wait = body.now && boss ? 20000 : 240000;
   try {
     const st = await getDoc('leadMail'); if (Date.now() - (st.at || 0) < wait) return json({ ok: true, skipped: true });
+    if (!body.now && /did not accept/.test(st.error || '')) return json({ ok: true, skipped: true });   // a refused password is not tried again by itself (the mailbox could get blocked): Check now tries it
     if (!env('LEAD_MAIL_USER') || !env('LEAD_MAIL_PASSWORD')) return json({ ok: false, notSet: true });
     await putDoc('leadMail', { ...st, at: Date.now() });
     let r: any = null, error = ''; try { r = await checkMail(); } catch (e) { error = (e as Error).message; console.error('mail', error); }
