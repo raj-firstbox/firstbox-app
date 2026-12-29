@@ -1266,6 +1266,69 @@ body.dash #view-home{max-width:none;padding:0}
   .dtodo{flex-wrap:wrap;gap:8px 12px}.dtodo>div:first-child{flex:1 1 60%}
 }
 @media (prefers-reduced-motion:reduce){.an *,.dres,.dcard .dytickmark{animation:none!important}.dfold,.dfold>div,.dtile{transition:none}}
+/* ===== Sales desk (Raj, Dec 2026: sample "yes lets go") — Overview / Today, Quotes, Clients board and the client panel.
+   body.desk = those pages get the orange-to-white ground; forms and Create sample stay plain white. ===== */
+#view-crm{--dcard:#fff;--track:#F3EAE4;--dbtn:#231A15;--dbtni:#fff;--accink:#B8420F;--dsh:0 0 0 1px rgba(150,60,15,.09),0 12px 30px rgba(96,30,2,.13);--wink:#7A5A00;--wsoft:#FBF1D2;--bink:#B3322A;--bsoft:#F9E4E1;--gink:#1C7743;--gsoft:#E0F1E7;--sline:#EDE4DE}
+body.desk::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(172deg,#BF4510 0,#E25A1D 24%,#F5905A 44%,#FDD3BB 63%,#FFF6F0 82%,#fff 100%)}
+body.desk main.wrap{max-width:1360px}
+@media (hover:hover) and (pointer:fine) and (min-width:641px){body.has-side.desk:not(.on-home) main.wrap{margin-left:max(86px,calc((100vw - 1360px + 72px)/2))}}
+.desk .crmtabs{border:0;border-radius:16px;box-shadow:var(--dsh);width:max-content;max-width:100%}
+.crmtabs .tabbadge{margin-left:6px}
+.sdhello{display:flex;flex-wrap:wrap;gap:14px 24px;justify-content:space-between;align-items:flex-end;color:#fff;margin:20px 0 18px}
+.sdhello h1{font-size:clamp(27px,3.1vw,38px);line-height:1.05;font-weight:800}.sdhello p{margin:8px 0 0;font-size:16px;font-weight:500}
+.sdweek{display:flex;gap:8px}.sdweek button{width:64px;padding:8px 0;border:0;border-radius:14px;background:rgba(80,24,2,.34);color:#fff;font-size:14px;line-height:1.25}.sdweek b{display:block;font:800 20px/1.2 var(--font-display)}.sdweek span{font-size:13px}.sdweek [aria-pressed=true]{background:#fff;color:#231A15}
+.sdgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px;align-items:start}.sdgrid.even{align-items:stretch}.sdcol{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-content:start}
+#view-crm .dn,#sdmsg .dn{color:var(--muted);font-size:14px;margin:0}#view-crm .whocard{border:0;border-radius:16px;box-shadow:var(--dsh);margin-top:16px}#view-crm .dcard h2{font-size:18px}#view-crm .dcard .dtr i{background:var(--c,#EB6123)}
+.sdseg{display:flex;background:var(--track);border-radius:12px;padding:4px}.sdseg button{border:0;background:none;color:var(--fg);min-height:36px;padding:0 13px;border-radius:9px;font-size:14px;font-weight:500;white-space:nowrap}.sdseg [aria-pressed=true]{background:var(--dbtn);color:#fff;font-weight:600}
+.sdrow{border-top:1px solid var(--sline);padding:13px 0}.sdrow:first-child{border-top:0}.sdmain{display:flex;gap:13px;align-items:center}
+.sdav{width:42px;height:42px;border-radius:50%;background:var(--track);display:grid;place-items:center;font:700 15px var(--font-display);flex:none}.late>.sdmain .sdav,.sdq.quiet .sdav{background:var(--bsoft);color:var(--bink)}
+.sdwho{flex:1;min-width:0;border:0;background:none;color:var(--fg);text-align:left;padding:0}.sdwho b{font-weight:600;font-size:16px;display:block;overflow-wrap:anywhere}.sdwho:hover b{color:var(--accink)}
+.sdwho .dn,.sdq .dn{display:block}
+.sdchip{display:inline-block;font-size:13px;font-weight:600;border-radius:20px;padding:2px 9px;background:var(--track);white-space:nowrap}.sdchip.b{background:var(--bsoft);color:var(--bink)}.sdchip.g{background:var(--gsoft);color:var(--gink)}.sdchip.w{background:var(--wsoft);color:var(--wink)}
+.sdacts{display:flex;gap:8px;flex:none}.sdb{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:0 14px;border:0;border-radius:12px;font-weight:600;font-size:14px;background:var(--track);color:#231A15;white-space:nowrap;text-decoration:none}.sdb svg{width:18px;height:18px}.sdb:hover{background:#EADCD3}.sdb.p{background:#231A15;color:#fff}.sdb.p:hover{background:#40322A}.sdb.o{background:#EB6123;color:#231A15}.sdb.wa{background:#DDF3E4;color:#12552F}.sdb.wa:hover{background:#C9EBD5}.sdb.win{background:#1C7743;color:#fff}.sdb.win:hover{background:#155C33}
+.sdout{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0 2px 55px;align-items:center}.sdout p{width:100%;font-weight:600;margin:0}.sdout input{flex:1 1 240px;min-height:42px}
+.sdpills{display:flex;gap:5px}.sdpl{width:27px;height:27px;border-radius:9px;display:grid;place-items:center;font-size:13px;font-weight:600;background:#fff;box-shadow:inset 0 0 0 1.5px #E3D6CD;color:var(--muted);flex:none}.sdpl.d{background:#1C7743;box-shadow:none;color:#fff}.sdpl.n{background:#EB6123;box-shadow:none;color:#231A15}.sdpl.l{background:#B3322A;box-shadow:none;color:#fff}.sdpl svg{width:14px;height:14px;stroke-width:3}.sdpills.stop .sdpl:not(.d){opacity:.45}.sdwho .sdpills{margin-top:7px}.sdwho .sdpl{width:22px;height:22px;border-radius:7px}
+.sdlead{padding:13px 0;border-top:1px solid var(--sline)}.sdlead:first-of-type{border-top:0}.sdlead .sdb{width:100%;margin-top:10px}.sdtime{font-size:14px;margin:8px 0 5px}
+.sdhero{background:radial-gradient(75% 150% at 100% 0,#EB6123 0,rgba(235,97,35,.25) 48%,transparent 72%),#1F1511;color:#fff;border-radius:24px;padding:24px 26px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px 30px;align-items:end;box-shadow:0 18px 40px rgba(60,20,0,.28)}.sdhero p{margin:0;color:#F3E3DA}.sdhero .num{font:800 clamp(36px,5vw,56px)/1 var(--font-display);letter-spacing:-.015em;margin:8px 0 10px}
+.sdfaces{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.sdfaces button{width:42px;height:42px;border:0;border-radius:50%;background:#FFE3D3;color:#7A2B06;font-weight:600;font-size:14px}
+.sdfun{display:flex;gap:8px;margin-top:9px}.sdfun button{width:78px;padding:11px 0;border:0;border-radius:16px;background:rgba(255,255,255,.14);color:#fff;font-size:13px;line-height:1.3}.sdfun b{display:block;font:800 23px/1.1 var(--font-display)}.sdfun button:hover{background:rgba(255,255,255,.24)}.sdfun [aria-pressed=true]{background:#fff;color:#231A15}
+.sdtabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;background:var(--track);border-radius:13px;padding:4px;width:max-content;max-width:100%}.sdtabs::-webkit-scrollbar{display:none}.sdtabs button{flex:none;border:0;background:none;color:var(--fg);min-height:38px;padding:0 13px;border-radius:10px;white-space:nowrap;font-weight:500;font-size:14px}.sdtabs span{color:var(--muted);margin-left:5px}.sdtabs [aria-pressed=true]{background:#fff;font-weight:600;box-shadow:0 2px 7px rgba(96,30,2,.16)}
+.sdq{display:grid;grid-template-columns:44px minmax(150px,1.2fr) minmax(150px,1.3fr) 96px 155px 130px;gap:14px;align-items:center;width:100%;text-align:left;padding:12px 10px;border:0;border-top:1px solid var(--sline);background:none;color:var(--fg);position:relative;font-size:15px}.sdq:hover{background:#FBF7F4}.sdq.qh{border:0;padding-block:12px 6px;color:var(--muted);font-size:14px}.sdq.qh:hover{background:none}.sdq b{display:block;font-weight:600;overflow-wrap:anywhere}.sdq.quiet::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:3px;background:var(--bink)}
+.sdtools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;align-items:center}.sdtools>input,.sdtools>select{min-height:44px;border:0!important;border-radius:13px;box-shadow:var(--dsh)}.sdtools>input{flex:0 1 300px}
+.sdboard{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);gap:12px;overflow-x:auto;padding:2px 2px 14px;align-items:start}.sdcolb{background:#FFF3EB;box-shadow:0 0 0 1px rgba(150,60,15,.12);border-radius:18px;padding:12px;min-height:300px}.sdcolb.over{box-shadow:inset 0 0 0 3px #231A15}.sdcolb>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:2px 4px 10px;font-weight:600;line-height:1.2;min-height:46px}
+.sdtk{display:block;width:100%;text-align:left;border:0;background:#fff;color:var(--fg);border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 2px 8px rgba(96,30,2,.12);transition:transform .15s,box-shadow .15s;font-size:15px}.sdtk b{display:block;font-weight:600;overflow-wrap:anywhere}.sdtk .dn{display:block;overflow-wrap:anywhere}.sdtk .sdchip{margin-top:8px}
+@media (hover:hover){.sdtk:hover{transform:translateY(-3px);box-shadow:0 10px 20px rgba(96,30,2,.2)}}
+.sdtiles{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}.sdtiles .dcard{padding:16px}.sdtiles .num{font:800 30px/1 var(--font-display);margin:7px 0 6px}
+.sdperson{display:grid;grid-template-columns:42px minmax(110px,1fr) minmax(120px,1.5fr) 84px;gap:14px;align-items:center;width:100%;text-align:left;padding:14px 8px;border:0;border-top:1px solid var(--sline);background:none;color:var(--fg);font-size:15px}.sdperson:first-child{border-top:0}.sdperson:hover{background:#FBF7F4}.sdperson b{font-weight:600;font-size:16px;display:block}.sdperson .dn{display:block}
+.sdbl{display:grid;gap:12px;margin-top:14px}.sdbl .l{display:flex;justify-content:space-between;gap:10px;margin-bottom:5px}.sdbl b{font-weight:600}.sdsum{display:grid;gap:9px;margin:12px 0 0;padding-left:20px}
+.sdempty{padding:28px 0;text-align:center}
+.sdshade{position:fixed;inset:0;z-index:50;background:rgba(60,24,6,.32)}
+.sdpanel{position:fixed;inset:0 0 0 auto;z-index:51;width:min(620px,100vw);background:#fff;color:var(--fg);border-radius:24px 0 0 24px;box-shadow:0 24px 70px rgba(50,15,0,.45);display:flex;flex-direction:column;overflow:hidden;padding-top:env(safe-area-inset-top,0px)}.sdpanel.in{animation:sdslide .25s cubic-bezier(.2,.8,.2,1)}@keyframes sdslide{from{transform:translateX(100%)}}
+.sdph{padding:20px 22px 0}.sdph .sdav{width:54px;height:54px;background:#FFE3D3;color:#7A2B06;font-size:19px}.sdph h2{font-size:22px!important;line-height:1.15;overflow-wrap:anywhere}.sdx{width:44px;height:44px;border:0;background:none;border-radius:12px;font-size:24px;flex:none;color:var(--fg)}.sdx:hover{background:var(--track)}
+.sdfx{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:10px 16px;background:#F7F1ED;border-radius:16px;padding:13px 16px;margin:16px 0 12px}.sdfx span{display:block;font-size:13px;color:var(--muted)}.sdfx b{font-weight:600}
+.sdduo{display:grid;grid-template-columns:1fr 1.35fr;gap:10px}.sdduo>div{border-radius:14px;padding:11px 13px;box-shadow:inset 0 0 0 1px var(--sline)}.sdduo b{display:block;font-weight:600}.sdduo .bad{background:var(--bsoft);box-shadow:none;color:var(--bink)}.sdduo .bad .dn{color:#7C2A24}.sdduo .sdpills{margin-bottom:5px}
+.sdpin{background:var(--wsoft);border-radius:14px;padding:11px 14px;margin-top:12px;color:#4E3A00;overflow-wrap:anywhere;white-space:pre-wrap;max-height:120px;overflow:auto}.sdph .sdtabs{margin-top:14px}
+.sdpb{flex:1;overflow:auto;overscroll-behavior:contain;padding:16px 22px 22px}.sdpf{display:flex;gap:8px;justify-content:flex-end;padding:12px 22px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--sline);background:#fff;flex-wrap:wrap}
+.sdev{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:3px 12px;padding-bottom:18px;position:relative}.sdev::after{content:"";position:absolute;left:17px;top:40px;bottom:2px;border-left:2px solid var(--sline)}.sdev:last-child::after{display:none}.sdev .ei{width:36px;height:36px;border-radius:50%;background:var(--track);display:grid;place-items:center;grid-row:span 3}.sdev .ei svg{width:17px;height:17px}.sdev.up .ei{background:#fff;box-shadow:inset 0 0 0 2px #EB6123;color:var(--accink)}.sdev.nt .ei{background:var(--wsoft);color:var(--wink)}.sdev>b{font-weight:600;overflow-wrap:anywhere}.sdev time{color:var(--muted);font-size:13px;white-space:nowrap}.sdev .bub{grid-column:2/-1;background:#F7F1ED;border-radius:4px 14px 14px;padding:10px 13px;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:3px}.sdev .dn{grid-column:2/-1}.sdev .sdacts{grid-column:2/-1;margin-top:7px;flex-wrap:wrap}.sdlab{color:var(--muted);font-size:14px;margin:0 0 9px}
+.sdnbox{background:#F7F1ED;border-radius:16px;padding:14px;display:grid;gap:10px}.sdnbox textarea{min-height:88px;width:100%;resize:vertical}.sdnbox input,.sdnbox select{width:100%}.sdkinds{display:flex;flex-wrap:wrap;gap:6px}.sdkinds button{min-height:36px;padding:0 12px;border:0;border-radius:18px;background:#fff;color:var(--fg);box-shadow:inset 0 0 0 1px var(--sline);font-size:14px;font-weight:500}.sdkinds [aria-pressed=true]{background:#231A15;color:#fff;box-shadow:none}
+.sdnt{padding:14px 0;border-top:1px solid var(--sline)}.sdnbox + .sdnt,.sdnbox + .sdrm{border-top:0}.sdnt p{white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0;font-size:15px}.sdlk{border:0;background:none;font-size:14px;font-weight:600;color:var(--accink);min-height:32px;padding:0 12px 0 0}
+.sdrm{display:flex;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--sline)}.sdrm:first-of-type{border-top:0}.sdrm>button.tk{width:28px;height:28px;border-radius:50%;border:2px solid #D9C9BF;background:none;flex:none;padding:0}.sdrm>button.tk:hover{background:var(--gsoft);border-color:var(--gink)}.sdtwo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sdquote{border-radius:14px;box-shadow:inset 0 0 0 1px var(--sline);padding:12px 14px;margin-bottom:10px;display:grid;gap:7px}
+.sdpanel .leaddet{padding:0;background:none;border:0}
+#sdmsg{border:0;border-radius:22px;width:min(520px,calc(100vw - 28px));padding:22px;color:var(--fg);background:#fff;box-shadow:0 24px 70px rgba(50,15,0,.45)}#sdmsg::backdrop{background:rgba(50,18,4,.45)}#sdmsg h2{font-size:18px}#sdmsg textarea{width:100%;min-height:190px;margin-top:12px;resize:vertical}#sdmsg input{width:100%;margin-top:10px}#sdmsg .sdacts{margin-top:14px;justify-content:flex-end;flex-wrap:wrap}#sdmsg{--track:#F3EAE4}
+#sdtoast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);opacity:0;visibility:hidden;background:#231A15;color:#fff;padding:12px 18px;border-radius:12px;font-weight:500;transition:.25s;z-index:80;max-width:calc(100vw - 32px)}#sdtoast.on{transform:translate(-50%,0);opacity:1;visibility:visible}
+@media (max-width:1100px){.sdgrid>*{grid-column:1/-1}.sdtiles{grid-template-columns:repeat(3,minmax(0,1fr))}.sdcol{grid-template-columns:repeat(2,minmax(0,1fr))}.sdhero{grid-template-columns:minmax(0,1fr)}.sdq{grid-template-columns:44px minmax(0,1.2fr) minmax(0,1.2fr) 90px 155px}.sdq>:nth-child(6){display:none}}
+@media (max-width:640px){
+  .sdhello{margin:14px 0}.sdweek{width:100%;gap:5px}.sdweek button{flex:1;width:auto}.sdweek span{display:none}
+  .sdcol{grid-template-columns:minmax(0,1fr)}.sdrow .sdmain{flex-wrap:wrap}.sdrow .sdwho{flex:1 1 60%}.sdrow .sdacts{width:100%}.sdrow .sdacts .sdb{flex:1;padding:0 8px}.sdout{padding-left:0}
+  .sdseg{width:100%}.sdseg button{flex:1;padding:0 4px}.sdtiles{grid-template-columns:1fr 1fr;gap:12px}.sdtiles>:last-child{grid-column:1/-1}
+  .sdq{grid-template-columns:44px minmax(0,1fr) auto;gap:4px 12px}.sdq.qh{display:none}.sdq>:nth-child(1){grid-row:span 3}.sdq>:nth-child(3){grid-column:2/-1;grid-row:2}.sdq>:nth-child(5){grid-column:2/-1;grid-row:3;margin-top:5px}
+  .sdhero{padding:20px 18px}.sdfun{gap:6px}.sdfun button{flex:1;width:auto}.sdperson{grid-template-columns:42px minmax(0,1fr) auto}.sdperson .pr{grid-column:1/-1;grid-row:2}.sdperson>:last-child{grid-column:3;grid-row:1}
+  .sdpanel{border-radius:0;width:100vw}.sdph{padding:16px 16px 0}.sdph h2{font-size:18px!important}.sdph .sdav{width:46px;height:46px}.sdpb{padding:14px 16px 20px}.sdpf{padding-inline:16px}.sdpf .sdb{flex:1 1 auto;padding:0 10px}.sdfx{grid-template-columns:1fr 1fr}.sdtools>*{flex:1 1 40%!important}.sdboard{grid-auto-columns:214px}
+  #sdtoast{bottom:86px;width:max-content}
+}
+@media (prefers-reduced-motion:reduce){.sdpanel.in{animation:none}.sdtk,#sdtoast{transition:none}}
+@media print{.sdpanel,.sdshade{display:none!important}}
 </style>
 </head>
 <body>
@@ -3679,6 +3742,7 @@ function go(view, id, force){
   if (!same && NEWDOC.has(leavingId)){ NEWDOC.delete(leavingId); if (leavingView === 'bill') S.bills.delete(leavingId); else if (leavingView === 'pay') S.payments.delete(leavingId); else if (leavingView === 'purchase') S.purchases.delete(leavingId); }
   if (view !== 'card' || id !== S.cardId){ S.addOrder = null; S.addOrderQ = null; }
   if (view !== 'order' || id !== S.orderId){ S.ordEdit = false; S.dispEdit = null; S.dispOpen = false; S.dispReq = ''; S.reqEdit = null; }
+  if (leavingView === 'crm' && view !== 'crm'){ S.crmOpen = null; S.sdDone = null; S.sdEd = null; }
   S.view = view; S.jobId = view === 'job' ? (id || null) : null; S.cardId = view === 'card' ? (id || null) : null; S.orderId = view === 'order' ? (id || null) : null;
   if (view !== 'bill' || id !== S.billId){ S.clientEdit = false; S.billEdit = null; }
   if (view === 'pay'){ const p = S.payments.get(id); S.paydraft = p ? clone(p) : (S.paydraft && S.paydraft.id === id ? S.paydraft : null); S.payId = id; } else { S.paydraft = null; S.payId = null; }
@@ -3730,6 +3794,7 @@ function render(){
   $('#tab-past').setAttribute('aria-current', S.view === 'past' ? 'page' : 'false');
   document.body.classList.toggle('on-home', S.view === 'home');
   document.body.classList.toggle('dash', isDash());
+  if (S.view !== 'crm') document.body.classList.remove('desk');
   { let dk = false; try { dk = !!localStorage.getItem('fb-dash-dark'); } catch(e){} document.body.classList.toggle('dark', isDash() && dk); }
   if (S.view !== 'home') DASH.t0.clear();   // the Home animations play again on the next visit
   $('#view-jobs').hidden = S.view !== 'jobs';
@@ -10452,7 +10517,7 @@ const SIDE_ICONS = {
   chev:'<path d="M6 9l6 6 6-6"/>'
 };
 const sideSvg = (d, cls) => { const s = h('span',{class: cls || 'sico', 'aria-hidden':'true'}); s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; return s; };
-const crmSub = k => ({view:'crm', set:() => { S.crmTab = k; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; }, on:() => S.view === 'crm' && (S.crmTab || (seesAllLeads() ? 'team' : 'leads')) === k});
+const crmSub = k => ({view:'crm', set:() => { S.crmTab = k; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; S.crmOpen = null; S.crmMember = null; }, on:() => S.view === 'crm' && (S.crmTab || (seesAllLeads() ? 'team' : 'today')) === k});
 const billSub = k => ({view:'bills', set:() => { S.billTab = k; S.billQ = ''; }, on:() => (S.view === 'bills' && (S.billTab || 'proforma') === k) || (k === 'payments' && S.view === 'pay') || (S.view === 'bill' && S.bdraft && (S.bdraft.type === k || (k === 'notes' && isNote(S.bdraft))))});
 const purSub = k => ({view:'purch', set:() => { S.purTab = k; S.purQ = ''; S.spEdit = null; S.supOpen = null; }, on:() => (S.view === 'purch' && (S.purTab || 'bills') === k) || (k === 'bills' && S.view === 'purchase')});
 const acctSub = k => ({view:'acct', when: () => acctOK(), set:() => { S.acctTab = k; S.accOpenId = null; S.accEdit = null; S.expEdit = null; S.jvEdit = null; }, on:() => S.view === 'acct' && (S.acctTab || 'bank') === k});
@@ -10462,7 +10527,7 @@ const SIDE = [
   {key:'jobs', n:'Cost calculator', icon: () => ICONS.jobs, view:'jobs', on:() => ['jobs', 'job'].includes(S.view)},
   {key:'cards', n:'Job cards', icon: () => ICONS.cards, view:'cards', on:() => ['cards', 'card'].includes(S.view)},
   {key:'crm', n:'Sales & marketing', icon: () => ICONS.crm, view:'crm', subs:[
-    {n:'Team', ...crmSub('team'), when:() => seesAllLeads()}, {n:'Clients & leads', ...crmSub('leads')}, {n:'Quotations and pricing', ...crmSub('quote'), badge:() => { const qs = allQuotes(); return isOwnerRole() ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => ['priced', 'rejected'].includes(qStatus(x.q))).length; }}, {n:'Create sample', ...crmSub('sample'), hideFor:['manager']}, {n:'WhatsApp leads', view:'wa', when:() => waOK(), badge:() => waNeeds().length}]},
+    {n:'Overview', ...crmSub('team'), when:() => seesAllLeads()}, {n:'Follow-ups', ...crmSub('today')}, {n:'Clients', ...crmSub('leads')}, {n:'Quotes', ...crmSub('quote'), badge:() => { const qs = allQuotes(); return isOwnerRole() ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => ['priced', 'rejected'].includes(qStatus(x.q))).length; }}, {n:'Create sample', ...crmSub('sample'), hideFor:['manager']}, {n:'WhatsApp leads', view:'wa', when:() => waOK(), badge:() => waNeeds().length}]},
   {key:'samples', n:'Samples', icon: () => ICONS.samples, view:'samples', hideFor:['sales']},
   {key:'orders', n:'Orders', icon: () => ICONS.orders, view:'pos', on:() => ['pos', 'order'].includes(S.view)},
   {key:'bills', n:'Billing', icon: () => ICONS.bills, view:'billhub', subs:[
@@ -10642,7 +10707,15 @@ function notesAll(){
     if (role === 'sales'){
       const f = followLists(), n = f.over.length + f.today.length;
       if (n) add('fu-' + today(), new Date(new Date().toDateString()).getTime() + 1, n + (n === 1 ? ' client follow-up' : ' client follow-ups') + ' due today' + (f.over.length ? ' (' + f.over.length + ' overdue)' : ''),
-        'Call or WhatsApp them from Clients & leads', () => { S.crmTab = 'leads'; go('crm'); }, true);
+        'Call or WhatsApp them from Sales & marketing', () => { S.crmTab = 'today'; go('crm'); }, true);
+    }
+    // Raj (Dec 2026): reminders at their time, new leads given to a salesperson, and leads nobody has answered in time
+    for (const l of S.leads.values()){
+      const open = () => { S.crmTab = 'today'; S.crmOpen = l.id; S.sdTab = 'time'; go('crm'); };
+      for (const r of l.rem || []) if (r.at <= Date.now() && (r.byId ? r.byId === S.myId : isMyLead(l))) add('rem-' + r.id, r.at, 'Reminder: ' + (l.name || 'client'), r.t, () => { S.crmTab = 'today'; S.crmOpen = l.id; S.sdTab = 'rem'; go('crm'); });
+      if (l.fresh && !LEAD_CLOSED.has(l.stage)){ const end = freshEnd(l), k = 'fresh:' + l.id;
+        if (role === 'sales') add('lead-' + l.id + '-' + l.fresh.at, l.fresh.at, 'New lead for you: ' + (l.name || 'client'), 'Reply within ' + REPLY_MIN + ' minutes', open);
+        if (end < Date.now()) add('late-' + l.id + '-' + l.fresh.at, end, 'No reply yet to new lead ' + (l.name || ''), own ? 'With ' + leadOwnerName(l) : 'Reply now', open, false, own ? k : ''); }
     }
   }
   if (own && S.loaded.waChats) for (const c of S.waChats.values()){
@@ -11755,7 +11828,7 @@ function lostAsk(x, ok, cancel){
   document.body.append(dlg); dlg.showModal();
 }
 const LEAD_SOURCES = [['online','Online enquiry'], ['indiamart','IndiaMART'], ['whatsapp','WhatsApp'], ['reference','Reference'], ['other','Other']];
-const LOG_KINDS = [['call','Call'], ['whatsapp','WhatsApp'], ['meeting','Meeting'], ['visit','Visit'], ['email','Email'], ['note','Note']];
+const LOG_KINDS = [['call','Call'], ['whatsapp','WhatsApp'], ['meeting','Meeting'], ['visit','Visit'], ['email','Email'], ['req','Requirement'], ['price','Price'], ['note','Note']];
 const QUOTE_PRINT = [['none','No printing'], ['1c','1 colour'], ['2c','2 colour'], ['4c','4 colour (CMYK)'], ['4c+p','4 colour + Pantone'], ['pantone','Pantone only']];
 const stageName = k => (LEAD_STAGES.find(s => s[0] === k) || [k, OLD_STAGES[k] || k || '—'])[1];
 const sourceName = k => (LEAD_SOURCES.find(s => s[0] === k) || [k, k || '—'])[1];
@@ -11830,7 +11903,7 @@ function nameOthers(name, exceptId){
   return out.slice(0, 4);
 }
 const dupMsg = d => d.mine ? 'You already have this client: ' + (d.name || '') + ' (same phone number).'
-  : 'This client is already with ' + (d.owner || 'someone else') + (d.name ? ' (' + d.name + ')' : '') + ' — same phone number.' + (isOwnerRole() ? ' Open it, or move it, from Clients & leads.' : ' Ask Raj if it should move to you.');
+  : 'This client is already with ' + (d.owner || 'someone else') + (d.name ? ' (' + d.name + ')' : '') + ' — same phone number.' + (isOwnerRole() ? ' Open it, or move it, from Clients.' : ' Ask Raj if it should move to you.');
 // Raj (Dec 2026): a client keeps every name it was known by (aka) — e.g. "Uditi" before the GST number gave "Uditi Cosmetics Pvt Ltd".
 const leadNames = l => [l.name, ...(l.aka || [])].filter(Boolean);
 const sameCo = (a, b) => { const ka = coNorm(a).join(''); return !!ka && ka === coNorm(b).join(''); };
@@ -11849,7 +11922,7 @@ function smpStatusText(s){
 // Everything that happened with a client, newest first: talks & meeting notes (lead log) + each sample's steps.
 function clientTimeline(l){
   const out = [], tAt = (at, date) => n0(at) > 1e11 ? n0(at) : (date ? Date.parse(String(date).slice(0, 10) + 'T12:00:00') || 0 : 0);
-  for (const e of l.log || []) out.push({at: tAt(e.at, e.date), k: e.kind === 'stage' ? 'Stage' : e.kind === 'quote' ? 'Quote' : (LOG_KINDS.find(x => x[0] === e.kind) || [, 'Note'])[1], text: e.text, by: e.by, ref: e.ref ? e.ref.id : '', stage: e.kind === 'stage'});
+  for (const e of l.log || []) out.push({at: tAt(e.at, e.date), k: e.kind === 'stage' ? 'Stage' : e.kind === 'quote' ? 'Quote' : e.kind === 'rem' ? 'Reminder' : (LOG_KINDS.find(x => x[0] === e.kind) || [, 'Note'])[1], text: e.text, by: e.by, ref: e.ref ? e.ref.id : '', stage: e.kind === 'stage', msg: e.msg || '', note: LOG_KINDS.some(x => x[0] === e.kind) && !isAutoLog(e)});
   for (const s of leadSamplesOf(l)){
     const what = [smpWhat(s), smpSpec(s)].filter(Boolean).join(' · ') || 'Sample';
     out.push({at: tAt(s.ask && s.ask.at || s.createdAt, s.date), k:'Sample', ref: s.id, by: (s.ask && s.ask.by) || s.by,
@@ -11895,7 +11968,7 @@ function followRows(list, compact){
         h('textarea',{rows:2, placeholder:'e.g. Spoke to Mr. Mehta, wants price for 5000 pcs too', style:'width:100%', oninput:e => st.text = e.target.value}),
         h('div',{class:'row', style:'gap:8px'},
           h('button',{type:'button', class:'btn small primary', onclick:() => {
-            const x = clone(l); logLead(x, st.kind, st.text.trim() || (LOG_KINDS.find(k => k[0] === st.kind) || [, 'Follow-up'])[1] + ' done');
+            const x = clone(l), lq = liveQuote(x); if (lq && fuN(lq) < 5) (lq.fu = lq.fu || []).push({at: Date.now(), by: myName(), via: st.kind}); sdContact(x); logLead(x, st.kind, st.text.trim() || (LOG_KINDS.find(k => k[0] === st.kind) || [, 'Follow-up'])[1] + ' done'); x.log[x.log.length - 1].fup = true;
             const fin = y => { y.nextFollow = LEAD_CLOSED.has(y.stage) ? '' : (nextIn.value || ''); y.followNote = ''; saveLead(y); rerenderCrm(); };
             if (st.stage === 'lost' && x.stage !== 'lost') return lostAsk(x, fin);
             setStage(x, st.stage); fin(x);
@@ -11910,7 +11983,7 @@ function followRows(list, compact){
         l.phone ? h('a',{class:'btn small', href:'tel:' + String(l.phone).replace(/[^\d+]/g, '')}, 'Call') : null,
         ph ? h('a',{class:'btn small', href:'https://wa.me/' + ph, target:'_blank', rel:'noopener'}, 'WhatsApp') : null,
         h('button',{type:'button', class:'btn small primary', onclick:showDone}, '✓ Done'),
-        compact ? h('button',{type:'button', class:'linkbtn', onclick:() => { S.crmOpen = l.id; S.crmTab = 'leads'; go('crm'); }}, 'Open') : null));
+        compact ? h('button',{type:'button', class:'linkbtn', onclick:() => { S.crmOpen = l.id; S.sdTab = 'time'; S.crmTab = 'today'; go('crm'); }}, 'Open') : null));
     return row;
   }));
 }
@@ -11929,11 +12002,12 @@ function leadForm(ex){
   // Raj (Dec 2026): assign the client to a salesperson — one button per person, at the top of the form
   const assign = h('div',{class:'smpchoice assignrow', role:'group', 'aria-label':'Assign to'});
   const drawAssign = () => assign.replaceChildren(...people.map(x => h('button',{type:'button', class:'jctab', 'aria-pressed': String(st.ownerId === x.id),
-    onclick:() => { st.ownerId = x.id; drawAssign(); }}, x.id === S.myId ? 'Me (' + x.name + ')' : x.name)));
+    onclick:() => { st.ownerId = x.id; drawAssign(); }}, x.id === S.myId ? 'Me (' + x.name + ')' : x.name)),
+    !ex && nextInTurn() ? h('button',{type:'button', class:'jctab', title:'The salesperson who has waited longest for a new lead', onclick:() => { st.ownerId = nextInTurn(); drawAssign(); }}, 'Next in turn: ' + ((people.find(x => x.id === nextInTurn()) || {}).name || 'salesperson')) : '');
   drawAssign();
   wrap.append(h('h2',{}, ex ? 'Edit ' + (ex.name || 'client') : 'New client / lead'),
     isOwnerRole() ? h('div',{class:'assignbox'}, h('div',{class:'fl'}, 'Assign to salesperson'), assign,
-      people.length < 2 ? h('div',{class:'note'}, 'Add logins for your sales team in Settings › Team & access (role: Sales team) to assign clients to them.') : null) : null,
+      people.length < 2 ? h('div',{class:'note'}, 'Add logins for your sales team in Settings › Team & access (role: Sales team) to assign clients to them.') : null) : '',
     h('datalist',{id:listId}, knownClients().map(c => h('option',{value:c}))),
     h('div',{class:'grid'},
       fld('Client / company', h('div',{}, h('input',{style:'width:100%', value: st.name, list:listId, placeholder:'e.g. Bombay Musk', oninput:e => { st.name = e.target.value; checkName(); }}), nameNote)),
@@ -11951,7 +12025,7 @@ function leadForm(ex){
       fld('Next follow-up', followIn),
       fld('Follow-up about', h('input',{value: st.followNote || '', placeholder:'e.g. Ask if price is OK', oninput:e => st.followNote = e.target.value}))),
     fld('Requirement', h('textarea',{rows:3, placeholder:'What the client needs: box type, size, quantity, finish, deadline…', oninput:e => st.requirement = e.target.value}, st.requirement || ''), 'wide'),
-    ex ? null : fld('First note (optional)', h('input',{value:'', placeholder:'e.g. Called from IndiaMART, wants samples first', oninput:e => st.note = e.target.value}), 'wide'),
+    ex ? '' : fld('First note (optional)', h('input',{value:'', placeholder:'e.g. Called from IndiaMART, wants samples first', oninput:e => st.note = e.target.value}), 'wide'),
     h('div',{class:'row', style:'margin-top:10px'},
       h('button',{class:'btn primary', onclick:() => {
         st.name = String(st.name || '').trim();
@@ -11964,8 +12038,8 @@ function leadForm(ex){
         const why = st._why; delete st._why;
         if (ex){ l = {...ex, ...st}; if (why) l.lostWhy = why; if (ex.stage !== st.stage){ l.stage = ex.stage; const nf = st.nextFollow; setStage(l, st.stage); l.nextFollow = nf; }
           if (isOwnerRole() && st.ownerId && st.ownerId !== leadOwnerId(ex)){ logLead(l, 'note', 'Moved from ' + (leadOwnerName(ex) || '—') + ' to ' + (l.owner || '—') + ' by ' + myName()); waPauseForMove(l, st.ownerId); } }
-        else { l = {...st, id: uid(), by: myName(), createdAt: Date.now(), log: [], quotes: []}; if (why) l.lostWhy = why; logLead(l, 'note', note || 'Added (' + sourceName(l.source) + (l.sourceNote ? ': ' + l.sourceNote : '') + ')'); }
-        saveLead(l); S.crmNew = false; S.crmEdit = null; S.crmOpen = l.id; renderCrm();
+        else { l = {...st, id: uid(), by: myName(), createdAt: Date.now(), log: [], quotes: []}; if (why) l.lostWhy = why; if (l.ownerId && l.ownerId !== S.myId && (l.stage || 'req') === 'req') giveLead(l); logLead(l, 'note', note || 'Added (' + sourceName(l.source) + (l.sourceNote ? ': ' + l.sourceNote : '') + ')'); }
+        saveLead(l); S.crmNew = false; S.crmEdit = null; S.crmOpen = l.id; S.sdTab = 'time'; renderCrm();
       }}, ex ? 'Save changes' : 'Add client / lead'),
       h('button',{class:'btn', onclick:() => { S.crmNew = false; S.crmEdit = null; renderCrm(); }}, 'Cancel')));
   return wrap;
@@ -11976,8 +12050,6 @@ function leadDetail(l){
   const own = isOwnerRole();
   const samples = leadSamplesOf(l).sort((a, b) => String(b.id).localeCompare(String(a.id), undefined, {numeric:true}));
   const orders = [...S.orders.values()].filter(o => leadNames(l).some(n => sameCo(n, o.client)));
-  const st = S.crmNote && S.crmNote.lead === l.id ? S.crmNote : (S.crmNote = {lead: l.id, kind:'meeting', about:'', text:''});
-  const quotes = l.quotes || [];
   const ph = waNumber(l.phone);
   return h('div',{class:'leaddet', onclick:e => e.stopPropagation()},
     h('div',{class:'smpfacts'},
@@ -11989,14 +12061,14 @@ function leadDetail(l){
     own && !isRO() ? h('div',{class:'row', style:'gap:8px;margin:8px 0;align-items:center'}, h('span',{class:'sub'}, 'Move this client to'),
       sel(salesPeople().map(x => [x.id, x.name + (x.id === S.myId ? ' (you)' : '')]), leadOwnerId(l), {'aria-label':'Salesperson', onchange:e => {
         const to = e.target.value, x = clone(l), was = leadOwnerName(l); if (to === leadOwnerId(l)) return;
-        x.ownerId = to; x.owner = memberName(to) || (to === S.myId ? myName() : ''); logLead(x, 'note', 'Moved from ' + (was || '—') + ' to ' + (x.owner || '—') + ' by ' + myName());
+        if (x.fresh) giveLead(x); x.ownerId = to; x.owner = memberName(to) || (to === S.myId ? myName() : ''); logLead(x, 'note', 'Moved from ' + (was || '—') + ' to ' + (x.owner || '—') + ' by ' + myName());
         waPauseForMove(x, to); saveLead(x); renderCrm(); }})) : null,
     h('div',{class:'row', style:'gap:8px;margin:8px 0'},
-      h('button',{type:'button', class:'btn small primary', onclick:() => { S.qdraft = newQuote(l); S.crmTab = 'quote'; renderCrm(); window.scrollTo(0, 0); }}, isOwnerRole() ? '+ Quote' : 'Create a quotation'),
-      h('button',{type:'button', class:'btn small', onclick:() => { S.smpPrefill = {client: l.name, leadId: l.id}; S.crmTab = 'sample'; renderCrm(); window.scrollTo(0, 0); }}, '+ Sample'),
+      h('button',{type:'button', class:'btn small primary', onclick:() => { S.qdraft = newQuote(l); S.crmOpen = null; S.crmTab = 'quote'; renderCrm(); window.scrollTo(0, 0); }}, isOwnerRole() ? '+ Quote' : 'Create a quotation'),
+      h('button',{type:'button', class:'btn small', onclick:() => { S.smpPrefill = {client: l.name, leadId: l.id}; S.crmOpen = null; S.crmTab = 'sample'; renderCrm(); window.scrollTo(0, 0); }}, '+ Sample'),
       l.phone ? h('a',{class:'btn small', href:'tel:' + String(l.phone).replace(/[^\d+]/g, '')}, 'Call') : null,
       ph ? h('a',{class:'btn small', href:'https://wa.me/' + ph, target:'_blank', rel:'noopener'}, 'WhatsApp') : null,
-      h('button',{type:'button', class:'btn small', onclick:() => { S.crmEdit = l.id; S.crmNew = false; renderCrm(); window.scrollTo(0, 0); }}, 'Edit'),
+      h('button',{type:'button', class:'btn small', onclick:() => { S.crmEdit = l.id; S.crmNew = false; S.crmOpen = null; S.crmTab = 'leads'; renderCrm(); window.scrollTo(0, 0); }}, 'Edit'),
       own || S.role === 'sales' ? rowDelete(l.name || 'this client', async () => {   // Raj, Dec 2026: the sales team can delete clients too
         S.leads.delete(l.id); S.crmOpen = null;
         if (await removeDoc('leads/' + l.id)) dropLeadIndex(l.id);
@@ -12007,33 +12079,14 @@ function leadDetail(l){
     samples.length ? [h('h3',{class:'crmh'}, 'Samples'), h('div',{class:'leadsmps'}, samples.map(s => h('div',{class:'leadsmp'},
       h('b',{}, s.id), h('span',{}, [smpWhat(s), smpSpec(s)].filter(Boolean).join(' · ') || 'Sample'), h('span',{class:'pill ' + (smpStage(s) === 'ok' ? 'Completed' : smpStage(s) === 'closed' || s.status === 'declined' ? 'Cancelled' : 'Pending')}, smpStatusText(s)),
       smpWantsNew(s) && !s.resampledBy && canEditSamples() && !isRO() ? h('button',{type:'button', class:'btn small primary', onclick:() => startResample(s)}, S.role === 'sales' ? 'Request re-sample' : 'Add re-sample') : null)))] : null,
-    // Raj (Dec 2026): one place for everything about the client — meeting notes go here, tied to a sample or quote if it is about one.
-    h('h3',{class:'crmh'}, 'Client file — notes and updates'),
-    isRO() ? null : h('div',{class:'clientnote'},
-      h('div',{class:'row', style:'gap:8px;flex-wrap:wrap'},
-        sel(LOG_KINDS, st.kind, {'aria-label':'How', onchange:e => st.kind = e.target.value}),
-        sel([['', 'About: general'], ...samples.map(s => ['smp:' + s.id, 'About sample ' + s.id + ' · ' + smpProdName(s)]),
-            ...quotes.slice().reverse().map(q => ['q:' + q.id, 'About the quote of ' + fmtDate(q.date) + (quoteLine(q) ? ' · ' + quoteLine(q) : '')])], st.about, {'aria-label':'About', onchange:e => st.about = e.target.value})),
-      h('textarea',{rows:3, style:'width:100%;margin-top:8px', placeholder:'What was discussed? e.g. Client wants the logo 5 mm bigger and the lid in matte black — re-sample needed by Friday', oninput:e => st.text = e.target.value}, st.text),
-      h('div',{class:'row', style:'gap:8px;margin-top:8px'}, h('button',{type:'button', class:'btn small primary', onclick:() => {
-        const text = String(st.text || '').trim(); if (!text) return;
-        const x = clone(l); logLead(x, st.kind, text);
-        const [t, id] = st.about ? [st.about.split(':')[0], st.about.slice(st.about.indexOf(':') + 1)] : ['', ''];
-        if (t){ x.log[x.log.length - 1].ref = {t, id}; }
-        saveLead(x);
-        if (t === 'smp'){ const smp = S.samples.get(id); if (smp){ const y = clone(smp); (y.talks = y.talks || []).push({at: Date.now(), by: myName(), kind: st.kind, text}); saveSample(y); } }
-        S.crmNote = {lead: l.id, kind: st.kind, about: st.about, text:''}; renderCrm(); }}, 'Add to client file'),
-        h('span',{class:'sub'}, 'A note about a sample also shows on that sample for the team.'))),
-    (() => { const tl = clientTimeline(l); return tl.length ? h('div',{class:'loglist'}, tl.map(e => h('div',{class:'logrow' + (e.stage ? ' stage' : '')},
-      h('span',{class:'logk'}, e.stage ? '•' : e.k === 'Quote' ? '₹' : e.k),
-      h('span',{class:'logt'}, e.ref && /^SM-/.test(e.ref) ? h('span',{class:'refchip'}, e.ref) : e.ref ? h('span',{class:'refchip'}, 'Quote') : null, e.text),
-      h('span',{class:'sub'}, (e.by ? e.by + ' · ' : '') + (e.at ? fmtWhen(e.at) : ''))))) : h('div',{class:'muted'}, 'Nothing written yet.'); })(),
-    (l.quotes || []).length ? [h('h3',{class:'crmh'}, 'Quotations'), quoteTable([...l.quotes].reverse().map(q => ({q, l})), true)] : null,
+    (l.quotes || []).length ? [h('h3',{class:'crmh'}, 'Quotations'), ...[...l.quotes].reverse().map(q => h('div',{class:'sdquote'}, h('div',{class:'row', style:'justify-content:space-between;gap:8px'}, h('b',{}, quoteProducts(q) || 'Quote'), h('span',{class:'qst qst-' + qStatus(q)}, QSTAT[qStatus(q)])),
+      h('div',{class:'dn'}, fmtDate(q.date) + '. ' + (['asked', 'rejected'].includes(qStatus(q)) ? quoteQtyText(q) : quoteLine(q))), qStatus(q) === 'rejected' && q.reject ? h('div',{class:'sub qrejwhy'}, qRejText(q.reject)) : null,
+      isRO() ? null : h('div',{class:'row', style:'gap:6px;flex-wrap:wrap'}, h('button',{type:'button', class:'btn small', onclick:() => openQuote(l, q, quoteOpenMode(q))}, 'Open'), quoteActs(q, l, true))))] : null,
     orders.length ? [h('h3',{class:'crmh'}, 'Orders'), h('div',{}, orders.map(o => { const st2 = poStats(o); return h('div',{class:'sub'}, (o.poNo ? 'PO ' + o.poNo : 'Order') + ' · ' + fmtDate(o.poDate) + ' · ' + Math.round(st2.pct) + '% delivered'); }))] : null);
 }
 
 // ---- Team (Raj, Dec 2026): the owner keeps a record of what each salesperson is doing ----
-const ACT_KINDS = new Set(['call','whatsapp','meeting','visit','email','note']);
+const ACT_KINDS = new Set(['call','whatsapp','meeting','visit','email','req','price','note']);
 function salesPeople(){
   const m = new Map();
   for (const [id, t] of S.team) if (t.role === 'sales') m.set(id, String(t.label || '').trim() || 'Salesperson');
@@ -12087,7 +12140,7 @@ function teamPage(root){
 function memberPage(root, p){
   const st = memberStats(p.id, p.name);
   root.append(h('div',{class:'row', style:'justify-content:space-between;align-items:center;margin-bottom:10px'},
-    h('div',{}, h('button',{type:'button', class:'linkbtn', onclick:() => { S.crmMember = null; S.crmOpen = null; renderCrm(); }}, '← Team'),
+    h('div',{}, h('button',{type:'button', class:'linkbtn', onclick:() => { S.crmMember = null; S.crmOpen = null; renderCrm(); }}, '← Overview'),
       h('h2',{style:'margin:4px 0 0'}, p.name + (p.id === S.myId ? ' (you)' : '')), h('div',{class:'note'}, agoText(st.last) + ' · ' + st.ls.length + (st.ls.length === 1 ? ' client · ' : ' clients · ') + st.newMonth + ' added this month')),
     h('button',{class:'btn primary', onclick:() => { S.crmTab = 'leads'; S.crmOwner = p.id; S.crmNew = true; S.crmEdit = null; renderCrm(); }}, '+ New client for ' + p.name.split(/\s+/)[0])));
   root.append(h('div',{class:'kpis'},
@@ -12124,7 +12177,7 @@ function leadTable(list){
     h('thead',{}, h('tr',{}, h('th',{},'Client'), seesAllLeads() ? h('th',{},'Salesperson') : null, h('th',{},'Source'), h('th',{},'Requirement'), h('th',{},'Stage'), h('th',{},'Quote'), h('th',{},'Next follow-up'), h('th',{},'Last update'))),
     h('tbody',{}, list.map(l => {
       const open = S.crmOpen === l.id, q = lastQuote(l), last = (l.log || [])[(l.log || []).length - 1], dd = followDue(l);
-      const toggle = () => { S.crmOpen = open ? null : l.id; renderCrm(); };
+      const toggle = () => { S.sdTab = 'time'; S.crmOpen = open ? null : l.id; renderCrm(); };
       const stop = e => e.stopPropagation();
       const row = h('tr',{tabindex:'0', class: open ? 'open' : '', 'aria-expanded': String(open), onclick:toggle, onkeydown:e => { if (e.key === 'Enter' && e.target === e.currentTarget) toggle(); }},
         h('td',{style:'white-space:normal;min-width:150px'}, h('b',{}, l.name || '—'), l.aka && l.aka.length ? h('div',{class:'sub'}, '(' + l.aka.join(', ') + ')') : null, h('div',{class:'sub'}, [l.contact, l.phone].filter(Boolean).join(' · '))),
@@ -12139,8 +12192,7 @@ function leadTable(list){
           h('input',{type:'date', value: l.nextFollow || '', 'aria-label':'Next follow-up', class: dd != null && dd < 0 ? 'late' : '', onchange:e => { const x = clone(l); x.nextFollow = e.target.value; saveLead(x); renderCrm(); }}),
           l.followNote ? h('div',{class:'sub'}, l.followNote) : null]),
         h('td',{style:'white-space:normal;min-width:140px'}, last ? [h('div',{class:'clamp2'}, last.text), h('div',{class:'sub'}, (last.by ? last.by + ' · ' : '') + fmtDate(last.date))] : '—'));
-      // the opened client gets its own full-width row underneath
-      return open ? [row, h('tr',{class:'leadrow', 'data-lab':'1'}, h('td',{colspan: seesAllLeads() ? '8' : '7'}, leadDetail(l)))] : row;
+      return row;   // Raj (Dec 2026): the client opens in the panel on the right (sdPanel)
     }).flat())));
 }
 
@@ -12330,7 +12382,7 @@ function quoteAskText(q){
   const its = quoteItems(q), many = its.length > 1;
   return ['Quote needed – ' + (q.name || 'client') + (q.contact ? ' (' + q.contact + ')' : ''), 'Date: ' + fmtDate(q.date || today()), '',
     ...its.flatMap((it, k) => [many ? 'Box ' + (k + 1) + ':' : null, ...itemSpec(it), 'Quantity: ' + (it.rows.map(r => r.qty ? fmtN(r.qty) : '').filter(Boolean).join(' / ') || '—') + ' pcs', '']),
-    q.askNote ? 'Note: ' + q.askNote : null, q.askNote ? '' : null, 'From ' + (q.askedBy || myName()) + ' · Firstbox app → Sales & marketing → Quotations and pricing']
+    q.askNote ? 'Note: ' + q.askNote : null, q.askNote ? '' : null, 'From ' + (q.askedBy || myName()) + ' · Firstbox app → Sales & marketing → Quotes']
     .filter(x => x != null).join('\n').replace(/\n{3,}/g, '\n\n');
 }
 function updQuote(leadId, quoteId, fn){
@@ -12339,14 +12391,14 @@ function updQuote(leadId, quoteId, fn){
   fn(q, l); saveLead(l); return {l, q};
 }
 const copyText = async t => { try { await navigator.clipboard.writeText(t); } catch(e){ const ta = h('textarea',{style:'position:fixed;opacity:0'}, t); document.body.append(ta); ta.select(); try { document.execCommand('copy'); } catch(_){} ta.remove(); } };
-// Sent to the client: log it, stage → Quote sent, follow up in 3 days.
+// Sent to the client: log it, stage → Quote sent, first follow-up the next day.
 function markQuoteSent(leadId, quoteId, message, items){
   return updQuote(leadId, quoteId, (q, l) => {
     if (items) q.items = clone(items);   // with the quoted prices the salesperson typed
     q.status = 'sent'; q.sentAt = Date.now(); q.sentBy = myName(); q.message = message;
     logLead(l, 'quote', 'Quote sent to the client: ' + quoteProducts(q) + ' · ' + quoteLine(q));
     if (['new', 'req'].includes(l.stage || 'new')) setStage(l, 'quote');
-    l.nextFollow = addDays(today(), STAGE_FOLLOW.quote); l.followNote = 'Ask about the quote';
+    delete q.fu; delete q.ans; l.nextFollow = addDays(today(), FU_DAYS[0]); l.followNote = 'Follow-up 1 of 5'; if (l.fresh){ l.first = {at: Date.now(), mins: workMins(l.fresh.at, Date.now())}; delete l.fresh; }   // five follow-ups start (Raj, Dec 2026)
   });
 }
 
@@ -12692,7 +12744,7 @@ function requoteQty(l, q){
   d.contact = q.contact || lead.contact || ''; d.phone = q.phone || lead.phone || '';
   d.items = clone(quoteItems(q)).map(it => ({...it, id: uid(), rows:[{id: uid(), qty:null}], prices:{}}));
   d.askNote = 'New quantity for the quote of ' + fmtDate(q.date);
-  S.qdraft = d; S.qsentText = null; S.crmTab = 'quote'; if (S.view !== 'crm') go('crm'); else renderCrm(); window.scrollTo(0, 0);
+  S.qdraft = d; S.qsentText = null; S.crmOpen = null; S.crmTab = 'quote'; if (S.view !== 'crm') go('crm'); else renderCrm(); window.scrollTo(0, 0);
 }
 // Proforma invoice request (Raj): once the client agrees, sales sends the quote for a proforma with the client's GSTIN
 // (or the reason there is none) and notes. q.pi = {status 'requested' | 'made', gstin, noGst, reason, notes, at, by, billId, billNo}.
@@ -12731,7 +12783,24 @@ function openQuote(l, q, mode){
   const lead = S.leads.get(l.id) || l;
   const {rows, ...rest} = clone(q);
   S.qdraft = {...rest, items: clone(quoteItems(q)), mode, leadId: lead.id, quoteId: q.id, name: lead.name, contact: q.contact || lead.contact || '', phone: q.phone || lead.phone || '', msg:'', msgEdited:false};
-  S.crmTab = 'quote'; if (S.view !== 'crm') go('crm'); else renderCrm(); window.scrollTo(0, 0);
+  S.crmOpen = null; S.crmTab = 'quote'; if (S.view !== 'crm') go('crm'); else renderCrm(); window.scrollTo(0, 0);
+}
+// Raj (Dec 2026): opening a quote — the owner gives the price, sales sends a ready price, otherwise it opens to look at
+const quoteOpenMode = q => { const st = qStatus(q); return isOwnerRole() ? (st === 'asked' ? 'price' : piOf(q) && q.pi.status === 'requested' ? 'pi' : 'view') : st === 'priced' ? 'send' : st === 'rejected' ? 'edit' : 'view'; };
+function quoteActs(q, l){ const own = isOwnerRole(), st = qStatus(q);
+  return [
+        st === 'asked' && own ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'price'); }}, 'Give price') : null,
+        st === 'asked' && own ? h('button',{type:'button', class:'btn small', title:'Turn this request down — insufficient information, details needed, or we can’t make it', onclick:e => { e.stopPropagation(); rejectQuoteAsk(l, q, () => renderCrm()); }}, 'Reject') : null,
+        st === 'rejected' && own ? h('button',{type:'button', class:'btn small', title:'Put it back to waiting for price', onclick:e => { e.stopPropagation(); unrejectQuote(l, q); }}, 'Undo reject') : null,
+        st === 'priced' ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'send'); }}, 'Send to client') : null,
+        st === 'sent' ? h('button',{type:'button', class:'btn small', onclick: async e => { e.stopPropagation(); const b = e.currentTarget; await copyText(q.message || ''); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy message', 1500); }}, 'Copy message') : null,
+        (own && st !== 'asked' && st !== 'rejected') || (S.role === 'sales' && !piOf(q)) ? h('button',{type:'button', class:'btn small' + (st === 'rejected' && !own ? ' primary' : ''), title: st === 'asked' ? 'Correct this quotation request' : own ? 'Check and correct this quote' : 'Change this request — it goes back for a new price', onclick:e => { e.stopPropagation(); openQuote(l, q, 'edit'); }}, st === 'asked' || !own ? 'Edit request' : 'Edit quote') : null,
+        st === 'sent' && !piOf(q) && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, 'Send for proforma invoice') : null,
+        piOf(q) && q.pi.status === 'made' && (S.bills.get(q.pi.billId) || q.pi.pdf) ? h('button',{type:'button', class:'btn small primary', title:'Download proforma ' + (q.pi.billNo || ''), onclick:e => { e.stopPropagation(); downloadBill(S.bills.get(q.pi.billId) || q.pi.pdf, e.currentTarget); }}, '⬇ Proforma ' + (q.pi.billNo || 'PDF')) : null,
+        piOf(q) ? h('button',{type:'button', class:'btn small' + (own && q.pi.status === 'requested' ? ' primary' : ''), onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, own && q.pi.status === 'requested' ? 'Make proforma' : 'Proforma request') : null,
+        st === 'sent' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small', title:'The price you quoted or agreed with the client', onclick:e => { e.stopPropagation(); openQuote(l, q, 'quoted'); }}, 'Quoted price') : null,
+        st !== 'asked' && st !== 'rejected' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small', title:'Same boxes, new quantities', onclick:e => { e.stopPropagation(); requoteQty(l, q); }}, 'Request another quantity') : null,
+        st === 'sent' && waNumber(l.phone) ? h('a',{class:'btn small', href:'https://wa.me/' + waNumber(l.phone) + '?text=' + encodeURIComponent(q.message || ''), target:'_blank', rel:'noopener', onclick:e => e.stopPropagation()}, 'WhatsApp') : null].filter(Boolean);
 }
 function quoteTable(items, inLead){
   const own = isOwnerRole();
@@ -12747,23 +12816,10 @@ function quoteTable(items, inLead){
       h('td',{style:'white-space:normal'}, st === 'asked' || st === 'rejected' ? quoteQtyText(q) : quoteLine(q), quoteItems(q).some(it => it.moq) ? h('div',{class:'sub'}, quoteItems(q).filter(it => it.moq).map(moqText).join(' · ')) : null, q.rajNote ? h('div',{class:'sub'}, 'Note: ' + q.rajNote) : null),
       h('td',{}, q.askedBy || q.by || ''),
       h('td',{style: st === 'rejected' ? 'white-space:normal;max-width:260px' : null}, h('span',{class:'qst qst-' + st}, QSTAT[st]), st === 'rejected' && q.reject ? h('div',{class:'sub qrejwhy'}, qRejText(q.reject)) : null, piOf(q) ? h('div',{class:'sub'}, q.pi.status === 'made' ? 'Proforma ' + (q.pi.billNo || 'made') : 'Proforma requested') : null),
-      h('td',{}, h('div',{class:'row', style:'gap:6px;flex-wrap:wrap'},
-        st === 'asked' && own ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'price'); }}, 'Give price') : null,
-        st === 'asked' && own ? h('button',{type:'button', class:'btn small', title:'Turn this request down — insufficient information, details needed, or we can’t make it', onclick:e => { e.stopPropagation(); rejectQuoteAsk(l, q, () => renderCrm()); }}, 'Reject') : null,
-        st === 'rejected' && own ? h('button',{type:'button', class:'btn small', title:'Put it back to waiting for price', onclick:e => { e.stopPropagation(); unrejectQuote(l, q); }}, 'Undo reject') : null,
-        st === 'priced' ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'send'); }}, 'Send to client') : null,
-        st === 'sent' ? h('button',{type:'button', class:'btn small', onclick: async e => { e.stopPropagation(); const b = e.currentTarget; await copyText(q.message || ''); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy message', 1500); }}, 'Copy message') : null,
-        (own && st !== 'asked' && st !== 'rejected') || (S.role === 'sales' && !piOf(q)) ? h('button',{type:'button', class:'btn small' + (st === 'rejected' && !own ? ' primary' : ''), title: st === 'asked' ? 'Correct this quotation request' : own ? 'Check and correct this quote' : 'Change this request — it goes back for a new price', onclick:e => { e.stopPropagation(); openQuote(l, q, 'edit'); }}, st === 'asked' || !own ? 'Edit request' : 'Edit quote') : null,
-        st === 'sent' && !piOf(q) && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, 'Send for proforma invoice') : null,
-        piOf(q) && q.pi.status === 'made' && (S.bills.get(q.pi.billId) || q.pi.pdf) ? h('button',{type:'button', class:'btn small primary', title:'Download proforma ' + (q.pi.billNo || ''), onclick:e => { e.stopPropagation(); downloadBill(S.bills.get(q.pi.billId) || q.pi.pdf, e.currentTarget); }}, '⬇ Proforma ' + (q.pi.billNo || 'PDF')) : null,
-        piOf(q) ? h('button',{type:'button', class:'btn small' + (own && q.pi.status === 'requested' ? ' primary' : ''), onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, own && q.pi.status === 'requested' ? 'Make proforma' : 'Proforma request') : null,
-        st === 'sent' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small', title:'The price you quoted or agreed with the client', onclick:e => { e.stopPropagation(); openQuote(l, q, 'quoted'); }}, 'Quoted price') : null,
-        st !== 'asked' && st !== 'rejected' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small', title:'Same boxes, new quantities', onclick:e => { e.stopPropagation(); requoteQty(l, q); }}, 'Request another quantity') : null,
-        st === 'sent' && waNumber(l.phone) ? h('a',{class:'btn small', href:'https://wa.me/' + waNumber(l.phone) + '?text=' + encodeURIComponent(q.message || ''), target:'_blank', rel:'noopener', onclick:e => e.stopPropagation()}, 'WhatsApp') : null,
-        inLead ? null : h('button',{type:'button', class:'linkbtn', onclick:e => { e.stopPropagation(); S.crmTab = 'leads'; S.crmOpen = l.id; renderCrm(); }}, 'Client')))); }))));
+      h('td',{}, h('div',{class:'row', style:'gap:6px;flex-wrap:wrap'}, quoteActs(q, l),
+        inLead ? null : h('button',{type:'button', class:'linkbtn', onclick:e => { e.stopPropagation(); S.crmOpen = l.id; S.sdTab = 'time'; renderCrm(); }}, 'Client')))); }))));
 }
 function quotePage(root){
-  const own = isOwnerRole(), all = allQuotes().sort((a, b) => n0(b.q.askedAt || 0) - n0(a.q.askedAt || 0) || String(b.q.date).localeCompare(String(a.q.date)));
   if (S.qsentText){
     const t = S.qsentText, ph = rajPhone();   // stays until they open something else
     root.append(h('div',{class:'card qsent'}, h('b',{}, '✓ Quotation requested.'),
@@ -12771,18 +12827,16 @@ function quotePage(root){
   }
   if (S.piSent && !S.qdraft) root.append(h('div',{class:'card qsent'}, h('b',{}, '✓ Sent for proforma invoice.')));
   if (S.qdraft){ S.piSent = false; if (S.qdraft.quoteId) setTimeout(() => notesVisit('q:' + S.qdraft.quoteId)); root.append(quoteForm()); return; }
-  root.append(h('div',{class:'row', style:'justify-content:space-between;align-items:center;margin-bottom:12px'},
-    h('div',{class:'note', style:'margin:0'}, own ? 'Quotation requests from the sales team, and quotes sent to clients.' : 'Request a quotation, then send the ready message to the client.'),
-    h('button',{class:'btn primary', onclick:() => { S.qdraft = newQuote(null); S.qsentText = null; renderCrm(); }}, own ? '+ Quote' : '+ Create a quotation')));
-  const sec = (title, list, empty) => { root.append(h('h3',{class:'crmh'}, title + ' (' + list.length + ')'), list.length ? quoteTable(list) : h('div',{class:'muted', style:'margin-bottom:10px'}, empty)); };
-  const asked = all.filter(x => qStatus(x.q) === 'asked'), priced = all.filter(x => qStatus(x.q) === 'priced'), sent = all.filter(x => qStatus(x.q) === 'sent'), rejected = all.filter(x => qStatus(x.q) === 'rejected');
-  if (!own && rejected.length) sec('Rejected — fix the request and send it again', rejected, '');
-  const piReq = piRequests();
-  if (own && piReq.length) sec('Proforma invoice requests', piReq, '');
-  if (own){ sec('Waiting for your price', asked, 'No requests waiting.'); sec('Price given – sales to send', priced, 'Nothing waiting to be sent.'); }
-  else { sec('Price ready – send to the client', priced, 'No prices waiting to be sent.'); sec('Waiting for price', asked, 'Nothing waiting.'); }
-  root.append(h('details',{open: sent.length <= 5}, h('summary',{class:'crmh', style:'cursor:pointer'}, 'Sent to clients (' + sent.length + ')'), sent.length ? quoteTable(sent.slice(0, 100)) : h('div',{class:'muted'}, 'None yet.')));
-  if (own && rejected.length) root.append(h('details',{}, h('summary',{class:'crmh', style:'cursor:pointer'}, 'Rejected (' + rejected.length + ')'), quoteTable(rejected.slice(0, 100))));
+  sdQuotes(root);
+}
+// What needs doing on quotations, above the follow-up list: prices to give, prices to send, rejected ones to fix, proformas to make.
+function sdQuoteWork(root){
+  const own = isOwnerRole(), all = allQuotes().sort((a, b) => n0(b.q.askedAt || 0) - n0(a.q.askedAt || 0) || String(b.q.date).localeCompare(String(a.q.date))), by = k => all.filter(x => qStatus(x.q) === k), card = h('section',{class:'dcard', style:'margin-bottom:18px'});
+  const sec = (title, list) => { if (list.length) card.append(h('h2',{style:'margin:' + (card.childNodes.length ? '18px' : '0') + ' 0 10px'}, title + ' (' + list.length + ')'), quoteTable(list)); };
+  if (own){ sec('Proforma invoice requests', piRequests()); sec('Waiting for your price', by('asked')); sec('Price given, sales to send', by('priced')); }
+  else { sec('Rejected: fix the request and send it again', by('rejected')); sec('Price ready: send to the client', by('priced')); sec('Waiting for price', by('asked')); }
+  const rej = own ? by('rejected') : []; if (rej.length) card.append(h('details',{style:'margin-top:12px'}, h('summary',{class:'crmh', style:'cursor:pointer'}, 'Rejected (' + rej.length + ')'), quoteTable(rej.slice(0, 100))));
+  if (card.childNodes.length) root.append(card);
 }
 
 const seesAllLeads = () => isOwnerRole() || S.role === 'manager';
@@ -12799,24 +12853,344 @@ function whoHasClient(){
   draw();
   return h('details',{class:'card whocard', open: S.whoQ ? true : null}, h('summary',{}, 'Check who has a client'), h('div',{class:'note', style:'margin:6px 0'}, 'Shows only the client name and who has it. The same phone number cannot be added twice.'), inp, out);
 }
+// ---------- Sales desk (Raj, Dec 2026) ----------
+// Raj sent a quotes screen he liked and approved a sample. Everything sits on the client (leads/<id>), so no database change:
+//   q.fu  = follow-ups sent for a quote [{at, by, via}] (five: day 1, 3, 5, 10, 14 after sending; a quote is valid 15 days)
+//   q.ans = {at, by, k} the client answered → the pills stop
+//   l.rem = reminders [{id, at, t, by, byId}];  l.fresh = {at, by} a lead given to a salesperson who has not contacted it yet
+//   l.first = {at, mins} how fast the first reply was (working minutes);  log entries: auto (written by the app), msg (text sent), pin, edited
+const FU_DAYS = [1, 3, 5, 10, 14], REPLY_MIN = 30, WORK_H = [10, 19];   // first reply within 30 working minutes, Mon–Sat 10 am–7 pm
+const SDI = {wa: ICONS.wa, call:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/>', ok:'<path d="M5 12.5l4.5 4.5L19 7.5"/>', day:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>', note:'<path d="M5 4h14v11l-5 5H5z"/><path d="M19 15h-5v5M9 9h6M9 13h3"/>', bell:'<path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7z"/><path d="M10 20.5h4"/>', stage:'<path d="M5 12h14M13 6l6 6-6 6"/>'};
+const sdInit = n => String(n || '?').split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).slice(0, 2).map(w => w.replace(/[^A-Za-z0-9]/g, '')[0]).join('').toUpperCase() || '?';
+const sdDay = d => { const n = daysTo(d); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : new Date(d + 'T00:00:00').toLocaleDateString('en-IN', {weekday:'short', day:'numeric', month:'short'}); };
+const sdAgo = d => { const n = -daysTo(d); return n === 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'; };
+const sdPl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+let sdToastT = 0;
+function sdToast(t){ let e = $('#sdtoast'); if (!e){ e = h('div',{id:'sdtoast', role:'status'}); document.body.append(e); } e.textContent = t; e.classList.add('on'); clearTimeout(sdToastT); sdToastT = setTimeout(() => e.classList.remove('on'), 3600); }
+const sentDay = q => q.sentAt ? ymd(new Date(q.sentAt)) : q.date || today();
+const fuN = q => Math.min(5, (q.fu || []).length);
+// The quote being followed up: the client's newest quote, sent, not answered, client still at "Quotation sent".
+function liveQuote(l){ const q = lastQuote(l); return q && l.stage === 'quote' && qStatus(q) === 'sent' && !q.ans && !piOf(q) ? q : null; }
+const quietDays = q => Math.max(0, -daysTo(sentDay(q)));
+function trackStat(l, q){
+  if (q !== lastQuote(l)) return 'old'; if (l.stage === 'prod') return 'won'; if (l.stage === 'lost') return 'lost';
+  return liveQuote(l) !== q ? 'ans' : quietDays(q) >= 3 ? 'quiet' : 'sent';
+}
+const TRACK = {won:['Won','g'], lost:['Lost',''], ans:['Answered','g'], quiet:['Quiet','b'], sent:['Sent','w'], old:['Older quote','']};
+// Amount of a quote: the first quantity and printing option of each box, at the price quoted to the client.
+const quoteValue = q => quoteItems(q).reduce((a, it) => { const r = it.rows.find(x => n0(x.qty)), p = it.prints[0]; return a + (r && p ? n0(r.qty) * n0(qClient(it, p, r)) : 0); }, 0);
+const maxDay = (a, b) => a > b ? a : b;
+// Next follow-up date of a live quote after n were sent: its own day (3, 5, 10, 14), but never sooner than 1–2 days from now.
+const fuNext = (q, n) => n >= 5 ? addDays(today(), 2) : maxDay(addDays(sentDay(q), FU_DAYS[n]), addDays(today(), n ? Math.min(2, FU_DAYS[n] - FU_DAYS[n - 1]) : 1));
+function workEnd(at, mins){   // `mins` working minutes after a time
+  const d = new Date(at); let left = mins;
+  for (let i = 0; i < 20; i++){
+    const o = new Date(d); o.setHours(WORK_H[0], 0, 0, 0); const c = new Date(d); c.setHours(WORK_H[1], 0, 0, 0);
+    if (d < o) d.setTime(+o);
+    if (d.getDay() === 0 || d >= c){ d.setDate(d.getDate() + 1); d.setHours(WORK_H[0], 0, 0, 0); continue; }
+    const can = (c - d) / 6e4; if (can >= left){ d.setTime(+d + left * 6e4); return +d; } left -= can; d.setDate(d.getDate() + 1); d.setHours(WORK_H[0], 0, 0, 0);
+  } return +d;
+}
+function workMins(a, b){ let m = 0; const d = new Date(a); for (let i = 0; i < 40 && +d < b; i++){ const o = new Date(d), c = new Date(d); o.setHours(WORK_H[0], 0, 0, 0); c.setHours(WORK_H[1], 0, 0, 0); if (d.getDay() !== 0) m += Math.max(0, Math.min(b, +c) - Math.max(+d, +o)) / 6e4; d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0); } return Math.round(m); }
+const freshEnd = l => workEnd(l.fresh.at, REPLY_MIN);
+const giveLead = l => { l.fresh = {at: Date.now(), by: myName()}; l.given = Date.now(); };
+// Whose turn is it for the next new lead: the salesperson who has waited longest.
+function nextInTurn(){ const p = [...S.team].filter(([, t]) => t.role === 'sales').map(([id]) => id); const last = id => Math.max(0, ...[...S.leads.values()].filter(l => leadOwnerId(l) === id).map(l => n0(l.given || l.createdAt))); return p.sort((a, b) => last(a) - last(b))[0] || ''; }
+const sdMine = () => [...S.leads.values()].filter(l => !S.crmOwner || leadOwnerId(l) === S.crmOwner);
+const sdDue = l => l.fresh ? null : followDue(l);
+const isAutoLog = e => e.auto || e.msg || /^(Added \(|Added with a quot|Moved from |Name changed to |Bot turned off|.* done$)/.test(String(e.text || ''));
+const leadNotes = l => (l.log || []).filter(e => LOG_KINDS.some(k => k[0] === e.kind) && !isAutoLog(e));
+// ---- what to say: one line about the client, and the ready message ----
+function sdWhy(l){
+  const q = liveQuote(l); if (l.fresh) return 'New lead from ' + sourceName(l.source);
+  if (q) return 'Quote sent ' + sdAgo(sentDay(q)) + (fuN(q) >= 5 ? ', all 5 follow-ups sent' : '');
+  if (l.followNote && !/^(Ask about the quote|Follow-up \d of 5)/.test(l.followNote)) return l.followNote;
+  if (l.stage === 'sample'){ const s = leadSamplesOf(l).sort((a, b) => n0(b.createdAt) - n0(a.createdAt))[0]; if (s) return 'Sample ' + s.id + ': ' + smpStatusText(s).toLowerCase(); }
+  return l.stage === 'lost' ? lostText(l.lostWhy) || 'Not interested' : stageName(l.stage || 'req');
+}
+function sdNeeds(l){ const q = lastQuote(l), a = q ? [quoteProducts(q), quoteQtyText(q)] : [BOX[l.product] || '', l.qty ? fmtN(l.qty) + ' pcs' : '']; return a.filter(Boolean).join(', ') || String(l.requirement || '').slice(0, 60); }
+function sdMessage(l){
+  const q = liveQuote(l), lq = lastQuote(l), box = ((lq && quoteProducts(lq)) || BOX[l.product] || 'box').toLowerCase(), who = String(l.contact || '').trim();
+  const smp = l.stage === 'sample' ? leadSamplesOf(l).sort((a, b) => n0(b.createdAt) - n0(a.createdAt))[0] : null;
+  const old = q && quietDays(q) > QUOTE_VALID;
+  const body = q ? (old ? 'The quotation we sent for your ' + box + ' has passed its ' + QUOTE_VALID + ' days. Are you still planning this order? I can refresh the price for you.'
+      : ['I hope you received our quotation for ' + (quoteQtyText(q) || 'your order') + ' of ' + box + '. Shall I explain anything in it?', 'Would you like any change in the size, finish or quantity? I can rework the ' + box + ' quotation for you.',
+         'Would a sample help you decide? We can make one for your ' + box + ' before the full order.', 'Are you still planning the ' + box + ' order? A quick yes or no helps us keep a production slot for you.',
+         'Our quotation for your ' + box + ' is valid for ' + QUOTE_VALID + ' days and is about to end. Shall we go ahead at this price?'][Math.min(4, fuN(q))])
+    : l.stage === 'sample' ? (smp && smp.status === 'ready' ? 'Your ' + box + ' sample is ready. Please have a look and share your feedback, so we can plan the order.' : 'Your ' + box + ' sample is in process. I will update you as soon as it is ready.')
+    : l.stage === 'pf' ? 'I hope you received our proforma invoice. We will plan your production once the payment is confirmed.'
+    : l.stage === 'quote' ? 'I am following up on our quotation for your ' + box + '. Shall we go ahead, or would you like any change?'
+    : l.stage === 'prod' ? 'Your order is in production. I will keep you updated.'
+    : 'Thank you for your enquiry with FirstBox. Please share the box size, quantity and printing you need, and I will get the price for you.';
+  return ['Hello' + (who ? ' ' + who : '') + ',', '', body, '', 'Regards,', myName(), 'FirstBox'].join('\n');
+}
+// ---- actions ----
+const sdSave = x => { saveLead(x); renderCrm(); notifySoon(); };
+function sdContact(x){ if (x.fresh){ x.first = {at: Date.now(), mins: workMins(x.fresh.at, Date.now())}; delete x.fresh; } }
+const sdLog = (x, kind, text, extra) => { logLead(x, kind, text); Object.assign(x.log[x.log.length - 1], extra || {}); };
+// One follow-up finished. how: 'msg' (WhatsApp sent) | 'noans' | 'int' | 'later' | 'sample'
+function sdFinish(id, how, o){
+  const cur = S.leads.get(id); if (!cur) return; const x = clone(cur), q = liveQuote(x); o = o || {}; let t = '';
+  const n = String(o.note || '').trim(); if (n) sdLog(x, 'call', n);
+  if (how === 'msg' || how === 'noans'){
+    const via = how === 'msg' ? 'whatsapp' : 'call';
+    if (q && fuN(q) < 5){ (q.fu = q.fu || []).push({at: Date.now(), by: myName(), via}); const k = fuN(q);
+      t = 'Follow-up ' + k + ' of 5' + (how === 'msg' ? ' sent on WhatsApp' : ': no answer'); x.nextFollow = fuNext(q, k); x.followNote = k >= 5 ? 'All 5 follow-ups sent. Call, or mark Not interested' : 'Follow-up ' + (k + 1) + ' of 5'; }
+    else { t = how === 'msg' ? 'WhatsApp message sent' : 'Called, no answer'; if (!LEAD_CLOSED.has(x.stage)) x.nextFollow = addDays(today(), how === 'msg' ? STAGE_FOLLOW[x.stage] || 2 : 1); }
+    sdLog(x, via, t, {auto: true, fup: true, ...(o.msg ? {msg: o.msg} : {})});
+  } else {
+    if (q) q.ans = {at: Date.now(), by: myName(), k: how};
+    t = {int:'Client is interested', later:'Client asked to call later', sample:'Client wants a sample'}[how];
+    sdLog(x, 'call', t, {auto: true, fup: true});
+    if (how === 'sample' && ['req', 'quote', 'hold'].includes(x.stage || 'req')) setStage(x, 'sample');
+    x.nextFollow = addDays(today(), {int:2, later:1, sample:STAGE_FOLLOW.sample}[how]); x.followNote = {int:'Client is interested', later:'Asked to call later', sample:'Wants a sample'}[how];
+  }
+  sdContact(x); S.sdDone = null; sdSave(x);
+  sdToast(t + (x.nextFollow ? '. Next follow-up ' + sdDay(x.nextFollow) : ''));
+}
+function sdMove(id, stage){
+  const cur = S.leads.get(id); if (!cur || (cur.stage || 'req') === stage) return; const x = clone(cur);
+  const fin = y => { sdContact(y); if (stage === 'prod' && !LEAD_CLOSED.has(cur.stage)) y.wonAt = Date.now(); S.sdDone = null; sdSave(y); sdToast((y.name || 'Client') + ' moved to ' + stageName(stage) + (y.nextFollow ? '. Follow-up ' + sdDay(y.nextFollow) : '')); };
+  if (stage === 'lost') return lostAsk(x, fin, () => renderCrm());
+  setStage(x, stage); fin(x);
+}
+// The ready message: check it, open WhatsApp with it, and the follow-up is marked. count=false: just a message, the follow-up stays as it is.
+function sdCompose(l, count){
+  const old = $('#sdmsg'); if (old) old.remove();
+  const ta = h('textarea',{'aria-label':'Message'}, sdMessage(l)), ph = h('input',{type:'tel', placeholder:'WhatsApp number of the client', 'aria-label':'WhatsApp number', value:''}), err = h('p',{class:'bad', hidden:true, style:'margin:8px 0 0'});
+  const has = !!waNumber(l.phone), close = () => { dlg.close(); dlg.remove(); };
+  const done = text => { close(); if (count){ sdFinish(l.id, 'msg', {msg: text}); return; } const x = clone(S.leads.get(l.id) || l); sdLog(x, 'whatsapp', 'WhatsApp message sent', {auto: true, msg: text}); sdContact(x); sdSave(x); sdToast('Message noted with ' + (x.name || 'the client')); };
+  const send = async copy => { const text = ta.value.trim(); if (!text) return ta.focus();
+    let n = waNumber(l.phone);
+    if (!n && !copy){ n = waNumber(ph.value); if (!n){ err.textContent = 'Type the client’s 10-digit number, or copy the message instead.'; err.hidden = false; return ph.focus(); }
+      const d = phoneOwner(ph.value, l.id); if (d){ err.textContent = dupMsg(d); err.hidden = false; return; }
+      const x = clone(S.leads.get(l.id) || l); x.phone = ph.value.trim(); saveLead(x); }
+    if (copy) await copyText(text); else window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    done(text); };
+  const dlg = h('dialog',{id:'sdmsg', 'aria-label':'Message to ' + (l.name || 'client')}, h('h2',{}, 'Message to ' + (l.name || 'client')), h('p',{class:'dn', style:'margin:4px 0 0'}, 'Check it and change anything you like. It opens in WhatsApp, where you press send.'), ta, has ? null : ph, err,
+    h('div',{class:'sdacts'}, h('button',{type:'button', class:'sdb', onclick: close}, 'Cancel'), h('button',{type:'button', class:'sdb', onclick:() => send(true)}, 'Copy instead'), h('button',{type:'button', class:'sdb wa', onclick:() => send(false)}, dSvg(SDI.wa), 'Open WhatsApp')));
+  dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  document.body.append(dlg); dlg.showModal();
+}
+// ---- small pieces ----
+const sdChip = (t, c) => h('span',{class:'sdchip' + (c ? ' ' + c : '')}, t);
+const sdPills = (l, q) => { const live = liveQuote(l) === q, n = fuN(q), late = live && sdDue(l) < 0; return h('span',{class:'sdpills' + (live ? '' : ' stop'), role:'img', 'aria-label': n + ' of 5 follow-ups sent'}, FU_DAYS.map((d, i) => h('span',{class:'sdpl' + (i < n ? ' d' : live && i === n ? (late ? ' l' : ' n') : ''), title:'Follow-up ' + (i + 1) + ', day ' + d}, i < n ? dSvg(SDI.ok) : String(i + 1)))); };
+const sdDueChip = l => { const d = sdDue(l); return d == null ? null : sdChip(d < 0 ? sdPl(-d, 'day') + ' late' : d === 0 ? 'Today' : sdDay(l.nextFollow), d < 0 ? 'b' : d === 0 ? 'w' : ''); };
+const sdOpen = (id, tab) => { S.crmOpen = id; S.sdTab = tab || 'time'; S.sdDone = null; renderCrm(); };
+const sdCall = l => l.phone ? h('a',{class:'sdb', href:'tel:' + String(l.phone).replace(/[^\d+]/g, '')}, dSvg(SDI.call), 'Call') : null;
+const sdBar = (v, c) => h('span',{class:'dtr'}, h('i',{style:'--v:' + v + '%' + (c ? ';--c:' + c : '')}));
+const sdBars = (rows, c) => { const m = Math.max(1, ...rows.map(r => r[1])); return h('div',{class:'sdbl'}, rows.map(([n, v]) => h('div',{}, h('div',{class:'l'}, h('span',{}, n), h('b',{}, String(v))), sdBar(v / m * 100, c)))); };
+const sdSeg = (list, cur, pick) => h('div',{class:'sdseg', role:'group', 'aria-label':'Show', 'data-ro-ok':''}, list.map(([k, n]) => h('button',{type:'button', 'aria-pressed': String(cur === k), onclick:() => pick(k)}, n)));
+const sdTabs = (list, cur, pick) => h('div',{class:'sdtabs', role:'group', 'aria-label':'Show', 'data-ro-ok':''}, list.map(([k, n, c]) => h('button',{type:'button', 'aria-pressed': String(cur === k), onclick:() => pick(k)}, n, c != null && c !== '' ? h('span',{}, String(c)) : null)));
+function sdOutcome(l){
+  const note = h('input',{type:'text', placeholder:'Write a note first, if you like', 'aria-label':'Note', value: S.sdNote || '', oninput:e => S.sdNote = e.target.value});
+  const go2 = how => { const n = note.value; S.sdNote = ''; sdFinish(l.id, how, {note: n}); };
+  return h('div',{class:'sdout'}, h('p',{}, 'What happened?'), note, h('span',{style:'flex-basis:100%;height:0'}),
+    [['int','Interested'], ['later','Call later'], ['sample','Wants a sample'], ['noans','No answer']].map(([k, t]) => h('button',{type:'button', class:'sdb', onclick:() => go2(k)}, t)),
+    h('button',{type:'button', class:'sdb', onclick:() => { const n = note.value.trim(); if (n){ const x = clone(S.leads.get(l.id)); sdLog(x, 'call', n); saveLead(x); } S.sdNote = ''; sdMove(l.id, 'lost'); }}, 'Not interested'));
+}
+function sdRow(l){
+  const q = liveQuote(l), d = sdDue(l), ro = isRO();
+  return h('div',{class:'sdrow' + (d < 0 ? ' late' : '')}, h('div',{class:'sdmain'}, h('span',{class:'sdav', 'aria-hidden':'true'}, sdInit(l.name)),
+      h('button',{type:'button', class:'sdwho', 'data-ro-ok':'', onclick:() => sdOpen(l.id)}, h('b',{}, l.name || 'No name'), h('span',{class:'dn'}, [sdWhy(l), sdNeeds(l), seesAllLeads() && !S.crmOwner && leadOwnerName(l) ? 'with ' + leadOwnerName(l) : ''].filter(Boolean).join('. ')), q ? sdPills(l, q) : null),
+      sdDueChip(l), ro ? null : h('div',{class:'sdacts'}, h('button',{type:'button', class:'sdb wa', onclick:() => sdCompose(l, true)}, dSvg(SDI.wa), 'WhatsApp'), sdCall(l),
+        h('button',{type:'button', class:'sdb p', 'aria-expanded': String(S.sdDone === l.id), onclick:() => { S.sdDone = S.sdDone === l.id ? null : l.id; S.sdNote = ''; renderCrm(); }}, dSvg(SDI.ok), 'Done'))),
+    S.sdDone === l.id && !ro ? sdOutcome(l) : null);
+}
+const sdTimer = l => { const ms = freshEnd(l) - Date.now(), m = Math.max(1, Math.round(Math.abs(ms) / 6e4)), t = m < 90 ? m + ' min' : Math.round(m / 60) + ' hours'; return {over: ms <= 0, t: ms > 0 ? (m > 90 ? 'Reply by ' + new Date(freshEnd(l)).toLocaleString('en-IN', {weekday:'short', hour:'numeric', minute:'2-digit'}) : t + ' left to reply') : t + ' over the limit', v: Math.max(0, Math.min(100, ms / 6e4 / REPLY_MIN * 100))}; };
+function sdFresh(l, give){
+  const t = sdTimer(l);
+  return h('div',{class:'sdlead'}, h('button',{type:'button', class:'sdwho', 'data-ro-ok':'', onclick:() => sdOpen(l.id)}, h('b',{}, l.name || 'No name'), h('span',{class:'dn'}, [sdNeeds(l), 'from ' + sourceName(l.source), give ? 'with ' + leadOwnerName(l) : ''].filter(Boolean).join(', '))),
+    h('div',{class:'sdtime'}, t.over ? sdChip(t.t, 'b') : t.t), sdBar(t.v), isRO() ? null
+    : give ? sel([['', 'Give to someone else'], ...salesPeople().filter(p => p.id !== leadOwnerId(l)).map(p => [p.id, p.id === S.myId ? 'Me' : p.name])], '', {'aria-label':'Give this lead to', style:'width:100%;margin-top:10px', onchange:e => { if (e.target.value) sdGive(l, e.target.value); }})
+    : h('button',{type:'button', class:'sdb o', onclick:() => sdCompose(l, true)}, dSvg(SDI.wa), 'Send first reply'));
+}
+function sdGive(l, to){ const x = clone(l), was = leadOwnerName(l); x.ownerId = to; x.owner = memberName(to) || (to === S.myId ? myName() : ''); sdLog(x, 'note', 'Moved from ' + (was || '—') + ' to ' + (x.owner || '—') + ' by ' + myName(), {auto: true}); if (x.fresh) giveLead(x); waPauseForMove(x, to); sdSave(x); sdToast((x.name || 'Client') + ' given to ' + (x.owner || 'them')); }
+// ---- reminders ----
+const sdRems = src => src.flatMap(l => (l.rem || []).map(r => ({l, r}))).sort((a, b) => a.r.at - b.r.at);
+const sdRemTime = at => { const d = ymd(new Date(at)), t = new Date(at).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'}); return d === today() ? t : sdDay(d) + ', ' + t; };
+function sdRemDone(l, r){ const x = clone(S.leads.get(l.id) || l); x.rem = (x.rem || []).filter(y => y.id !== r.id); sdLog(x, 'rem', 'Reminder done: ' + r.t, {auto: true}); sdSave(x); notesMarkDone(['rem-' + r.id]); sdToast('Reminder done'); }
+const sdRemRow = ({l, r}, inPanel) => h('div',{class:'sdrm'}, isRO() ? null : h('button',{type:'button', class:'tk', 'aria-label':'Reminder done', title:'Done', onclick:() => sdRemDone(l, r)}),
+  h('button',{type:'button', class:'sdwho', 'data-ro-ok':'', onclick:() => { if (!inPanel) sdOpen(l.id, 'rem'); }}, h('b',{}, inPanel ? r.t : l.name || 'Client'), h('span',{class:'dn'}, inPanel ? 'Set by ' + (r.by || '—') : r.t)), sdChip(sdRemTime(r.at), r.at < Date.now() ? 'b' : 'w'));
+// ---- Today / Follow-ups ----
+function sdToday(root){
+  const own = seesAllLeads(), src = sdMine(), f = {late: [], today: [], next: []};
+  for (const l of src){ const d = sdDue(l); if (d == null) continue; if (d < 0) f.late.push(l); else if (d === 0) f.today.push(l); else if (d <= 7) f.next.push(l); }
+  const by = (a, b) => String(a.nextFollow).localeCompare(String(b.nextFollow)) || n0(b.updatedAt) - n0(a.updatedAt); for (const k in f) f[k].sort(by);
+  const now = [...f.late, ...f.today], fresh = src.filter(l => l.fresh && !LEAD_CLOSED.has(l.stage)).sort((a, b) => a.fresh.at - b.fresh.at);
+  const show = S.sdShow || 'now', day = S.sdDay || '', list = show === 'late' ? f.late : show === 'next' ? f.next : show === 'day' ? src.filter(l => sdDue(l) != null && l.nextFollow === day).sort(by) : now;
+  const hr = new Date().getHours(), max = S.sdMore || 40, done = src.reduce((a, l) => a + ((l.log || []).some(e => e.date === today() && e.fup) ? 1 : 0), 0), all = done + now.length, C = 2 * Math.PI * 50;
+  const pick = (k, d) => { S.sdShow = k; S.sdDay = d || ''; S.sdDone = null; S.sdMore = 0; renderCrm(); };
+  root.append(h('header',{class:'sdhello'}, h('div',{}, h('h1',{}, own ? 'Follow-ups' : 'Good ' + (hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening') + (S.myName ? ', ' + S.myName : '')),
+      h('p',{}, now.length ? sdPl(now.length, 'client') + ' to follow up' + (f.late.length ? ', start with the ' + f.late.length + ' late.' : '.') : 'All follow-ups are done for today.')),
+    h('div',{class:'sdweek', role:'group', 'aria-label':'Follow-ups by day', 'data-ro-ok':''}, [0, 1, 2, 3, 4, 5, 6].map(n => { const d = addDays(today(), n), c = n ? f.next.filter(l => l.nextFollow === d).length : now.length, D = new Date(d + 'T00:00:00');
+      return h('button',{type:'button', 'aria-pressed': String(n ? show === 'day' && day === d : show === 'now'), title: c + ' to do', onclick:() => n ? pick('day', d) : pick('now')}, D.toLocaleDateString('en-IN', {weekday:'short'}), h('b',{}, String(D.getDate())), h('span',{}, c ? c + ' to do' : 'free')); }))));
+  if (own) root.append(h('div',{class:'sdtools'}, sdOwnerSel()));
+  root.append(h('div',{class:'sdgrid'},
+    h('section',{class:'dcard ds8'}, h('div',{class:'dhd'}, h('h2',{}, show === 'day' ? 'Follow-ups ' + sdDay(day) : 'Follow-ups'), sdSeg([['now', 'To do now ' + now.length], ['late', 'Late ' + f.late.length], ['next', 'Next 7 days ' + f.next.length]], show, k => pick(k))),
+      h('div',{style:'margin-top:8px'}, list.length ? list.slice(0, max).map(sdRow) : h('div',{class:'sdempty'}, h('h3',{}, 'Nothing here'), h('p',{class:'dn'}, f.late.length && show !== 'late' ? 'There are still ' + f.late.length + ' late.' : 'Clients show here on their follow-up day.'))),
+      list.length > max ? h('button',{type:'button', class:'sdb', 'data-ro-ok':'', style:'margin-top:8px', onclick:() => { S.sdMore = max + 40; renderCrm(); }}, 'Show ' + Math.min(40, list.length - max) + ' more') : null),
+    h('div',{class:'sdcol ds4'},
+      fresh.length || !own ? h('section',{class:'dcard'}, h('h2',{}, 'New leads'), fresh.length ? fresh.slice(0, 8).map(l => sdFresh(l, own)) : h('p',{class:'dn', style:'margin-top:8px'}, 'No new lead is waiting for a first reply.')) : null,
+      (() => { const r = sdRems(src).filter(x => x.r.at < +new Date(new Date().setHours(23, 59, 59))); return h('section',{class:'dcard'}, h('h2',{}, 'Reminders today'), r.length ? h('div',{}, r.slice(0, 12).map(x => sdRemRow(x))) : h('p',{class:'dn', style:'margin-top:8px'}, 'None for today. Open a client to set one.')); })(),
+      h('section',{class:'dcard'}, h('h2',{}, 'Today’s work'), (() => { const w = h('div',{class:'dringw', style:'width:150px'}); w.innerHTML = '<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50" style="stroke:#F3EAE4"/><circle cx="60" cy="60" r="50" style="stroke:#EB6123;stroke-dasharray:' + (all ? done / all * C : C) + ' ' + C + '"/></svg>'; w.append(h('div',{class:'dmid'}, h('b',{}, String(done)), h('div',{class:'dn'}, 'of ' + all + ' done'))); return w; })()))));
+}
+const sdOwnerSel = () => sel([['', 'Everyone (' + S.leads.size + ')'], ...salesPeople().map(x => [x.id, x.name + (x.id === S.myId ? ' (you)' : '') + ' (' + [...S.leads.values()].filter(l => leadOwnerId(l) === x.id).length + ')'])], S.crmOwner || '', {'aria-label':'Salesperson', 'data-ro-ok':'', onchange:e => { S.crmOwner = e.target.value; renderCrm(); }});
+// ---- Quotes ----
+function sdQuotes(root){
+  const own = seesAllLeads(), all = sdMine().flatMap(l => (l.quotes || []).filter(q => qStatus(q) === 'sent').map(q => ({l, q, st: trackStat(l, q), v: quoteValue(q)})));
+  const quiet = all.filter(x => x.st === 'quiet').sort((a, b) => quietDays(b.q) - quietDays(a.q)), live = all.filter(x => ['quiet', 'sent'].includes(x.st)), val = quiet.reduce((a, x) => a + x.v, 0);
+  const of = k => all.filter(x => k === 'all' || (k === 'open' ? ['quiet', 'sent', 'ans'].includes(x.st) : x.st === k)), rank = {quiet:0, sent:1, ans:2, won:3, lost:4, old:5};
+  const tab = S.sdQ || 'open', pill = S.sdPill, max = S.sdMore || 50, words = String(S.sdFind || '').toLowerCase().trim();
+  const list = () => (pill != null ? live.filter(x => fuN(x.q) === pill) : of(tab)).filter(x => { const w = String(S.sdFind || '').toLowerCase().trim(); return !w || (leadNames(x.l).join(' ') + ' ' + quoteProducts(x.q)).toLowerCase().includes(w); }).sort((a, b) => rank[a.st] - rank[b.st] || (sdDue(a.l) ?? 99) - (sdDue(b.l) ?? 99) || String(sentDay(b.q)).localeCompare(String(sentDay(a.q))));
+  root.append(h('header',{class:'sdhello'}, h('div',{}, h('h1',{}, 'Quotes'), h('p',{}, 'Every quote sent, and how long it has been quiet.')), isRO() ? null : h('button',{type:'button', class:'sdb p', onclick:() => { S.qdraft = newQuote(null); S.qsentText = null; renderCrm(); }}, own ? '+ Quote' : '+ Create a quotation')));
+  sdQuoteWork(root);
+  root.append(h('section',{class:'sdhero'}, h('div',{}, h('p',{}, 'Waiting for an answer'), h('div',{class:'num'}, dMoney(val)), h('p',{}, quiet.length ? (quiet.length === 1 ? '1 quote has' : quiet.length + ' quotes have') + ' had no answer. The oldest has been quiet for ' + sdPl(quietDays(quiet[0].q), 'day') + '.' : 'No quote is quiet right now.'),
+      quiet.length ? h('div',{class:'sdfaces', 'data-ro-ok':''}, quiet.slice(0, 7).map(x => h('button',{type:'button', title: x.l.name, 'aria-label': x.l.name, onclick:() => sdOpen(x.l.id)}, sdInit(x.l.name)))) : null),
+    h('div',{}, h('p',{}, 'Next follow-up to send'), h('div',{class:'sdfun', 'data-ro-ok':''}, FU_DAYS.map((d, i) => h('button',{type:'button', 'aria-pressed': String(pill === i), onclick:() => { S.sdPill = pill === i ? null : i; renderCrm(); }}, h('b',{}, String(live.filter(x => fuN(x.q) === i).length)), 'Day ' + d))))));
+  const box = h('div',{}), draw = () => { const rows = list(); box.replaceChildren(h('div',{class:'sdq qh'}, h('span'), h('span',{}, 'Client'), h('span',{}, 'Quote'), h('span',{}, 'Amount'), h('span',{}, 'Follow-ups'), h('span',{}, 'Status')),
+      ...rows.slice(0, max).map(({l, q, st, v}) => h('button',{type:'button', class:'sdq ' + st, 'data-ro-ok':'', onclick:() => sdOpen(l.id)}, h('span',{class:'sdav', 'aria-hidden':'true'}, sdInit(l.name)), h('span',{}, h('b',{}, l.name || 'No name'), h('span',{class:'dn'}, [l.city, own ? 'with ' + leadOwnerName(l) : ''].filter(Boolean).join(', '))),
+        h('span',{}, [quoteProducts(q), quoteQtyText(q)].filter(Boolean).join(', '), h('span',{class:'dn'}, 'Sent ' + fmtDate(sentDay(q)))), h('b',{}, v ? dMoney(v) : '—'), sdPills(l, q), h('span',{}, sdChip(st === 'quiet' ? 'Quiet ' + sdPl(quietDays(q), 'day') : TRACK[st][0], TRACK[st][1])))),
+      rows.length ? (rows.length > max ? h('button',{type:'button', class:'sdb', 'data-ro-ok':'', onclick:() => { S.sdMore = max + 50; renderCrm(); }}, 'Show more') : '') : h('div',{class:'sdempty'}, h('h3',{}, 'Nothing here'), h('p',{class:'dn'}, all.length ? 'No quote matches this.' : 'Quotes show here once they are sent to a client.'))); };
+  const find = h('input',{type:'search', placeholder:'Search client or box', 'aria-label':'Search quotes', value: S.sdFind || '', style:'max-width:220px', oninput:e => { S.sdFind = e.target.value; draw(); }});
+  root.append(h('section',{class:'dcard', style:'margin-top:18px'}, h('div',{class:'dhd'}, h('div',{style:'max-width:100%'}, sdTabs([['open','Open'], ['quiet','Quiet'], ['ans','Answered'], ['won','Won'], ['lost','Lost'], ['all','All']].map(([k, n]) => [k, n, of(k).length]), pill != null ? '' : tab, k => { S.sdQ = k; S.sdPill = null; S.sdMore = 0; renderCrm(); })), h('div',{class:'row', style:'gap:8px'}, own ? sdOwnerSel() : null, find)), box));
+  draw();
+}
+// ---- Clients: board or list ----
+function sdBoard(root, all){
+  const w = String(S.crmQ || '').trim().toLowerCase(), hit = l => (!S.crmSrc || l.source === S.crmSrc) && (!w || [...leadNames(l), l.contact, l.phone, String(l.phone || '').replace(/\D/g, ''), l.city, l.requirement].join(' ').toLowerCase().includes(w));
+  const cols = [...LEAD_STAGES, ...(all.some(l => l.stage === 'hold') ? [['hold', 'On hold (old)']] : [])], ro = isRO(); let drag = null;
+  const board = h('div',{class:'sdboard', 'data-ro-ok':''}, cols.map(([k, n]) => { const c = all.filter(l => (l.stage || 'req') === k && hit(l)).sort((a, b) => LEAD_CLOSED.has(k) ? n0(b.updatedAt) - n0(a.updatedAt) : (b.fresh ? 1 : 0) - (a.fresh ? 1 : 0) || (sdDue(a) ?? 1e9) - (sdDue(b) ?? 1e9) || n0(b.updatedAt) - n0(a.updatedAt)), max = (S.sdCol || {})[k] || 30;
+    const col = h('section',{class:'sdcolb'}, h('div',{}, n, sdChip(String(c.length))), c.slice(0, max).map(l => { const d = sdDue(l); return h('button',{type:'button', class:'sdtk', draggable: ro ? null : 'true', onclick:() => sdOpen(l.id), ondragstart:e => { drag = l.id; e.dataTransfer.setData('text', l.id); }, ondragend:() => { drag = null; board.querySelectorAll('.over').forEach(x => x.classList.remove('over')); }},
+        h('b',{}, l.name || 'No name'), sdNeeds(l) ? h('span',{class:'dn'}, sdNeeds(l)) : null, seesAllLeads() && !S.crmOwner && leadOwnerName(l) ? h('span',{class:'dn'}, 'With ' + leadOwnerName(l)) : null,
+        l.fresh ? sdChip('New lead', 'g') : k === 'lost' ? (l.lostWhy ? sdChip(l.lostWhy.reason) : null) : k === 'prod' ? null : d == null ? sdChip('No follow-up set', 'w') : sdChip(d < 0 ? sdPl(-d, 'day') + ' late' : 'Follow up ' + sdDay(l.nextFollow), d < 0 ? 'b' : d === 0 ? 'w' : '')); }),
+      c.length > max ? h('button',{type:'button', class:'sdb', style:'width:100%', onclick:() => { S.sdCol = {...(S.sdCol || {}), [k]: max + 30}; renderCrm(); }}, 'Show more') : null);
+    if (!ro){ col.addEventListener('dragover', e => { if (drag){ e.preventDefault(); board.querySelectorAll('.over').forEach(x => x !== col && x.classList.remove('over')); col.classList.add('over'); } }); col.addEventListener('drop', e => { e.preventDefault(); const id = drag; drag = null; col.classList.remove('over'); if (id) sdMove(id, k); }); }
+    return col; }));
+  root.append(board);
+}
+// ---- Overview (owner, admin, manager) ----
+function sdOverview(root){
+  const ls = [...S.leads.values()], open = ls.filter(l => !LEAD_CLOSED.has(l.stage)), t = today(), month = t.slice(0, 7), hr = new Date().getHours(), own = isOwnerRole();
+  const people = salesPeople().map(p => { const st = memberStats(p.id, p.name), mine = st.ls.filter(l => !l.fresh), late = mine.filter(l => followDue(l) < 0).length, td = mine.filter(l => followDue(l) === 0).length, done = st.ls.filter(l => (l.log || []).some(e => e.date === t && e.fup)).length, fr = st.ls.filter(l => l.first && ymd(new Date(l.first.at)).startsWith(month)); return {p, st, late, td, done, all: done + late + td, r: fr.length ? Math.round(fr.reduce((a, l) => a + l.first.mins, 0) / fr.length) : null, fr}; }).filter(x => x.p.id !== S.myId || x.st.ls.length);
+  const sum = k => people.reduce((a, x) => a + x[k], 0), fresh = open.filter(l => l.fresh).sort((a, b) => a.fresh.at - b.fresh.at), over = fresh.filter(l => freshEnd(l) < Date.now()), firsts = people.flatMap(x => x.fr), late = sum('late'), done = sum('done');
+  const mins = m => m < 90 ? m + ' min' : (m / 60).toFixed(1) + ' hours', asked = allQuotes().filter(x => qStatus(x.q) === 'asked'), pis = piRequests();
+  const quiet = open.map(l => ({l, q: liveQuote(l)})).filter(x => x.q && quietDays(x.q) >= 3), qv = quiet.reduce((a, x) => a + quoteValue(x.q), 0);
+  const tile = (n, v, s) => h('div',{class:'dcard'}, h('h3',{}, n), h('div',{class:'num'}, v), h('p',{class:'dn'}, s));
+  const quotes = () => { S.crmTab = 'quote'; S.qdraft = null; renderCrm(); window.scrollTo(0, 0); };
+  const count = (a, f) => [...a.reduce((m, x) => { const k = f(x); return k ? m.set(k, (m.get(k) || 0) + 1) : m; }, new Map())].sort((x, y) => y[1] - x[1]);
+  root.append(h('header',{class:'sdhello'}, h('div',{}, h('h1',{}, 'Good ' + (hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening') + (S.myName ? ', ' + S.myName : '')), h('p',{}, (over.length ? sdPl(over.length, 'new lead') + (over.length === 1 ? ' has' : ' have') + ' waited too long, and ' : '') + sdPl(late, 'follow-up') + (late === 1 ? ' is' : ' are') + ' late.'))));
+  if (!people.length){ root.append(h('div',{class:'dcard'}, 'No salespeople yet. Add logins for your sales team in Settings › Team & access (role: Sales team).')); return; }
+  const need = [...over.map(l => sdFresh(l, true)),
+    asked.length && own ? h('div',{class:'sdlead'}, h('b',{style:'font-weight:600'}, sdPl(asked.length, 'quote') + ' waiting for your price'), h('p',{class:'dn'}, asked.slice(0, 3).map(x => x.l.name).join(', ') + (asked.length > 3 ? ' and more' : '')), h('button',{type:'button', class:'sdb o', onclick: quotes}, 'Give prices')) : null,
+    pis.length && own ? h('div',{class:'sdlead'}, h('b',{style:'font-weight:600'}, sdPl(pis.length, 'proforma') + ' to make'), h('p',{class:'dn'}, pis.slice(0, 3).map(x => x.l.name).join(', ')), h('button',{type:'button', class:'sdb o', onclick: quotes}, 'Open')) : null].filter(Boolean);
+  const src = count(ls.filter(l => l.createdAt && Date.now() - new Date(l.createdAt) < 90 * 864e5), l => l.source ? sourceName(l.source) : 'Not noted'), why = count(ls.filter(l => l.stage === 'lost'), l => l.lostWhy && l.lostWhy.reason), worst = [...people].sort((a, b) => b.late - a.late)[0];
+  root.append(h('div',{class:'sdgrid even'}, h('div',{class:'sdtiles'},
+      tile('New leads', String(fresh.length), 'waiting for a first reply'), tile('Average first reply', firsts.length ? mins(Math.round(firsts.reduce((a, l) => a + l.first.mins, 0) / firsts.length)) : '—', firsts.length ? 'this month; limit ' + REPLY_MIN + ' min' : 'counts leads you give out'),
+      tile('Follow-ups done', done + ' of ' + sum('all'), 'today, whole team'), tile('Quotes sent', String(people.reduce((a, x) => a + x.st.sentMonth, 0)), 'this month'), tile('In production', String(people.reduce((a, x) => a + x.st.won, 0)), 'moved there this month')),
+    h('section',{class:'dcard ds8'}, h('h2',{}, 'Your sales team today'), h('div',{style:'margin-top:8px', 'data-ro-ok':''}, people.map(x => h('button',{type:'button', class:'sdperson', onclick:() => { S.crmMember = x.p.id; S.crmOpen = null; renderCrm(); window.scrollTo(0, 0); }}, h('span',{class:'sdav', 'aria-hidden':'true'}, sdInit(x.p.name)),
+      h('span',{}, h('b',{}, x.p.name + (x.p.id === S.myId ? ' (you)' : '')), h('span',{class:'dn'}, x.r != null ? 'Replies in ' + mins(x.r) : agoText(x.st.last))), h('span',{class:'pr'}, h('span',{class:'dn'}, x.all ? x.done + ' of ' + x.all + ' follow-ups done' : 'No follow-ups today', x.st.doneToday ? '; ' + sdPl(x.st.doneToday, 'call') + ' and notes' : ''), h('span',{style:'display:block;margin-top:5px'}, sdBar(x.all ? x.done / x.all * 100 : 100))),
+      h('span',{}, sdChip(x.late ? x.late + ' late' : 'On time', x.late ? 'b' : 'g')))))),
+    h('section',{class:'dcard ds4'}, h('h2',{}, 'Needs you'), need.length ? need.slice(0, 6) : h('p',{class:'dn', style:'margin-top:8px'}, 'Nothing is waiting for you.')),
+    h('section',{class:'dcard ds4'}, h('h2',{}, 'Where leads come from'), src.length ? sdBars(src) : null, h('p',{class:'dn', style:'margin-top:10px'}, src.length ? 'Added in the last 90 days' : 'No new leads in the last 90 days.')),
+    h('section',{class:'dcard ds4'}, h('h2',{}, 'Open clients by stage'), sdBars(LEAD_STAGES.slice(0, 4).map(([k, n]) => [n, open.filter(l => (l.stage || 'req') === k).length]), '#2a78d6')),
+    h('section',{class:'dcard ds4'}, h('h2',{}, hr < 17 ? 'Today so far' : 'Today’s summary'), h('ul',{class:'sdsum'}, h('li',{}, sdPl(done, 'follow-up') + ' done, ' + late + ' late.'), h('li',{}, worst && worst.late ? worst.p.name + ' has the most late follow-ups (' + worst.late + ').' : 'Nobody has late follow-ups.'),
+      h('li',{}, over.length ? over.slice(0, 3).map(l => l.name).join(', ') + ' still ' + (over.length === 1 ? 'needs' : 'need') + ' a first reply.' : 'No new lead is waiting too long.'), h('li',{}, quiet.length ? sdPl(quiet.length, 'quote') + (quiet.length === 1 ? ' is' : ' are') + ' quiet, worth ' + dMoney(qv) + '.' : 'No quote is quiet.'), why.length ? h('li',{}, 'Clients mostly said no because of: ' + why.slice(0, 2).map(x => x[0] + ' (' + x[1] + ')').join(', ') + '.') : null))));
+}
+// ---- the client panel ----
+const sdClose = () => { S.crmOpen = null; S.sdDone = null; S.sdEd = null; if (S.view === 'crm') renderCrm(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.view === 'crm' && document.querySelector('.sdpanel') && !document.querySelector('dialog[open]') && !document.querySelector('.sp-panel')) sdClose(); });
+function sdPanel(root){
+  const l = S.crmOpen && S.leads.get(S.crmOpen); if (!l){ S.sdShown = null; return; }
+  const same = S.sdShown === l.id, old = DASH.sdTop && DASH.sdTop.id === l.id && DASH.sdTop.tab === (S.sdTab || 'time') ? DASH.sdTop.top : 0; S.sdShown = l.id; if (!same){ S.sdEd = null; }
+  const ro = isRO(), tab = S.sdTab || 'time', q = lastQuote(l) && [...l.quotes].reverse().find(x => qStatus(x) === 'sent'), st = q ? trackStat(l, q) : '', live = liveQuote(l), notes = leadNotes(l), rem = l.rem || [], pin = (l.log || []).find(e => e.pin), v = q ? quoteValue(q) : 0;
+  const fact = (k, x) => h('div',{}, h('span',{}, k), h('b',{}, x || '—'));
+  const body = h('div',{class:'sdpb'}, tab === 'notes' ? sdNotes(l) : tab === 'rem' ? sdRemTab(l) : tab === 'det' ? leadDetail(l) : sdTimeline(l));
+  body.addEventListener('scroll', () => { DASH.sdTop = {id: l.id, tab, top: body.scrollTop}; }, {passive: true});
+  root.append(h('div',{class:'sdshade', onclick: sdClose}), h('aside',{class:'sdpanel' + (same ? '' : ' in'), role:'dialog', 'aria-label': l.name || 'Client'},
+    h('div',{class:'sdph'}, h('div',{class:'sdmain'}, h('span',{class:'sdav', 'aria-hidden':'true'}, sdInit(l.name)), h('div',{style:'flex:1;min-width:0'}, h('h2',{}, l.name || 'No name'), h('span',{class:'dn'}, [l.contact, l.city, l.phone].filter(Boolean).join(', ') || sourceName(l.source))),
+        l.fresh ? sdChip('New lead', 'g') : live ? sdChip(TRACK[st] ? TRACK[st][0] : 'Sent', TRACK[st] ? TRACK[st][1] : 'w') : sdChip(stageName(l.stage || 'req'), l.stage === 'prod' ? 'g' : l.stage === 'lost' ? '' : 'w'), h('button',{type:'button', class:'sdx', 'aria-label':'Close', 'data-ro-ok':'', onclick: sdClose}, '×')),
+      h('div',{class:'sdfx'}, q ? [fact('Amount', v ? dMoney(v) : ''), fact('Quote sent', fmtDate(sentDay(q)))] : [fact('Needs', sdNeeds(l)), fact('Quote', lastQuote(l) ? QSTAT[qStatus(lastQuote(l))] : 'Not sent yet')], fact('Stage', stageName(l.stage || 'req')), fact('Salesperson', leadOwnerName(l))),
+      q ? h('div',{class:'sdduo'}, h('div',{class: st === 'quiet' ? 'bad' : ''}, h('b',{}, st === 'quiet' ? 'Quiet for ' + sdPl(quietDays(q), 'day') : st === 'sent' ? 'Just sent' : TRACK[st][0]), h('span',{class:'dn'}, st === 'quiet' ? 'No answer yet' : st === 'sent' ? 'Give it a day or two' : 'Follow-ups stopped')),
+        h('div',{}, sdPills(l, q), h('span',{class:'dn'}, fuN(q) + ' of 5 sent' + (live ? (fuN(q) >= 5 ? '' : sdDue(l) < 0 ? '. Next is late' : l.nextFollow ? '. Next ' + sdDay(l.nextFollow) : '') : '')))) : null,
+      pin ? h('div',{class:'sdpin'}, pin.text) : null,
+      sdTabs([['time', 'Timeline'], ['notes', 'Notes', notes.length || ''], ['rem', 'Reminders', rem.length || ''], ['det', 'Details']], tab, k => { S.sdTab = k; S.sdEd = null; DASH.sdTop = null; renderCrm(); })),
+    body,
+    ro ? null : h('div',{class:'sdpf'}, h('button',{type:'button', class:'sdb wa', onclick:() => sdCompose(l, l.fresh || (sdDue(l) != null && sdDue(l) <= 0))}, dSvg(SDI.wa), 'WhatsApp'), sdCall(l), LEAD_CLOSED.has(l.stage) ? null : h('button',{type:'button', class:'sdb win', onclick:() => sdMove(l.id, 'prod')}, dSvg(SDI.ok), 'Mark as won'))));
+  if (old) body.scrollTop = old;
+}
+function sdTimeline(l){
+  const out = [], live = liveQuote(l), d = sdDue(l), ro = isRO();
+  if (S.sdDone === l.id && !ro) out.push(h('div',{style:'margin:-6px 0 16px'}, sdOutcome(l)));
+  if (l.fresh) out.push(sdFresh(l, false));
+  else if (!LEAD_CLOSED.has(l.stage)){
+    const n = live ? fuN(live) : 0, set = x => { const y = clone(S.leads.get(l.id)); y.nextFollow = x; sdSave(y); sdToast('Follow-up set for ' + sdDay(x)); };
+    out.push(h('p',{class:'sdlab'}, 'Coming up'), h('div',{class:'sdev up'}, h('span',{class:'ei'}, dSvg(live ? SDI.wa : SDI.day)), h('b',{}, live && n < 5 ? 'Follow-up ' + (n + 1) + ' of 5, day ' + FU_DAYS[n] : d == null ? 'No follow-up set' : sdWhy(l)), h('time',{}, d == null ? '' : d < 0 ? sdPl(-d, 'day') + ' late' : sdDay(l.nextFollow)),
+      ro ? null : h('div',{class:'bub'}, sdMessage(l)), ro ? null : h('div',{class:'sdacts'}, h('button',{type:'button', class:'sdb wa', onclick:() => sdCompose(l, true)}, dSvg(SDI.wa), 'Check and send'), h('button',{type:'button', class:'sdb', onclick:() => { S.sdDone = l.id; S.sdNote = ''; DASH.sdTop = null; renderCrm(); }}, 'Mark done'), h('button',{type:'button', class:'sdb', onclick:() => set(addDays(today(), 1))}, 'Tomorrow'),
+        h('input',{type:'date', 'aria-label':'Follow-up date', value: l.nextFollow || '', min: today(), style:'width:auto', onchange:e => { if (e.target.value) set(e.target.value); }}))));
+  }
+  let last = ''; const ic = {WhatsApp: SDI.wa, Call: SDI.call, Reminder: SDI.bell, Quote: ICONS.items, Stage: SDI.stage, Sample: ICONS.samples};
+  const tl = clientTimeline(l); if (!tl.length) out.push(h('p',{class:'dn'}, 'Nothing written yet.'));
+  for (const e of tl.slice(0, S.sdTl || 60)){ const day = e.at ? ymd(new Date(e.at)) : ''; if (day !== last){ out.push(h('p',{class:'sdlab'}, !day ? 'Earlier' : day === today() ? 'Today' : fmtDate(day))); last = day; }
+    out.push(h('div',{class:'sdev' + (e.note ? ' nt' : '')}, h('span',{class:'ei'}, dSvg(e.note ? SDI.note : ic[e.k] || SDI.ok)), h('b',{}, (e.ref ? (/^SM-/.test(e.ref) ? e.ref + ': ' : '') : '') + e.text), h('time',{}, e.at ? new Date(e.at).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'}) : ''), h('span',{class:'dn'}, [e.k, e.by].filter(Boolean).join(', ')), e.msg ? h('div',{class:'bub'}, e.msg) : null)); }
+  if (tl.length > (S.sdTl || 60)) out.push(h('button',{type:'button', class:'sdb', 'data-ro-ok':'', onclick:() => { S.sdTl = (S.sdTl || 60) + 100; renderCrm(); }}, 'Show older'));
+  return out;
+}
+function sdNotes(l){
+  const st = S.crmNote && S.crmNote.lead === l.id ? S.crmNote : (S.crmNote = {lead: l.id, kind:'call', about:'', text:''}), samples = leadSamplesOf(l), quotes = l.quotes || [], ed = S.sdEd, out = [];
+  const change = (id, fn) => { const x = clone(S.leads.get(l.id)), e = (x.log || []).find(y => y.id === id); if (e){ fn(e, x); sdSave(x); } };
+  if (!isRO()) out.push(h('div',{class:'sdnbox'},
+    h('div',{class:'sdkinds', role:'group', 'aria-label':'Type of note'}, LOG_KINDS.map(([k, n]) => h('button',{type:'button', 'aria-pressed': String(st.kind === k), onclick:e => { st.kind = k; e.currentTarget.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === e.currentTarget))); }}, n))),
+    !ed && (samples.length || quotes.length) ? sel([['', 'About: general'], ...samples.map(s => ['smp:' + s.id, 'About sample ' + s.id + ', ' + smpProdName(s)]), ...quotes.slice().reverse().map(q => ['q:' + q.id, 'About the quote of ' + fmtDate(q.date)])], st.about, {'aria-label':'About', onchange:e => st.about = e.target.value}) : null,
+    h('textarea',{'aria-label':'Note', placeholder:'What did the client say?', oninput:e => st.text = e.target.value}, st.text || ''),
+    h('div',{class:'sdacts', style:'justify-content:flex-end'}, ed ? h('button',{type:'button', class:'sdb', onclick:() => { S.sdEd = null; S.crmNote = null; renderCrm(); }}, 'Cancel') : null,
+      h('button',{type:'button', class:'sdb p', onclick:e => { const text = String(st.text || '').trim(); if (!text){ e.currentTarget.closest('.sdnbox').querySelector('textarea').focus(); return; }
+        if (ed){ S.sdEd = null; S.crmNote = null; change(ed, x => Object.assign(x, {text, kind: st.kind, edited: {at: Date.now(), by: myName()}})); sdToast('Note changed'); return; }
+        const x = clone(S.leads.get(l.id)); sdLog(x, st.kind, text); sdContact(x); const i = st.about ? st.about.indexOf(':') : -1, t = i > 0 ? st.about.slice(0, i) : '', id = i > 0 ? st.about.slice(i + 1) : '';
+        if (t) x.log[x.log.length - 1].ref = {t, id};
+        if (t === 'smp'){ const s = S.samples.get(id); if (s){ const y = clone(s); (y.talks = y.talks || []).push({at: Date.now(), by: myName(), kind: st.kind, text}); saveSample(y); } }
+        S.crmNote = {lead: l.id, kind: st.kind, about: st.about, text:''}; sdSave(x); sdToast('Note saved with ' + (x.name || 'the client')); }}, ed ? 'Save changes' : 'Save note'))));
+  const list = leadNotes(l).sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || n0(b.at) - n0(a.at));
+  if (!list.length) out.push(h('p',{class:'dn', style:'padding:16px 0'}, 'No notes yet. Write what the client said, and it stays with them.'));
+  for (const e of list){ const mine = isOwnerRole() || !e.byId || e.byId === S.myId; let sure = false;
+    out.push(h('div',{class:'sdnt'}, h('div',{class:'row', style:'justify-content:space-between;gap:8px'}, sdChip((LOG_KINDS.find(k => k[0] === e.kind) || [, 'Note'])[1] + (e.pin ? ', pinned' : ''), e.pin ? 'w' : ''), h('span',{class:'dn'}, [e.by, e.at ? fmtWhen(e.at) : fmtDate(e.date), e.edited ? 'edited' : ''].filter(Boolean).join(', '))),
+      e.ref && e.ref.t === 'smp' ? h('span',{class:'refchip'}, e.ref.id) : null, h('p',{}, e.text), isRO() ? null : h('div',{}, h('button',{type:'button', class:'sdlk', onclick:() => change(e.id, (y, x) => { const v = !y.pin; x.log.forEach(z => delete z.pin); if (v) y.pin = true; })}, e.pin ? 'Unpin' : 'Pin to top'),
+        mine ? h('button',{type:'button', class:'sdlk', onclick:() => { S.sdEd = e.id; S.crmNote = {lead: l.id, kind: e.kind, about:'', text: e.text}; DASH.sdTop = null; renderCrm(); }}, 'Edit') : null,
+        mine ? h('button',{type:'button', class:'sdlk', onclick:b => { if (!sure){ sure = true; b.currentTarget.textContent = 'Tap again to delete'; return; } change(e.id, (y, x) => { x.log = x.log.filter(z => z !== y); }); sdToast('Note deleted'); }}, 'Delete') : null))); }
+  return out;
+}
+function sdRemTab(l){
+  const list = sdRems([l]), out = [];
+  if (!isRO()){ const t = h('input',{type:'text', 'aria-label':'Remind me to', placeholder:'Remind me to…'}), d = h('input',{type:'date', 'aria-label':'Date', min: today(), value: addDays(today(), 1)}), m = h('input',{type:'time', 'aria-label':'Time', value:'11:00'}), err = h('p',{class:'bad', hidden:true, style:'margin:0'});
+    const put = x => { d.value = ymd(x); m.value = String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0'); }, at = (n, H) => { const x = new Date(); x.setDate(x.getDate() + n); x.setHours(H, 0, 0, 0); return x; };
+    out.push(h('div',{class:'sdnbox'}, t, h('div',{class:'sdtwo'}, d, m), h('div',{class:'sdkinds'}, [['In 1 hour', () => new Date(Date.now() + 36e5)], ['Today 5 pm', () => at(0, 17)], ['Tomorrow 11 am', () => at(1, 11)], ['Next week', () => at(7, 11)]].map(([n, f]) => h('button',{type:'button', onclick:() => put(f())}, n))), err,
+      h('div',{class:'sdacts', style:'justify-content:flex-end'}, h('button',{type:'button', class:'sdb p', onclick:() => { const w = +new Date(d.value + 'T' + (m.value || '11:00')); if (!w || w < Date.now() - 6e4){ err.textContent = 'Choose a time that is still to come.'; err.hidden = false; return; }
+        const x = clone(S.leads.get(l.id)); (x.rem = x.rem || []).push({id: uid(), at: w, t: t.value.trim() || 'Follow up with ' + (l.name || 'the client'), by: myName(), byId: S.myId || ''}); sdSave(x); sdToast('Reminder set for ' + sdRemTime(w)); }}, dSvg(SDI.bell), 'Set reminder')))); }
+  out.push(list.length ? h('div',{style:'margin-top:8px'}, list.map(x => sdRemRow(x, true))) : h('p',{class:'dn', style:'padding:16px 0'}, 'No reminders set for this client.'));
+  return out;
+}
+// every minute: reply timers on screen and reminders that are due
+setInterval(() => { if (!S.role || !S.loaded.leads) return; notifySoon(); const v = $('#view-crm'); if (S.view === 'crm' && !S.qdraft && ['today', 'team', ''].includes(S.crmTab || '') && [...S.leads.values()].some(l => l.fresh) && !v.contains(document.activeElement) && !S.crmOpen) renderCrm(); }, 60000);
 function renderCrm(){
   if (S.smpOpen && S.crmTab === 'sample') setTimeout(() => notesVisit('smp:' + S.smpOpen));
   const root = $('#view-crm'); if (!root) return; root.replaceChildren();
   if (isRO() && S.crmTab === 'sample') S.crmTab = 'leads';
-  const own = isOwnerRole(), tab = S.crmTab || (seesAllLeads() ? 'team' : 'leads');
-  root.append(h('div',{class:'head'},
-    h('div',{}, h('h1',{},'Sales & marketing'), h('div',{class:'note'}, seesAllLeads() ? 'Your sales team: what each person is doing, their clients, quotations and samples.' : 'Your clients and follow-ups, quotations and samples.'))));
+  const own = isOwnerRole(), tab = S.crmTab || (seesAllLeads() ? 'team' : 'today');
+  const desk = !S.qdraft && (['today', 'quote', 'leads'].includes(tab) || (tab === 'team' && !S.crmMember));   // orange-to-white pages; forms stay plain
+  document.body.classList.toggle('desk', desk);
+  if (!desk) root.append(h('div',{class:'head'}, h('div',{}, h('h1',{},'Sales & marketing'))));
   if (!S.db){ root.append(h('div',{class:'card empty'},'Saved data is not available here.')); return; }
   if (!S.loaded.leads){ root.append(h('div',{class:'card empty'},'Loading…')); return; }
   if (S.crmOwner && !salesPeople().some(x => x.id === S.crmOwner)) S.crmOwner = '';
   const all = [...S.leads.values()].filter(l => tab !== 'leads' || !S.crmOwner || leadOwnerId(l) === S.crmOwner), qs = allQuotes();
   const waiting = own ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => ['priced', 'rejected'].includes(qStatus(x.q))).length;
-  const t = (k, n, badge) => h('button',{type:'button', class:'jctab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.crmTab = k; if (k === 'team') S.crmMember = null; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; S.smpPrefill = null; renderCrm(); }}, n, badge ? h('span',{class:'tabbadge'}, String(badge)) : null);
+  const t = (k, n, badge) => h('button',{type:'button', class:'jctab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.crmTab = k; if (k === 'team') S.crmMember = null; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; S.smpPrefill = null; S.crmOpen = null; S.sdDone = null; S.sdMore = 0; renderCrm(); window.scrollTo(0, 0); }}, n, badge ? h('span',{class:'tabbadge'}, String(badge)) : null);
   root.append(h('nav',{class:'jump crmtabs', 'aria-label':'Sales & marketing sections', style:'position:static;margin-bottom:14px'},
-    seesAllLeads() ? t('team', 'Team') : null, t('leads', seesAllLeads() ? 'All clients & leads' : 'My clients & leads'), t('quote', 'Quotations and pricing', waiting), isRO() ? null : t('sample', S.role === 'sales' ? 'Request a sample' : 'Create sample', S.loaded.samples ? [...S.samples.values()].filter(x => x.status === 'declined' && firstWord(x.by) === firstWord(myName())).length : 0),
+    seesAllLeads() ? t('team', 'Overview') : null, t('today', seesAllLeads() ? 'Follow-ups' : 'Today', seesAllLeads() ? 0 : [...S.leads.values()].filter(l => sdDue(l) != null && sdDue(l) <= 0).length), t('quote', 'Quotes', waiting), t('leads', 'Clients'), isRO() ? null : t('sample', S.role === 'sales' ? 'Request a sample' : 'Create sample', S.loaded.samples ? [...S.samples.values()].filter(x => x.status === 'declined' && firstWord(x.by) === firstWord(myName())).length : 0),
     // Raj (Dec 2026): no WhatsApp leads tab here any more — it opens from the left menu and from Home.
     null));
-  if (tab === 'team'){ teamPage(root); return; }
+  if (tab === 'team'){ if (S.crmMember) teamPage(root); else sdOverview(root); sdPanel(root); return; }
+  if (tab === 'today'){ sdToday(root); sdPanel(root); return; }
   if (tab === 'sample'){
     if (S.crmSampleDone && S.samples.has(S.crmSampleDone)){
       const s = S.samples.get(S.crmSampleDone);
@@ -12841,37 +13215,23 @@ function renderCrm(){
     if (done.length) root.append(h('details',{style:'margin-top:12px', open: done.some(x => x.id === S.smpOpen) || null}, h('summary',{class:'crmh', style:'cursor:pointer'}, 'Answered (' + done.length + ')'), sampleRows(done.slice(0, 50))));
     return;
   }
-  if (tab === 'quote'){ quotePage(root); return; }
-  root.append(h('div',{class:'row', style:'justify-content:' + (seesAllLeads() ? 'space-between' : 'flex-end') + ';margin:-4px 0 12px;gap:10px'},
-    seesAllLeads() ? sel([['', 'Everyone (' + S.leads.size + ')'], ...salesPeople().map(x => [x.id, x.name + (x.id === S.myId ? ' (you)' : '') + ' (' + [...S.leads.values()].filter(l => leadOwnerId(l) === x.id).length + ')'])], S.crmOwner || '', {'aria-label':'Salesperson', onchange:e => { S.crmOwner = e.target.value; renderCrm(); }}) : null,
-    isRO() ? null : h('button',{class:'btn primary', onclick:() => { S.crmNew = !S.crmNew; S.crmEdit = null; renderCrm(); }}, S.crmNew ? 'Close' : '+ New client / lead')));
-  if (!seesAllLeads()) root.append(whoHasClient());
+  if (tab === 'quote'){ quotePage(root); if (!S.qdraft) sdPanel(root); return; }
+  let view = S.crmView; if (!view) try { view = localStorage.getItem('fb-crm-view') || 'board'; } catch(e){ view = 'board'; }
+  root.append(h('header',{class:'sdhello'}, h('div',{}, h('h1',{}, seesAllLeads() ? 'All clients' : 'My clients'), h('p',{}, view === 'board' ? (isRO() || !SP.fine() ? 'Tap a client to open it.' : 'Drag a card to the next stage, or tap it to open the client.') : 'Tap a client to open it.')),
+    isRO() ? null : h('button',{class:'sdb p', type:'button', onclick:() => { S.crmNew = !S.crmNew; S.crmEdit = null; S.crmOpen = null; renderCrm(); }}, S.crmNew ? 'Close' : '+ New client')));
   if (S.crmNew) root.append(leadForm(null));
   if (S.crmEdit && S.leads.has(S.crmEdit)) root.append(leadForm(S.leads.get(S.crmEdit)));
-  // follow-ups first: overdue, today, next 7 days
-  const f = followLists(all), month = today().slice(0, 7);
-  root.append(h('div',{class:'kpis'},
-    kpi('Active', String(all.filter(l => !LEAD_CLOSED.has(l.stage)).length), 'clients & leads'),
-    kpi('Follow-ups due', String(f.over.length + f.today.length), f.over.length ? f.over.length + ' overdue' : 'today', f.over.length ? 'bad' : ''),
-    kpi('Quotes', String(qs.filter(x => qStatus(x.q) === 'sent' && String(x.q.sentAt ? ymd(new Date(x.q.sentAt)) : x.q.date).startsWith(month)).length), 'sent this month'),
-    kpi('In production', String(all.filter(l => ['prod', 'won'].includes(l.stage) && (l.log || []).some(e => e.kind === 'stage' && String(e.date).startsWith(month) && /Won|In production/.test(e.text))).length), 'this month')));
-  if (f.over.length || f.today.length || f.soon.length){
-    const box = h('section',{class:'card fupcard'}, h('h2',{class:'crmh', style:'margin-top:0'}, 'Follow-ups'));
-    if (f.over.length) box.append(h('div',{class:'fuphead neg'}, 'Overdue (' + f.over.length + ')'), followRows(f.over));
-    if (f.today.length) box.append(h('div',{class:'fuphead'}, 'Today (' + f.today.length + ')'), followRows(f.today));
-    if (f.soon.length) box.append(h('details',{}, h('summary',{class:'fuphead'}, 'Next 7 days (' + f.soon.length + ')'), followRows(f.soon)));
-    root.append(box);
-  }
   // the sheet
   const fs = S.crmStage || 'active';
   const counts = k => all.filter(l => k === 'active' ? !LEAD_CLOSED.has(l.stage) && l.stage !== 'hold' : k === 'all' ? true : (l.stage || 'req') === k).length;
-  const search = h('input',{type:'search', placeholder:'Search client, contact, phone, city or requirement', value:S.crmQ || '', style:'flex:1 1 260px'});
+  const search = h('input',{type:'search', placeholder:'Search name, phone, city', 'aria-label':'Search clients', value:S.crmQ || ''});
   const tbox = h('div',{});
-  root.append(h('div',{class:'row', style:'margin:14px 0 10px;gap:10px'},
-    sel([['active', 'Active (' + counts('active') + ')'], ...[...LEAD_STAGES, ...(all.some(l => l.stage === 'hold') ? [['hold', 'On hold (old)']] : [])].map(([k, n]) => [k, n + ' (' + counts(k) + ')']), ['all', 'All (' + all.length + ')']], fs, {'aria-label':'Show stage', onchange:e => { S.crmStage = e.target.value; renderCrm(); }}),
+  root.append(h('div',{class:'sdtools'}, search, seesAllLeads() ? sdOwnerSel() : null,
+    view === 'board' ? null : sel([['active', 'Active (' + counts('active') + ')'], ...[...LEAD_STAGES, ...(all.some(l => l.stage === 'hold') ? [['hold', 'On hold (old)']] : [])].map(([k, n]) => [k, n + ' (' + counts(k) + ')']), ['all', 'All (' + all.length + ')']], fs, {'aria-label':'Show stage', onchange:e => { S.crmStage = e.target.value; renderCrm(); }}),
     sel([['', 'All sources'], ...LEAD_SOURCES], S.crmSrc || '', {'aria-label':'Source', onchange:e => { S.crmSrc = e.target.value; renderCrm(); }}),
-    search), tbox);
+    sdSeg([['board', 'Board'], ['list', 'List']], view, k => { S.crmView = k; try { localStorage.setItem('fb-crm-view', k); } catch(e){} renderCrm(); })), tbox);
   const draw = () => {
+    if (view === 'board'){ tbox.replaceChildren(); sdBoard(tbox, all); return; }
     const q = String(S.crmQ || '').trim().toLowerCase();
     const list = all.filter(l => fs === 'all' || (fs === 'active' ? !LEAD_CLOSED.has(l.stage) && l.stage !== 'hold' : (l.stage || 'req') === fs))
       .filter(l => !S.crmSrc || l.source === S.crmSrc)
@@ -12881,6 +13241,8 @@ function renderCrm(){
   };
   search.addEventListener('input', e => { S.crmQ = e.target.value; draw(); });
   draw();
+  if (!seesAllLeads()) root.append(whoHasClient());
+  sdPanel(root);
 }
 
 // Raj's costings with a quoted price, copied without any costs so the sales team can see them in the Database.
@@ -13177,7 +13539,7 @@ function renderHome(){
     tile('orders', 'pos', 'Orders', 'Client POs, parts, delivery requests and dispatches'),
     tile('cards', 'cards', 'Job cards', 'Instructions for the team, master sheet, PDFs'),
     tile('samples', 'samples', 'Samples', 'Samples to be made for clients; the team marks them ready'),
-    tile('crm', 'crm', 'Sales & marketing', 'Clients & leads, create a quotation, create sample'),
+    tile('crm', 'crm', 'Sales & marketing', 'Follow-ups, quotes, clients and samples'),
     // Raj (Dec 2026): WhatsApp leads as its own Home tile (taken out of the Sales & marketing tabs); red count = chats that need you
     waOK() ? h('button',{type:'button', class:'htile', onclick:() => { S.waOpen = null; go('wa'); }}, icon('wa'),
       h('span',{class:'htext'}, h('span',{class:'htitle'}, 'WhatsApp leads', waNeeds().length ? h('span',{class:'tabbadge', style:'margin-left:8px'}, String(waNeeds().length)) : null),
@@ -13212,7 +13574,7 @@ function renderHome(){
     const asked = allQuotes().filter(x => qStatus(x.q) === 'asked').sort((a, b) => n0(a.q.askedAt) - n0(b.q.askedAt));
     if (asked.length) root.append(h('div',{class:'row', style:'justify-content:space-between;align-items:baseline;margin-top:26px'},
         h('h2',{class:'hsub', style:'margin:0'}, 'Quotation requests for you (' + asked.length + ')'),
-        h('button',{class:'linkbtn', onclick:() => { S.crmTab = 'quote'; S.qdraft = null; go('crm'); }}, 'Quotations and pricing →')),
+        h('button',{class:'linkbtn', onclick:() => { S.crmTab = 'quote'; S.qdraft = null; go('crm'); }}, 'Quotes →')),
       quoteTable(asked.slice(0, 8)));
   }
   // Sample requests from the sales team (Raj, Dec 2026): new samples to approve and proformas to make.
@@ -13236,7 +13598,7 @@ function renderHome(){
     const f = followLists(), due = [...f.over, ...f.today];
     if (due.length) root.append(h('div',{class:'row', style:'justify-content:space-between;align-items:baseline;margin-top:26px'},
         h('h2',{class:'hsub', style:'margin:0'}, 'Sales follow-ups due (' + due.length + ')' + (f.over.length ? ' · ' + f.over.length + ' overdue' : '')),
-        h('button',{class:'linkbtn', onclick:() => { S.crmTab = 'leads'; go('crm'); }}, 'Clients & leads →')),
+        h('button',{class:'linkbtn', onclick:() => { S.crmTab = 'today'; go('crm'); }}, 'Follow-ups →')),
       followRows(due.slice(0, 8), true));
   }
   if (!own) return;   // settings are for Raj (and admins) only
