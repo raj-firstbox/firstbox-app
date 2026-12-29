@@ -11188,7 +11188,7 @@ function spfLine(x){
     h('div',{class:'sub'}, (b.by ? b.by + ' · ' : '') + fmtDate(b.date) + (isOwnerRole() && !S.bills.has(b.id) ? ' · being filed in Billing…' : '')),
     h('div',{class:'row', style:'gap:6px;margin-top:6px;flex-wrap:wrap'},
       // the PDF download sits in the row's ⋮ menu (Raj, Dec 2026: not twice)
-      h('button',{type:'button', class:'btn small', onclick:e => sharePdf(() => buildBillPdf(isOwnerRole() && S.bills.get(b.id) || b), billFileName(b), billMessage(b), (b.client || {}).phone, e.currentTarget, say)}, 'Share on WhatsApp'),
+      byMail(S.leads.get(x.leadId)) ? null : h('button',{type:'button', class:'btn small', onclick:e => sharePdf(() => buildBillPdf(isOwnerRole() && S.bills.get(b.id) || b), billFileName(b), billMessage(b), (b.client || {}).phone, e.currentTarget, say)}, 'Share on WhatsApp'),
       isOwnerRole() && S.bills.has(b.id) ? h('button',{type:'button', class:'btn small', onclick:() => go('bill', b.id)}, 'Open in Billing') : null),
     h('div',{class:'sub', id:'spf-msg-' + x.id}));
 }
@@ -11970,7 +11970,7 @@ function followRows(list, compact){
       h('div',{class:'fupwhat'}, h('div',{}, l.followNote || stageName(l.stage)), h('div',{class:'sub' + (dd < 0 ? ' neg' : '')}, dd < 0 ? 'Overdue by ' + (-dd) + ' day' + (dd === -1 ? '' : 's') : dd === 0 ? 'Today' : fmtDate(l.nextFollow) + ' · in ' + dd + ' day' + (dd === 1 ? '' : 's'))),
       h('div',{class:'fupacts'},
         l.phone ? h('a',{class:'btn small', href:'tel:' + String(l.phone).replace(/[^\d+]/g, '')}, 'Call') : null,
-        ph ? h('a',{class:'btn small', href:'https://wa.me/' + ph, target:'_blank', rel:'noopener'}, 'WhatsApp') : null,
+        byMail(l) ? h('button',{type:'button', class:'btn small', onclick:() => sdCompose(l, false)}, 'E-mail') : ph ? h('a',{class:'btn small', href:'https://wa.me/' + ph, target:'_blank', rel:'noopener'}, 'WhatsApp') : null,
         h('button',{type:'button', class:'btn small primary', onclick:showDone}, '✓ Done'),
         compact ? h('button',{type:'button', class:'linkbtn', onclick:() => { S.crmOpen = l.id; S.sdTab = 'time'; S.crmTab = 'today'; go('crm'); }}, 'Open') : null));
     return row;
@@ -12056,7 +12056,7 @@ function leadDetail(l){
       h('button',{type:'button', class:'btn small primary', onclick:() => { S.qdraft = newQuote(l); S.crmOpen = null; S.crmTab = 'quote'; renderCrm(); window.scrollTo(0, 0); }}, isOwnerRole() ? '+ Quote' : 'Create a quotation'),
       h('button',{type:'button', class:'btn small', onclick:() => { S.smpPrefill = {client: l.name, leadId: l.id}; S.crmOpen = null; S.crmTab = 'sample'; renderCrm(); window.scrollTo(0, 0); }}, '+ Sample'),
       l.phone ? h('a',{class:'btn small', href:'tel:' + String(l.phone).replace(/[^\d+]/g, '')}, 'Call') : null,
-      ph ? h('a',{class:'btn small', href:'https://wa.me/' + ph, target:'_blank', rel:'noopener'}, 'WhatsApp') : null,
+      byMail(l) ? h('button',{type:'button', class:'btn small', onclick:() => sdCompose(l, false)}, 'E-mail') : ph ? h('a',{class:'btn small', href:'https://wa.me/' + ph, target:'_blank', rel:'noopener'}, 'WhatsApp') : null,
       h('button',{type:'button', class:'btn small', onclick:() => { S.crmEdit = l.id; S.crmNew = false; S.crmOpen = null; S.crmTab = 'leads'; renderCrm(); window.scrollTo(0, 0); }}, 'Edit'),
       own || S.role === 'sales' ? rowDelete(l.name || 'this client', async () => {   // Raj, Dec 2026: the sales team can delete clients too
         S.leads.delete(l.id); S.crmOpen = null;
@@ -12404,7 +12404,8 @@ function quoteForm(){
   const specRight = mode === 'price' || mode === 'view';   // the owner pricing (or anyone viewing) sees the box specification on the right
   if (mode === 'pi'){ q.pi = q.pi || {gstin: leadGstin(S.leads.get(q.leadId)), noGst:false, reason:'', notes:''}; if (!q.pi.status && !q.pi.gstin && !q.pi.noGst) q.pi.gstin = leadGstin(S.leads.get(q.leadId)); }
   const piDone = mode === 'pi' && !!(q.pi && q.pi.status);   // already sent: show it, the owner makes the proforma
-  const refresh = () => { if (mode === 'pi'){ msgBox.value = piText(q, S.leads.get(q.leadId)); return; }
+  let waBtn = null;
+  const refresh = () => { if (waBtn) waBtn.textContent = byMail(S.leads.get(q.leadId)) ? 'Save & send by e-mail' : 'Save & open WhatsApp'; if (mode === 'pi'){ msgBox.value = piText(q, S.leads.get(q.leadId)); return; }
     for (const it of q.items || []){ const c = wrap.querySelector('[data-conv="' + it.id + '"]'); if (c) c.textContent = [it.l, it.w, it.h].some(v => v != null && v !== '') ? '= ' + qSizeIn(it, it.unit === 'in' ? 'mm' : 'in') : ''; }
     if (!q.msgEdited){ q.msg = showClientMsg ? quoteMessage(q, mode === 'send' || mode === 'edit' || mode === 'quoted' ? (q.askedBy || myName()) : myName()) : quoteAskText(q); msgBox.value = q.msg; } };
   const pickLead = name => { const k = coNorm(name).join(''); const l = leads.find(x => String(x.name).trim().toLowerCase() === String(name).trim().toLowerCase()) || (k && leads.find(x => coNorm(x.name).join('') === k)); q.leadId = l ? l.id : ''; if (l){ q.contact = q.contact || l.contact || ''; q.phone = q.phone || l.phone || ''; } };
@@ -12668,7 +12669,7 @@ function quoteForm(){
     : mode === 'pi' ? (piDone ? (q.pi.status === 'made' ? 'Proforma invoice ' + (q.pi.billNo || '') + ' has been made.' : 'Requested by ' + (q.pi.by || '—') + ' on ' + fmtDate(ymd(new Date(q.pi.at || Date.now()))) + '.') : 'The client has agreed. Enter the client’s GST number (or tick “not available” and give the reason), add any notes, and press “Send for proforma invoice”.')
     : mode === 'price' ? 'Fill in the price per piece for each quantity' + (q.items.some(it => it.prints.length > 1) ? ' and printing option' : '') + ' and press “Send price”. The box details are on the right. If the quantity is below your minimum, press “MOQ needed”.'
     : mode === 'view' ? ''
-    : mode === 'send' ? 'The price is ready. If you are quoting the client a different price, type it under “quoted to client” (leave it empty to use the price given). Check the message, then copy it or open WhatsApp to send it.'
+    : mode === 'send' ? 'The price is ready. If you are quoting the client a different price, type it under “quoted to client” (leave it empty to use the price given). Check the message, then copy it or ' + (byMail(S.leads.get(q.leadId)) ? 'send it by e-mail.' : 'open WhatsApp to send it.')
     : mode === 'quoted' ? 'Type the price you quoted or agreed with the client for each quantity. Leave it empty to use the price given.'
     : own ? 'Fill in the details and the price per piece. The message on the right is ready to send to the client.'
     : 'Ask the client the questions in this order and fill them in as you go. Then press “Request for quotation”. Once the price is given, you get the ready message for the client.';
@@ -12677,7 +12678,7 @@ function quoteForm(){
     btns.push(h('button',{type:'button', class:'btn primary', onclick:() => { const r = saveNew('asked'); if (!r) return; S.qsentText = quoteAskText({...r.q, name: r.l.name}); done(r.l); }}, 'Request for quotation'));
   } else if (mode === 'new'){
     btns.push(h('button',{type:'button', class:'btn primary', onclick: async e => { const r = saveNew('sent'); if (!r) return; await copyText(r.q.message); e.target.textContent = 'Saved · message copied'; setTimeout(() => done(r.l), 900); }}, 'Save & copy message'),
-      h('button',{type:'button', class:'btn', onclick:() => { const ph = waNumber(q.phone); const r = saveNew('sent'); if (!r) return; window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(r.q.message), '_blank', 'noopener'); done(r.l); }}, 'Save & open WhatsApp'),
+      waBtn = h('button',{type:'button', class:'btn', onclick:() => { const ph = waNumber(q.phone); const r = saveNew('sent'); if (!r) return; if (byMail(r.l)){ done(r.l); sdCompose(r.l, false, {text: r.q.message, done: () => sdToast('Quotation sent by e-mail')}); return; } window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(r.q.message), '_blank', 'noopener'); done(r.l); }}, byMail(S.leads.get(q.leadId)) ? 'Save & send by e-mail' : 'Save & open WhatsApp'),
       h('button',{type:'button', class:'btn', onclick:() => { const r = saveNew('sent'); if (r) done(r.l); }}, 'Save only'));
   } else if (mode === 'price'){
     btns.push(h('button',{type:'button', class:'btn primary', onclick:() => {
@@ -12714,7 +12715,8 @@ function quoteForm(){
       h('button',{type:'button', class:'btn', onclick: async e => { await copyText(q.msg || quoteMessage(q, q.askedBy)); e.target.textContent = 'Copied'; }}, 'Copy updated message'));
   } else {
     btns.push(h('button',{type:'button', class:'btn primary', onclick: async e => { const m = q.msg || quoteMessage(q, q.askedBy); await copyText(m); const r = markQuoteSent(q.leadId, q.quoteId, m, q.items); e.target.textContent = 'Copied · marked as sent'; if (r) setTimeout(() => done(r.l), 900); }}, 'Copy message & mark sent'),
-      h('button',{type:'button', class:'btn', onclick:() => { const m = q.msg || quoteMessage(q, q.askedBy); const ph = waNumber(q.phone); const r = markQuoteSent(q.leadId, q.quoteId, m, q.items); window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(m), '_blank', 'noopener'); if (r) done(r.l); }}, 'Open WhatsApp & mark sent'));
+      byMail(S.leads.get(q.leadId)) ? h('button',{type:'button', class:'btn', onclick:() => sdCompose(S.leads.get(q.leadId), false, {text: q.msg || quoteMessage(q, q.askedBy), done: m => { const r = markQuoteSent(q.leadId, q.quoteId, m, q.items); if (r) done(r.l); sdToast('Quotation sent by e-mail'); }})}, 'Send by e-mail & mark sent')
+      : h('button',{type:'button', class:'btn', onclick:() => { const m = q.msg || quoteMessage(q, q.askedBy); const ph = waNumber(q.phone); const r = markQuoteSent(q.leadId, q.quoteId, m, q.items); window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(m), '_blank', 'noopener'); if (r) done(r.l); }}, 'Open WhatsApp & mark sent'));
   }
   btns.push(h('button',{type:'button', class:'btn', onclick:() => { S.qdraft = null; renderCrm(); }}, mode === 'view' ? 'Close' : 'Cancel'));
   wrap.append(h('h2',{}, title), rejLine ? h('div',{class:'banner err', style:'margin:6px 0 10px'}, help) : h('div',{class:'note'}, help),
@@ -12789,7 +12791,7 @@ function quoteActs(q, l){ const own = isOwnerRole(), st = qStatus(q);
         piOf(q) ? h('button',{type:'button', class:'btn small' + (own && q.pi.status === 'requested' ? ' primary' : ''), onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, own && q.pi.status === 'requested' ? 'Make proforma' : 'Proforma request') : null,
         st === 'sent' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small', title:'The price you quoted or agreed with the client', onclick:e => { e.stopPropagation(); openQuote(l, q, 'quoted'); }}, 'Quoted price') : null,
         st !== 'asked' && st !== 'rejected' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small', title:'Same boxes, new quantities', onclick:e => { e.stopPropagation(); requoteQty(l, q); }}, 'Request another quantity') : null,
-        st === 'sent' && waNumber(l.phone) ? h('a',{class:'btn small', href:'https://wa.me/' + waNumber(l.phone) + '?text=' + encodeURIComponent(q.message || ''), target:'_blank', rel:'noopener', onclick:e => e.stopPropagation()}, 'WhatsApp') : null].filter(Boolean);
+        st === 'sent' && byMail(l) ? h('button',{type:'button', class:'btn small', onclick:e => { e.stopPropagation(); sdCompose(l, false, {text: q.message}); }}, 'E-mail') : st === 'sent' && waNumber(l.phone) ? h('a',{class:'btn small', href:'https://wa.me/' + waNumber(l.phone) + '?text=' + encodeURIComponent(q.message || ''), target:'_blank', rel:'noopener', onclick:e => e.stopPropagation()}, 'WhatsApp') : null].filter(Boolean);
 }
 function quoteTable(items, inLead){
   const own = isOwnerRole();
@@ -12849,7 +12851,7 @@ function whoHasClient(){
 //   l.rem = reminders [{id, at, t, by, byId}];  l.fresh = {at, by} a lead given to a salesperson who has not contacted it yet
 //   l.first = {at, mins} how fast the first reply was (working minutes);  log entries: auto (written by the app), msg (text sent), pin, edited
 const FU_DAYS = [1, 3, 5, 10, 14], REPLY_MIN = 30, WORK_H = [10, 19];   // first reply within 30 working minutes, Mon–Sat 10 am–7 pm
-const SDI = {wa: ICONS.wa, call:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/>', ok:'<path d="M5 12.5l4.5 4.5L19 7.5"/>', day:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>', note:'<path d="M5 4h14v11l-5 5H5z"/><path d="M19 15h-5v5M9 9h6M9 13h3"/>', bell:'<path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7z"/><path d="M10 20.5h4"/>', stage:'<path d="M5 12h14M13 6l6 6-6 6"/>'};
+const SDI = {wa: ICONS.wa, mail:'<path d="M4 6h16v12H4zM4 7l8 6 8-6"/>', call:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/>', ok:'<path d="M5 12.5l4.5 4.5L19 7.5"/>', day:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>', note:'<path d="M5 4h14v11l-5 5H5z"/><path d="M19 15h-5v5M9 9h6M9 13h3"/>', bell:'<path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7z"/><path d="M10 20.5h4"/>', stage:'<path d="M5 12h14M13 6l6 6-6 6"/>'};
 const sdInit = n => String(n || '?').split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).slice(0, 2).map(w => w.replace(/[^A-Za-z0-9]/g, '')[0]).join('').toUpperCase() || '?';
 const sdDay = d => { const n = daysTo(d); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : new Date(d + 'T00:00:00').toLocaleDateString('en-IN', {weekday:'short', day:'numeric', month:'short'}); };
 const sdAgo = d => { const n = -daysTo(d); return n === 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'; };
@@ -12922,10 +12924,10 @@ function sdFinish(id, how, o){
   const cur = S.leads.get(id); if (!cur) return; const x = clone(cur), q = liveQuote(x); o = o || {}; let t = '';
   const n = String(o.note || '').trim(); if (n) sdLog(x, 'call', n);
   if (how === 'msg' || how === 'noans'){
-    const via = how === 'msg' ? 'whatsapp' : 'call';
+    const via = how === 'msg' ? (o.mail ? 'email' : 'whatsapp') : 'call';
     if (q && fuN(q) < 5){ (q.fu = q.fu || []).push({at: Date.now(), by: myName(), via}); const k = fuN(q);
-      t = 'Follow-up ' + k + ' of 5' + (how === 'msg' ? ' sent on WhatsApp' : ': no answer'); x.nextFollow = fuNext(q, k); x.followNote = k >= 5 ? 'All 5 follow-ups sent. Call, or mark Not interested' : 'Follow-up ' + (k + 1) + ' of 5'; }
-    else { t = how === 'msg' ? 'WhatsApp message sent' : 'Called, no answer'; if (!LEAD_CLOSED.has(x.stage)) x.nextFollow = addDays(today(), how === 'msg' ? STAGE_FOLLOW[x.stage] || 2 : 1); }
+      t = 'Follow-up ' + k + ' of 5' + (how === 'msg' ? (o.mail ? ' sent by e-mail' : ' sent on WhatsApp') : ': no answer'); x.nextFollow = fuNext(q, k); x.followNote = k >= 5 ? 'All 5 follow-ups sent. Call, or mark Not interested' : 'Follow-up ' + (k + 1) + ' of 5'; }
+    else { t = how === 'msg' ? (o.mail ? 'E-mail sent' : 'WhatsApp message sent') : 'Called, no answer'; if (!LEAD_CLOSED.has(x.stage)) x.nextFollow = addDays(today(), how === 'msg' ? STAGE_FOLLOW[x.stage] || 2 : 1); }
     sdLog(x, via, t, {auto: true, fup: true, ...(o.msg ? {msg: o.msg} : {})});
   } else {
     if (q) q.ans = {at: Date.now(), by: myName(), k: how};
@@ -12943,22 +12945,35 @@ function sdMove(id, stage){
   if (stage === 'lost') return lostAsk(x, fin, () => renderCrm());
   setStage(x, stage); fin(x);
 }
-// The ready message: check it, open WhatsApp with it, and the follow-up is marked. count=false: just a message, the follow-up stays as it is.
-function sdCompose(l, count){
-  const old = $('#sdmsg'); if (old) old.remove();
-  const ta = h('textarea',{'aria-label':'Message'}, sdMessage(l)), ph = h('input',{type:'tel', placeholder:'WhatsApp number of the client', 'aria-label':'WhatsApp number', value:''}), err = h('p',{class:'bad', hidden:true, style:'margin:8px 0 0'});
-  const has = !!waNumber(l.phone), close = () => { dlg.close(); dlg.remove(); };
-  const done = text => { close(); if (count){ sdFinish(l.id, 'msg', {msg: text}); return; } const x = clone(S.leads.get(l.id) || l); sdLog(x, 'whatsapp', 'WhatsApp message sent', {auto: true, msg: text}); sdContact(x); sdSave(x); sdToast('Message noted with ' + (x.name || 'the client')); };
+// A client who came by e-mail is answered by e-mail only: no WhatsApp button anywhere for them (Raj, Dec 2026).
+const byMail = l => !!l && l.source === 'email';
+const mailThread = l => [...(S.inbox || new Map()).values()].filter(x => x.leadId === l.id && x.email).sort((a, b) => n0(inqLast(b).at) - n0(inqLast(a).at))[0] || null;
+const sdMsgBtn = (l, fn, label, cls) => h('button',{type:'button', class: cls || (byMail(l) ? 'sdb o' : 'sdb wa'), onclick:e => { e.stopPropagation(); fn(); }}, dSvg(byMail(l) ? SDI.mail : SDI.wa), label || (byMail(l) ? 'E-mail' : 'WhatsApp'));
+// The ready message: check it, then WhatsApp opens with it (or, for an e-mail client, it is sent from the FirstBox mailbox in the same conversation).
+// count = marks the follow-up; count=false: just a message, the follow-up stays as it is. o {text, done(text)}: another text, e.g. a quotation.
+function sdCompose(l, count, o){
+  o = o || {}; const old = $('#sdmsg'); if (old) old.remove();
+  const mail = byMail(l), th = mail ? mailThread(l) : null, direct = !!(th && window.firstboxLeads);
+  const ta = h('textarea',{'aria-label':'Message'}, mail ? String(o.text || sdMessage(l)).replace(/\*([^*\n]+)\*/g, '$1') : o.text || sdMessage(l)), err = h('p',{class:'bad', role:'alert', hidden:true, style:'margin:8px 0 0'});
+  const to = mail ? (th ? th.email : String(l.email || '').trim()) : waNumber(l.phone), box = h('input',{type: mail ? 'email' : 'tel', placeholder: mail ? 'E-mail address of the client' : 'WhatsApp number of the client', 'aria-label': mail ? 'E-mail address' : 'WhatsApp number', value:''});
+  const close = () => { dlg.close(); dlg.remove(); }, bad = t => { err.textContent = t; err.hidden = false; };
+  const done = text => { close(); if (o.done) return o.done(text); if (count){ sdFinish(l.id, 'msg', {msg: text, mail}); return; } const x = clone(S.leads.get(l.id) || l); sdLog(x, mail ? 'email' : 'whatsapp', mail ? 'E-mail sent' : 'WhatsApp message sent', {auto: true, msg: text}); sdContact(x); sdSave(x); sdToast((mail ? 'E-mail' : 'Message') + ' noted with ' + (x.name || 'the client')); };
   const send = async copy => { const text = ta.value.trim(); if (!text) return ta.focus();
-    let n = waNumber(l.phone);
-    if (!n && !copy){ n = waNumber(ph.value); if (!n){ err.textContent = 'Type the client’s 10-digit number, or copy the message instead.'; err.hidden = false; return ph.focus(); }
-      const d = phoneOwner(ph.value, l.id); if (d){ err.textContent = dupMsg(d); err.hidden = false; return; }
-      const x = clone(S.leads.get(l.id) || l); x.phone = ph.value.trim(); saveLead(x); }
-    if (copy) await copyText(text); else window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    let n = to;
+    if (!n && !copy){ n = mail ? box.value.trim() : waNumber(box.value);
+      if (mail ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(n) : !n){ bad(mail ? 'Type the client’s e-mail address, or copy the message instead.' : 'Type the client’s 10-digit number, or copy the message instead.'); return box.focus(); }
+      const d = mail ? null : phoneOwner(box.value, l.id); if (d) return bad(dupMsg(d));
+      const x = clone(S.leads.get(l.id) || l); if (mail) x.email = n; else x.phone = box.value.trim(); saveLead(x); }
+    if (copy) await copyText(text);
+    else if (direct){ const all = [...dlg.querySelectorAll('button')]; all.forEach(b => b.disabled = true); ta.disabled = true; err.hidden = true; go1.lastChild.textContent = 'Sending…';
+      try { await inqSend(th, text); } catch(e){ all.forEach(b => b.disabled = false); ta.disabled = false; go1.lastChild.textContent = 'Send e-mail'; return bad(e.message); } }
+    else if (mail) window.location.href = 'mailto:' + encodeURIComponent(n) + '?subject=' + encodeURIComponent('FirstBox') + '&body=' + encodeURIComponent(text.replace(/\n/g, '\r\n'));
+    else window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
     done(text); };
-  const dlg = h('dialog',{id:'sdmsg', 'aria-label':'Message to ' + (l.name || 'client')}, h('h2',{}, 'Message to ' + (l.name || 'client')), h('p',{class:'dn', style:'margin:4px 0 0'}, 'Check it and change anything you like. It opens in WhatsApp, where you press send.'), ta, has ? null : ph, err,
-    h('div',{class:'sdacts'}, h('button',{type:'button', class:'sdb', onclick: close}, 'Cancel'), h('button',{type:'button', class:'sdb', onclick:() => send(true)}, 'Copy instead'), h('button',{type:'button', class:'sdb wa', onclick:() => send(false)}, dSvg(SDI.wa), 'Open WhatsApp')));
-  dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  const go1 = h('button',{type:'button', class: mail ? 'sdb o' : 'sdb wa', onclick:() => send(false)}, dSvg(mail ? SDI.mail : SDI.wa), h('span',{}, direct ? 'Send e-mail' : mail ? 'Open e-mail' : 'Open WhatsApp'));
+  const dlg = h('dialog',{id:'sdmsg', 'aria-label':'Message to ' + (l.name || 'client')}, h('h2',{}, (mail ? 'E-mail to ' : 'Message to ') + (l.name || 'client')), h('p',{class:'dn', style:'margin:4px 0 0;overflow-wrap:anywhere'}, direct ? 'Check it and change anything you like. Send e-mail sends it to ' + to + ', in the same conversation.' : mail ? 'Check it and change anything you like. It opens in your e-mail app, where you press send.' : 'Check it and change anything you like. It opens in WhatsApp, where you press send.'), ta, to ? null : box, err,
+    h('div',{class:'sdacts'}, h('button',{type:'button', class:'sdb', onclick: close}, 'Cancel'), direct ? null : h('button',{type:'button', class:'sdb', onclick:() => send(true)}, 'Copy instead'), go1));
+  dlg.addEventListener('cancel', e => { e.preventDefault(); if (!go1.disabled) close(); });
   document.body.append(dlg); dlg.showModal();
 }
 // ---- small pieces ----
@@ -12982,7 +12997,7 @@ function sdRow(l){
   const q = liveQuote(l), d = sdDue(l), ro = isRO();
   return h('div',{class:'sdrow' + (d < 0 ? ' late' : '')}, h('div',{class:'sdmain'}, h('span',{class:'sdav', 'aria-hidden':'true'}, sdInit(l.name)),
       h('button',{type:'button', class:'sdwho', 'data-ro-ok':'', onclick:() => sdOpen(l.id)}, h('b',{}, l.name || 'No name'), h('span',{class:'dn'}, [sdWhy(l), sdNeeds(l), seesAllLeads() && !S.crmOwner && leadOwnerName(l) ? 'with ' + leadOwnerName(l) : ''].filter(Boolean).join('. ')), q ? sdPills(l, q) : null),
-      sdDueChip(l), ro ? null : h('div',{class:'sdacts'}, h('button',{type:'button', class:'sdb wa', onclick:() => sdCompose(l, true)}, dSvg(SDI.wa), 'WhatsApp'), sdCall(l),
+      sdDueChip(l), ro ? null : h('div',{class:'sdacts'}, sdMsgBtn(l, () => sdCompose(l, true)), sdCall(l),
         h('button',{type:'button', class:'sdb p', 'aria-expanded': String(S.sdDone === l.id), onclick:() => { S.sdDone = S.sdDone === l.id ? null : l.id; S.sdNote = ''; renderCrm(); }}, dSvg(SDI.ok), 'Done'))),
     S.sdDone === l.id && !ro ? sdOutcome(l) : null);
 }
@@ -12992,7 +13007,7 @@ function sdFresh(l, give){
   return h('div',{class:'sdlead'}, h('button',{type:'button', class:'sdwho', 'data-ro-ok':'', onclick:() => sdOpen(l.id)}, h('b',{}, l.name || 'No name'), h('span',{class:'dn'}, [sdNeeds(l), 'from ' + sourceName(l.source), give ? 'with ' + leadOwnerName(l) : ''].filter(Boolean).join(', '))),
     h('div',{class:'sdtime'}, t.over ? sdChip(t.t, 'b') : t.t), sdBar(t.v), isRO() ? null
     : give ? sel([['', 'Give to someone else'], ...salesPeople().filter(p => p.id !== leadOwnerId(l)).map(p => [p.id, p.id === S.myId ? 'Me' : p.name])], '', {'aria-label':'Give this lead to', style:'width:100%;margin-top:10px', onchange:e => { if (e.target.value) sdGive(l, e.target.value); }})
-    : h('button',{type:'button', class:'sdb o', onclick:() => sdCompose(l, true)}, dSvg(SDI.wa), 'Send first reply'));
+    : sdMsgBtn(l, () => sdCompose(l, true), 'Send first reply', 'sdb o'));
 }
 function sdGive(l, to){ const x = clone(l), was = leadOwnerName(l); x.ownerId = to; x.owner = memberName(to) || (to === S.myId ? myName() : ''); sdLog(x, 'note', 'Moved from ' + (was || '—') + ' to ' + (x.owner || '—') + ' by ' + myName(), {auto: true}); if (x.fresh) giveLead(x); waPauseForMove(x, to); sdSave(x); sdToast((x.name || 'Client') + ' given to ' + (x.owner || 'them')); }
 // ---- Enquiries (Raj, Dec 2026): e-mails from people asking about boxes, with replies from here (Edge Function lead-intake) ----
@@ -13025,15 +13040,21 @@ function inqMakeClient(x){
 const inqFirst = x => { const who = String(x.name || '').trim().split(/\s+/)[0], ask = ['the size (length × width × height)', x.qty ? '' : 'the quantity', 'the printing and finish you want'].filter(Boolean);
   return 'Hello' + (who && !/@/.test(who) ? ' ' + who : '') + ',\n\nThank you for writing to FirstBox' + (x.product ? ' about ' + (x.qty ? fmtN(x.qty) + ' pcs of ' : '') + x.product.charAt(0).toLowerCase() + x.product.slice(1) : '') + '.\n\nTo give you the right price, please share ' + ask.join(', ') + ', and the date you need them by. If you have a photo or artwork, please attach it.\n\nRegards,\n' + myName() + '\nFirstBox'; };
 const inqDraft = x => { const D = S.inqDrafts = S.inqDrafts || {}; return D[x.id] != null ? D[x.id] : x.status === 'client' || inqMsgs(x).some(m => m.dir === 'out') ? 'Hello,\n\n\n\nRegards,\n' + myName() + '\nFirstBox' : inqFirst(x); };
+// One e-mail reply. The same text pressed twice keeps its id, so it can't go out twice.
+async function inqSend(x, text){
+  const R = S.inqRid = S.inqRid || {}, k = x.id + '|' + text, rid = R[k] = R[k] || 'r' + uid() + Date.now().toString(36);
+  try { await window.firstboxLeads.reply(x.id, rid, text); } catch(e){ if (/^Not sent/.test(e.message)) delete R[k]; throw e; }
+  delete R[k]; const cur = S.inbox.get(x.id); if (cur && !inqMsgs(cur).some(m => m.id === rid)) S.inbox.set(x.id, {...cur, msgs: [...inqMsgs(cur), {id: rid, dir:'out', at: Date.now(), by: myName(), text, state:'sent'}]});
+}
 // The conversation and the reply box (also a tab on the client's page).
 function inqTalk(x){
   const D = S.inqDrafts = S.inqDrafts || {}, ro = isRO() || !window.firstboxLeads, time = t => fmtDate(ymd(new Date(t))) + ', ' + new Date(t).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'});
   const say = h('p',{class:'dn', role:'status'}), area = h('textarea',{rows:13, 'aria-label':'Your reply', oninput:e => { D[x.id] = e.target.value; }}, inqDraft(x));
   const send = h('button',{type:'button', class:'sdb o', onclick:async () => {
     const text = area.value.trim(); if (!text || /^Hello,\s*Regards,/.test(text.replace(/\s+/g, ' '))){ say.textContent = 'Write the reply first.'; area.focus(); return; }
-    send.disabled = area.disabled = true; say.textContent = 'Sending…'; const R = S.inqRid = S.inqRid || {}, rid = R[x.id] = R[x.id] || 'r' + uid().replace(/[^\w-]/g, '') + Date.now().toString(36);
-    try { await window.firstboxLeads.reply(x.id, rid, text); delete D[x.id]; delete R[x.id]; const cur = S.inbox.get(x.id); if (cur && !inqMsgs(cur).some(m => m.id === rid)) S.inbox.set(x.id, {...cur, msgs: [...inqMsgs(cur), {id: rid, dir:'out', at: Date.now(), by: myName(), text, state:'sent'}]}); sdToast('Reply sent to ' + x.email); send.blur(); renderCrm(); notifySoon(); }
-    catch(e){ if (/^Not sent/.test(e.message)) delete R[x.id]; send.disabled = area.disabled = false; say.textContent = e.message; }
+    send.disabled = area.disabled = true; say.textContent = 'Sending…';
+    try { await inqSend(x, text); delete D[x.id]; sdToast('Reply sent to ' + x.email); send.blur(); renderCrm(); notifySoon(); }
+    catch(e){ send.disabled = area.disabled = false; say.textContent = e.message; }
   }}, 'Send reply');
   return h('div',{class:'inqtalk'}, h('div',{class:'inqmsgs'}, inqMsgs(x).map(m => h('div',{class:'inqb ' + m.dir + (m.state === 'failed' ? ' bad' : '')}, h('div',{class:'inqw'}, h('b',{}, m.dir === 'out' ? (m.by || 'FirstBox') : m.by || inqName(x)), h('time',{}, time(n0(m.at)))), h('div',{class:'inqx'}, m.text || '(no text)'),
       (m.files || []).length ? h('div',{class:'dn'}, 'Attached: ' + m.files.join(', ') + '. Open it in the mailbox.') : null, m.state === 'failed' ? h('div',{class:'inqe'}, m.error || 'Not sent.') : m.state === 'sending' ? h('div',{class:'dn'}, 'Sending. If this stays, check the Sent folder of the mailbox before sending again.') : null))),
@@ -13200,7 +13221,7 @@ function sdPanel(root){
       pin ? h('div',{class:'sdpin'}, pin.text) : null,
       sdTabs([['time', 'Timeline'], ['notes', 'Notes', notes.length || ''], ['rem', 'Reminders', rem.length || ''], ...(mails.length ? [['mail', 'E-mails', mails.filter(inqWaits).length || '']] : []), ['det', 'Details']], tab, k => { S.sdTab = k; S.sdEd = null; DASH.sdTop = null; renderCrm(); })),
     body,
-    ro ? null : h('div',{class:'sdpf'}, h('button',{type:'button', class:'sdb wa', onclick:() => sdCompose(l, l.fresh || (sdDue(l) != null && sdDue(l) <= 0))}, dSvg(SDI.wa), 'WhatsApp'), sdCall(l), LEAD_CLOSED.has(l.stage) ? null : h('button',{type:'button', class:'sdb win', onclick:() => sdMove(l.id, 'prod')}, dSvg(SDI.ok), 'Mark as won'))));
+    ro ? null : h('div',{class:'sdpf'}, sdMsgBtn(l, () => sdCompose(l, l.fresh || (sdDue(l) != null && sdDue(l) <= 0))), sdCall(l), LEAD_CLOSED.has(l.stage) ? null : h('button',{type:'button', class:'sdb win', onclick:() => sdMove(l.id, 'prod')}, dSvg(SDI.ok), 'Mark as won'))));
   if (old) body.scrollTop = old;
 }
 function sdTimeline(l){
@@ -13209,11 +13230,11 @@ function sdTimeline(l){
   if (l.fresh) out.push(sdFresh(l, false));
   else if (!LEAD_CLOSED.has(l.stage)){
     const n = live ? fuN(live) : 0, set = x => { const y = clone(S.leads.get(l.id)); y.nextFollow = x; sdSave(y); sdToast('Follow-up set for ' + sdDay(x)); };
-    out.push(h('p',{class:'sdlab'}, 'Coming up'), h('div',{class:'sdev up'}, h('span',{class:'ei'}, dSvg(live ? SDI.wa : SDI.day)), h('b',{}, live && n < 5 ? 'Follow-up ' + (n + 1) + ' of 5, day ' + FU_DAYS[n] : d == null ? 'No follow-up set' : sdWhy(l)), h('time',{}, d == null ? '' : d < 0 ? sdPl(-d, 'day') + ' late' : sdDay(l.nextFollow)),
-      ro ? null : h('div',{class:'bub'}, sdMessage(l)), ro ? null : h('div',{class:'sdacts'}, h('button',{type:'button', class:'sdb wa', onclick:() => sdCompose(l, true)}, dSvg(SDI.wa), 'Check and send'), h('button',{type:'button', class:'sdb', onclick:() => { S.sdDone = l.id; S.sdNote = ''; DASH.sdTop = null; renderCrm(); }}, 'Mark done'), h('button',{type:'button', class:'sdb', onclick:() => set(addDays(today(), 1))}, 'Tomorrow'),
+    out.push(h('p',{class:'sdlab'}, 'Coming up'), h('div',{class:'sdev up'}, h('span',{class:'ei'}, dSvg(live ? (byMail(l) ? SDI.mail : SDI.wa) : SDI.day)), h('b',{}, live && n < 5 ? 'Follow-up ' + (n + 1) + ' of 5, day ' + FU_DAYS[n] : d == null ? 'No follow-up set' : sdWhy(l)), h('time',{}, d == null ? '' : d < 0 ? sdPl(-d, 'day') + ' late' : sdDay(l.nextFollow)),
+      ro ? null : h('div',{class:'bub'}, sdMessage(l)), ro ? null : h('div',{class:'sdacts'}, sdMsgBtn(l, () => sdCompose(l, true), 'Check and send'), h('button',{type:'button', class:'sdb', onclick:() => { S.sdDone = l.id; S.sdNote = ''; DASH.sdTop = null; renderCrm(); }}, 'Mark done'), h('button',{type:'button', class:'sdb', onclick:() => set(addDays(today(), 1))}, 'Tomorrow'),
         h('input',{type:'date', 'aria-label':'Follow-up date', value: l.nextFollow || '', min: today(), style:'width:auto', onchange:e => { if (e.target.value) set(e.target.value); }}))));
   }
-  let last = ''; const ic = {WhatsApp: SDI.wa, Call: SDI.call, Reminder: SDI.bell, Quote: ICONS.items, Stage: SDI.stage, Sample: ICONS.samples};
+  let last = ''; const ic = {WhatsApp: SDI.wa, Email: SDI.mail, Call: SDI.call, Reminder: SDI.bell, Quote: ICONS.items, Stage: SDI.stage, Sample: ICONS.samples};
   const tl = clientTimeline(l); if (!tl.length) out.push(h('p',{class:'dn'}, 'Nothing written yet.'));
   for (const e of tl.slice(0, S.sdTl || 60)){ const day = e.at ? ymd(new Date(e.at)) : ''; if (day !== last){ out.push(h('p',{class:'sdlab'}, !day ? 'Earlier' : day === today() ? 'Today' : fmtDate(day))); last = day; }
     out.push(h('div',{class:'sdev' + (e.note ? ' nt' : '')}, h('span',{class:'ei'}, dSvg(e.note ? SDI.note : ic[e.k] || SDI.ok)), h('b',{}, (e.ref ? (/^SM-/.test(e.ref) ? e.ref + ': ' : '') : '') + e.text), h('time',{}, e.at ? new Date(e.at).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'}) : ''), h('span',{class:'dn'}, [e.k, e.by].filter(Boolean).join(', ')), e.msg ? h('div',{class:'bub'}, e.msg) : null)); }
