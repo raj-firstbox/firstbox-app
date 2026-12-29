@@ -10812,7 +10812,7 @@ function drawNotesPanel(){
   if (!notesPanel) return;
   const canAsk = 'Notification' in window && Notification.permission === 'default';
   const blocked = 'Notification' in window && Notification.permission === 'denied';
-  const hint = {owner:'quotation requests, proforma invoice requests, payments and samples made ready', sales:'prices ready to send, proforma invoices made, your samples made ready and follow-ups due',
+  const hint = {owner:'quotation requests, proforma invoice requests, payments and samples made ready', sales:'prices ready to send, proforma invoices made and follow-ups due',
     jobcards:'new job cards and new client POs', inventory:'new job cards'}[S.role] || '';
   notesPanel.replaceChildren(...[
     h('div',{class:'notehead'}, h('b',{}, 'Notifications'), h('button',{type:'button', class:'iconbtn', 'aria-label':'Close', onclick:closeNotes}, icon('x'))),
@@ -10873,7 +10873,7 @@ const coatName = k => k && k !== 'none' ? ([...SMP_LAM, ...SMP_LAM_S].find(x => 
 const SMP_PAPERS = [['sbs','SBS'], ['duplex','Duplex'], ['kraft','Kraft'], ['imported','Imported paper']];   // mono samples (Raj)
 const smpVars = s => s.hasVars === 'yes' ? (s.vars || []).filter(v => v.name || v.qty) : [];
 const SMP_KIND = {plain:'Plain dummy (no printing)', printed:'Printed sample'};   // older samples
-const canEditSamples = () => isOwnerRole() || S.role === 'sales';
+const canEditSamples = () => isOwnerRole() || (S.role === 'sales' && canView('samples'));
 const smpProd = s => s.prod || (s.boxType === 'mono' ? 'mono' : s.boxType === 'corrugated' ? 'corr' : RIGID.has(s.boxType) ? 'rigid' : '');
 const smpProdName = s => ({mono:'mono carton', rigid:'rigid box', corr:'corrugated box'})[smpProd(s)] || 'sample';
 const smpLate = s => s.status !== 'ready' && s.needBy && daysTo(s.needBy) < 0;   // older samples only
@@ -12047,7 +12047,7 @@ function leadDetail(l){
         waPauseForMove(x, to); saveLead(x); renderCrm(); }})) : null,
     h('div',{class:'row', style:'gap:8px;margin:8px 0'},
       h('button',{type:'button', class:'btn small primary', onclick:() => { S.qdraft = newQuote(l); S.crmOpen = null; S.crmTab = 'quote'; renderCrm(); window.scrollTo(0, 0); }}, isOwnerRole() ? '+ Quote' : 'Create a quotation'),
-      h('button',{type:'button', class:'btn small', onclick:() => { S.smpPrefill = {client: l.name, leadId: l.id}; S.crmOpen = null; S.crmTab = 'sample'; renderCrm(); window.scrollTo(0, 0); }}, '+ Sample'),
+      !canEditSamples() ? null : h('button',{type:'button', class:'btn small', onclick:() => { S.smpPrefill = {client: l.name, leadId: l.id}; S.crmOpen = null; S.crmTab = 'sample'; renderCrm(); window.scrollTo(0, 0); }}, '+ Sample'),
       l.phone ? h('a',{class:'btn small', href:'tel:' + String(l.phone).replace(/[^\d+]/g, '')}, 'Call') : null,
       ph ? h('a',{class:'btn small', href:'https://wa.me/' + ph, target:'_blank', rel:'noopener'}, 'WhatsApp') : null,
       h('button',{type:'button', class:'btn small', onclick:() => { S.crmEdit = l.id; S.crmNew = false; S.crmOpen = null; S.crmTab = 'leads'; renderCrm(); window.scrollTo(0, 0); }}, 'Edit'),
@@ -12116,7 +12116,7 @@ function teamPage(root){
     h('div',{class:'tmstats'},
       stat(st.active, 'active clients'), stat(st.doneToday, 'calls & notes today'), stat(st.f.today.length, 'follow-ups today', st.f.today.length ? 'warn' : ''),
       stat(st.f.over.length, 'overdue', st.f.over.length ? 'bad' : ''), stat(st.asked + st.priced, 'quotes in progress'), stat(st.sentMonth, 'quotes sent this month'),
-      stat(st.won, 'in production this month', st.won ? 'good' : ''), stat(st.samples, 'samples this month')),
+      stat(st.won, 'in production this month', st.won ? 'good' : '')),
     h('span',{class:'tmmore'}, 'See their work →')))));
 }
 function memberPage(root, p){
@@ -12129,7 +12129,7 @@ function memberPage(root, p){
     kpi('Calls & notes', String(st.doneToday), 'today · ' + st.doneWeek + ' in 7 days'),
     kpi('Follow-ups due', String(st.f.over.length + st.f.today.length), st.f.over.length ? st.f.over.length + ' overdue' : 'today', st.f.over.length ? 'bad' : ''),
     kpi('Quotes', String(st.sentMonth), 'sent this month' + (st.asked ? ' · ' + st.asked + ' waiting for your price' : '')),
-    kpi('In production', String(st.won), 'this month · ' + st.samples + ' samples')));
+    kpi('In production', String(st.won), 'this month')));
   if (st.f.over.length || st.f.today.length || st.f.soon.length){
     const box = h('section',{class:'card fupcard'}, h('h2',{class:'crmh', style:'margin-top:0'}, 'Their follow-ups'));
     if (st.f.over.length) box.append(h('div',{class:'fuphead neg'}, 'Overdue (' + st.f.over.length + ')'), followRows(st.f.over));
@@ -13156,7 +13156,7 @@ setInterval(() => { if (!S.role || !S.loaded.leads) return; notifySoon(); const 
 function renderCrm(){
   if (S.smpOpen && S.crmTab === 'sample') setTimeout(() => notesVisit('smp:' + S.smpOpen));
   const root = $('#view-crm'); if (!root) return; root.replaceChildren();
-  if (isRO() && S.crmTab === 'sample') S.crmTab = 'leads';
+  if (S.crmTab === 'sample' && !canEditSamples()) S.crmTab = isRO() ? 'leads' : null;
   const own = isOwnerRole(), tab = S.crmTab || (seesAllLeads() ? 'team' : 'today');
   const desk = !S.qdraft && (['today', 'quote', 'leads'].includes(tab) || (tab === 'team' && !S.crmMember));   // orange-to-white pages; forms stay plain
   document.body.classList.toggle('desk', desk);
@@ -13168,7 +13168,7 @@ function renderCrm(){
   const waiting = own ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => ['priced', 'rejected'].includes(qStatus(x.q))).length;
   const t = (k, n, badge) => h('button',{type:'button', class:'jctab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.crmTab = k; if (k === 'team') S.crmMember = null; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; S.smpPrefill = null; S.crmOpen = null; S.sdDone = null; S.sdMore = 0; renderCrm(); window.scrollTo(0, 0); }}, n, badge ? h('span',{class:'tabbadge'}, String(badge)) : null);
   root.append(h('nav',{class:'jump crmtabs', 'aria-label':'Sales & marketing sections', style:'position:static;margin-bottom:14px'},
-    seesAllLeads() ? t('team', 'Overview') : null, t('today', seesAllLeads() ? 'Follow-ups' : 'Today', seesAllLeads() ? 0 : [...S.leads.values()].filter(l => sdDue(l) != null && sdDue(l) <= 0).length), t('quote', 'Quotes', waiting), t('leads', 'Clients'), isRO() ? null : t('sample', S.role === 'sales' ? 'Request a sample' : 'Create sample', S.loaded.samples ? [...S.samples.values()].filter(x => x.status === 'declined' && firstWord(x.by) === firstWord(myName())).length : 0),
+    seesAllLeads() ? t('team', 'Overview') : null, t('today', seesAllLeads() ? 'Follow-ups' : 'Today', seesAllLeads() ? 0 : [...S.leads.values()].filter(l => sdDue(l) != null && sdDue(l) <= 0).length), t('quote', 'Quotes', waiting), t('leads', 'Clients'), !canEditSamples() ? null : t('sample', S.role === 'sales' ? 'Request a sample' : 'Create sample', S.loaded.samples ? [...S.samples.values()].filter(x => x.status === 'declined' && firstWord(x.by) === firstWord(myName())).length : 0),
     // Raj (Dec 2026): no WhatsApp leads tab here any more — it opens from the left menu and from Home.
     null));
   if (tab === 'team'){ if (S.crmMember) teamPage(root); else sdOverview(root); sdPanel(root); return; }
@@ -13521,7 +13521,7 @@ function renderHome(){
     tile('orders', 'pos', 'Orders', 'Client POs, parts, delivery requests and dispatches'),
     tile('cards', 'cards', 'Job cards', 'Instructions for the team, master sheet, PDFs'),
     tile('samples', 'samples', 'Samples', 'Samples to be made for clients; the team marks them ready'),
-    tile('crm', 'crm', 'Sales & marketing', 'Follow-ups, quotes, clients and samples'),
+    tile('crm', 'crm', 'Sales & marketing', 'Follow-ups, quotes and clients'),
     // Raj (Dec 2026): WhatsApp leads as its own Home tile (taken out of the Sales & marketing tabs); red count = chats that need you
     waOK() ? h('button',{type:'button', class:'htile', onclick:() => { S.waOpen = null; go('wa'); }}, icon('wa'),
       h('span',{class:'htext'}, h('span',{class:'htitle'}, 'WhatsApp leads', waNeeds().length ? h('span',{class:'tabbadge', style:'margin-left:8px'}, String(waNeeds().length)) : null),
@@ -13718,7 +13718,7 @@ function rowDelete(what, onConfirm){
 // Logins (Raj, Nov 2026). The owner and admins (role 'admin' in the database) have full control: the page treats an admin like the owner.
 const ROLES = {
   jobcards:{n:'Accounts team', d:'Job cards, orders (client POs & dispatches), billing (sale: proforma, tax invoices, challans, payment receipts; purchase: supplier bills, payments to suppliers, GSTR-2B check; ledger), Billing details, Clients, Suppliers and stock: view, add and edit', views:['home','cards','card','pos','order','billhub','bills','bill','pay','purch','purchase','ledger','stock','billing','clients']},
-  sales:{n:'Sales team', d:'Sales & marketing (clients & leads, quotations, WhatsApp chats of their own clients) and samples: view, add and edit. The Database (selling prices, no costs): view only', views:['home','crm','past','samples','wa']},
+  sales:{n:'Sales team', d:'Sales & marketing (clients & leads, quotations, WhatsApp chats of their own clients): view, add and edit. The Database (selling prices, no costs): view only. No samples', views:['home','crm','past','wa']}   /* Raj (Dec 2026): the sales team has no access to samples; to give it back add 'samples' here (and the database rule) */,
   manager:{n:'Manager', d:'View only: job cards, samples, Sales & marketing, stock and the Database. No cost calculator, orders or billing', views:['home','cards','card','samples','crm','stock','past'], ro:true},
   inventory:{n:'Stock team', d:'Stock: add materials, record purchases when they arrive, correct counts, see what to buy; see samples and mark them ready', views:['home','stock','samples']}
 };
