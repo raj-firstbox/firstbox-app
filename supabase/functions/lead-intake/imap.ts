@@ -1,0 +1,58 @@
+// A very small, read-only IMAP client (Raj, Dec 2026): opens the inbox with EXAMINE and BODY.PEEK, so nothing is ever marked read,
+// moved or deleted. Only what lead-intake needs: log in, find new messages, read them.
+type Conn = { read(p: Uint8Array): Promise<number | null>; write(p: Uint8Array): Promise<number>; close(): void };
+const enc = new TextEncoder(), latin = new TextDecoder('latin1');
+const q = (s: string) => '"' + s.replace(/[\r\n]/g, '').replace(/(["\\])/g, '\\$1') + '"';
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export class Imap {
+  buf = new Uint8Array(0); n = 0; uidv = 0;
+  constructor(private c: Conn) {}
+  private async more() {
+    const p = new Uint8Array(32768), k = await this.c.read(p);
+    if (k === null) throw new Error('The mail server closed the connection.');
+    const b = new Uint8Array(this.buf.length + k); b.set(this.buf); b.set(p.subarray(0, k), this.buf.length); this.buf = b;
+  }
+  private take(k: number) { const r = this.buf.slice(0, k); this.buf = this.buf.slice(k); return r; }
+  private async line(): Promise<string> {
+    let from = 0;
+    for (;;) {
+      const i = this.buf.indexOf(10, from);
+      if (i >= 0) return latin.decode(this.take(i + 1)).replace(/\r?\n$/, '');
+      from = this.buf.length; await this.more();
+    }
+  }
+  async hello() { const l = await this.line(); if (!/^\* (OK|PREAUTH)/i.test(l)) throw new Error('The mail server refused: ' + l.slice(0, 120)); }
+  // Runs one command. Returns the untagged lines and the literals (message bodies) that came back.
+  async cmd(text: string): Promise<{ lines: string[]; lits: Uint8Array[] }> {
+    const tag = 'a' + (++this.n), out = enc.encode(tag + ' ' + text + '\r\n');
+    for (let i = 0; i < out.length;) i += await this.c.write(out.subarray(i));
+    const lines: string[] = [], lits: Uint8Array[] = [];
+    for (;;) {
+      const l = await this.line();
+      if (l.startsWith(tag + ' ')) {
+        if (/^\S+ OK/i.test(l)) return { lines, lits };
+        throw new Error(l.replace(/^\S+ /, '').slice(0, 200));
+      }
+      lines.push(l);
+      const m = /\{(\d+)\}$/.exec(l);
+      if (m) { const k = +m[1]; while (this.buf.length < k) await this.more(); lits.push(this.take(k)); }
+    }
+  }
+  login(user: string, pass: string) { return this.cmd('LOGIN ' + q(user) + ' ' + q(pass)); }
+  async open() {
+    const r = await this.cmd('EXAMINE INBOX');
+    this.uidv = +((/UIDVALIDITY (\d+)/i.exec(r.lines.join('\n')) || [])[1] || 0);
+  }
+  // New messages: after lastUid, or (first time) those of the last few days.
+  async find(lastUid: number, days: number): Promise<number[]> {
+    const d = new Date(Date.now() - days * 864e5);
+    const r = await this.cmd('UID SEARCH ' + (lastUid ? 'UID ' + (lastUid + 1) + ':*' : 'SINCE ' + d.getUTCDate() + '-' + MON[d.getUTCMonth()] + '-' + d.getUTCFullYear()));
+    return r.lines.filter((l) => /^\* SEARCH/i.test(l)).flatMap((l) => l.split(/\s+/).slice(2).map(Number)).filter((u) => u > lastUid).sort((a, b) => a - b);
+  }
+  async message(uid: number, max: number): Promise<Uint8Array | null> {
+    const r = await this.cmd('UID FETCH ' + uid + ' (BODY.PEEK[]<0.' + max + '>)');
+    return r.lits[0] || null;
+  }
+  async bye() { try { await this.cmd('LOGOUT'); } catch { /* closing anyway */ } try { this.c.close(); } catch { /* closed */ } }
+}
