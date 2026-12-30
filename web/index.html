@@ -1452,18 +1452,17 @@ dialog.leave,.sharecard{border-radius:22px}
 #sdmsg{max-height:calc(100dvh - 24px);overflow:auto}
 /* the owner's assistant: floating chat */
 body.has-ask main.wrap{padding-bottom:104px!important}
-#askbtn{position:fixed;z-index:29;left:20px;bottom:20px;width:58px;height:58px;padding:0;border:0;border-radius:50%;background:#EB6123;color:#fff;display:grid;place-items:center;box-shadow:0 10px 26px rgba(150,55,10,.34);transition:background .15s,transform .15s}#askbtn:hover{background:#D4531A;transform:translateY(-2px)}#askbtn:focus-visible{outline:3px solid #231A15;outline-offset:3px}#askbtn>span{display:grid}#askbtn svg{width:27px;height:27px}#askbtn i{position:absolute;top:2px;right:2px;width:15px;height:15px;border-radius:50%;background:#231A15;border:2.5px solid #fff}#askbtn.busy svg{animation:askbeat 1.1s ease-in-out infinite}@keyframes askbeat{50%{opacity:.4}}
-#askpanel{position:fixed;z-index:29;left:20px;bottom:90px;width:430px;height:min(680px,calc(100dvh - 116px));background:#FBF8F6;color:var(--fg);border-radius:22px;box-shadow:0 0 0 1px rgba(140,62,18,.08),0 26px 70px rgba(80,30,5,.28);display:flex;flex-direction:column;overflow:hidden;transform-origin:0 100%;animation:askin .18s ease-out}#askpanel[hidden]{display:none}@keyframes askin{from{opacity:0;transform:scale(.96) translateY(8px)}}
-@media (min-width:641px) and (hover:hover) and (pointer:fine){body.has-side #askbtn,body.has-side #askpanel{left:104px}}@media (min-width:1340px) and (hover:hover) and (pointer:fine){body.has-side #askbtn,body.has-side #askpanel{left:280px}}
+#askbtn{position:fixed;z-index:29;right:22px;bottom:20px;width:58px;height:58px;padding:0;border:0;border-radius:50%;background:#EB6123;color:#fff;display:grid;place-items:center;box-shadow:0 10px 26px rgba(150,55,10,.34);transition:background .15s,transform .15s}#askbtn:hover{background:#D4531A;transform:translateY(-2px)}#askbtn:focus-visible{outline:3px solid #231A15;outline-offset:3px}#askbtn>span{display:grid}#askbtn svg{width:27px;height:27px}#askbtn i{position:absolute;top:2px;right:2px;width:15px;height:15px;border-radius:50%;background:#231A15;border:2.5px solid #fff}#askbtn.busy svg{animation:askbeat 1.1s ease-in-out infinite}@keyframes askbeat{50%{opacity:.4}}
+#askpanel{position:fixed;z-index:29;right:22px;bottom:90px;width:430px;height:min(680px,calc(100dvh - 116px));background:#FBF8F6;color:var(--fg);border-radius:22px;box-shadow:0 0 0 1px rgba(140,62,18,.08),0 26px 70px rgba(80,30,5,.28);display:flex;flex-direction:column;overflow:hidden;transform-origin:100% 100%;animation:askin .18s ease-out}#askpanel[hidden]{display:none}@keyframes askin{from{opacity:0;transform:scale(.96) translateY(8px)}}
 .askhd{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 20px;background:#fff;border-bottom:1px solid var(--line)}.askhd h2{margin:0 auto 0 0;font-size:18px}.askx{border:0;background:transparent;width:40px;height:40px;padding:0;border-radius:12px;display:grid;place-items:center;color:var(--muted)}.askx span{display:grid}.askx:hover{background:#F4EFEB;color:var(--fg)}
-.askbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px;position:relative;outline:0}.asklead{margin:0 0 16px}.asklog{display:grid;gap:10px;align-content:start}.asktry{display:grid;justify-items:start;gap:8px}.asktry .btn{white-space:normal;text-align:left}.askbusy{margin:0;color:var(--muted)}
+.askbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px;position:relative;outline:0}.asklead{margin:0 0 16px}.asklog{display:grid;gap:10px;align-content:start}.asktry{display:grid;justify-items:start;gap:8px}.asktry .btn{white-space:normal;text-align:left}.askbusy{margin:0;color:var(--muted)}.askopts{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}.askopts .btn{white-space:normal;text-align:left}.askopts .btn[aria-pressed=true]{border-color:#EB6123;color:var(--accink)}
 .askm{justify-self:start;max-width:90%;background:#fff;border-radius:16px;padding:11px 15px;box-shadow:0 0 0 1px rgba(140,62,18,.06)}.askm p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.askm.me{justify-self:end;background:#FFE1D1;box-shadow:none}.askm.bad{background:#FCEBE9;color:#8E241D;box-shadow:none}.askmade{margin-top:11px;flex-wrap:wrap}
 .askpi{padding:17px;min-width:0;margin:0}.askpi h2{margin:0;font-size:16.5px;overflow-wrap:anywhere}.askcl p{margin:3px 0 0}.askbig{margin:10px 0 0;font-size:16.5px;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}.askcl .askbig{margin-top:6px}
 .askit{margin:14px 0 0}.askit>div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line)}.askit>div>div{min-width:0}.askit .num,.askt b{white-space:nowrap;font-variant-numeric:tabular-nums}.askd{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 0;color:var(--muted);font-size:14.5px}.askq{margin:5px 0 0}
 .askt{border-top:1px solid var(--line);padding:12px 0;display:grid;gap:6px}.askt>div{display:flex;justify-content:space-between;gap:16px}.askt .tot{font-size:18px;padding-top:6px}.askf{border-top:0}.askf:empty{display:none}.askf>div{justify-content:flex-start}.askf span{flex:0 0 116px;color:var(--muted)}.askf b{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;font-weight:600}.askpi>.row{margin-top:12px;flex-wrap:wrap}
 .askwarn{margin:12px 0 0;color:#6F5200;background:var(--warn-soft);border-radius:12px;padding:10px 12px;font-size:14.5px}.askwarn label{display:flex;gap:9px;align-items:flex-start}.askwarn input{flex:none;margin-top:3px}
 .askbox{display:flex;gap:10px;align-items:flex-end;padding:12px;background:#fff;border-top:1px solid var(--line)}.askbox textarea{flex:1;min-width:0;min-height:52px;max-height:150px;border:0;background:#F6F1ED;border-radius:14px;padding:10px 12px;resize:none;box-shadow:none;margin:0}.askbox textarea:focus{outline:2px solid #EB6123;outline-offset:-1px;box-shadow:none}.askbox .btn{flex:none;min-height:44px}
-@media (max-width:640px){#askbtn{left:14px;bottom:calc(78px + env(safe-area-inset-bottom,0px));width:54px;height:54px}body.no-pbar #askbtn{bottom:calc(18px + env(safe-area-inset-bottom,0px))}body.typing #askbtn,body.ask-open #askbtn{display:none}body.ask-open{overflow:hidden}#askpanel{left:0;right:0;bottom:auto;top:var(--vt,0);width:auto;height:var(--vh,100dvh);border-radius:0;z-index:70}.askhd{padding-top:calc(12px + env(safe-area-inset-top,0px))}.askbox{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}body.has-ask main.wrap{padding-bottom:150px!important}.askpi>.row .btn,.askmade .btn{flex:1 1 auto}}
+@media (max-width:640px){#askbtn{right:14px;bottom:calc(78px + env(safe-area-inset-bottom,0px));width:54px;height:54px}body.no-pbar #askbtn{bottom:calc(18px + env(safe-area-inset-bottom,0px))}body.typing #askbtn,body.ask-open #askbtn{display:none}body.ask-open{overflow:hidden}#askpanel{left:0;right:0;bottom:auto;top:var(--vt,0);width:auto;height:var(--vh,100dvh);border-radius:0;z-index:70}.askhd{padding-top:calc(12px + env(safe-area-inset-top,0px))}.askbox{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}body.has-ask main.wrap{padding-bottom:150px!important}.askpi>.row .btn,.askmade .btn{flex:1 1 auto}}
 .on-home.dash.dark #askpanel{background:#1D1613;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 26px 70px rgba(0,0,0,.6)}.on-home.dash.dark .askhd,.on-home.dash.dark .askbox{background:#2A211D}.on-home.dash.dark .askm,.on-home.dash.dark #askpanel .askpi{background:#30261F}.on-home.dash.dark .askm.me{background:#6A3218}.on-home.dash.dark .askm.bad{background:#4E211D;color:#FFD9D4}.on-home.dash.dark .askbox textarea{background:#1D1613;color:var(--fg)}.on-home.dash.dark .askwarn{background:#4A3B14;color:#FFE9AE}.on-home.dash.dark .askx:hover{background:#3A2E27}
 .on-home.dash.dark #askpanel .btn:not(.primary),.on-home.dash.dark .side .sidefoot .btn{background:#3A2E27;color:#F6EEE8;border-color:#55463D}
 @media (prefers-reduced-motion:reduce){#askpanel,#askbtn.busy svg{animation:none}#askbtn{transition:none}}@media print{#askw{display:none!important}}
@@ -5616,8 +5615,24 @@ function askToday(){
 function askCard(kind, i, data){
   const a = askState(); let old = i.replaces && a.cards.find(c => c.id === n0(i.replaces) && c.state === 'open'); if (old && old.kind !== kind) old = null;
   if (old) old.state = 'replaced';
-  const c = {id: a.cards.length + 1, kind, state: 'open', smp: new Set(), ...data}; if (old && old.client && data.client && normC(old.client.name) === normC(data.client.name)) c.smp = old.smp;
+  const c = {id: a.cards.length + 1, kind, state: 'open', smp: new Set(), cleared: !!(i.doubts_cleared || (old && old.cleared)), ...data}; if (old && old.client && data.client && normC(old.client.name) === normC(data.client.name)) c.smp = old.smp;
   a.cards.push(c); a.log.push({who:'app', card: c.id}); return c;
+}
+// Doubts the app itself finds before a card is shown (Raj, Dec 2026: "ask me if it has any doubt rather than just creating"). The AI must ask him, then call again
+// with doubts_cleared; an answer already given for the card being changed is not asked again.
+const askDoubts = (i, old, list) => { const a = askState(), d = list.filter(Boolean), told = i.doubts_cleared && a.doubt && a.turn > a.doubt;   // cleared counts only when he has written since the doubt was raised
+  if (!d.length || told || (old && old.cleared)) return null; a.doubt = a.turn; return {no_card_yet: true, ask_raj_first: d, then: 'Ask all of these together with ask_raj. After he answers, call this tool again with his answers and doubts_cleared true.'}; };
+const askNewClient = (name, hit) => hit || /\b(new|naya|naye|nayi) (client|party|customer)\b/i.test((askState().log.filter(m => m.who === 'me').at(-1) || {}).text || '') ? '' : '"' + String(name || '').trim() + '" is not among the clients in the app. Is this a new client, or one of these?' + (l => l.length ? ' Nearest names: ' + l.join(', ') : ' (no name comes near)')(askClients().map(x => ({n: x.name, s: (bestClientFor(name, [x]) || {score: 0}).score})).filter(x => x.s >= 0.34).sort((a, b) => b.s - a.s).slice(0, 4).map(x => x.n));
+function askBillDoubts(kind, i, hit, name){
+  const mine = x => normC((x.client || {}).name) === normC(name) || askNorm((x.client || {}).name) === askNorm(name), bills = [...S.bills.values()].filter(b => (b.type === 'proforma' || b.type === 'invoice') && !b.fromSample && !NEWDOC.has(b.id) && mine(b)).sort((a, b) => String(b.date).localeCompare(String(a.date)) || n0(b.createdAt) - n0(a.createdAt));
+  const out = [askNewClient(i.client, hit)], week = dyAddDays(-7), type = kind === 'invoice' ? 'invoice' : 'proforma';
+  for (const x of i.items){ const k = normC(x.name), s = findItem(x.name), rate = n0(x.rate), inc = x.inclusive;
+    if (x.gst == null && !(s && s.gst != null)) out.push('GST rate for ' + x.name + ' was not said and this item has not been billed before: 5% or 18%?');
+    const last = bills.flatMap(b => (b.items || []).filter(it => normC(it.name) === k && n0(it.rate) > 0).map(it => ({b, it})))[0];
+    if (last && !inc && Math.abs(rate - n0(last.it.rate)) > 0.25 * n0(last.it.rate)) out.push('The rate for ' + x.name + ' is ' + rsN(rate) + ', but on ' + BILL_TYPE[last.b.type] + ' ' + last.b.no + ' (' + fmtDate(last.b.date) + ') this client had ' + rsN(last.it.rate) + '. Is the new rate right?'); }
+  const twin = bills.find(b => b.type === type && String(b.date) >= week && i.items.every(x => (b.items || []).some(it => normC(it.name) === normC(x.name) && n0(it.qty) === n0(x.qty))));
+  if (twin) out.push(BILL_TYPE[type] + ' ' + twin.no + ' of ' + fmtDate(twin.date) + ' for this client already has the same product and quantity. Is another one wanted?');
+  return out;
 }
 async function askBillDraft(kind, i){
   const a = askState(), old = i.replaces && a.cards.find(c => c.id === n0(i.replaces));
@@ -5629,6 +5644,7 @@ async function askBillDraft(kind, i){
   if (!i.client || !(i.items || []).length) return {error: 'A client and at least one item are needed.'};
   for (const x of i.items){ if (!String(x.name || '').trim() || !(n0(x.qty) > 0) || !(n0(x.rate) > 0)) return {error: 'Every item needs a name, a quantity and a rate. Ask Raj for what is missing' + (x.name ? ' for ' + x.name : '') + '.'}; if (x.gst != null && !GST_RATES.includes(n0(x.gst))) return {error: 'The GST rate can be 0, 5 or 18 only. Ask Raj which.'}; }
   const p = askPick(i.client, i.client_ref); if (p.many) return {error: 'Several clients have this name. Ask Raj which one.', clients: p.many.map(x => ({ref: x.ref, name: x.name, state: GST_STATES[x.c.state] || '', gstin: x.c.gstin || ''}))};
+  { const q = askDoubts(i, old, askBillDoubts(kind, i, p.hit, p.hit ? p.hit.name : i.client)); if (q) return q; }
   let cl = askBillClient(p.hit ? p.hit.c : {name: String(i.client).trim()}), warn = ''; const from = normC(cl.name), g0 = String(i.gstin || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (old && old.from && (from === old.from || from === normC(old.client.name))) cl = old.client;   // a GST number given earlier is not lost
   if (g0 && g0 !== String(cl.gstin || '').toUpperCase()){
@@ -5653,13 +5669,14 @@ function askBill(d){
   if (on.length) b.smpAdj = on.map(x => x.id); if (smp.length) b.smpAsked = true;
   return {b, smp};
 }
+const askOld = i => i.replaces ? askState().cards.find(c => c.id === n0(i.replaces)) : null;
 function askJobCard(i){
   if (!S.loaded.tmpCards) return {error: 'The job cards have not loaded yet. Ask Raj to try again in a few seconds.'};
   const p = askPick(i.party), v = x => x == null || x === 0 ? '' : String(x), f = {coat: i.coating || '', lamType: i.coating === 'lam' ? i.lamination_type || '' : '', opt: '', fx: i.effects || [], fxNote: i.effects_note || '', ins: i.insert || '', insNote: i.insert_note || '', die: i.die_cutting || '', side: !!i.side_pasting, window: !!i.window_pasting, euro: !!i.euro_slot, note: i.fabrication_note || ''};
   const opts = TMP_COAT_OPTS[i.coating === 'lam' ? f.lamType || 'thermal' : i.coating] || [], hit = opts.find(x => normC(x) === normC(i.coating_name)); if (hit){ f.opt = hit; } else if (i.coating_name) f.note = [f.note, i.coating_name].filter(Boolean).join(', ');
   if (i.coating === 'lam' && !f.lamType && hit && !['Gloss', 'Matte'].includes(hit)) f.lamType = 'thermal';
   const jobs = (i.jobs || []).map(j => ({id: uid(), name: String(j.name || '').trim(), rows: (j.sheets || []).map(s => ({...tmpBlankRow(), len: v(s.length), wid: v(s.width), paper: s.paper || '', gsm: v(s.gsm), sheets: v(s.sheets), print: s.printing || '', rpt: s.new_or_repeat || '', name: s.name || '', qty: v(s.qty), rate: v(s.rate)})).filter(tmpRowUsed)})).filter(j => j.name || j.rows.length);
-  if (!String(i.party || '').trim() || !jobs.length) return {error: 'The party and at least one job are needed.'};
+  if (!String(i.party || '').trim() || !jobs.length) return {error: 'The party and at least one job are needed.'}; { const q = askDoubts(i, askOld(i), [askNewClient(i.party, p.hit), i.job_type ? '' : 'Is this a rigid box, a carton or a printing job?']); if (q) return q; }
   const c = askCard('job', i, {t: {date: askIso(i.date) || today(), party: p.hit ? p.hit.name : String(i.party).trim(), jtype: i.job_type || '', jobs, fab: f, notes: i.notes || '', boards: i.job_type === 'rigid' ? (i.boards || []).map(b => ({id: uid(), thick: v(b.thickness_mm).replace(/\s*mm$/i, ''), col: b.colour || '', note: b.note || ''})) : []}});
   return {card: c.id, party: c.t.party, party_known: !!p.hit, boards_left_out: i.job_type !== 'rigid' && (i.boards || []).length ? 'Kappa board is only for job type rigid' : undefined};
 }
@@ -5667,7 +5684,7 @@ function askSample(i){
   const p = askPick(i.client), n = v => n0(v) || null, st = {client: p.hit ? p.hit.name : String(i.client || '').trim(), prod: i.product, make: i.product === 'corr' ? 'corrdie' : SMP_MAKE_FOR[i.product] && SMP_MAKE_FOR[i.product].includes(i.style) ? i.style : '', boxType: i.product === 'mono' ? 'mono' : i.product === 'corr' ? 'corrugated' : i.box_type || '',
     sizeBy: i.as_product_received ? 'product' : 'input', l: n(i.length), w: n(i.width), h: n(i.height), paper: i.paper || '', gsm: n(i.gsm), board: String(i.board_mm || '').replace(/\s*mm$/i, ''), ply: i.ply || '', print: i.printed || '', lam: i.lamination || '', fx: i.effects || [], fxNote: i.effects_note || '', insert: i.insert || '', qty: n(i.qty), notes: i.notes || '', paid: i.paid || ''};
   if (i.unit) st.unit = i.unit; if (i.insert) st.hasInsert = 'yes'; if (p.hit && p.hit.l) st.leadId = p.hit.l.id;
-  if (!st.client) return {error: 'Which client is the sample for?'};
+  if (!st.client) return {error: 'Which client is the sample for?'}; { const q = askDoubts(i, askOld(i), [askNewClient(i.client, p.hit)]); if (q) return q; }
   const c = askCard('sample', i, {st}); return {card: c.id, client: st.client, client_known: !!p.hit, note: 'The sample form asks him for whatever is still open.'};
 }
 function askUpdate(i){
@@ -5690,13 +5707,14 @@ async function askTool(name, i){
   if (name === 'profit_and_loss'){ if (!askIso(i.from) || !askIso(i.to)) return {error: 'Dates must be YYYY-MM-DD.'}; const P = plFor(i.from, i.to), m = x => Object.fromEntries(x);
     return {from: i.from, to: i.to, sales: P.sales, invoices: P.salesN, purchases: P.purch, purchase_bills: P.purchN, direct_expenses: m(P.dexp), opening_stock: P.openStock, closing_stock: P.closeStock, closing_stock_was_typed: P.closeKnown, gross_profit: P.gross, other_income: m(P.iinc), indirect_expenses: m(P.iexp), net_profit: P.net, accounts_start_on: booksFrom(), warning: (i.from < booksFrom() ? 'Purchases and expenses before ' + booksFrom() + ' may not be in the app, so profit for this period may be too high. ' : '') + (P.purchN ? '' : 'No purchase bills are entered for this period, so this is not the real profit.')}; }
   if (name === 'show_button'){ const x = askFind(i.type, i.no); if (!x) return {error: 'Not found.'}; askState().log.push({who:'app', open: {type: i.type, id: x.id, label: 'Open ' + String(i.type).replace(/_/g, ' ').replace('proforma', 'PI') + ' ' + (x.row.no || x.row.client || '')}}); return {ok: true}; }
+  if (name === 'ask_raj'){ const o = (i.options || []).map(x => String(x).trim()).filter(Boolean).slice(0, 5); askState().log.push({who:'app', text: String(i.question || '').trim() || 'Can you say that again?', opts: o}); return {asked: true}; }
   if (name === 'draft_proforma') return askBillDraft('pi', i);
   if (name === 'draft_invoice') return askBillDraft('invoice', i);
   if (name === 'draft_job_card') return askJobCard(i);
   if (name === 'draft_sample') return askSample(i);
   if (name === 'draft_client_update') return askUpdate(i);
   if (name === 'draft_po'){ const p = askPick(i.client), parts = (i.parts || []).filter(x => (x.variants || []).some(v => n0(v.qty) > 0)); if (!parts.length) return {error: 'At least one product with a quantity is needed.'};
-    const po = {client: p.hit ? p.hit.name : i.client, poNo: i.po_no || '', poDate: askIso(i.po_date) || today(), due: askIso(i.due), parts}, same = i.po_no && askFind('po', i.po_no); const c = askCard('po', i, {po, warn: same && askIs(same.row.client, po.client) ? 'PO ' + i.po_no + ' of this client is already in Orders.' : ''}); return {card: c.id, client: po.client, client_known: !!p.hit, warning: c.warn || undefined}; }
+    const po = {client: p.hit ? p.hit.name : i.client, poNo: i.po_no || '', poDate: askIso(i.po_date) || today(), due: askIso(i.due), parts}, same = i.po_no && askFind('po', i.po_no), q = askDoubts(i, askOld(i), [askNewClient(i.client, p.hit), same && askIs(same.row.client, i.client) ? 'PO ' + i.po_no + ' of this client is already in Orders. Is this another one?' : '', i.po_no ? '' : 'No PO number was given. What is it, or should it stay empty?']); if (q) return q; const c = askCard('po', i, {po, warn: same && askIs(same.row.client, po.client) ? 'PO ' + i.po_no + ' of this client is already in Orders.' : ''}); return {card: c.id, client: po.client, client_known: !!p.hit, warning: c.warn || undefined}; }
   if (name === 'draft_todo'){ const text = String(i.text || '').trim(); if (!text) return {error: 'What should the to-do say?'}; if (i.due && !askIso(i.due)) return {error: 'The day must be YYYY-MM-DD.'}; const p = i.client ? askPick(i.client) : {}; const c = askCard('todo', i, {todo: {kind: i.kind === 'note' ? 'note' : 'todo', text, client: p.hit ? p.hit.name : i.client || '', due: i.kind === 'note' ? '' : i.due || ''}}); return {card: c.id}; }
   return {error: 'There is no tool called ' + name};
 }
@@ -5704,7 +5722,7 @@ const ASK_SAY = {find_clients:'Finding the client…', client_overview:'Reading 
 async function askSend(text){
   const a = askState(); text = String(text || '').trim(); if (!text || a.busy) return;
   const back = a.msgs.slice(), ev = a.events.slice(), cardsWere = a.cards.map(c => [c, c.state]), run = a.run = {};
-  a.log.push({who:'me', text}); a.busy = true; a.text = ''; a.say = 'Thinking…'; a.events = []; a.evBack = ev;
+  a.log.push({who:'me', text}); a.turn = n0(a.turn) + 1; a.busy = true; a.text = ''; a.say = 'Thinking…'; a.events = []; a.evBack = ev;
   a.msgs.push({role:'user', content: [...ev.map(e => '[App] ' + e), text].join('\n')}); renderAsk(true);
   const live = () => S.ask === a && a.run === run;
   try {
@@ -5720,7 +5738,8 @@ async function askSend(text){
       const res = [];
       for (const u of use){ a.say = ASK_SAY[u.name] || 'Preparing it…'; renderAsk(); let o; try { o = await askTool(u.name, u.input || {}); } catch(e){ console.error(e); o = {error: 'This could not be read in the app.'}; } if (!live()) return;
         let t = JSON.stringify(o); if (t.length > 60000) t = t.slice(0, 60000) + '… (cut, ask for less)'; res.push({type:'tool_result', tool_use_id: u.id, content: t, ...(o && o.error ? {is_error: true} : {})}); }
-      a.msgs.push({role:'user', content: res}); a.say = 'Thinking…'; renderAsk();
+      a.msgs.push({role:'user', content: res}); if (use.some(u => u.name === 'ask_raj')) break;   // his answer is the next message
+      a.say = 'Thinking…'; renderAsk();
     }
   } catch(e){ if (!live()) return;
     a.msgs = back; a.events = ev; for (const c of a.cards) c.state = (cardsWere.find(x => x[0] === c) || [0, 'dropped'])[1];   // nothing of a failed turn is kept
@@ -5822,7 +5841,7 @@ function renderAsk(end){
   const ta = h('textarea',{rows:'2', 'aria-label':'Your instruction or question', placeholder: a.log.length ? 'Ask, or tell me what to change' : 'Ask, or tell me what to make', oninput:e => { a.text = e.target.value; }, onkeydown:e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !PHONE.matches){ e.preventDefault(); askSend(ta.value); } }});
   ta.value = a.text || '';
   const send = a.busy ? h('button',{type:'button', class:'btn', onclick: askStop}, 'Stop') : h('button',{type:'button', class:'btn primary', onclick:() => { if (!ta.value.trim()) return ta.focus(); askSend(ta.value); }}, 'Send');
-  const entry = m => m.card ? askCardEl(a.cards[m.card - 1]) : m.open ? h('div',{class:'row'}, askOpenBtn(m.open)) : h('div',{class:'askm ' + (m.who === 'me' ? 'me' : '') + (m.bad ? ' bad' : '')}, h('p',{}, m.text));
+  const entry = m => m.card ? askCardEl(a.cards[m.card - 1]) : m.open ? h('div',{class:'row'}, askOpenBtn(m.open)) : h('div',{class:'askm ' + (m.who === 'me' ? 'me' : '') + (m.bad ? ' bad' : '')}, h('p',{}, m.text), m.opts && m.opts.length ? h('div',{class:'askopts'}, m.opts.map(t => h('button',{type:'button', class:'btn', disabled: a.busy || m !== a.log.at(-1) ? true : null, onclick:() => askSend(t)}, t))) : null);
   const body = h('div',{class:'askbody', tabindex:'-1'}, a.log.length ? h('div',{class:'asklog', role:'log'}, a.log.map(entry), a.busy ? h('p',{class:'askbusy', role:'status'}, a.say) : null)
     : [h('p',{class:'asklead'}, 'Ask about your business, or tell me what to make: PIs, invoices, client POs, job cards, samples, to-dos and follow-ups. You check everything before it is saved.'),
       h('div',{class:'asktry'}, ASK_TRY.map(t => h('button',{type:'button', class:'btn', onclick:() => { if (/: $/.test(t)){ a.text = t; renderAsk(); const x = root.querySelector('textarea'); x.focus(); x.setSelectionRange(t.length, t.length); } else askSend(t); }}, t.replace(/: $/, ''))))]);
@@ -5830,7 +5849,7 @@ function renderAsk(end){
       h('button',{type:'button', class:'askx', 'aria-label':'Close the assistant', onclick:() => { askToggle(false); $('#askbtn').focus(); }}, dSvg('<path d="M6 6l12 12M18 6L6 18"/>'))),
     body, h('div',{class:'askbox'}, ta, send));
   if (had || (end && !PHONE.matches)){ ta.focus({preventScroll: true}); if (had) ta.setSelectionRange(pos, pos); }
-  if (end){ const open = [...body.querySelectorAll('.askpi')].pop(); body.scrollTop = open && !a.busy ? open.offsetTop - 12 : body.scrollHeight; } else body.scrollTop = sc;
+  if (end){ const open = a.log.at(-1) && a.log.at(-1).opts ? null : [...body.querySelectorAll('.askpi')].pop(); body.scrollTop = open && !a.busy ? open.offsetTop - 12 : body.scrollHeight; } else body.scrollTop = sc;
 }
 
 // Proforma for a whole PO, and a tax invoice for one dispatch lot (all its parts, each PO at its own rate).
