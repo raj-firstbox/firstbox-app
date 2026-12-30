@@ -17,7 +17,7 @@ const str = (v: unknown, n = 300) => String(v ?? '').replace(/\u0000/g, '').trim
 const DAY_MAX = 300, DAY = 86400000, VALID = 15;
 const day = (t: number) => new Date(t + 5.5 * 3600000).toISOString().slice(0, 10);   // India
 const BOX: Record<string, string> = { rigid: 'rigid box, top and bottom', shoulder: 'rigid box, shoulder neck', magnetic: 'rigid box, magnetic', collapsible: 'rigid box, collapsible', slider: 'rigid box, slider', mono: 'mono carton', corrugated: 'corrugated box', mdf: 'MDF box', custom: 'custom box', printing: 'printing' };
-const STAGE: Record<string, string> = { req: 'requirement taken, no quotation sent yet', quote: 'quotation sent, waiting for their answer', sample: 'sample in process', pf: 'proforma invoice sent, waiting for payment', prod: 'order in production', lost: 'said they are not interested' };
+const STAGE: Record<string, string> = { req: 'requirement taken, no quotation sent yet', talk: 'discussion in progress with the client', meet: 'a meeting with the client is scheduled', quote: 'quotation sent, waiting for their answer', sample: 'sample in process', pf: 'proforma invoice sent, waiting for payment', prod: 'order in production', lost: 'said they are not interested' };
 
 const SYSTEM = `You write replies to customers for the sales team of FIRSTBOX, a box manufacturer in Delhi, India. A salesperson reads your text, may change it, and sends it themselves.
 

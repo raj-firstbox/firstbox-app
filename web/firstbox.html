@@ -1348,7 +1348,7 @@ body::after,body.desk::after,body.dash::after{content:"";position:fixed;inset:0;
 #view-crm{--dsh:0 0 0 1px rgba(140,62,18,.07),0 10px 26px rgba(130,60,20,.07);--track:#F4EFEB;--sline:#ECE6E1}
 .dhello,.sdhello,.sdhello h1,.sdhello p{color:var(--fg)!important}.dhello p,.sdhello p{color:var(--muted)!important}
 #view-crm .sdlab{color:var(--muted)}
-@media (min-width:1100px){#view-crm .sdboard{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}#view-crm .sdcolb{padding-left:8px;padding-right:8px}}#view-crm .sdtk{overflow-wrap:anywhere}
+@media (min-width:1100px){#view-crm .sdboard{grid-auto-columns:minmax(128px,1fr);grid-template-columns:repeat(8,minmax(128px,1fr));gap:6px}#view-crm .sdcolb{padding-left:6px;padding-right:6px}#view-crm .sdcolb>div:first-child{font-size:13.5px}#view-crm .sdcolb .sdtk{padding-left:10px;padding-right:8px}#view-crm .sdcolb .sdtk *{white-space:normal}}#view-crm .sdtk{overflow-wrap:anywhere}
 .sdhello .sdb.p{background:#EB6123;box-shadow:0 6px 14px rgba(235,97,35,.22)}.sdhello .sdb.p:hover{background:#D4531A}
 dialog.leave h2 + .row{justify-content:flex-start;margin-top:12px}.jump .jn{flex:none}
 .sdweek button{background:#fff;color:var(--fg);box-shadow:var(--dsh);transition:transform .16s}.sdweek span{color:var(--muted)}.sdweek [aria-pressed=true]{background:#EB6123;color:#fff}.sdweek [aria-pressed=true] span{color:#fff}
@@ -11801,7 +11801,7 @@ function sampleForm(ex){
         if (!ex && s.resampleOf){ const o = S.samples.get(s.resampleOf); if (o && !o.resampledBy){ const y = clone(o); y.resampledBy = s.id; saveSample(y); } }
         saveSample(s);
         // Raj (Dec 2026): a new sample for a client moves the client to "Sampling in process" (only from an earlier stage)
-        if (!ex && s.leadId && !isRO()){ const l0 = S.leads.get(s.leadId); if (l0 && ['req', 'quote', 'hold', 'new', 'nego'].includes(l0.stage || 'req')){ const y = clone(l0); setStage(y, 'sample'); saveLead(y); } }
+        if (!ex && s.leadId && !isRO()){ const l0 = S.leads.get(s.leadId); if (l0 && ['req', 'talk', 'meet', 'quote', 'hold', 'new', 'nego'].includes(l0.stage || 'req')){ const y = clone(l0); setStage(y, 'sample'); saveLead(y); } }
         return s.id;
   }
   addCard(first);
@@ -12067,13 +12067,13 @@ function renderSamples(){
 // leads/<id>: {id, name, contact, phone, email, city, source, sourceNote, product (boxType), qty, requirement, stage,
 //   nextFollow (date), followNote, log:[{id, at, date, by, kind, text}], quotes:[{id, date, by, ...details, rows:[{qty, price}], message}],
 //   by, createdAt, updatedAt}. Owner + sales read and write; only the owner deletes. Everyone in sales sees every lead (Raj).
-// Raj (Dec 2026): only these six stages. Older leads: New enquiry → Requirements taken, Negotiating → Quotation sent, Won → In production
+// Raj (Dec 2026): only these stages (Discussion in progress and Meeting scheduled added at the sales team's request). Older leads: New enquiry → Requirements taken, Negotiating → Quotation sent, Won → In production
 // (read that way when they load, `STAGE_MAP`); On hold stays until someone picks a new stage.
-const LEAD_STAGES = [['req','Requirements taken'], ['quote','Quotation sent'], ['sample','Sampling in process'], ['pf','Proforma sent'], ['prod','In production'], ['lost','Not interested']];
+const LEAD_STAGES = [['req','Requirements taken'], ['talk','Discussion in progress'], ['meet','Meeting scheduled'], ['quote','Quotation sent'], ['sample','Sampling in process'], ['pf','Proforma sent'], ['prod','In production'], ['lost','Not interested']];
 const OLD_STAGES = {new:'New enquiry', nego:'Negotiating', won:'Won – order received', hold:'On hold'};
 const STAGE_MAP = {new:'req', nego:'quote', won:'prod'};
 const LEAD_CLOSED = new Set(['prod', 'lost', 'won']);
-const STAGE_FOLLOW = {req:2, quote:3, sample:4, pf:3, hold:15};   // automatic next follow-up, in days, when the stage changes
+const STAGE_FOLLOW = {req:2, talk:2, meet:1, quote:3, sample:4, pf:3, hold:15};   // automatic next follow-up, in days, when the stage changes
 // the stage menu: the six stages, plus an older lead's own stage while it still has one
 const stageOpts = cur => !cur || LEAD_STAGES.some(x => x[0] === cur) ? LEAD_STAGES : [...LEAD_STAGES, [cur, stageName(cur) + ' (old)']];
 // Not interested: why (Raj: e.g. low MOQ, price mismatch, order needed urgently)
@@ -12100,6 +12100,23 @@ function lostAsk(x, ok, cancel){
         x.lostWhy = {reason: st.reason, note: st.note, at: Date.now(), by: myName()};
         setStage(x, 'lost'); close(); ok(x); }}, 'Save'),
       h('button',{class:'btn', onclick:() => { close(); if (cancel) cancel(); }}, 'Cancel')));
+  dlg.addEventListener('cancel', e => { e.preventDefault(); close(); if (cancel) cancel(); });
+  document.body.append(dlg); dlg.showModal();
+}
+// Meeting scheduled: asks when it is; that day becomes the next follow-up, and with a time the salesperson gets a reminder an hour before.
+function meetAsk(x, ok, cancel){
+  const old = $('#meet-dlg'); if (old) old.remove();
+  const err = h('p',{class:'bad', hidden:true}), close = () => { dlg.close(); dlg.remove(); };
+  const day = h('input',{type:'date', min: today(), 'aria-label':'Date of the meeting'}), time = h('input',{type:'time', 'aria-label':'Time of the meeting'}), note = h('input',{type:'text', placeholder:'e.g. at their office / wants to see samples', 'aria-label':'Note'});
+  const fl = (t, el) => h('label',{style:'display:grid;gap:4px;flex:1 1 140px'}, h('span',{class:'sub'}, t), el);
+  const dlg = h('dialog',{id:'meet-dlg', class:'leave', 'aria-labelledby':'meet-t'}, h('h2',{id:'meet-t'}, 'When is the meeting with ' + (x.name || 'the client') + '?'),
+    h('div',{class:'row', style:'gap:10px;flex-wrap:wrap'}, fl('Date', day), fl('Time (optional)', time)), h('div',{style:'margin-top:10px'}, fl('Where or why (optional)', note)), err,
+    h('div',{class:'row', style:'margin-top:14px'}, h('button',{class:'btn primary', onclick:() => {
+        if (!day.value || day.value < today()){ err.textContent = day.value ? 'This day has passed.' : 'Choose the date of the meeting.'; err.hidden = false; day.focus(); return; }
+        const n = note.value.trim(), at = time.value ? new Date(day.value + 'T' + time.value).getTime() : 0, txt = at ? new Date(at).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'}) : '';
+        setStage(x, 'meet'); x.nextFollow = day.value; x.followNote = 'Meeting' + (txt ? ' at ' + txt : '') + (n ? ': ' + n : ''); sdLog(x, 'meeting', 'Meeting fixed for ' + fmtDate(day.value) + (txt ? ', ' + txt : '') + (n ? ': ' + n : ''), {auto: true});
+        if (at - 3600000 > Date.now()) (x.rem = x.rem || []).push({id: uid(), at: at - 3600000, t: 'Meeting at ' + txt + (n ? ': ' + n : ''), by: myName(), byId: leadOwnerId(x) || S.myId || ''});
+        close(); ok(x); }}, 'Save'), h('button',{class:'btn', onclick:() => { close(); if (cancel) cancel(); }}, 'Cancel')));
   dlg.addEventListener('cancel', e => { e.preventDefault(); close(); if (cancel) cancel(); });
   document.body.append(dlg); dlg.showModal();
 }
@@ -12215,6 +12232,7 @@ function logLead(l, kind, text){ (l.log = l.log || []).push({id: uid(), at: Date
 function setStage(l, stage){
   if (l.stage === stage) return;
   logLead(l, 'stage', 'Stage: ' + stageName(l.stage) + ' → ' + stageName(stage) + (stage === 'lost' && l.lostWhy ? ' — ' + lostText(l.lostWhy) : ''));
+  if (l.stage === 'meet' && /^Meeting/.test(l.followNote || '')) l.followNote = '';
   l.stage = stage;
   if (stage !== 'lost') delete l.lostWhy;
   if (LEAD_CLOSED.has(stage)){ l.nextFollow = ''; l.followNote = ''; }
@@ -12461,7 +12479,7 @@ function leadTable(list){
         h('td',{}, sourceName(l.source), l.sourceNote ? h('div',{class:'sub'}, l.sourceNote) : null),
         h('td',{style:'white-space:normal;min-width:160px'}, [BOX[l.product], l.qty ? fmtN(l.qty) + ' pcs' : ''].filter(Boolean).join(' · ') || '', l.requirement ? h('div',{class:'sub clamp2'}, l.requirement) : null),
         h('td',{onclick:stop}, sel(stageOpts(l.stage || 'req'), l.stage || 'req', {'aria-label':'Stage', class:'stagesel st-' + (l.stage || 'req'), onchange:e => { const x = clone(l);
-          if (e.target.value === 'lost') return lostAsk(x, y => { saveLead(y); renderCrm(); }, () => renderCrm());
+          if (e.target.value === 'lost') return lostAsk(x, y => { saveLead(y); renderCrm(); }, () => renderCrm()); if (e.target.value === 'meet') return meetAsk(x, y => { sdContact(y); saveLead(y); renderCrm(); }, () => renderCrm());
           setStage(x, e.target.value); saveLead(x); renderCrm(); }}), l.stage === 'lost' && l.lostWhy ? h('div',{class:'sub', style:'white-space:normal;max-width:220px'}, lostText(l.lostWhy)) : null),
         h('td',{}, q ? [h('div',{}, quoteLine(q)), h('div',{class:'sub'}, fmtDate(q.date) + (q.by ? ' · ' + q.by : ''))] : h('span',{class:'muted'}, '—')),
         h('td',{onclick:stop}, LEAD_CLOSED.has(l.stage) ? h('span',{class:'muted'}, '—') : [
@@ -12514,6 +12532,20 @@ function rejectQuoteAsk(l, q, after){
   dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
   document.body.append(dlg); dlg.showModal();
 }
+// A rejected request the client no longer wants (Raj, Dec 2026): the salesperson (or the owner) deletes it. The client and a line in the history stay.
+function deleteReqAsk(l, q, after){
+  const old = $('#qdel-dlg'); if (old) old.remove(); const close = () => { dlg.close(); dlg.remove(); };
+  const go1 = lost => { const cur = S.leads.get(l.id); close(); if (!cur) return; const x = clone(cur), z = (x.quotes || []).find(y => y.id === q.id); if (!z || qStatus(z) !== 'rejected') return renderCrm();
+    x.quotes = x.quotes.filter(y => y.id !== q.id); logLead(x, 'quote', 'Rejected quotation request deleted by ' + myName() + ': ' + [quoteProducts(z), quoteQtyText(z)].filter(Boolean).join(', ') + (z.reject ? ' (rejected: ' + qRejText(z.reject) + ')' : ''));
+    const pics = quoteItems(z).flatMap(it => it.picIds || []), used = new Set(allQuotes().filter(o => o.q.id !== z.id).flatMap(o => quoteItems(o.q).flatMap(it => it.picIds || [])));   // its pictures go too, unless another request uses them
+    const fin = y => { saveLead(y); for (const id of pics) if (!used.has(id)){ picCache.delete(id); removeDoc('samplePics/' + id); } S.qdraft = null; if (after) after(); else renderCrm(); sdToast('Quotation request deleted'); };
+    if (lost && x.stage !== 'lost') { const kept = clone(x); lostAsk(x, fin, () => fin(kept)); } else fin(x); };
+  const dlg = h('dialog',{id:'qdel-dlg', class:'leave', 'aria-labelledby':'qdel-t'}, h('h2',{id:'qdel-t'}, 'Delete this quotation request?'),
+    h('p',{class:'note', style:'margin:0 0 12px'}, (l.name || q.name || 'Client') + ', ' + [quoteProducts(q), quoteQtyText(q)].filter(Boolean).join(', ') + '. The client stays in your list.'),
+    h('div',{style:'display:grid;gap:8px'}, h('button',{type:'button', class:'btn danger', onclick:() => go1(false)}, 'Delete the request'), l.stage === 'lost' ? null : h('button',{type:'button', class:'btn', onclick:() => go1(true)}, 'Delete and mark the client Not interested'), h('button',{type:'button', class:'btn', onclick: close}, 'Cancel')));
+  dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  document.body.append(dlg); dlg.showModal();
+}
 function unrejectQuote(l, q){
   updQuote(l.id, q.id, (x, ll) => { if (x.reject) x.rejHist = (x.rejHist || []).concat([x.reject]); delete x.reject; x.status = 'asked'; logLead(ll, 'quote', 'Rejection undone by ' + myName() + ' — waiting for price again'); });
   S.qdraft = null; S.crmTab = 'quote'; renderCrm();
@@ -12534,7 +12566,7 @@ const MONO_PAPERS = [['sbs','SBS'], ['artcard','Art card'], ['duplex','Duplex'],
 const CORR_SHAPES = [['mailer','Mailer box'], ['both','Both side flap'], ['custom','Custom shape']];
 const CORR_PLY = [['3','3 ply'], ['5','5 ply'], ['7','7 ply']];
 const CORR_PAPERS = [['sbs','SBS'], ['duplex','Duplex'], ['kraft','Kraft']];
-const corrPrintTxt = (yes, paper) => yes === 'yes' ? 'Yes' + (paper ? ' – ' + optName(CORR_PAPERS, paper) : '') : yes === 'no' ? 'No' : '';
+const corrPrintTxt = (yes, paper) => yes ? (yes === 'yes' ? 'Yes' : 'No') + (paper ? (yes === 'yes' ? ' – ' + optName(CORR_PAPERS, paper) : ' (plain ' + optName(CORR_PAPERS, paper) + ')') : '') : '';   // the paper of a side is asked also when it is not printed (Raj, Dec 2026)
 const optName = (list, k) => (list.find(x => x[0] === k) || [, ''])[1];
 const qProdName = k => BOX[k] || k || '';
 function newQItem(product, qty){
@@ -12625,8 +12657,8 @@ function quoteMissing(it){
   if ((mono || corr) && !it.style) return mono ? 'the carton style' : 'the shape of the box';
   if (!it.rows.some(r => n0(r.qty) > 0)) return 'the quantity';
   if (it.sizeBy !== 'product' && ![it.l, it.w, it.h].every(v => n0(v) > 0)) return RIGID.has(it.product) ? 'the tray size (length, width and height)' : 'the dimensions (length, width and height)';
-  if (corr){ if (!it.ply) return 'the number of ply'; if (!it.outPrint) return 'printed outside (yes / no)'; if (it.outPrint === 'yes' && !it.outPaper) return 'the paper on the outside';
-    if (!it.inPrint) return 'printed inside (yes / no)'; if (it.inPrint === 'yes' && !it.inPaper) return 'the paper on the inside'; }
+  if (corr){ if (!it.ply) return 'the number of ply'; if (!it.outPrint) return 'printed outside (yes / no)'; if (!it.outPaper) return 'the material on the outside';
+    if (!it.inPrint) return 'printed inside (yes / no)'; if (!it.inPaper) return 'the material on the inside'; }
   else if (rig){ if (!it.board) return 'the board thickness'; }
   else if (mono){ if (!it.paperType) return 'the paper'; if (!n0(it.gsm)) return 'the paper GSM'; }
   else if (!String(it.paper || '').trim()) return 'the paper';
@@ -12673,7 +12705,7 @@ function markQuoteSent(leadId, quoteId, message, items){
     if (items) q.items = clone(items);   // with the quoted prices the salesperson typed
     q.status = 'sent'; q.sentAt = Date.now(); q.sentBy = myName(); q.message = message;
     logLead(l, 'quote', 'Quote sent to the client: ' + quoteProducts(q) + ' · ' + quoteLine(q));
-    if (['new', 'req'].includes(l.stage || 'new')) setStage(l, 'quote');
+    if (['new', 'req', 'talk', 'meet'].includes(l.stage || 'new')) setStage(l, 'quote');
     delete q.fu; delete q.ans; l.nextFollow = addDays(today(), FU_DAYS[0]); l.followNote = 'Follow-up 1 of 5'; if (l.fresh){ l.first = {at: Date.now(), mins: workMins(l.fresh.at, Date.now())}; delete l.fresh; }   // five follow-ups start (Raj, Dec 2026)
   });
 }
@@ -12773,9 +12805,9 @@ function quoteForm(){
         ...(it.product === 'corrugated' ? [
           Q('Number of ply', choice(CORR_PLY, it.ply, v => it.ply = v), true),
           Q('Printed outside?', h('div',{}, choice([['yes','Yes'], ['no','No']], it.outPrint, v => it.outPrint = v),
-            it.outPrint === 'yes' ? h('div',{class:'smpsub'}, h('div',{class:'sub', style:'margin-bottom:6px'}, 'Paper on the outside'), choice(CORR_PAPERS, it.outPaper, v => it.outPaper = v)) : null), true),
+            it.outPrint ? h('div',{class:'smpsub'}, h('div',{class:'sub', style:'margin-bottom:6px'}, 'Material on the outside'), choice(CORR_PAPERS, it.outPaper, v => it.outPaper = v)) : null), true),
           Q('Printed inside?', h('div',{}, choice([['yes','Yes'], ['no','No']], it.inPrint, v => it.inPrint = v),
-            it.inPrint === 'yes' ? h('div',{class:'smpsub'}, h('div',{class:'sub', style:'margin-bottom:6px'}, 'Paper on the inside'), choice(CORR_PAPERS, it.inPaper, v => it.inPaper = v)) : null), true),
+            it.inPrint ? h('div',{class:'smpsub'}, h('div',{class:'sub', style:'margin-bottom:6px'}, 'Material on the inside'), choice(CORR_PAPERS, it.inPaper, v => it.inPaper = v)) : null), true),
           it.outPrint === 'yes' || it.inPrint === 'yes' ? Q('Printing', prints, true) : null] : [
         isRigid ? Q('Board thickness', sel([['', 'Choose…'], ...THICK.map(t => [t, t + ' mm'])], it.board || '', {onchange:e => { it.board = e.target.value; refresh(); }}))
           : mono ? Q('Paper', h('div',{}, choice(MONO_PAPERS, it.paperType, v => it.paperType = v),
@@ -12949,7 +12981,7 @@ function quoteForm(){
   const salesReEdit = mode === 'edit' && !own && qStatus(q) !== 'asked';
   const title = mode === 'edit' ? (qStatus(q) === 'asked' || !own ? 'Edit quotation request' : 'Check & edit quote') : mode === 'pi' ? (piDone ? 'Proforma invoice request' : 'Send for proforma invoice') : mode === 'price' ? 'Give the price' : mode === 'send' ? 'Price ready – send to the client' : mode === 'quoted' ? 'Quoted price' : mode === 'view' ? 'Quotation · ' + (q.name || '') + ' · ' + QSTAT[qStatus(q)] : own ? 'Quote' : 'Create a quotation';
   const rejLine = qStatus(q) === 'rejected' && q.reject ? 'Rejected by ' + (q.reject.by || 'the owner') + ' on ' + fmtDate(ymd(new Date(q.reject.at))) + ': ' + qRejText(q.reject) + '. ' : '';
-  const help = rejLine ? rejLine + (salesReEdit ? 'Get the missing details from the client, fix the request below and press “Save & ask for a new price” to send it again.' : '')
+  const help = rejLine ? rejLine + (salesReEdit ? 'Get the missing details from the client, fix the request below and press “Request again”. If the client does not want it any more, press “Delete request”.' : '')
     : salesReEdit ? 'This quotation already has a price. Change what the client asked for: box details, quantities or the note. Press “Save & ask for a new price”; it goes back to waiting for price and the change is noted in the client’s history.'
     : mode === 'edit' && qStatus(q) === 'asked' ? 'Correct anything in the request: box details, quantities or the note. Press “Save changes”; it stays waiting for price and the change is noted in the client’s history.'
     : mode === 'edit' ? 'Correct anything that was wrong: box details, quantities or prices. Press “Save changes”; the quote keeps its place and the change is noted in the client’s history.' + (qStatus(q) === 'sent' ? ' This quote was already sent: copy the updated message and send it again if the client needs it.' : '')
@@ -12977,7 +13009,8 @@ function quoteForm(){
     }}, 'Send price to ' + (q.askedBy || 'sales')),
       h('button',{type:'button', class:'btn', onclick:() => { const l = S.leads.get(q.leadId), x = l && (l.quotes || []).find(z => z.id === q.quoteId); if (l && x) rejectQuoteAsk(l, x, () => { S.qdraft = null; S.crmTab = 'quote'; renderCrm(); }); }}, 'Reject request'));
   } else if (mode === 'edit'){
-    btns.push(h('button',{type:'button', class:'btn primary', onclick:() => { const r = saveEdit(); if (r) done(r.l); }}, salesReEdit ? 'Save & ask for a new price' : 'Save changes'));
+    btns.push(h('button',{type:'button', class:'btn primary', onclick:() => { const r = saveEdit(); if (r) done(r.l); }}, salesReEdit ? (rejLine ? 'Request again' : 'Save & ask for a new price') : 'Save changes'));
+    if (rejLine && salesReEdit) btns.push(h('button',{type:'button', class:'btn danger', onclick:() => { const l = S.leads.get(q.leadId), x = l && (l.quotes || []).find(z => z.id === q.quoteId); if (l && x) deleteReqAsk(l, x, () => { S.qdraft = null; S.crmTab = 'quote'; renderCrm(); }); }}, 'Delete request'));
     if (qStatus(q) === 'sent' && own) btns.push(h('button',{type:'button', class:'btn', onclick: async e => { const r = saveEdit(); if (!r) return; await copyText(quoteMessage(r.q, r.q.askedBy)); e.target.textContent = 'Saved · message copied'; setTimeout(() => done(r.l), 900); }}, 'Save & copy updated message'));
   } else if (mode === 'pi'){
     if (!piDone) btns.push(h('button',{type:'button', class:'btn primary', onclick:() => {
@@ -13043,7 +13076,7 @@ function proformaFromQuote(l, q){
   if (!cl.phone && l.phone) cl.phone = l.phone;
   const items = [];
   for (const it of quoteItems(q)){
-    const base = [it.product === 'mono' ? optName(MONO_STYLES, it.style) : '', it.product === 'corrugated' ? [optName(CORR_SHAPES, it.style), it.ply ? it.ply + ' ply' : '', it.outPrint === 'yes' ? 'printed outside' + (it.outPaper ? ' (' + optName(CORR_PAPERS, it.outPaper) + ')' : '') : '', it.inPrint === 'yes' ? 'printed inside' + (it.inPaper ? ' (' + optName(CORR_PAPERS, it.inPaper) + ')' : '') : ''].filter(Boolean).join(', ') : '', qRigidLike(it.product) && it.board ? it.board + ' mm board' : '', it.product === 'mono' && (it.paperType || it.gsm) ? [optName(MONO_PAPERS, it.paperType), it.gsm ? it.gsm + ' GSM' : ''].filter(Boolean).join(' ') : it.paper,
+    const base = [it.product === 'mono' ? optName(MONO_STYLES, it.style) : '', it.product === 'corrugated' ? [optName(CORR_SHAPES, it.style), it.ply ? it.ply + ' ply' : '', it.outPrint === 'yes' ? 'printed outside' + (it.outPaper ? ' (' + optName(CORR_PAPERS, it.outPaper) + ')' : '') : it.outPrint === 'no' && it.outPaper ? 'plain ' + optName(CORR_PAPERS, it.outPaper) + ' outside' : '', it.inPrint === 'yes' ? 'printed inside' + (it.inPaper ? ' (' + optName(CORR_PAPERS, it.inPaper) + ')' : '') : it.inPrint === 'no' && it.inPaper ? 'plain ' + optName(CORR_PAPERS, it.inPaper) + ' inside' : ''].filter(Boolean).join(', ') : '', qRigidLike(it.product) && it.board ? it.board + ' mm board' : '', it.product === 'mono' && (it.paperType || it.gsm) ? [optName(MONO_PAPERS, it.paperType), it.gsm ? it.gsm + ' GSM' : ''].filter(Boolean).join(' ') : it.paper,
       it.lam ? coatName(fixCoat({lam: it.lam, fx: []}).lam) : '', fxList(it.fx).join(', ')].filter(Boolean);
     for (const r of it.rows.filter(r => r.qty)) for (const p of it.prints)
       items.push({id: uid(), name: qProdName(it.product), hsn: c.hsn, size: '',
@@ -13072,7 +13105,8 @@ function quoteActs(q, l){ const own = isOwnerRole(), st = qStatus(q);
         st === 'rejected' && own ? h('button',{type:'button', class:'btn small', title:'Put it back to waiting for price', onclick:e => { e.stopPropagation(); unrejectQuote(l, q); }}, 'Undo reject') : null,
         st === 'priced' ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'send'); }}, 'Send to client') : null,
         st === 'sent' ? h('button',{type:'button', class:'btn small', onclick: async e => { e.stopPropagation(); const b = e.currentTarget; await copyText(q.message || ''); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy message', 1500); }}, 'Copy message') : null,
-        (own && st !== 'asked' && st !== 'rejected') || (S.role === 'sales' && !piOf(q)) ? h('button',{type:'button', class:'btn small' + (st === 'rejected' && !own ? ' primary' : ''), title: st === 'asked' ? 'Correct this quotation request' : own ? 'Check and correct this quote' : 'Change this request — it goes back for a new price', onclick:e => { e.stopPropagation(); openQuote(l, q, 'edit'); }}, st === 'asked' || !own ? 'Edit request' : 'Edit quote') : null,
+        (own && st !== 'asked' && st !== 'rejected') || (S.role === 'sales' && !piOf(q)) ? h('button',{type:'button', class:'btn small' + (st === 'rejected' && !own ? ' primary' : ''), title: st === 'asked' ? 'Correct this quotation request' : own ? 'Check and correct this quote' : 'Change this request — it goes back for a new price', onclick:e => { e.stopPropagation(); openQuote(l, q, 'edit'); }}, st === 'rejected' && !own ? 'Edit and request again' : st === 'asked' || !own ? 'Edit request' : 'Edit quote') : null,
+        st === 'rejected' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small danger', title:'The client does not want it any more', onclick:e => { e.stopPropagation(); deleteReqAsk(l, q); }}, 'Delete request') : null,
         st === 'sent' && !piOf(q) && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, 'Send for proforma invoice') : null,
         piOf(q) && q.pi.status === 'made' && (S.bills.get(q.pi.billId) || q.pi.pdf) ? h('button',{type:'button', class:'btn small primary', title:'Download proforma ' + (q.pi.billNo || ''), onclick:e => { e.stopPropagation(); downloadBill(S.bills.get(q.pi.billId) || q.pi.pdf, e.currentTarget); }}, '⬇ Proforma ' + (q.pi.billNo || 'PDF')) : null,
         piOf(q) ? h('button',{type:'button', class:'btn small' + (own && q.pi.status === 'requested' ? ' primary' : ''), onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, own && q.pi.status === 'requested' ? 'Make proforma' : 'Proforma request') : null,
@@ -13112,7 +13146,7 @@ function sdQuoteWork(root){
   const own = isOwnerRole(), all = allQuotes().sort((a, b) => n0(b.q.askedAt || 0) - n0(a.q.askedAt || 0) || String(b.q.date).localeCompare(String(a.q.date))), by = k => all.filter(x => qStatus(x.q) === k), card = h('section',{class:'dcard', style:'margin-bottom:18px'});
   const sec = (title, list) => { if (list.length) card.append(h('h2',{style:'margin:' + (card.childNodes.length ? '18px' : '0') + ' 0 10px'}, title + ' (' + list.length + ')'), quoteTable(list)); };
   if (own){ sec('Proforma invoice requests', piRequests()); sec('Waiting for your price', by('asked')); sec('Price given, sales to send', by('priced')); }
-  else { sec('Rejected: fix the request and send it again', by('rejected')); sec('Price ready: send to the client', by('priced')); sec('Waiting for price', by('asked')); }
+  else { sec('Rejected: request again or delete', by('rejected')); sec('Price ready: send to the client', by('priced')); sec('Waiting for price', by('asked')); }
   const rej = own ? by('rejected') : []; if (rej.length) card.append(h('details',{style:'margin-top:12px'}, h('summary',{class:'crmh', style:'cursor:pointer'}, 'Rejected (' + rej.length + ')'), quoteTable(rej.slice(0, 100))));
   if (card.childNodes.length) root.append(card);
 }
@@ -13198,6 +13232,8 @@ function sdMessage(l){
     : l.stage === 'sample' ? (smp && smp.status === 'ready' ? 'Your ' + box + ' sample is ready. Please have a look and share your feedback, so we can plan the order.' : 'Your ' + box + ' sample is in process. I will update you as soon as it is ready.')
     : l.stage === 'pf' ? 'I hope you received our proforma invoice. We will plan your production once the payment is confirmed.'
     : l.stage === 'quote' ? 'I am following up on our quotation for your ' + box + '. Shall we go ahead, or would you like any change?'
+    : l.stage === 'talk' ? 'I am following up on our discussion about your ' + box + '. Have you had a chance to decide, or is there anything you would like me to clarify?'
+    : l.stage === 'meet' ? 'I am looking forward to our meeting' + (l.nextFollow && l.nextFollow >= today() ? ' on ' + fmtDate(l.nextFollow) : '') + '. Please let me know if the time still suits you.'
     : l.stage === 'prod' ? 'Your order is in production. I will keep you updated.'
     : 'Thank you for your enquiry with FirstBox. Please share the box size, quantity and printing you need, and I will get the price for you.';
   return ['Hello' + (who ? ' ' + who : '') + ',', '', body, '', 'Regards,', myName(), 'FirstBox'].join('\n');
@@ -13220,7 +13256,7 @@ function sdFinish(id, how, o){
     if (q) q.ans = {at: Date.now(), by: myName(), k: how};
     t = {int:'Client is interested', later:'Client asked to call later', sample:'Client wants a sample'}[how];
     sdLog(x, 'call', t, {auto: true, fup: true});
-    if (how === 'sample' && ['req', 'quote', 'hold'].includes(x.stage || 'req')) setStage(x, 'sample');
+    if (how === 'sample' && ['req', 'talk', 'meet', 'quote', 'hold'].includes(x.stage || 'req')) setStage(x, 'sample');
     x.nextFollow = addDays(today(), {int:2, later:1, sample:STAGE_FOLLOW.sample}[how]); x.followNote = {int:'Client is interested', later:'Asked to call later', sample:'Wants a sample'}[how];
   }
   sdContact(x); S.sdDone = null; sdSave(x);
@@ -13230,6 +13266,7 @@ function sdMove(id, stage){
   const cur = S.leads.get(id); if (!cur || (cur.stage || 'req') === stage) return; const x = clone(cur);
   const fin = y => { sdContact(y); if (stage === 'prod' && !LEAD_CLOSED.has(cur.stage)) y.wonAt = Date.now(); S.sdDone = null; sdSave(y); sdToast((y.name || 'Client') + ' moved to ' + stageName(stage) + (y.nextFollow ? '. Follow-up ' + sdDay(y.nextFollow) : '')); };
   if (stage === 'lost') return lostAsk(x, fin, () => renderCrm());
+  if (stage === 'meet') return meetAsk(x, fin, () => renderCrm());
   setStage(x, stage); fin(x);
 }
 // A client who came by e-mail is answered by e-mail only: no WhatsApp button anywhere for them (Raj, Dec 2026).
@@ -13508,7 +13545,7 @@ function sdOverview(root){
       h('span',{}, sdChip(x.late ? x.late + ' late' : 'On time', x.late ? 'b' : 'g')))))),
     h('section',{class:'dcard ds4'}, h('h2',{}, 'Needs you'), need.length ? need.slice(0, 6) : h('p',{class:'dn', style:'margin-top:8px'}, 'Nothing is waiting for you.')),
     h('section',{class:'dcard ds4'}, h('h2',{}, 'Where leads come from'), src.length ? sdBars(src) : null, h('p',{class:'dn', style:'margin-top:10px'}, src.length ? 'Added in the last 90 days' : 'No new leads in the last 90 days.')),
-    h('section',{class:'dcard ds4'}, h('h2',{}, 'Open clients by stage'), sdBars(LEAD_STAGES.slice(0, 4).map(([k, n]) => [n, open.filter(l => (l.stage || 'req') === k).length]), '#2a78d6')),
+    h('section',{class:'dcard ds4'}, h('h2',{}, 'Open clients by stage'), sdBars(LEAD_STAGES.slice(0, 6).map(([k, n]) => [n, open.filter(l => (l.stage || 'req') === k).length]), '#2a78d6')),
     h('section',{class:'dcard ds4'}, h('h2',{}, hr < 17 ? 'Today so far' : 'Today’s summary'), h('ul',{class:'sdsum'}, h('li',{}, sdPl(done, 'follow-up') + ' done, ' + late + ' late.'), h('li',{}, worst && worst.late ? worst.p.name + ' has the most late follow-ups (' + worst.late + ').' : 'Nobody has late follow-ups.'),
       h('li',{}, over.length ? over.slice(0, 3).map(l => l.name).join(', ') + ' still ' + (over.length === 1 ? 'needs' : 'need') + ' a first reply.' : 'No new lead is waiting too long.'), h('li',{}, quiet.length ? sdPl(quiet.length, 'quote') + (quiet.length === 1 ? ' is' : ' are') + ' quiet, worth ' + dMoney(qv) + '.' : 'No quote is quiet.'), why.length ? h('li',{}, 'Clients mostly said no because of: ' + why.slice(0, 2).map(x => x[0] + ' (' + x[1] + ')').join(', ') + '.') : null))));
 }
