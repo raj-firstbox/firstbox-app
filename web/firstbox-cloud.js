@@ -418,6 +418,18 @@
     reply: (id, rid, text) => inqCall({ action: 'reply', id, rid, text }),
     set: (id, o) => inqCall({ action: 'set', id, ...o })
   });
+  // AI writes a reply, a person checks and sends it (Raj, Dec 2026): the reply-writer Edge Function only gives back text.
+  window.firstboxReply = Object.freeze({
+    async write(o) {
+      const { data, error } = await sb.functions.invoke('reply-writer', { body: o });
+      if (error) {
+        let msg = 'Could not reach the writing service. Check the internet and try again.';
+        try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* keep the message */ }
+        throw new Error(msg);
+      }
+      return data || {};
+    }
+  });
   window.firstboxWa = Object.freeze({
     async send(phone, text) {
       const { data, error } = await sb.functions.invoke('whatsapp-webhook', { body: { action: 'send', phone, text } });

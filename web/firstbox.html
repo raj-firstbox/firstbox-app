@@ -1432,6 +1432,10 @@ dialog.leave,.sharecard{border-radius:22px}
 #fbc-auth .box{border:0;border-radius:24px;padding:30px;box-shadow:0 0 0 1px rgba(140,62,18,.07),0 24px 60px rgba(130,60,20,.13)}#fbc-auth h1{font-size:24px}#fbc-auth label{font-size:14px;letter-spacing:0;text-transform:none}#fbc-auth .go{background:#EB6123;border-radius:12px;padding:13px;box-shadow:0 6px 14px rgba(235,97,35,.22)}#fbc-auth .go:hover{background:#D4531A}#fbc-auth input:focus{outline:0}
 .linkbtn{color:var(--accink);text-decoration:none;font-weight:600}.linkbtn:hover{text-decoration:underline}
 
+.aibar{display:grid;gap:9px;background:var(--sunk);border-radius:16px;padding:12px;margin:0}#sdmsg .aibar{margin-top:14px}.aitop{display:flex;gap:8px}.aitop input{flex:1;min-width:0;margin:0!important;background:#fff}.aiw{background:#231A15!important;color:#fff!important;flex:none}.aiw svg{color:#FF9A62}.aimore{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.aic{border:0;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1px #E2D9D2;color:var(--fg);font-size:13.5px;font-weight:500;min-height:34px;padding:5px 11px}.aic:hover{background:#FFF6F0}.aibar[aria-busy] button{opacity:.55}.aisay{font-size:14px;color:var(--muted)}.aisay:empty{display:none}.aisay.warn{color:#6F5200;background:var(--warn-soft);border-radius:10px;padding:8px 10px;font-weight:600}.aisay.bad{color:#A52B23}
+@media (max-width:640px){.aitop{flex-wrap:wrap}.aitop input{flex:1 1 100%}.aiw{flex:1!important}.aic{min-height:40px}}
+#sdmsg{max-height:calc(100dvh - 24px);overflow:auto}
 /* bars */
 .prog{height:10px;border-radius:8px;background:var(--track)}.prog>i{border-radius:8px;background:linear-gradient(90deg,#F58A55,#EB6123)}.prog.done>i{background:linear-gradient(90deg,#4DB27A,#1C7743)}
 .mix{padding:18px 20px;margin-bottom:20px}
@@ -13180,6 +13184,30 @@ function sdMove(id, stage){
 const byMail = l => !!l && l.source === 'email';
 const mailThread = l => [...(S.inbox || new Map()).values()].filter(x => x.leadId === l.id && x.email).sort((a, b) => n0(inqLast(b).at) - n0(inqLast(a).at))[0] || null;
 const sdMsgBtn = (l, fn, label, cls) => h('button',{type:'button', class: cls || (byMail(l) ? 'sdb o' : 'sdb wa'), onclick:e => { e.stopPropagation(); fn(); }}, dSvg(byMail(l) ? SDI.mail : SDI.wa), label || (byMail(l) ? 'E-mail' : 'WhatsApp'));
+// ----- AI writes, the sales team sends (Raj, Dec 2026) -----
+// A row under a message box: writes the reply from this client's own conversation, quotation and notes (Edge Function reply-writer). It only fills the box.
+// o {kind 'inq'|'lead', id, area, set(text), busy(on)}. The signature is added here with the person's own name.
+const aiNote = {};
+function aiBar(o){
+  if (!window.firstboxReply || isRO()) return null;
+  const key = o.kind + o.id, say = h('div',{class:'aisay', role:'status', 'aria-live':'polite'}), sign = '\n\nRegards,\n' + myName() + '\nFirstBox'; let on = false, before = null;
+  const note = h('input',{type:'text', value: aiNote[key] || '', 'aria-label':'What should it say (optional)', placeholder:'Optional: what to say, or paste the client’s message', oninput:e => { aiNote[key] = e.target.value; }, onkeydown:e => { if (e.key === 'Enter'){ e.preventDefault(); run('write', main); } }});
+  const put = t => { o.area.value = t; o.set(t); };
+  const undo = h('button',{type:'button', class:'linkbtn', hidden:true, onclick:() => { put(before); undo.hidden = true; say.textContent = ''; }}, 'Undo');
+  async function run(how, btn){
+    if (on) return; on = true; bar.setAttribute('aria-busy', 'true'); o.busy && o.busy(true); const was = o.area.value; o.area.readOnly = true; say.className = 'aisay'; say.textContent = how === 'write' ? 'Writing…' : 'Changing…';
+    try {
+      const a = await window.firstboxReply.write({kind: o.kind, id: o.id, how, draft: was, note: note.value.trim()});
+      before = was; put(a.text + sign); undo.hidden = false;
+      if ((a.check || []).length){ say.className = 'aisay warn'; say.textContent = 'Check before sending: ' + a.check.join(', ') + (a.check.length > 1 ? ' are amounts' : ' is an amount') + ' not in the quotation sent.'; } else say.textContent = 'Read it before you send.';
+    } catch(e){ say.className = 'aisay bad'; say.textContent = e.message; }
+    on = false; bar.removeAttribute('aria-busy'); o.area.readOnly = false; o.busy && o.busy(false); if (o.area.isConnected && btn.isConnected) o.area.focus({preventScroll: true}); else if (S.view === 'crm') renderCrm();
+  }
+  const main = h('button',{type:'button', class:'sdb aiw', onclick:() => run('write', main)}, dSvg('<path d="M12 4l1.7 4.8L18.5 10.5l-4.8 1.7L12 17l-1.7-4.8L5.5 10.5l4.8-1.7zM19 16v4M17 18h4"/>'), 'Write with AI');
+  const more = [['short','Shorter'], ['polite','More polite'], ['hindi','In Hindi'], ['hinglish','In Hinglish']].map(([k, t]) => { const b = h('button',{type:'button', class:'aic', onclick:() => run(k, b)}, t); return b; });
+  const bar = h('div',{class:'aibar'}, h('div',{class:'aitop'}, note, main), h('div',{class:'aimore'}, more, undo), say);
+  return bar;
+}
 // The ready message: check it, then WhatsApp opens with it (or, for an e-mail client, it is sent from the FirstBox mailbox in the same conversation).
 // count = marks the follow-up; count=false: just a message, the follow-up stays as it is. o {text, done(text)}: another text, e.g. a quotation.
 function sdCompose(l, count, o){
@@ -13202,7 +13230,7 @@ function sdCompose(l, count, o){
     else window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
     done(text); };
   const go1 = h('button',{type:'button', class: mail ? 'sdb o' : 'sdb wa', onclick:() => send(false)}, dSvg(mail ? SDI.mail : SDI.wa), h('span',{}, direct ? 'Send e-mail' : mail ? 'Open e-mail' : 'Open WhatsApp'));
-  const dlg = h('dialog',{id:'sdmsg', 'aria-label':'Message to ' + (l.name || 'client')}, h('h2',{}, (mail ? 'E-mail to ' : 'Message to ') + (l.name || 'client')), h('p',{class:'dn', style:'margin:4px 0 0;overflow-wrap:anywhere'}, direct ? 'Check it and change anything you like. Send e-mail sends it to ' + to + ', in the same conversation.' : mail ? 'Check it and change anything you like. It opens in your e-mail app, where you press send.' : 'Check it and change anything you like. It opens in WhatsApp, where you press send.'), ta, to ? null : box, err,
+  const dlg = h('dialog',{id:'sdmsg', 'aria-label':'Message to ' + (l.name || 'client')}, h('h2',{}, (mail ? 'E-mail to ' : 'Message to ') + (l.name || 'client')), h('p',{class:'dn', style:'margin:4px 0 0;overflow-wrap:anywhere'}, direct ? 'Check it and change anything you like. Send e-mail sends it to ' + to + ', in the same conversation.' : mail ? 'Check it and change anything you like. It opens in your e-mail app, where you press send.' : 'Check it and change anything you like. It opens in WhatsApp, where you press send.'), o.text ? null : aiBar({kind:'lead', id: l.id, area: ta, set: () => {}, busy: v => { go1.disabled = v; }}), ta, to ? null : box, err,
     h('div',{class:'sdacts'}, h('button',{type:'button', class:'sdb', onclick: close}, 'Cancel'), direct ? null : h('button',{type:'button', class:'sdb', onclick:() => send(true)}, 'Copy instead'), go1));
   dlg.addEventListener('cancel', e => { e.preventDefault(); if (!go1.disabled) close(); });
   document.body.append(dlg); dlg.showModal();
@@ -13289,7 +13317,7 @@ function inqTalk(x){
   }}, 'Send reply');
   return h('div',{class:'inqtalk'}, h('div',{class:'inqmsgs'}, inqMsgs(x).map(m => h('div',{class:'inqb ' + m.dir + (m.state === 'failed' ? ' bad' : '')}, h('div',{class:'inqw'}, h('b',{}, m.dir === 'out' ? (m.by || 'FirstBox') : m.by || inqName(x)), h('time',{}, time(n0(m.at)))), h('div',{class:'inqx'}, m.text || '(no text)'),
       (m.files || []).length ? h('div',{class:'dn'}, 'Attached: ' + m.files.join(', ') + '. Open it in the mailbox.') : null, m.state === 'failed' ? h('div',{class:'inqe'}, m.error || 'Not sent.') : m.state === 'sending' ? h('div',{class:'dn'}, 'Sending. If this stays, check the Sent folder of the mailbox before sending again.') : null))),
-    ro ? null : !x.email ? h('p',{class:'dn'}, 'No e-mail address to reply to. Please call.') : h('div',{class:'inqr'}, h('label',{class:'dn'}, 'Reply to ' + x.email + '. Check it before you send.'), area, h('div',{class:'row', style:'gap:8px;align-items:center'}, send, inqWaits(x) ? h('button',{type:'button', class:'sdb', onclick:() => inqSet(x, {handled: true, handledAt: Date.now()}, 'Marked as answered')}, 'No reply needed') : null, say)));
+    ro ? null : !x.email ? h('p',{class:'dn'}, 'No e-mail address to reply to. Please call.') : h('div',{class:'inqr'}, h('label',{class:'dn'}, 'Reply to ' + x.email + '. Check it before you send.'), aiBar({kind:'inq', id: x.id, area, set: t => { D[x.id] = t; }, busy: v => { send.disabled = v; }}), area, h('div',{class:'row', style:'gap:8px;align-items:center'}, send, inqWaits(x) ? h('button',{type:'button', class:'sdb', onclick:() => inqSet(x, {handled: true, handledAt: Date.now()}, 'Marked as answered')}, 'No reply needed') : null, say)));
 }
 function inqPanel(root){
   const x = S.inqOpen && (S.inbox || new Map()).get(S.inqOpen); if (!x || S.crmOpen){ S.inqShown = null; return; }
