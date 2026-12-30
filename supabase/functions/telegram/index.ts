@@ -2,7 +2,9 @@
 //
 // Same assistant as in the app: ../_shared/core.js is the app's own code (made from web/firstbox.html by tools/make-core.mjs), so numbers, rules, doubts and
 // PDFs are the same. From Telegram (checked by the secret header) only the ONE linked private chat is answered. His message is kept as asktg/<id>; the reply is
-// sent with a button for every card (m:<card> makes it and sends the PDF, d:<card> drops it). To-dos and notes are saved at once (r: removes them).
+// sent with a button for every card (m:<card> makes it and sends the PDF, d:<card> drops it). Diary entries are saved at once (r: removes them).
+// Reminders: a diary line with remind is sent at its time. Postgres calls {action:'tick'} when one is due (supabase/telegram-reminders.sql, every minute; it needs no login
+// because it only sends what is due to the linked chat). Buttons under it: n: done, h: in an hour, t: tomorrow 10 am. config/telegramTick = last call.
 // A card he has not pressed is a waiting draft {n, name, input, state:'wait'} on the reply, which the app also shows as a card. The conversation is in
 // config/telegramChat, the link in config/telegram {chat, user, name, bot, code, codeAt, at}; config/telegramLock lets one message work at a time.
 // From the app (owner login): {action: 'status' | 'connect' | 'off'}.
@@ -89,7 +91,7 @@ async function openApp() {
   S.waLeads = new Map(); for (const [id, x] of S.leads) { if (C.waHidden(x)) { S.waLeads.set(id, x); S.leads.delete(id); } else if (!x.stage || C.STAGE_MAP[x.stage]) x.stage = C.STAGE_MAP[x.stage] || 'req'; }
   for (const x of S.inbox.values()) { if (x.status === 'added') x.status = 'client'; if (x.status === 'ignored') x.status = 'closed'; }
   S.settings = { ...S.settings, ...(cfg || {}) }; S.billing = billing; S.shared = lists || {}; S.team = new Map(team.map((x: any) => [x.user_id, { role: x.role, label: x.name || '', id: x.user_id }]));
-  Object.assign(S, { role: 'owner', trueOwner: true, onServer: true, myId: me.user_id || '', myName: String(me.name || 'Raj').trim().split(/[\s,–-]+/)[0], db: { doc: (p: string) => ({ get: async () => { const [c, id] = p.split('/'), d = await get(c, id); return { exists: !!d, data: () => d }; } }) }, view: 'home' });
+  Object.assign(S, { role: 'owner', trueOwner: true, onServer: true, clock: () => india(Date.now()).slice(11, 16), myId: me.user_id || '', myName: String(me.name || 'Raj').trim().split(/[\s,–-]+/)[0], db: { doc: (p: string) => ({ get: async () => { const [c, id] = p.split('/'), d = await get(c, id); return { exists: !!d, data: () => d }; } }) }, view: 'home' });
   for (const k of [...Object.keys(S.loaded), ...Object.values(MAPS)]) S.loaded[k] = true;
 
   // the conversation so far
@@ -101,11 +103,12 @@ async function openApp() {
   for (const c of a.cards) { const d = c.state === 'open' && draft(c); if (d && d.state !== 'wait') { c.state = d.state; a.events.push('Card ' + c.id + ' was ' + (d.state === 'done' ? 'finished' : d.state) + ' in the app'); } }
   for (const x of [...S.tg.values()].sort((p: any, q: any) => p.at - q.at)) for (const d of x.drafts || []) if (d.state === 'wait' && !a.cards.some((c) => c.tg && c.tg.id === x.id && c.tg.n === d.n)) {   // prepared before the buttons existed
     const n = a.cards.length; await C.askTool(d.name, { ...d.input, _tg: { id: x.id, n: d.n }, _doubts: [] }).catch(() => {}); if (a.cards.length > n) a.events.push('Card ' + a.cards.length + ' (' + d.name + ') from earlier is still open: ' + JSON.stringify(d.input)); }
+  for (const x of S.tg.values()) if (x.rem && x.at > (st.at || 0)) a.events.push('Reminder sent to him: ' + x.text);
   a.log.length = 0;
   const settle = async () => { for (let i = 0; i < 5 && (timers.size || writes.length); i++) { const t = [...timers.values()]; timers.clear(); t.forEach((f) => f()); await Promise.all(writes.splice(0)); await new Promise((r) => setTimeout(r, 0)); } const b = bad; bad = ''; return b; };
   const keep = async () => {
     const m = a.msgs; while (JSON.stringify(m).length > 60000) { const k = m.findIndex((x: any, i: number) => i > 0 && x.role === 'user' && typeof x.content === 'string'); if (k < 1) break; m.splice(0, k); }
-    await put('config', 'telegramChat', JSON.parse(JSON.stringify({ msgs: m, events: a.events, turn: a.turn, doubt: a.doubt, at: Date.now(), count: a.cards.length, cards: a.cards.filter((c) => c.state === 'open').map((c) => ({ ...c, smp: [...c.smp] })) })));
+    await put('config', 'telegramChat', JSON.parse(JSON.stringify({ msgs: m, events: a.events, turn: a.turn, doubt: a.doubt, at: Date.now(), count: a.cards.length, cards: [...a.cards.filter((c) => c.w && c.state === 'done').slice(-20), ...a.cards.filter((c) => c.state === 'open')].map((c) => ({ ...c, smp: [...c.smp] })) })));
   };
   return { C, S, a, settle, keep, today };
 }
@@ -131,12 +134,13 @@ async function answer(chat: number, mine: string) {
       app = await openApp(); const { C, a, S } = app, had = new Map(a.cards.map((c) => [c, c.state])), n0 = a.cards.length;
       await C.askSend(open.map((x) => x.data.text).join('\n'));
       const mineLog = a.log.filter((x: any) => x.who === 'app'); out.bad = mineLog.some((x: any) => x.bad) || undefined;
-      for (const c of a.cards.slice(n0)) if (c.kind === 'todo' && c.state === 'open') { await C.ASK_CARDS.todo.make(c); if (c.state === 'done') out.saved.push({ id: c.open.id, kind: c.todo.kind, text: c.todo.text, due: c.todo.due }); }
+      for (const c of a.cards.slice(n0)) if (c.w && c.state === 'done') out.saved.push({ ids: c.w.ids, head: c.w.head, text: c.w.text.split('\n').slice(0, 2).join(': ').replace(': • ', ': ') + (c.w.ids.length > 1 ? ' and ' + (c.w.ids.length - 1) + ' more' : ''), full: c.w.text });
       cards = a.cards.slice(n0).filter((c) => c.state === 'open');
       for (const [c, was] of had) if (was === 'open' && c.state === 'replaced') C.tgSettle(c, 'replaced');
       for (const c of cards) { const i = { ...c.input }; for (const k of ['replaces', '_tg', '_doubts']) delete i[k]; c.input = i; c.tg = { id, n: c.id }; out.drafts.push({ n: c.id, name: NAMES[c.kind], input: i, state: 'wait' }); }
       out.text = mineLog.map((x: any) => x.text).filter(Boolean).join('\n\n').trim(); opts = mineLog.flatMap((x: any) => x.opts || []); pdfs = mineLog.filter((x: any) => x.pdf).map((x: any) => x.pdf);
       if (out.bad) out.text += '\n\nYour message is kept. ' + (/credit|billing/i.test(out.text) ? 'The AI account may be out of money.' : 'You can send it again in a minute.');
+      if (out.saved.length) { if (/^(noted|saved|done)\.?$/i.test(out.text)) out.text = ''; out.text = 'Noted in your diary:\n\n' + out.saved.map((x: any) => x.full).join('\n\n') + (out.text ? '\n\n' + out.text : '') + (out.saved.some((x: any) => /\nReminder: /.test(x.full)) && !await get('config', 'telegramTick') ? '\n\nReminders are not switched on yet, so no message will come. The one-time step is in the app: chat, Telegram.' : ''); for (const x of out.saved) delete x.full; }
       if (await app.settle()) out.text += '\n\nSomething could not be saved. Please check it in the app.';
       S.tg.set(id, { ...out, id });
     } catch (e) { console.error('telegram', (e as Error).message); out.bad = true; out.text = 'This did not work just now. Your message is kept in the app. Send it again in a minute.'; }
@@ -171,6 +175,29 @@ async function press(chat: number, message: number, k: string, n: number) {
   });
 }
 
+// ----- reminders -----
+async function tick() {
+  await put('config', 'telegramTick', { at: Date.now() });
+  const link = await get('config', 'telegram') || {}; if (!link.chat) return;
+  const now = india(Date.now()).slice(0, 16), docs = await all('diary'), by = new Map(docs.map((d) => [d.id, d.data])), groups = new Map<string, any[]>();
+  for (const d of docs) if (d.data.remind && d.data.remind <= now && !d.data.reminded && !d.data.done) { const k = d.data.remind + '|' + (d.data.parent || d.id); groups.set(k, [...(groups.get(k) || []), d]); }
+  for (const g of groups.values()) {
+    const mine: any[] = [];   // claimed one by one, so two calls at the same time never send it twice
+    for (const d of g) { const { data: row } = await sb.from('docs').select('data, updated_at').eq('col', 'diary').eq('id', d.id).maybeSingle() as any; if (!row || row.data.reminded) continue;
+      const { data } = await sb.from('docs').update({ col: 'diary', id: d.id, data: { ...row.data, reminded: Date.now() }, updated_at: new Date().toISOString() }).eq('col', 'diary').eq('id', d.id).eq('updated_at', row.updated_at).select('id'); if (data?.length) mine.push(d); }
+    if (!mine.length) continue;
+    const head = by.get(mine[0].data.parent), id = uid(), text = 'Reminder\n' + (head ? head.text + '\n' : '') + mine.map((d) => (head ? '• ' : '') + d.data.text).join('\n');
+    try { await put('asktg', id, { who: 'app', at: Date.now(), text, rem: mine.map((d) => d.id), drafts: [], saved: [] }); await say(link.chat, text, [{ t: 'Done', d: 'n:' + id }, { t: 'Remind me in 1 hour', d: 'h:' + id }, { t: 'Tomorrow, 10 am', d: 't:' + id }]); }
+    catch (e) { console.error('telegram reminder', (e as Error).message); for (const d of mine) await put('diary', d.id, d.data); await del('asktg', id); }
+  }
+}
+async function reminded(chat: number, message: number, k: string, id: string) {
+  const x = await get('asktg', id); if (!x?.rem || x.did) return; x.did = k; await put('asktg', id, x); await tg('editMessageReplyMarkup', { chat_id: chat, message_id: message, reply_markup: kb([]) }).catch(() => {});
+  const at = k === 'h' ? india(Date.now() + 3600000).slice(0, 16) : india(Date.now() + 86400000).slice(0, 10) + 'T10:00'; let n = 0;
+  for (const i of x.rem) { const d = await get('diary', i); if (!d) continue; n++; if (k === 'n') d.done = { at: Date.now() }; else { d.remind = at; delete d.reminded; } d.updatedAt = Date.now(); await put('diary', i, d); }
+  await say(chat, !n ? 'This was removed from your diary.' : k === 'n' ? 'Ticked in your diary.' : 'I will remind you ' + (k === 'h' ? 'at ' + at.slice(11) + '.' : 'tomorrow at 10 am.'));
+}
+
 async function fromTelegram(u: any) {
   const cb = u.callback_query, m = cb ? cb.message : u.message, from = (cb || m)?.from, chat = m?.chat; if (!m || !from || chat?.type !== 'private') return;
   const link = await get('config', 'telegram') || {}, text = String(m.text || '').trim();
@@ -186,9 +213,9 @@ async function fromTelegram(u: any) {
   let mine = text || String(m.caption || '').trim();
   if (cb) {
     await tg('answerCallbackQuery', { callback_query_id: cb.id }).catch(() => {});
-    const [k, id, ix] = String(cb.data || '').split(':'); if (k === 'm' || k === 'd') return press(chat.id, m.message_id, k, Number(id));
+    const [k, id, ix] = String(cb.data || '').split(':'); if (k === 'm' || k === 'd') return press(chat.id, m.message_id, k, Number(id)); if (k === 'n' || k === 'h' || k === 't') return reminded(chat.id, m.message_id, k, id);
     const d = await get('asktg', id); if (!d) return;
-    if (k === 'r') { const s = (d.saved || [])[Number(ix)]; if (!s || s.gone) return; await del('diary', s.id); s.gone = true; await put('asktg', id, d);
+    if (k === 'r') { const s = (d.saved || [])[Number(ix)]; if (!s || s.gone) return; for (const x of s.ids || [s.id]) await del('diary', x); if (s.head && !(await all('diary')).some((x) => x.data.parent === s.head)) await del('diary', s.head); s.gone = true; await put('asktg', id, d);
       const left = d.saved.map((x: any, i: number) => ({ x, i })).filter((y: any) => !y.x.gone);
       await tg('editMessageReplyMarkup', { chat_id: chat.id, message_id: m.message_id, reply_markup: { inline_keyboard: left.map((y: any) => [{ text: ('Remove: ' + y.x.text).slice(0, 60), callback_data: 'r:' + id + ':' + y.i }]) } }).catch(() => {});
       await say(chat.id, 'Removed: ' + s.text); return; }
@@ -212,11 +239,13 @@ Deno.serve(async (req: Request) => {
     const rt = (globalThis as any).EdgeRuntime; if (rt?.waitUntil) rt.waitUntil(work); else await work;
     return json({ ok: true });
   }
+  const body = await req.json().catch(() => ({})) as any;
+  if (body.action === 'tick') { await tick(); return json({ ok: true }); }
   const { data: u } = await sb.auth.getUser((req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''));
   if (!u?.user) return json({ error: 'Please sign in again.' }, 401);
   const { data: mem } = await sb.from('members').select('role').eq('user_id', u.user.id).maybeSingle();
   if (!mem || (mem as any).role !== 'owner') return json({ error: 'Only the owner can use this.' }, 403);
-  const { action } = await req.json().catch(() => ({})) as any, link = await get('config', 'telegram') || {};
+  const { action } = body, link = await get('config', 'telegram') || {};
   if (!TOKEN) return json({ ready: false });
   try {
     if (action === 'connect') {
@@ -227,5 +256,5 @@ Deno.serve(async (req: Request) => {
     }
     if (action === 'off') { await tg('deleteWebhook', { drop_pending_updates: true }); await put('config', 'telegram', {}); return json({ ready: true, linked: false }); }
   } catch (e) { return json({ error: /unauthorized|not found/i.test((e as Error).message) ? 'Telegram does not accept the bot token. Copy it again from BotFather into Supabase.' : 'Telegram: ' + (e as Error).message }, 502); }
-  return json({ ready: true, linked: !!link.chat, name: link.name || '', bot: link.bot || '' });
+  return json({ ready: true, linked: !!link.chat, name: link.name || '', bot: link.bot || '', reminders: !!await get('config', 'telegramTick') });
 });

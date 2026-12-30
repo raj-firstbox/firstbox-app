@@ -1075,9 +1075,18 @@ body.has-side .side{display:flex}
 .dynum{flex:0 0 26px;height:26px;border:1.5px solid var(--fg);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:600;color:var(--fg)}
 .dyrow.dysub .dynum{flex-basis:22px;height:22px;font-size:11.5px}
 .dyrow.new .dynum{border-style:dashed;color:var(--muted);border-color:var(--muted)}
-input.dyline{flex:1 1 auto;min-width:0;border:0;background:transparent;padding:8px 2px;font-size:16px;box-shadow:none;outline:none}
-input.dyline:focus{background:#FAFAFB}
-.dyrow.done input.dyline{color:var(--muted)}
+.dyline{flex:1 1 auto;min-width:0;border:0;background:transparent;padding:8px 2px;font-size:16px;box-shadow:none;outline:none}
+.dyline:focus{background:#FAFAFB}
+textarea.dyline{resize:none;overflow:hidden;min-height:0!important;line-height:1.4;font-family:inherit}
+.dyrem{border:0;background:none;color:#B9B4C0;cursor:pointer;padding:3px 6px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;white-space:nowrap;opacity:0}
+.dyrem svg{width:15px;height:15px}.dyrem.on{opacity:1;color:var(--accent);font-weight:600}.dyrow:hover .dyrem,.dyrem:focus{opacity:1}
+@media (hover:none){.dyrem{opacity:1}}
+.dyremin{width:auto;flex:0 0 auto}
+.dycoming{margin-top:12px;font-size:13px;color:var(--muted)}.dycoming ul,.dycday ul{margin:4px 0 0;padding-left:20px}
+.dyccard{margin-bottom:12px;padding:14px 18px;max-width:900px}.dyccard h3{margin:0 0 6px;font-size:16px}.dycday{margin-top:8px}.dycday li{margin:3px 0;overflow-wrap:anywhere}.dycday li.done{color:var(--muted);text-decoration:line-through}
+.dyrow:has(.dyremin:not([hidden])){flex-wrap:wrap}.dyrow:has(.dyremin:not([hidden])) .dyline{flex:1 1 55%}
+@media (max-width:640px){.dyrow{gap:6px}.dyrem{padding:3px}.dyrem.on span{white-space:normal;max-width:74px;text-align:left}}
+.dyrow.done .dyline{color:var(--muted)}
 .dyfrom{font-size:11.5px;color:var(--muted);white-space:nowrap}
 .dydel{border:0;background:none;color:#B9B4C0;font-size:18px;cursor:pointer;padding:2px 6px;border-radius:6px;opacity:0}
 .dyrow:hover .dydel,.dydel:focus,.dydel.sure{opacity:1}
@@ -1091,7 +1100,7 @@ input.dyline:focus{background:#FAFAFB}
 .dysubbtn{white-space:nowrap}
 .dypagefoot{margin-top:10px}
 @media (hover:none){.dydel{opacity:1}}
-@media (max-width:640px){.dypage{padding:4px 10px 10px}.dyrow.dysub{padding-left:24px}.dysubbtn{padding:4px 8px;font-size:0}.dysubbtn::before{content:'↳';font-size:16px}input.dyline{font-size:16px}.dyfrom{display:none}}
+@media (max-width:640px){.dypage{padding:4px 10px 10px}.dyrow.dysub{padding-left:24px}.dysubbtn{padding:4px 8px;font-size:0}.dysubbtn::before{content:'↳';font-size:16px}.dyline{font-size:16px}.dyfrom{display:none}}
 .dyno{display:inline-block;min-width:22px;margin-right:4px;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
 .dyitem{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:6px}
 .dyitem.editing{display:grid;gap:10px;border-color:var(--accent)}
@@ -1210,7 +1219,7 @@ body.dash #view-home{max-width:none;padding:0}
 @media (hover:hover){.dcard .dyrow:not(:hover) .dydel:not(.sure){display:none}}
 .dcard .dyrow.new{position:sticky;bottom:0;background:var(--surface);z-index:1}
 .dcard .dypage.compact .dyfrom,.dcard .dypage.compact .dysubbtn{display:none}
-.dcard input.dyline{color:var(--fg)}.dcard input.dyline:focus{background:var(--sunk)}
+.dcard .dyline{color:var(--fg)}.dcard .dyline:focus{background:var(--sunk)}
 .dcard .dyrow .dynum{border-color:var(--muted)}
 .dcard .dytick:checked + .dytickmark{animation:dbump .3s}
 @keyframes dbar{from{height:0}}@keyframes dwide{from{width:0}}@keyframes dring{from{stroke-dasharray:0 400}}
@@ -1480,7 +1489,7 @@ body.has-ask main.wrap{padding-bottom:104px!important}
 .hdivider{visibility:hidden;margin:8px 0}
 .hgrid.work{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
 .side .savestate,.sidefoot{font-size:13px}
-.dylines input.dyline,.dypage input.dyline{border-color:transparent!important;background:transparent;box-shadow:none!important;padding:6px 8px}.dypage input.dyline:focus{background:var(--sunk)}
+.dylines .dyline,.dypage .dyline{border-color:transparent!important;background:transparent;box-shadow:none!important;padding:6px 8px}.dypage .dyline:focus{background:var(--sunk)}
 .dypage{border:0;border-radius:20px;box-shadow:var(--dsh)}.dcard .dypage{box-shadow:none}
 .tablebox>.note,.tablebox>.sub{padding:14px 20px 0}
 nav.jump:not([aria-label="Calculators"]){width:fit-content;max-width:100%}
@@ -5532,7 +5541,7 @@ function askRows(type){
   if (type === 'costing') for (const j of S.jobs.values()){ const f = jobFigures(j); add(j.id, () => go('job', j.id), {id: j.id, date: j.date || askDay(j.createdAt), client: j.client || '', items: [j.description || j.item, BOX[j.boxType]].filter(Boolean).join(', '), cost_per_pc: askN(f.costPc), quoted_per_pc: f.pricePc, profit_percent_on_cost: f.onCost == null ? null : askN(f.onCost)}, {qty: n0(j.qty), cost: f.cost, amount: n0(f.value), estimated_profit: n0(f.profit)}, null, j); }
   if (type === 'client' || type === 'follow_up') for (const l of S.leads.values()){ if (type === 'follow_up' && !l.nextFollow) continue; const last = (l.log || []).at(-1);
     add(l.id, () => { S.crmTab = 'leads'; S.crmOpen = l.id; go('crm'); }, {client: l.name || '', date: type === 'follow_up' ? l.nextFollow : askDay(l.createdAt), contact: l.contact || '', city: l.city || '', product: BOX[l.product] || '', status: stageName(l.stage) + (type === 'follow_up' && l.nextFollow < today() ? ', late' : ''), next_follow_up: l.nextFollow || '', follow_up_note: l.followNote || '', person: leadOwnerName(l), last_note: last ? askCut(last.date + ' ' + last.text, 160) : ''}, {}, null, l); }
-  if (type === 'todo') for (const x of S.diary.values()) add(x.id, () => go('diary'), {id: x.id, date: x.due || x.promise || x.date || '', client: x.client || '', kind: {line:'diary line', job:'job in hand', todo:'to-do', note:'note'}[x.kind] || 'note', text: askCut(x.text, 300), status: x.done || x.sent ? 'done' : x.kind === 'note' ? '' : 'open' + ((x.due || x.promise) && (x.due || x.promise) < today() ? ', late' : '')}, {}, null, x);
+  if (type === 'todo') for (const x of S.diary.values()) add(x.id, () => go('diary'), {id: x.id, date: x.due || x.promise || x.date || '', client: dyWho(x), kind: {line: x.note ? 'diary note' : 'diary line', job:'job in hand', todo:'to-do', note:'note'}[x.kind] || 'note', text: askCut(x.text, 300), reminder: x.remind || '', status: x.done || x.sent ? 'done' : x.kind === 'note' || x.note ? '' : 'open' + ((x.due || x.promise) && (x.due || x.promise) < today() ? ', late' : '')}, {}, null, x);
   if (type === 'stock') for (const i of S.stock.values()) add(i.id, () => go('stock'), {id: i.id, items: stockLabel(i), unit: i.unit || '', order_when_below: n0(i.reorder) || '', status: n0(i.qty) < 0 ? 'short' : n0(i.reorder) > 0 && n0(i.qty) <= n0(i.reorder) ? 'low' : 'ok'}, {qty: n0(i.qty)}, null, i);
   if (type === 'purchase_bill') for (const p of S.purchases.values()){ if (NEWDOC.has(p.id)) continue; const c = purCalc(p); add(p.id, () => go('purchase', p.id), {no: p.no, date: p.date, client: (p.sup || {}).name || '', items: (p.items || []).map(i => i.name + ' ' + fmtN(n0(i.qty)) + ' ' + (i.unit || '') + ' @ ' + askN(i.rate)).join('; ')}, {amount: c.amount, total_with_gst: c.total}, c.rows.map(r => ({product: r.it.name || 'No name', sums: {amount: r.amt, qty: n0(r.it.qty)}})), p); }
   if (type === 'supplier_payment') for (const p of S.supPays.values()) add(p.id, () => { S.purTab = 'pay'; go('purch'); }, {id: p.id, date: p.date, client: (p.sup || {}).name || p.sup || '', mode: p.mode || '', reference: p.ref || ''}, {amount: n0(p.amount)}, null, p);
@@ -5585,13 +5594,14 @@ function askOverview(i){
   const last = (t, n) => askRows(t).filter(x => mine(x.row.client)).sort((a, b) => String(b.row.date).localeCompare(String(a.row.date))).slice(0, n).map(x => ({...x.row, ...askRound(x.sums)})), pend = clientPending(name);
   return {name, gst_number: c.gstin || '', address: c.address || '', state: GST_STATES[c.state] || '', phone: c.phone || (l || {}).phone || '', email: c.email || (l || {}).email || '',
     sales_and_marketing: l ? {contact: l.contact || '', city: l.city || '', stage: stageName(l.stage), salesperson: leadOwnerName(l), next_follow_up: l.nextFollow || '', follow_up_note: l.followNote || '', recent_notes: (l.log || []).slice(-8).reverse().map(x => x.date + ' ' + (x.by || '') + ': ' + askCut(x.text, 220))} : 'not in Sales & marketing',
+    his_private_diary_notes: dyByClient([name]).flatMap(g => g.items).slice(0, 12).map(d => d.date + ': ' + askCut(d.rows.map(x => x.text).join(' / '), 500)),
     sales_before_gst: {this_financial_year: sale(d => d >= fy + '-04-01'), last_financial_year: sale(d => d >= fy - 1 + '-04-01' && d < fy + '-04-01'), by_month: months},
     pending_delivery: {pieces: pend.pending, value: askN(pend.value), items: pend.items.filter(x => x.pending).map(x => ({product: x.name, pending: x.pending}))},
     last_invoices: last('invoice', 5), last_proformas: last('proforma', 4), last_orders: last('po', 4), samples: last('sample', 6), quotations: last('quotation', 5)};
 }
 function askToday(){
   const d = diaryOpen(), short = x => ({text: askCut(x.text, 200), client: x.client || '', due: x.due || x.promise || ''}), fu = askRows('follow_up').filter(x => x.row.date <= today() && !LEAD_CLOSED.has(x.raw.stage)).map(x => ({client: x.row.client, due: x.row.date, person: x.row.person, note: x.row.follow_up_note}));
-  return {waiting_for_you: dashNeeds().map(x => x.t + (x.s ? ' (' + x.s + ')' : '')), todos_overdue: d.over.map(short), todos_today: d.today.map(short), jobs_in_hand_late: jobsOpen().filter(jobLate).map(short), diary_lines_open: dyPageLines(today()).filter(x => !x.done).map(x => askCut(x.text, 160)), client_follow_ups_due: fu.slice(0, 40), client_follow_ups_due_count: fu.length};
+  return {waiting_for_you: dashNeeds().map(x => x.t + (x.s ? ' (' + x.s + ')' : '')), todos_overdue: d.over.map(short), todos_today: d.today.map(short), jobs_in_hand_late: jobsOpen().filter(jobLate).map(short), diary_lines_open: dyPageLines(today()).filter(x => !x.done && dyOpenLine(x)).map(x => askCut([x.text, ...dyKids(x.id).filter(dyDue).map(k => k.text + (k.remind ? ' (' + k.remind.slice(11) + ')' : ''))].join(' / '), 300)), reminders_coming_up: dyComing().slice(0, 15).map(x => dyRemTxt(x.remind) + ': ' + [dyWho(x), askCut(x.text, 120)].filter(Boolean).join(', ')), client_follow_ups_due: fu.slice(0, 40), client_follow_ups_due_count: fu.length};
 }
 
 // ----- cards -----
@@ -5713,7 +5723,11 @@ async function askTool(name, i){
   if (name === 'draft_client_update') return askUpdate(i);
   if (name === 'draft_po'){ const p = askPick(i.client), parts = (i.parts || []).filter(x => (x.variants || []).some(v => n0(v.qty) > 0)); if (!parts.length) return {error: 'At least one product with a quantity is needed.'};
     const po = {client: p.hit ? p.hit.name : i.client, poNo: i.po_no || '', poDate: askIso(i.po_date) || today(), due: askIso(i.due), parts}, same = i.po_no && askFind('po', i.po_no), q = askDoubts(i, askOld(i), [askNewClient(i.client, p.hit), same && askIs(same.row.client, i.client) ? 'PO ' + i.po_no + ' of this client is already in Orders. Is this another one?' : '', i.po_no ? '' : 'No PO number was given. What is it, or should it stay empty?']); if (q) return q; const c = askCard('po', i, {po, warn: same && askIs(same.row.client, po.client) ? 'PO ' + i.po_no + ' of this client is already in Orders.' : ''}); return {card: c.id, client: po.client, client_known: !!p.hit, warning: c.warn || undefined}; }
-  if (name === 'draft_todo'){ const text = String(i.text || '').trim(); if (!text) return {error: 'What should the to-do say?'}; if (i.due && !askIso(i.due)) return {error: 'The day must be YYYY-MM-DD.'}; const p = i.client ? askPick(i.client) : {}; const c = askCard('todo', i, {todo: {kind: i.kind === 'note' ? 'note' : 'todo', text, client: p.hit ? p.hit.name : i.client || '', due: i.kind === 'note' ? '' : i.due || ''}}); return {card: c.id}; }
+  if (name === 'draft_todo'){
+    const a = askState(), old = i.replaces && a.cards.find(c => c.id === n0(i.replaces) && c.kind === 'todo' && c.w), nowT = today() + 'T' + (S.onServer ? S.clock() : new Date().toTimeString().slice(0, 5)); let remind = '';
+    if (i.remind_date || i.remind_time){ const d = i.remind_date || today(), tm = i.remind_time || (d === today() ? '' : '10:00'); if (!askIso(d) || (tm && !/^([01]\d|2[0-3]):[0-5]\d$/.test(tm))) return {error: 'remind_date must be YYYY-MM-DD and remind_time HH:MM (24 hours).'}; if (!tm) return {error: 'At what time today? Ask Raj.'}; remind = d + 'T' + tm; if (remind <= nowT) return {error: 'That time has passed; it is now ' + nowT + '. Ask Raj when.'}; }
+    const p = i.client ? askPick(i.client) : {}, w = await dyWrite({client: p.hit ? p.hit.name : i.client || '', text: i.text, points: i.points, note: i.kind === 'note' && !remind, remind}); if (!w) return {error: 'It could not be saved. Tell Raj it is NOT noted.'};
+    if (old){ await dyUndo(old.w); old.state = 'replaced'; } const c = askCard('todo', {...i, replaces: 0}, {w}); c.state = 'done'; diaryRedraw(); return {saved: true, card: c.id, written: w.text}; }
   return {error: 'There is no tool called ' + name};
 }
 const ASK_SAY = {find_clients:'Finding the client…', client_overview:'Reading the client’s details…', search_records:'Looking through your records…', get_record:'Opening the record…', profit_and_loss:'Working out the profit…', today:'Checking today’s work…'};
@@ -5740,7 +5754,7 @@ async function askSend(text){
       a.say = 'Thinking…'; renderAsk();
     }
   } catch(e){ if (!live()) return;
-    a.msgs = back; a.events = ev; for (const c of a.cards) c.state = (cardsWere.find(x => x[0] === c) || [0, 'dropped'])[1];   // nothing of a failed turn is kept
+    a.msgs = back; a.events = ev; for (const c of a.cards) if (c.w && c.state === 'done' && !cardsWere.some(x => x[0] === c)) a.events.push('Card ' + c.id + ' is already saved in the diary: ' + c.w.text); else if (c.state !== 'replaced' || !c.w) c.state = (cardsWere.find(x => x[0] === c) || [0, 'dropped'])[1];   // nothing of a failed turn is kept
     a.log.push({who:'app', bad: true, text: e.message}); a.text = a.text || text; }
   a.busy = false; a.say = ''; if (!S.askOpen) S.askNew = true; renderAsk(true); tgPull();
 }
@@ -5795,8 +5809,7 @@ const ASK_CARDS = {
   sample: {title: () => 'Sample', btn: c => askSmpMiss(c) ? 'Open the sample form' : 'Make sample ' + nextSampleNo(), miss: askSmpMiss, body: c => { const s = askSmp(c); return [askFacts([['Client', s.client], ['Product', s.prod === 'rigid' ? BOX[s.boxType] || 'Rigid box' : BOX[s.boxType]], ['Style', s.make ? SMP_MAKE[s.make] : ''], ['Paid or free', s.paid === 'paid' ? 'Paid' : s.paid === 'free' ? 'Free' : ''], ['Sampling charge', s.paid === 'paid' && n0(s.charge) ? rsN(s.charge) + (n0(s.adjust) ? ', ' + rsN(s.adjust) + ' adjusted if approved' : '') : ''], ['Size', s.sizeBy === 'product' ? 'As per product received' : [s.l, s.w, s.h].filter(Boolean).join(' × ') + (s.l ? ' ' + (s.unit || 'mm') : '')], ['Paper', [s.gsm ? s.gsm + ' GSM' : '', optName(SMP_PAPERS, s.paper)].filter(Boolean).join(' ')], ['Board', s.board ? s.board + ' mm' : ''], ['Ply', s.ply], ['Printed', s.print === 'yes' ? 'Yes' : s.print === 'no' ? 'No' : ''], ['Lamination', coatName(s.lam)], ['Special effects', [fxList(s.fx).join(', '), s.fxNote].filter(Boolean).join(', ')], ['Insert', s.insert], ['Number of samples', s.qty ? String(s.qty) : ''], ['Notes', s.notes]])]; }, async make(c){ if (askSmpMiss(c)) return this.form(c); const s = await askSmpMake(c); if (!s) return askBad('The sample could not be saved. Check your internet and press the button again.');
       askDone(c, 'sample ' + s.id + ' made', {smpId: s.id, open: {type:'sample', id: s.id, label: 'Open sample ' + s.id}}); }, form(c){
       askDone(c, 'sample form opened filled in'); S.smpPrefill = {...clone(c.st), notes: askSmp(c).notes, date: today()}; S.smpEdit = null; S.smpNew = true; S.smpResp = null; go('samples'); window.scrollTo(0, 0); }},
-  todo: {title: c => c.todo.kind === 'note' ? 'Note' : 'To-do', btn: c => c.todo.kind === 'note' ? 'Save note' : 'Save to-do', body: c => [h('p',{class:'askbig'}, c.todo.text), askFacts([['Due', c.todo.kind === 'note' ? '' : c.todo.due ? dyDayName(c.todo.due) : 'No date'], ['Client', c.todo.client]])], async make(c){
-      const x = {id: uid(), ...c.todo, date: today(), createdAt: Date.now()}; if (!await diarySave(x)){ S.diary.delete(x.id); return askBad('It could not be saved. Check your internet and press the button again.'); } diaryRedraw(); askDone(c, 'saved', {open: {type:'todo', id: x.id, label: 'Open my notes'}}); }},
+  todo: {title: () => 'Diary', btn: () => 'Save', body: c => [h('p',{class:'askd'}, c.w.text)], async make(){}},   // written straight away (Raj takes notes while he talks)
   client: {title: () => 'Change a client', btn: () => 'Save the change', body: c => { const l = S.leads.get(c.lead) || {}; return [h('p',{class:'askbig'}, l.name || c.name), askFacts([['Next follow-up', c.follow ? fmtDate(c.follow) + (l.nextFollow && l.nextFollow !== c.follow ? ' (now ' + fmtDate(l.nextFollow) + ')' : '') : ''], ['About', c.followNote], ['Note', c.note], ['Give to', c.to ? c.to.name + ' (now ' + (leadOwnerName(l) || 'nobody') + ')' : '']])]; }, async make(c){
       const l = S.leads.get(c.lead); if (!l) return askBad('This client has been deleted.'); const x = clone(l);
       if (c.follow){ x.nextFollow = c.follow; x.followNote = c.followNote || ''; } if (c.note) logLead(x, 'note', c.note); if (c.follow || c.note) saveLead(x);
@@ -5819,8 +5832,11 @@ const askOpenBtn = o => { const x = askRows(o.type).find(y => y.id === o.id); re
 function askCardEl(c){
   const a = askState(), K = ASK_CARDS[c.kind];
   if (c.state === 'replaced') return null;
+  if (c.state === 'dropped' && c.w) return h('p',{class:'note'}, 'Removed from your diary.');
   if (c.state === 'dropped') return h('p',{class:'note'}, K.title(c) + ' dropped. Nothing was saved.');
   if (c.state === 'done'){
+    if (c.w) return h('div',{class:'askm'}, h('p',{style:'white-space:pre-line'}, c.w.text), h('div',{class:'row askmade'}, h('button',{type:'button', class:'btn', onclick:() => askLeaving(() => { askAside(); S.dyTab = 'page'; S.dyDay = today(); go('diary'); })}, 'Open my diary'),
+      h('button',{type:'button', class:'btn', onclick:async () => { await dyUndo(c.w); c.state = 'dropped'; a.events.push('Card ' + c.id + ': Raj removed this diary entry'); diaryRedraw(); renderAsk(); }}, 'Remove')));
     if (c.bill){ const b = S.bills.get(c.bill); if (!b) return h('p',{class:'note'}, 'This PI has been deleted.');
       const dl = h('button',{type:'button', class:'btn primary', 'data-askdl': c.id, onclick:() => downloadBill(b, dl, false, askBad)}, 'Download PDF'), sh = h('button',{type:'button', class:'btn', onclick:() => shareBill(b, sh, askBad)}, 'Share on WhatsApp');
       return h('div',{class:'askm'}, h('p',{}, 'PI ' + b.no + ' made for ' + b.client.name + '.'), h('div',{class:'row askmade'}, dl, sh, h('button',{type:'button', class:'btn', onclick:() => { askAside(); go('bill', b.id); }}, 'Open PI'))); }
@@ -5896,7 +5912,8 @@ function tgView(){
   else if (st.url) box.append(h('p',{}, 'Open Telegram with this button and press Start there. It works for 30 minutes.'), h('div',{class:'row'}, h('a',{class:'btn primary', href: st.url, target:'_blank', rel:'noopener'}, 'Open Telegram'), h('button',{type:'button', class:'btn', onclick:() => { a.tgSt = null; renderAsk(); tgStatus(); }}, 'I pressed Start')),
       h('details',{}, h('summary',{}, 'Telegram is only on my phone'), h('p',{class:'note'}, 'Open this chat in the Firstbox app on your phone and press Connect there.')));
   else if (st.linked){ const off = h('button',{type:'button', class:'btn', onclick: async () => { if (off.dataset.sure !== '1'){ off.dataset.sure = '1'; off.textContent = 'Tap again to disconnect'; return; } off.disabled = true; try { a.tgSt = await window.firstboxTg.call('off'); } catch(e){ a.tgSt = {...st, error: e.message}; } renderAsk(); }}, 'Disconnect');
-      box.append(h('p',{}, 'Connected to ' + (st.name || 'your Telegram') + '. Only this Telegram account gets answers.'), h('div',{class:'row'}, st.bot ? h('a',{class:'btn', href:'https://t.me/' + st.bot, target:'_blank', rel:'noopener'}, 'Open Telegram') : null, off)); }
+      box.append(h('p',{}, 'Connected to ' + (st.name || 'your Telegram') + '. Only this Telegram account gets answers.'), h('div',{class:'row'}, st.bot ? h('a',{class:'btn', href:'https://t.me/' + st.bot, target:'_blank', rel:'noopener'}, 'Open Telegram') : null, off),
+        st.reminders === false ? h('p',{class:'askwarn'}, 'Reminders are not switched on yet. Copy the text of ', link('https://github.com/raj-firstbox/firstbox-app/blob/main/supabase/telegram-reminders.sql', 'this file'), ', paste it in ', link('https://supabase.com/dashboard/project/zxphitjhwssycbrokbrs/sql/new', 'Supabase › SQL Editor'), ' and press Run. Once only.') : st.reminders ? h('p',{class:'note'}, 'Reminders are switched on.') : null); }
   else box.append(h('p',{}, 'The bot is ready. Now connect your own Telegram to it.'), h('div',{class:'row'}, connect));
   if (li.length){ let day = ''; box.append(h('h3',{}, 'Your Telegram messages')); const log = h('div',{class:'asklog'});
     for (const x of li){ const d = askDay(x.at); if (d !== day){ day = d; log.append(h('p',{class:'note askday'}, dyDayName(d))); } log.append(h('div',{class:'askm ' + (x.who === 'me' ? 'me' : '')}, h('p',{}, x.text), h('small',{}, dyTime(x.at)))); } box.append(log); }
@@ -10841,7 +10858,35 @@ const diaryList = () => [...S.diary.values()].filter(x => x.kind !== 'job' && x.
 // and what isn't done carries on to the next page). diary/<id> {kind 'line', text, date (page), order, parent ('' = main line), done {at} | null, createdAt}
 const dyLines = () => [...S.diary.values()].filter(x => x.kind === 'line');
 const dyKids = id => dyLines().filter(x => x.parent === id).sort((a, b) => n0(a.order) - n0(b.order));
-const dyOpenLine = x => !x.done || dyKids(x.id).some(k => !k.done);
+// Lines the assistant writes (Raj, Dec 2026) may also have client (heading = the client's name, points under it), note:true (information: stays on its day, is not
+// carried over) and remind 'YYYY-MM-DDTHH:MM' (Telegram message at that time; the line comes back on that day's page), reminded = when it was sent.
+const dyDue = x => !x.note && !x.done && (!x.remind || x.remind.slice(0, 10) <= today());
+const dyOpenLine = x => dyDue(x) || dyKids(x.id).some(dyDue);
+const dyRemTxt = r => fmtDate(r.slice(0, 10)) + ', ' + ((h, m) => (h % 12 || 12) + ':' + m + (h < 12 ? ' am' : ' pm'))(+r.slice(11, 13), r.slice(14, 16));
+const dyComing = () => dyLines().filter(x => !x.done && x.remind && x.remind.slice(0, 10) > today()).sort((a, b) => a.remind.localeCompare(b.remind));
+const dyWho = x => x.client || (x.parent && (S.diary.get(x.parent) || {}).client) || '';
+// Writes an entry on today's page: under the client's heading (one heading per client and day), or as its own line with points under it.
+async function dyWrite({client, text, points, note, remind}){
+  const t = today(), one = x => String(x || '').replace(/\s+/g, ' ').trim(), pts = (points || []).map(one).filter(Boolean), ids = []; text = one(text); client = one(client); let head = null, isNew = false, ok = true;
+  const add = async (txt, parent, more) => { const now = Date.now(), x = {id: 'l' + uid(), kind:'line', text: txt, date: t, order: Math.max(now, ...dyLines().filter(y => (y.parent || '') === parent).map(y => n0(y.order) + 1)), parent, done: null, createdAt: now, ...more}; if (!await diarySave(x)){ S.diary.delete(x.id); ok = false; } return x; };
+  const own = {...(note ? {note: true} : {}), ...(remind ? {remind} : {})};
+  if (client){ if (text && normC(text) !== normC(client)) pts.unshift(text); if (!pts.length) return null;
+    head = dyLines().find(x => !x.parent && x.date === t && !x.done && normC(x.client || x.text) === normC(client)); if (!head){ head = await add(client, '', {client, note: true}); isNew = true; } }
+  else { if (!text) text = pts.shift() || ''; if (!text) return null; const m = await add(text, '', pts.length ? (note ? {note: true} : {}) : own); ids.push(m.id); if (pts.length) head = m; }
+  if (ok && head) for (const p of pts){ const x = await add(p, head.id, own); if (!ok) break; ids.push(x.id); }
+  const w = {ids, head: client ? head.id : '', isNew, text: [client || text, ...pts.map(p => '• ' + p), remind ? 'Reminder: ' + dyRemTxt(remind) : ''].filter(Boolean).join('\n')};
+  if (!ok){ await dyUndo(w); return null; } return w;
+}
+async function dyUndo(w){ for (const id of [...w.ids].reverse()){ S.diary.delete(id); await removeDoc('diary/' + id); } if (w.head && (S.diary.get(w.head) || {}).note && !dyKids(w.head).length){ S.diary.delete(w.head); await removeDoc('diary/' + w.head); } }
+// Everything written about each client (Raj: "group them by client"): diary lines, older notes and to-dos, jobs in hand. Newest first.
+function dyByClient(only){
+  const known = new Map(knownClients().map(n => [normC(n), n])), m = new Map(), want = only && new Set(only.map(n => coNorm(n).join('')));
+  for (const x of S.diary.values()){ if (x.parent) continue; const c = x.client || (x.kind === 'line' && known.get(normC(x.text))) || ''; if (!c) continue; const k = coNorm(c).join('') || normC(c); if (want && !want.has(k)) continue;
+    if (!m.has(k)) m.set(k, {name: c, items: []}); const kids = x.kind === 'line' ? dyKids(x.id) : [], own = x.kind !== 'line' || normC(x.text) !== normC(c) ? [x] : []; const rows = [...own, ...kids]; if (rows.length) m.get(k).items.push({date: x.date || '', at: n0(x.createdAt), rows}); }
+  const out = [...m.values()].filter(g => g.items.length); for (const g of out) g.items.sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at); return out.sort((a, b) => b.items[0].date.localeCompare(a.items[0].date) || b.items[0].at - a.items[0].at);
+}
+const dyClientDays = g => g.items.map(d => h('div',{class:'dycday'}, h('button',{type:'button', class:'linkbtn', title:'Open this page of the diary', 'data-ro-ok':'', onclick:() => { S.dyTab = 'page'; S.dyDay = d.date || today(); S.crmOpen = null; go('diary'); }}, dyDayName(d.date || today())),
+  h('ul',{}, d.rows.map(x => h('li',{class: x.done || x.sent ? 'done' : ''}, x.text + (x.qty ? ', ' + x.qty + ' pcs' : ''), x.remind && !x.done ? h('span',{class:'dyfrom'}, ' Reminder ' + dyRemTxt(x.remind)) : null)))));
 // The page for a day: its own main lines; today's page also carries every earlier main line still open (with all its sub-points).
 function dyPageLines(d){
   const t = today(), mains = dyLines().filter(x => !x.parent);
@@ -10850,7 +10895,7 @@ function dyPageLines(d){
   const carried = d === t ? mains.filter(x => x.date < t && (dyOpenLine(x) || doneToday(x))) : [];
   return [...carried.sort((a, b) => String(a.date).localeCompare(String(b.date)) || n0(a.order) - n0(b.order)), ...own.sort((a, b) => n0(a.order) - n0(b.order))];
 }
-const dyOpenToday = () => dyPageLines(today()).filter(x => !x.done).length;
+const dyOpenToday = () => dyPageLines(today()).filter(x => !x.done && dyOpenLine(x)).length;
 // Jobs in hand (Raj, Dec 2026: his diary list of pending jobs, written by hand — not taken from job cards)
 // diary/<id> {kind 'job', client, text (the job), qty, promise (date promised), note, date (added), sent {at} = done | null}. No stages (Raj: just a list of what's on the plate).
 const jobList = () => [...S.diary.values()].filter(x => x.kind === 'job');
@@ -11025,14 +11070,19 @@ function renderDiary(){
   if (!acctOK()){ root.append(h('div',{class:'empty'}, 'This page is only for the owner.')); return; }
   const tab = S.dyTab || 'page';
   root.append(h('div',{class:'head'}, h('div',{}, h('h1',{}, 'My notes & to-dos'), h('div',{class:'note'}, 'Only you can see this. Write down calls, work to do and the jobs in hand, with or without a client.'))));
-  if (tab !== 'page') root.append(tab !== 'jobs' ? diaryAdd(false) : S.jbAdd || !jobsOpen().length ? jobForm(null) :
+  if (tab !== 'page' && tab !== 'client') root.append(tab !== 'jobs' ? diaryAdd(false) : S.jbAdd || !jobsOpen().length ? jobForm(null) :
     h('div',{style:'margin-bottom:16px'}, h('button',{type:'button', class:'btn primary', onclick:() => { S.jbAdd = true; renderDiary(); setTimeout(() => { const t = document.querySelector('#view-diary .jbform input'); if (t) t.focus(); }); }}, '+ Add a job in hand')));
   if (!S.loaded.diary){ root.append(h('div',{class:'note'}, 'Loading…')); return; }
   const o = diaryOpen();
   const tabs = h('div',{class:'row dytabs', style:'gap:8px;margin-bottom:12px'},
-    ...[['page', 'My diary' + (dyOpenToday() ? ' (' + dyOpenToday() + ')' : '')], ['diary', 'Notes date-wise'], ['todo', 'To-dos' + (o.all.length ? ' (' + o.all.length + ')' : '')], ['jobs', 'Jobs in hand' + (jobsOpen().length ? ' (' + jobsOpen().length + ')' : '')]].map(([k, l]) => h('button',{type:'button', class:'btn' + (tab === k ? ' primary' : ''), onclick:() => { S.dyTab = k; S.dyEdit = null; renderDiary(); }}, l)));
+    ...[['page', 'My diary' + (dyOpenToday() ? ' (' + dyOpenToday() + ')' : '')], ['client', 'By client'], ['diary', 'Notes date-wise'], ['todo', 'To-dos' + (o.all.length ? ' (' + o.all.length + ')' : '')], ['jobs', 'Jobs in hand' + (jobsOpen().length ? ' (' + jobsOpen().length + ')' : '')]].map(([k, l]) => h('button',{type:'button', class:'btn' + (tab === k ? ' primary' : ''), onclick:() => { S.dyTab = k; S.dyEdit = null; renderDiary(); }}, l)));
   root.append(tabs);
   if (tab === 'page'){ root.append(diaryPage(false)); return; }
+  if (tab === 'client'){
+    const box = h('div',{class:'dyclients'}), f = h('input',{type:'search', placeholder:'Find a client or a word…', value: S.dyQ || '', style:'width:100%;max-width:420px;margin-bottom:12px', oninput:e => { S.dyQ = e.target.value; draw(); }}), all = dyByClient();
+    const draw = () => { const q = normC(S.dyQ), li = all.filter(g => !q || normC(g.name + ' ' + g.items.flatMap(d => d.rows.map(x => x.text)).join(' ')).includes(q)); box.replaceChildren(...(li.length ? li.slice(0, 100).map(g => h('section',{class:'card dyccard'}, h('h3',{}, g.name), ...dyClientDays(g))) : [h('div',{class:'empty'}, all.length ? 'Nothing matches.' : 'Nothing is written about a client yet. Tell the assistant the client’s name with your note.')])); };
+    draw(); root.append(f, box); return;
+  }
   // Find + client filter
   const q = h('input',{type:'search', placeholder: tab === 'jobs' ? 'Search jobs, client…' : 'Search notes, client…', value: S.dyQ || '', style:'flex:1 1 240px'});
   const clients = [...new Set([...S.diary.values()].map(x => x.client).filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -11073,6 +11123,7 @@ function renderDiary(){
   q.addEventListener('input', e => { S.dyQ = e.target.value; draw(); });
   draw();
 }
+const dyFit = el => { el.style.height = 'auto'; if (el.scrollHeight) el.style.height = el.scrollHeight + 'px'; };
 // One diary page (Raj): type a line and press Enter for the next one; Tab makes it a sub-point of the line above (Shift+Tab back).
 function diaryPage(compact){
   const t = today(), d = compact ? t : (S.dyDay || t);
@@ -11096,7 +11147,7 @@ function diaryPage(compact){
     S.dyDrafts.new = ''; S.dyDrafts.newSub = !!parent; await diarySave(x); redraw(); focusLine('new');
   };
   const saveText = async (x, v) => {
-    v = String(v || '').trim(); delete S.dyDrafts[x.id];
+    v = String(v || '').replace(/\s*\n\s*/g, ' ').trim(); delete S.dyDrafts[x.id];
     if (v === String(x.text || '')) return;
     if (!v){ return; }   // empty: keep the old text (use × to remove)
     const y = clone(x); y.text = v; await diarySave(y);
@@ -11106,8 +11157,8 @@ function diaryPage(compact){
   const del = async x => { for (const k of dyKids(x.id)){ S.diary.delete(k.id); await removeDoc('diary/' + k.id); } S.diary.delete(x.id); await removeDoc('diary/' + x.id); redraw(); };
   const row = (x, n, sub, prevMain) => {
     let sure = false;
-    const inp = h('input',{class:'dyline', title: x.text || '', value: S.dyDrafts[x.id] != null ? S.dyDrafts[x.id] : (x.text || ''), 'data-dyline': x.id, 'aria-label':'Line ' + n,
-      oninput:e => { S.dyDrafts[x.id] = e.target.value; },
+    const inp = h('textarea',{class:'dyline', rows:'1', 'data-dyline': x.id, 'aria-label':'Line ' + n,
+      oninput:e => { S.dyDrafts[x.id] = e.target.value; dyFit(e.target); },
       onfocus:() => { S.dyFocus = x.id; },
       onblur:e => { saveText(x, e.target.value); lostFocus(e.target, x.id); },
       onkeydown:async e => {
@@ -11115,9 +11166,11 @@ function diaryPage(compact){
         else if (e.key === 'Escape'){ delete S.dyDrafts[x.id]; e.target.value = x.text || ''; e.target.blur(); }
         else if (e.key === 'Tab' && !e.shiftKey && !sub && prevMain && !dyKids(x.id).length){ e.preventDefault(); await saveText(x, e.target.value); move(S.diary.get(x.id) || x, prevMain.id); }
         else if (e.key === 'Tab' && e.shiftKey && sub){ e.preventDefault(); await saveText(x, e.target.value); move(S.diary.get(x.id) || x, ''); }
-      }});
+      }}, S.dyDrafts[x.id] != null ? S.dyDrafts[x.id] : (x.text || ''));
+    const when = h('input',{type:'datetime-local', hidden: true, class:'dyremin', 'aria-label':'Remind me on Telegram at', value: x.remind || '', onchange:async e => { const y = clone(S.diary.get(x.id) || x); if (e.target.value) y.remind = e.target.value.slice(0, 16); else delete y.remind; delete y.reminded; if (y.remind) delete y.note; await diarySave(y); redraw(); }});
+    const rem = x.done ? null : h('button',{type:'button', class:'dyrem' + (x.remind ? ' on' : ''), title:'Remind me on Telegram. Clear the date to remove the reminder.', 'aria-label': x.remind ? 'Reminder ' + dyRemTxt(x.remind) + ', change' : 'Set a reminder', onclick:() => { when.hidden = !when.hidden; if (!when.hidden) when.focus(); }}, dSvg(SDI.bell), x.remind ? h('span',{}, dyRemTxt(x.remind)) : null);
     return h('div',{class:'dyrow' + (sub ? ' dysub' : '') + (x.done ? ' done' : '')},
-      h('span',{class:'dynum'}, String(n)), inp,
+      h('span',{class:'dynum'}, String(n)), inp, rem, when,
       !sub && x.date !== d ? h('span',{class:'dyfrom', title:'Written on ' + fmtDate(x.date)}, 'from ' + new Date(x.date + 'T00:00:00').toLocaleDateString('en-IN',{day:'numeric', month:'short'})) : null,
       h('button',{type:'button', class:'dydel', title:'Remove this line', 'aria-label':'Remove line ' + n, onclick:e => { if (!sure){ sure = true; e.currentTarget.textContent = 'Remove?'; e.currentTarget.classList.add('sure'); return; } del(x); }}, '×'),
       h('label',{class:'dytickwrap', title: x.done ? 'Done ' + fmtDate(ymd(new Date(x.done.at))) + ' — tap to undo' : 'Mark done'}, h('input',{type:'checkbox', class:'dytick', checked: x.done ? true : null, 'aria-label':'Done', onchange:e => tick(x, e.target.checked)}), h('span',{class:'dytickmark'}, '✓')));
@@ -11144,10 +11197,11 @@ function diaryPage(compact){
     canSub ? h('button',{type:'button', class:'btn small dysubbtn', title:'Make it a sub-point of the line above (or press Tab)', onclick:() => { sub = !sub; S.dyDrafts.newSub = sub; newRow.classList.toggle('dysub', sub); numEl.textContent = String(nnum()); newInp.focus(); }}, '↳ Sub-point') : null);
   box.append(newRow);
   if (d < t && !mains.length) box.prepend(h('div',{class:'note', style:'padding:6px 4px'}, 'Nothing written on this day.'));
-  wrap.append(box);
+  wrap.append(box); setTimeout(() => wrap.querySelectorAll('textarea.dyline').forEach(dyFit));
+  { const c = d === t ? dyComing() : []; if (c.length) wrap.append(h('div',{class:'dycoming'}, h('b',{}, 'Coming up'), h('ul',{}, c.slice(0, compact ? 5 : 30).map(x => h('li',{}, dyRemTxt(x.remind) + ': ' + [dyWho(x), x.text].filter(Boolean).join(', ')))))); }
   if (S.dyFocus) setTimeout(() => { const el = wrap.querySelector('[data-dyline="' + S.dyFocus + '"]'); if (el && wrap.isConnected && document.activeElement !== el){ el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch(_){} } });
   if (!compact){
-    const open = mains.filter(x => !x.done).length, carried = mains.filter(x => x.date !== d).length;
+    const open = mains.filter(x => !x.done && dyOpenLine(x)).length, carried = mains.filter(x => x.date !== d).length;
     wrap.append(h('div',{class:'note dypagefoot'}, mains.length ? open + ' of ' + mains.length + ' still to do' + (carried ? ' · ' + carried + ' carried from earlier days' : '') + '. Anything not ticked moves to the next day’s page by itself.' : 'Type a line and press Enter. Press Tab for a sub-point (like the samples under one line). Tick ✓ when it’s done; anything not ticked moves to the next day’s page by itself.'));
   }
   return wrap;
@@ -13941,8 +13995,9 @@ function sdPanel(root){
   const same = S.sdShown === l.id, old = DASH.sdTop && DASH.sdTop.id === l.id && DASH.sdTop.tab === (S.sdTab || 'time') ? DASH.sdTop.top : 0; S.sdShown = l.id; if (!same){ S.sdEd = null; }
   const ro = isRO(), tab = S.sdTab || 'time', q = lastQuote(l) && [...l.quotes].reverse().find(x => qStatus(x) === 'sent'), st = q ? trackStat(l, q) : '', live = liveQuote(l), notes = leadNotes(l), rem = l.rem || [], pin = (l.log || []).find(e => e.pin), v = q ? quoteValue(q) : 0;
   const mails = [...(S.inbox || new Map()).values()].filter(x => x.leadId === l.id).sort((a, b) => n0(inqLast(b).at) - n0(inqLast(a).at));
+  const mine = acctOK() && S.loaded.diary ? dyByClient(leadNames(l)) : [];   // only the owner sees his own diary here
   const fact = (k, x) => h('div',{}, h('span',{}, k), h('b',{}, x || '—'));
-  const body = h('div',{class:'sdpb'}, tab === 'notes' ? sdNotes(l) : tab === 'rem' ? sdRemTab(l) : tab === 'det' ? leadDetail(l) : tab === 'mail' && mails.length ? mails.map(inqTalk) : sdTimeline(l));
+  const body = h('div',{class:'sdpb'}, tab === 'mine' && mine.length ? [h('p',{class:'dn'}, 'From your private diary. The sales team cannot see this.'), ...mine.flatMap(dyClientDays)] : tab === 'notes' ? sdNotes(l) : tab === 'rem' ? sdRemTab(l) : tab === 'det' ? leadDetail(l) : tab === 'mail' && mails.length ? mails.map(inqTalk) : sdTimeline(l));
   body.addEventListener('scroll', () => { DASH.sdTop = {id: l.id, tab, top: body.scrollTop}; }, {passive: true});
   root.append(h('div',{class:'sdshade', onclick: sdClose}), h('aside',{class:'sdpanel' + (same ? '' : ' in'), role:'dialog', 'aria-label': l.name || 'Client'},
     h('div',{class:'sdph'}, h('div',{class:'sdmain'}, h('span',{class:'sdav', 'aria-hidden':'true'}, sdInit(l.name)), h('div',{style:'flex:1;min-width:0'}, h('h2',{}, l.name || 'No name'), h('span',{class:'dn'}, [l.contact, l.city, l.phone].filter(Boolean).join(', ') || sourceName(l.source))),
@@ -13951,7 +14006,7 @@ function sdPanel(root){
       q ? h('div',{class:'sdduo'}, h('div',{class: st === 'quiet' ? 'bad' : ''}, h('b',{}, st === 'quiet' ? 'Quiet for ' + sdPl(quietDays(q), 'day') : st === 'sent' ? 'Just sent' : TRACK[st][0]), h('span',{class:'dn'}, st === 'quiet' ? 'No answer yet' : st === 'sent' ? 'Give it a day or two' : 'Follow-ups stopped')),
         h('div',{}, sdPills(l, q), h('span',{class:'dn'}, fuN(q) + ' of 5 sent' + (live ? (fuN(q) >= 5 ? '' : sdDue(l) < 0 ? '. Next is late' : l.nextFollow ? '. Next ' + sdDay(l.nextFollow) : '') : '')))) : null,
       pin ? h('div',{class:'sdpin'}, pin.text) : null,
-      sdTabs([['time', 'Timeline'], ['notes', 'Notes', notes.length || ''], ['rem', 'Reminders', rem.length || ''], ...(mails.length ? [['mail', 'E-mails', mails.filter(inqWaits).length || '']] : []), ['det', 'Details']], tab, k => { S.sdTab = k; S.sdEd = null; DASH.sdTop = null; renderCrm(); })),
+      sdTabs([['time', 'Timeline'], ['notes', 'Notes', notes.length || ''], ['rem', 'Reminders', rem.length || ''], ...(mine.length ? [['mine', 'My diary', mine[0].items.length]] : []), ...(mails.length ? [['mail', 'E-mails', mails.filter(inqWaits).length || '']] : []), ['det', 'Details']], tab, k => { S.sdTab = k; S.sdEd = null; DASH.sdTop = null; renderCrm(); })),
     body,
     ro ? null : h('div',{class:'sdpf'}, sdMsgBtn(l, () => sdCompose(l, l.fresh || (sdDue(l) != null && sdDue(l) <= 0))), sdCall(l), LEAD_CLOSED.has(l.stage) ? null : h('button',{type:'button', class:'sdb win', onclick:() => sdMove(l.id, 'prod')}, dSvg(SDI.ok), 'Mark as won'))));
   if (old) body.scrollTop = old;
