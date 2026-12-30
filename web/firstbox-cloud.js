@@ -442,18 +442,6 @@
       return data || {};
     }
   });
-  // Telegram for the owner's assistant (Raj, Dec 2026): status / connect / off through the telegram Edge Function (owner only).
-  window.firstboxTg = Object.freeze({
-    async call(action) {
-      const { data, error } = await sb.functions.invoke('telegram', { body: { action } });
-      if (error) {
-        let msg = 'Could not reach the Telegram service. Check the internet and try again.';
-        try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* keep the message */ }
-        throw new Error(msg);
-      }
-      return data || {};
-    }
-  });
   window.firstboxWa = Object.freeze({
     async send(phone, text) {
       const { data, error } = await sb.functions.invoke('whatsapp-webhook', { body: { action: 'send', phone, text } });

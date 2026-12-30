@@ -1077,11 +1077,14 @@ body.has-side .side{display:flex}
 .dyrow.new .dynum{border-style:dashed;color:var(--muted);border-color:var(--muted)}
 .dyline{flex:1 1 auto;min-width:0;border:0;background:transparent;padding:8px 2px;font-size:16px;box-shadow:none;outline:none}
 .dyline:focus{background:#FAFAFB}
-textarea.dyline{resize:none;overflow:hidden;min-height:0!important;line-height:1.4;font-family:inherit}
+[hidden].dysubbtn{display:none}
+textarea.dyline{field-sizing:content;resize:none;overflow:hidden;min-height:0!important;line-height:1.4;font-family:inherit}
 .dyrem{border:0;background:none;color:#B9B4C0;cursor:pointer;padding:3px 6px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;white-space:nowrap;opacity:0}
 .dyrem svg{width:15px;height:15px}.dyrem.on{opacity:1;color:var(--accent);font-weight:600}.dyrow:hover .dyrem,.dyrem:focus{opacity:1}
 @media (hover:none){.dyrem{opacity:1}}
 .dyremin{width:auto;flex:0 0 auto}
+#dyrems{position:fixed;top:16px;right:16px;z-index:95;display:grid;gap:10px;width:min(360px,calc(100vw - 32px))}
+.dyremcard{margin:0;padding:14px 16px;box-shadow:0 12px 40px rgba(60,30,10,.22);border-left:4px solid var(--accent);display:grid;gap:4px;overflow-wrap:anywhere}.dyremcard p{margin:0}.dyremcard .row{gap:6px;flex-wrap:wrap;margin-top:6px}
 .dycoming{margin-top:12px;font-size:13px;color:var(--muted)}.dycoming ul,.dycday ul{margin:4px 0 0;padding-left:20px}
 .dyccard{margin-bottom:12px;padding:14px 18px;max-width:900px}.dyccard h3{margin:0 0 6px;font-size:16px}.dycday{margin-top:8px}.dycday li{margin:3px 0;overflow-wrap:anywhere}.dycday li.done{color:var(--muted);text-decoration:line-through}
 .dyrow:has(.dyremin:not([hidden])){flex-wrap:wrap}.dyrow:has(.dyremin:not([hidden])) .dyline{flex:1 1 55%}
@@ -1100,7 +1103,7 @@ textarea.dyline{resize:none;overflow:hidden;min-height:0!important;line-height:1
 .dysubbtn{white-space:nowrap}
 .dypagefoot{margin-top:10px}
 @media (hover:none){.dydel{opacity:1}}
-@media (max-width:640px){.dypage{padding:4px 10px 10px}.dyrow.dysub{padding-left:24px}.dysubbtn{padding:4px 8px;font-size:0}.dysubbtn::before{content:'↳';font-size:16px}.dyline{font-size:16px}.dyfrom{display:none}}
+@media (max-width:640px){.dypage{padding:4px 10px 10px}.dyrow.dysub{padding-left:24px}.dyline{font-size:16px}.dyfrom{display:none}}
 .dyno{display:inline-block;min-width:22px;margin-right:4px;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
 .dyitem{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:6px}
 .dyitem.editing{display:grid;gap:10px;border-color:var(--accent)}
@@ -5502,7 +5505,6 @@ const clientFor = name => { const c = findClient(name, ''); return c ? {name:c.n
 // ---------- The owner's assistant (Raj, Dec 2026: "an agent to whom I can send instructions", first for PIs, then "this is not just for pi") ----------
 // The conversation runs here: Claude (Edge Function assistant) answers or asks for a tool, askTool() runs it on the data already open in this
 // app and sends the result back. draft_* tools only add a card; the owner's press on the card (askCards[kind].make) is what saves.
-S.tg = new Map();
 const askState = () => S.ask = S.ask || {log: [], msgs: [], events: [], cards: [], busy: false, text: '', say: ''};
 const askNorm = x => coNorm(x).join('');
 const askIs = (name, q) => { if (!q) return true; const a = askNorm(name), k = askNorm(q); return !!a && !!k && (a === k || (k.length > 2 && a.includes(k)) || (a.length > 4 && k.includes(a))); };
@@ -5608,13 +5610,12 @@ function askToday(){
 function askCard(kind, i, data){
   const a = askState(); let old = i.replaces && a.cards.find(c => c.id === n0(i.replaces) && c.state === 'open'); if (old && old.kind !== kind) old = null;
   if (old) old.state = 'replaced';
-  const c = {id: a.cards.length + 1, kind, state: 'open', input: i, smp: new Set(), cleared: !!(i.doubts_cleared || (old && old.cleared)), tg: i._tg || (old && old.tg) || null, doubts: i._doubts && i._doubts.length ? i._doubts : null, ...data}; if (old && old.client && data.client && normC(old.client.name) === normC(data.client.name)) c.smp = old.smp;
+  const c = {id: a.cards.length + 1, kind, state: 'open', input: i, smp: new Set(), cleared: !!(i.doubts_cleared || (old && old.cleared)), ...data}; if (old && old.client && data.client && normC(old.client.name) === normC(data.client.name)) c.smp = old.smp;
   a.cards.push(c); a.log.push({who:'app', card: c.id}); return c;
 }
 // Doubts the app itself finds before a card is shown (Raj, Dec 2026: "ask me if it has any doubt rather than just creating"). The AI must ask him, then call again
 // with doubts_cleared; an answer already given for the card being changed is not asked again.
 const askDoubts = (i, old, list) => { const a = askState(), d = list.filter(Boolean), told = i.doubts_cleared && a.doubt && a.turn > a.doubt;   // cleared counts only when he has written since the doubt was raised
-  if (i._tg){ if (!i.doubts_cleared) i._doubts.push(...d); return null; }   // from Telegram: the card is shown with its doubts on it
   if (!d.length || told || (old && old.cleared)) return null; a.doubt = a.turn; return {no_card_yet: true, ask_raj_first: d, then: 'Ask all of these together with ask_raj. After he answers, call this tool again with his answers and doubts_cleared true.'}; };
 const askNewClient = (name, hit) => hit || /\b(new|naya|naye|nayi) (client|party|customer)\b/i.test((askState().log.filter(m => m.who === 'me').at(-1) || {}).text || '') ? '' : '"' + String(name || '').trim() + '" is not among the clients in the app. Is this a new client' + (l => l.length ? ', or one of these: ' + l.join(', ') + '?' : '?')(askClients().map(x => ({n: x.name, s: (bestClientFor(name, [x]) || {score: 0}).score})).filter(x => x.s >= 0.34).sort((a, b) => b.s - a.s).slice(0, 4).map(x => x.n));
 function askBillDoubts(kind, i, hit, name){
@@ -5648,7 +5649,7 @@ async function askBillDraft(kind, i){
     else if (saved) cl = askBillClient(saved);
     else { cl = {...cl, gstin: g0, state: g.code, pan: g.pan, address:'', pin:''};
       if (gstLookupReady()) try { const x = clientFromTaxpayer(await window.firstboxGst.lookup(g0) || {}, g0); if (x.name) cl = {...cl, name: x.name, address: x.address, pin: x.pin}; } catch(e){}
-      if (!cl.address) warn = 'The address could not be fetched from the GST number. ' + (S.onServer ? 'Add it in the app.' : 'Add it with Edit by hand.'); } }
+      if (!cl.address) warn = 'The address could not be fetched from the GST number. Add it with Edit by hand.'; } }
   const c = billCfg(), items = i.items.map(x => { const s = findItem(x.name), gst = x.gst != null ? n0(x.gst) : s && s.gst != null ? n0(s.gst) : n0(c.gst);
     return {id: uid(), name: String(x.name).trim(), hsn: (s && s.hsn) || c.hsn, size:'', desc: rtEsc(String(x.desc || '').trim()), qty: n0(x.qty), unit: (s && s.unit) || c.unit, rate: x.inclusive ? r2(n0(x.rate) / (1 + gst / 100)) : n0(x.rate), gst}; });
   const card = askCard(kind, i, {client: cl, from: old && cl === old.client ? old.from : from, items, warn, incl: i.items.some(x => x.inclusive), date: askIso(i.date), terms: String(i.terms || '').trim(),
@@ -5714,7 +5715,6 @@ async function askTool(name, i){
   if (name === 'profit_and_loss'){ if (!askIso(i.from) || !askIso(i.to)) return {error: 'Dates must be YYYY-MM-DD.'}; const P = plFor(i.from, i.to), m = x => Object.fromEntries(x);
     return {from: i.from, to: i.to, sales: P.sales, invoices: P.salesN, purchases: P.purch, purchase_bills: P.purchN, direct_expenses: m(P.dexp), opening_stock: P.openStock, closing_stock: P.closeStock, closing_stock_was_typed: P.closeKnown, gross_profit: P.gross, other_income: m(P.iinc), indirect_expenses: m(P.iexp), net_profit: P.net, accounts_start_on: booksFrom(), warning: (i.from < booksFrom() ? 'Purchases and expenses before ' + booksFrom() + ' may not be in the app, so profit for this period may be too high. ' : '') + (P.purchN ? '' : 'No purchase bills are entered for this period, so this is not the real profit.')}; }
   if (name === 'show_button'){ const x = askFind(i.type, i.no); if (!x) return {error: 'Not found.'}; askState().log.push({who:'app', open: {type: i.type, id: x.id, label: 'Open ' + String(i.type).replace(/_/g, ' ').replace('proforma', 'PI') + ' ' + (x.row.no || x.row.client || '')}}); return {ok: true}; }
-  if (name === 'send_pdf'){ const x = askFind(i.type, i.no); if (!x) return {error: 'Not found.'}; askState().log.push({who:'app', pdf: {type: i.type, id: x.id}}); return {sent: true}; }   // only offered on Telegram
   if (name === 'ask_raj'){ const o = (i.options || []).map(x => String(x).trim()).filter(Boolean).slice(0, 5); askState().log.push({who:'app', text: String(i.question || '').trim() || 'Can you say that again?', opts: o}); return {asked: true}; }
   if (name === 'draft_proforma') return askBillDraft('pi', i);
   if (name === 'draft_invoice') return askBillDraft('invoice', i);
@@ -5724,7 +5724,7 @@ async function askTool(name, i){
   if (name === 'draft_po'){ const p = askPick(i.client), parts = (i.parts || []).filter(x => (x.variants || []).some(v => n0(v.qty) > 0)); if (!parts.length) return {error: 'At least one product with a quantity is needed.'};
     const po = {client: p.hit ? p.hit.name : i.client, poNo: i.po_no || '', poDate: askIso(i.po_date) || today(), due: askIso(i.due), parts}, same = i.po_no && askFind('po', i.po_no), q = askDoubts(i, askOld(i), [askNewClient(i.client, p.hit), same && askIs(same.row.client, i.client) ? 'PO ' + i.po_no + ' of this client is already in Orders. Is this another one?' : '', i.po_no ? '' : 'No PO number was given. What is it, or should it stay empty?']); if (q) return q; const c = askCard('po', i, {po, warn: same && askIs(same.row.client, po.client) ? 'PO ' + i.po_no + ' of this client is already in Orders.' : ''}); return {card: c.id, client: po.client, client_known: !!p.hit, warning: c.warn || undefined}; }
   if (name === 'draft_todo'){
-    const a = askState(), old = i.replaces && a.cards.find(c => c.id === n0(i.replaces) && c.kind === 'todo' && c.w), nowT = today() + 'T' + (S.onServer ? S.clock() : new Date().toTimeString().slice(0, 5)); let remind = '';
+    const a = askState(), old = i.replaces && a.cards.find(c => c.id === n0(i.replaces) && c.kind === 'todo' && c.w), nowT = today() + 'T' + new Date().toTimeString().slice(0, 5); let remind = '';
     if (i.remind_date || i.remind_time){ const d = i.remind_date || today(), tm = i.remind_time || (d === today() ? '' : '10:00'); if (!askIso(d) || (tm && !/^([01]\d|2[0-3]):[0-5]\d$/.test(tm))) return {error: 'remind_date must be YYYY-MM-DD and remind_time HH:MM (24 hours).'}; if (!tm) return {error: 'At what time today? Ask Raj.'}; remind = d + 'T' + tm; if (remind <= nowT) return {error: 'That time has passed; it is now ' + nowT + '. Ask Raj when.'}; }
     const p = i.client ? askPick(i.client) : {}, w = await dyWrite({client: p.hit ? p.hit.name : i.client || '', text: i.text, points: i.points, note: i.kind === 'note' && !remind, remind}); if (!w) return {error: 'It could not be saved. Tell Raj it is NOT noted.'};
     if (old){ await dyUndo(old.w); old.state = 'replaced'; } const c = askCard('todo', {...i, replaces: 0}, {w}); c.state = 'done'; diaryRedraw(); return {saved: true, card: c.id, written: w.text}; }
@@ -5756,7 +5756,7 @@ async function askSend(text){
   } catch(e){ if (!live()) return;
     a.msgs = back; a.events = ev; for (const c of a.cards) if (c.w && c.state === 'done' && !cardsWere.some(x => x[0] === c)) a.events.push('Card ' + c.id + ' is already saved in the diary: ' + c.w.text); else if (c.state !== 'replaced' || !c.w) c.state = (cardsWere.find(x => x[0] === c) || [0, 'dropped'])[1];   // nothing of a failed turn is kept
     a.log.push({who:'app', bad: true, text: e.message}); a.text = a.text || text; }
-  a.busy = false; a.say = ''; if (!S.askOpen) S.askNew = true; renderAsk(true); tgPull();
+  a.busy = false; a.say = ''; if (!S.askOpen) S.askNew = true; renderAsk(true);
 }
 function askStop(){ const a = askState(); if (!a.busy) return; a.run = null; a.busy = false; a.say = '';
   while (a.msgs.length && !(a.msgs.at(-1).role === 'user' && typeof a.msgs.at(-1).content === 'string')) a.msgs.pop();   // back to before this question
@@ -5780,13 +5780,13 @@ async function askPoMake(c){
   if (Object.keys(rates).length){ const doc = {parts: rates}; S.poRates.set(o.id, doc); await flush('poRates/' + o.id, () => doc); }
   return o;
 }
-async function askBillMake(c){   // a PI, or on Telegram also a tax invoice without a PI
+async function askBillMake(c){   // a PI
   const {b} = askBill(c), dup = dupNoMsg(b, false); if (dup) return askBad(dup); b.updatedAt = Date.now();
   if (!await flush('invoices/' + b.id, () => clone(b))) return askBad('It could not be saved. Check your internet and press the button again.');
   if (!S.bills.has(b.id)) S.bills.set(b.id, b); (S.billDone = S.billDone || new Set()).add(b.id); b.items.forEach(rememberItem); if (b.client.gstin) rememberClient(b.client);
   askDone(c, (b.type === 'invoice' ? 'tax invoice ' : 'PI ') + b.no + ' made', {bill: b.id}); return 'dl';
 }
-const askDone = (c, ev, extra) => { const a = askState(); c.state = 'done'; tgSettle(c, 'done'); a.events.push('Card ' + c.id + ': ' + ev); Object.assign(c, extra || {}); };
+const askDone = (c, ev, extra) => { const a = askState(); c.state = 'done'; a.events.push('Card ' + c.id + ': ' + ev); Object.assign(c, extra || {}); };
 const askBad = t => { askState().log.push({who:'app', bad: true, text: t}); renderAsk(true); };
 const askRow = (l, v, cls) => v ? h('div',{class: cls || ''}, h('span',{}, l), h('b',{}, v)) : null;
 const askFacts = rows => h('div',{class:'askt askf'}, rows.map(([l, v]) => askRow(l, v)));
@@ -5794,8 +5794,8 @@ const askFacts = rows => h('div',{class:'askt askf'}, rows.map(([l, v]) => askRo
 const ASK_CARDS = {
   pi: {title: () => 'Proforma invoice', body: askBillBody, btn: c => S.loaded.bills ? 'Make PI ' + newBill('proforma').no : '', async make(c){ return askBillMake(c); }, hand: true},
   invoice: {title: c => 'Tax invoice' + (c.pi ? ' from PI ' + ((S.bills.get(c.pi) || {}).no || '') : ''), body: askBillBody, note: 'It opens in the invoice page, where you add packing, client PO and transport.', btn: c => c.pi ? 'Make the invoice' : 'Open the invoice', leaves: true, async make(c){
-      if (c.pi){ const p = S.bills.get(c.pi); if (!p) return askBad('This PI has been deleted.'); askDone(c, 'tax invoice made from PI ' + p.no + ' and opened'); convertToInvoice(p); if (S.onServer){ c.bill = p.toId; return 'dl'; } return; }
-      if (S.onServer) return askBillMake(c); askHand(c); }},
+      if (c.pi){ const p = S.bills.get(c.pi); if (!p) return askBad('This PI has been deleted.'); askDone(c, 'tax invoice made from PI ' + p.no + ' and opened'); convertToInvoice(p); return; }
+      askHand(c); }},
   po: {title: () => 'Client PO', btn: c => askPoMiss(c) ? 'Open the PO form' : 'Save PO', miss: askPoMiss, body: c => [askFacts([['Client', c.po.client], ['PO no.', c.po.poNo || 'not given'], ['PO date', fmtDate(c.po.poDate)], ['Deliver by', c.po.due ? fmtDate(c.po.due) : '']]), c.warn ? h('p',{class:'askwarn'}, c.warn) : null,
       h('div',{class:'askit'}, c.po.parts.map(p => { const q = p.variants.reduce((a, v) => a + n0(v.qty), 0); return h('div',{}, h('div',{}, h('b',{}, p.name), p.variants.length > 1 || p.variants[0].name ? h('p',{class:'askd'}, p.variants.map(v => (v.name || p.name) + ' ' + fmtN(n0(v.qty))).join('\n')) : null, h('p',{class:'askq'}, n0(p.rate) ? rsN(p.rate) + ' a piece' : 'No rate given')), h('b',{class:'num'}, fmtN(q) + ' pcs')); }))], async make(c){ if (askPoMiss(c)) return this.form(c); const o = await askPoMake(c); if (!o || typeof o === 'string') return askBad(o || 'The PO could not be saved. Check your internet and press the button again.');
       askDone(c, 'PO saved in Orders', {open: {type:'po', id: o.id, label: 'Open PO'}}); }, form(c){
@@ -5850,74 +5850,10 @@ function askCardEl(c){
     renderAsk(true); if (r === 'dl'){ const d = document.querySelector('#askpanel [data-askdl="' + c.id + '"]'); if (d) d.click(); }
     if (c.state === 'done' && (K.leaves || (K.form && !c.open))) askAside();
   }
-  return h('section',{class:'card askpi', 'aria-label': K.title(c) + ' to check', 'data-card': c.id}, h('h2',{}, K.title(c)), c.tg ? h('p',{class:'note'}, 'From your Telegram message') : null, c.doubts ? h('div',{class:'askwarn'}, h('b',{}, 'Please check:'), c.doubts.map(t => h('p',{}, t))) : null, K.body(c), K.note ? h('p',{class:'note'}, K.note) : null, K.miss && K.miss(c) ? h('p',{class:'askwarn'}, K.miss(c) + ' The form opens filled in; finish it there.') : null,
+  return h('section',{class:'card askpi', 'aria-label': K.title(c) + ' to check', 'data-card': c.id}, h('h2',{}, K.title(c)), K.body(c), K.note ? h('p',{class:'note'}, K.note) : null, K.miss && K.miss(c) ? h('p',{class:'askwarn'}, K.miss(c) + ' The form opens filled in; finish it there.') : null,
     h('div',{class:'row'}, go1, K.hand ? h('button',{type:'button', class:'btn', disabled: !lbl || a.busy ? true : null, onclick:() => askLeaving(() => { askHand(c); renderAsk(); askAside(); })}, 'Edit by hand') : null,
       K.form && !K.miss(c) ? h('button',{type:'button', class:'btn', disabled: a.busy ? true : null, onclick:() => askLeaving(() => { K.form(c); renderAsk(); askAside(); })}, 'Open the form') : null,
-      h('button',{type:'button', class:'btn', disabled: a.busy ? true : null, onclick:() => { c.state = 'dropped'; tgSettle(c, 'dropped'); a.events.push('Card ' + c.id + ' was dropped by Raj'); renderAsk(); }}, 'Drop it')));
-}
-// ----- Telegram (Raj, Dec 2026: "i keep typing there and it can automatically feed to this agent … next day when i come to office it shows on my screen") -----
-// The Edge Function telegram keeps his messages and its replies as asktg/<id> {who, at, text, drafts [{n, name, input, state wait|done|dropped|replaced}], saved, opts, seen}.
-// Here the new ones are put into the chat; every waiting draft becomes a normal card (with the app's own doubts shown on it) and stays until made or dropped.
-const tgSorted = () => [...S.tg.values()].sort((a, b) => n0(a.at) - n0(b.at) || String(a.id).localeCompare(String(b.id)));
-const tgWaiting = () => tgSorted().flatMap(x => (x.drafts || []).filter(d => d.state === 'wait').map(d => ({x, d})));
-const tgNew = () => tgSorted().filter(x => !x.seen);
-const tgSaveDoc = x => { S.tg.set(x.id, x); const doc = clone(x); delete doc.id; return flush('asktg/' + x.id, () => doc); };
-function tgSettle(c, state){ if (!c.tg) return; const x = S.tg.get(c.tg.id), d = x && (x.drafts || []).find(y => y.n === c.tg.n); if (!d || d.state === state) return; const y = clone(x); y.drafts.find(z => z.n === d.n).state = state; tgSaveDoc(y); }
-const TG_LOADS = ['bills', 'orders', 'tmpCards', 'samples', 'leads'];
-let tgBusy = false;
-async function tgPull(){   // called when the chat is open: adds what came from Telegram since
-  const a = askState(); if (tgBusy || a.busy || !S.askOpen || a.view || !TG_LOADS.every(k => S.loaded[k])) return;
-  const inChat = a.tgIn = a.tgIn || new Set();
-  // a message the server is still answering is marked seen only afterwards, so the two never overwrite each other
-  const markSeen = () => { for (const x of tgSorted()) if (inChat.has(x.id) && !x.seen && (x.who !== 'me' || x.ans || Date.now() - n0(x.at) > 180000)) tgSaveDoc({...clone(x), seen: true}); };
-  const list = tgSorted().filter(x => !inChat.has(x.id) && (!x.seen || (x.drafts || []).some(d => d.state === 'wait'))); if (!list.length) return markSeen();
-  tgBusy = true;
-  try { for (const x of list){ inChat.add(x.id); a.log.push({who: x.who, text: x.text, tg: x.at, bad: x.bad, tgf: x === list[0]});
-      for (const d of (x.drafts || []).filter(d => d.state === 'wait')){ const was = a.cards.length, inp = {...d.input, _tg: {id: x.id, n: d.n}, _doubts: []}; let r; try { r = await askTool(d.name, inp); } catch(e){ console.error(e); r = {error: 'It could not be read in the app.'}; }
-        if (S.ask !== a) return;
-        if (a.cards.length > was) a.events.push('Card ' + a.cards.length + ' came from his Telegram message (' + d.name + '): ' + JSON.stringify(d.input));
-        else a.log.push({who:'app', bad: true, text: 'This could not be made into a card. ' + ((r && r.error) || ''), tgDrop: {id: x.id, n: d.n}}); }
-    }
-  } finally { tgBusy = false; }
-  markSeen();
-  S.askNew = false; renderAsk(true); { const f = [...document.querySelectorAll('#askpanel [data-tgf]')].pop(); if (f) f.closest('.askbody').scrollTop = f.offsetTop - 12; } if (S.view === 'home') homeSoon();
-}
-function tgStart(){   // from askMount: only once the login is known to be the owner's
-  if (tgStart.on || !S.db) return; tgStart.on = true; let first = true;
-  const busy = p => !!(SV.timers[p] || SV.inflight[p] || SV.pending[p]);
-  S.db.collection('asktg').onSnapshot(snap => { const m = new Map();
-    for (const d of snap.docs) m.set(d.id, busy('asktg/' + d.id) && S.tg.has(d.id) ? S.tg.get(d.id) : {...d.data(), id: d.id});
-    S.tg = m; if (snap.metadata.fromCache) return; tgCame(first); first = false; }, () => {});
-}
-function tgCame(first){   // new data from the database
-  { const a = S.ask; let ch = false; if (a) for (const c of a.cards) if (c.state === 'open' && c.tg){ const d = ((S.tg.get(c.tg.id) || {}).drafts || []).find(y => y.n === c.tg.n); if (d && d.state !== 'wait'){ c.state = 'replaced'; a.events.push('Card ' + c.id + (d.state === 'done' ? ' was made on Telegram' : ' was ' + d.state + ' on Telegram')); ch = true; } } if (ch && S.askOpen && !a.busy) renderAsk(); }   // finished on Telegram meanwhile
-  const n = tgNew().length, w = tgWaiting().length;
-  if (S.askOpen) tgPull(); else if (n){ S.askNew = true; askBtnLook(); }
-  // the first look of the day: on a computer the chat opens by itself on Home when something came in
-  if (first && (n || w) && !PHONE.matches && S.view === 'home' && !S.askOpen && !document.querySelector('dialog[open]') && n) setTimeout(() => { if (S.view === 'home' && !S.askOpen) askToggle(true); }, 600);
-  if (S.view === 'home') homeSoon();
-}
-async function tgStatus(){ const a = askState(); try { a.tgSt = await window.firstboxTg.call('status'); } catch(e){ a.tgSt = {error: e.message}; } if (a.view === 'tg') renderAsk(); }
-function tgView(){
-  const a = askState(), st = a.tgSt, li = tgSorted().slice(-200), box = h('div',{class:'asktg'});
-  const link = (href, t) => h('a',{href, target:'_blank', rel:'noopener'}, t);
-  const connect = h('button',{type:'button', class:'btn primary', onclick: async () => { connect.disabled = true; connect.textContent = 'Connecting…'; try { const r = await window.firstboxTg.call('connect'); if (!r.ready) a.tgSt = r; else a.tgSt = {...r, url: r.url}; } catch(e){ a.tgSt = {ready: true, error: e.message}; } renderAsk(); }}, st && st.linked ? 'Connect another phone' : 'Connect');
-  if (!st) box.append(h('p',{class:'note'}, 'Checking…'));
-  else if (st.error) box.append(h('p',{class:'askwarn'}, st.error), h('div',{class:'row'}, st.ready ? connect : h('button',{type:'button', class:'btn', onclick:() => { a.tgSt = null; renderAsk(); tgStatus(); }}, 'Try again')));
-  else if (!st.ready) box.append(h('p',{}, 'Write to the assistant from Telegram when you are away. It takes a few minutes to set up, once.'), h('ol',{},
-      h('li',{}, 'In Telegram, open ', link('https://t.me/BotFather', '@BotFather'), ' and send /newbot. Give it a name, such as Firstbox Assistant, and a username that ends in bot.'),
-      h('li',{}, 'BotFather replies with a token. Copy it. Do not share it with anyone.'),
-      h('li',{}, 'In Supabase, open ', link('https://supabase.com/dashboard/project/zxphitjhwssycbrokbrs/functions/secrets', 'Edge Functions › Secrets'), ' and add TELEGRAM_BOT_TOKEN with that token.'),
-      h('li',{}, 'Come back here and press Check again.')), h('div',{class:'row'}, h('button',{type:'button', class:'btn primary', onclick:() => { a.tgSt = null; renderAsk(); tgStatus(); }}, 'Check again')));
-  else if (st.url) box.append(h('p',{}, 'Open Telegram with this button and press Start there. It works for 30 minutes.'), h('div',{class:'row'}, h('a',{class:'btn primary', href: st.url, target:'_blank', rel:'noopener'}, 'Open Telegram'), h('button',{type:'button', class:'btn', onclick:() => { a.tgSt = null; renderAsk(); tgStatus(); }}, 'I pressed Start')),
-      h('details',{}, h('summary',{}, 'Telegram is only on my phone'), h('p',{class:'note'}, 'Open this chat in the Firstbox app on your phone and press Connect there.')));
-  else if (st.linked){ const off = h('button',{type:'button', class:'btn', onclick: async () => { if (off.dataset.sure !== '1'){ off.dataset.sure = '1'; off.textContent = 'Tap again to disconnect'; return; } off.disabled = true; try { a.tgSt = await window.firstboxTg.call('off'); } catch(e){ a.tgSt = {...st, error: e.message}; } renderAsk(); }}, 'Disconnect');
-      box.append(h('p',{}, 'Connected to ' + (st.name || 'your Telegram') + '. Only this Telegram account gets answers.'), h('div',{class:'row'}, st.bot ? h('a',{class:'btn', href:'https://t.me/' + st.bot, target:'_blank', rel:'noopener'}, 'Open Telegram') : null, off),
-        st.reminders === false ? h('p',{class:'askwarn'}, 'Reminders are not switched on yet. Copy the text of ', link('https://github.com/raj-firstbox/firstbox-app/blob/main/supabase/telegram-reminders.sql', 'this file'), ', paste it in ', link('https://supabase.com/dashboard/project/zxphitjhwssycbrokbrs/sql/new', 'Supabase › SQL Editor'), ' and press Run. Once only.') : st.reminders ? h('p',{class:'note'}, 'Reminders are switched on.') : null); }
-  else box.append(h('p',{}, 'The bot is ready. Now connect your own Telegram to it.'), h('div',{class:'row'}, connect));
-  if (li.length){ let day = ''; box.append(h('h3',{}, 'Your Telegram messages')); const log = h('div',{class:'asklog'});
-    for (const x of li){ const d = askDay(x.at); if (d !== day){ day = d; log.append(h('p',{class:'note askday'}, dyDayName(d))); } log.append(h('div',{class:'askm ' + (x.who === 'me' ? 'me' : '')}, h('p',{}, x.text), h('small',{}, dyTime(x.at)))); } box.append(log); }
-  return box;
+      h('button',{type:'button', class:'btn', disabled: a.busy ? true : null, onclick:() => { c.state = 'dropped'; a.events.push('Card ' + c.id + ' was dropped by Raj'); renderAsk(); }}, 'Drop it')));
 }
 // The floating chat (Raj, Dec 2026: "make it as a chatbot with a floating widget at the bottom left", no page and no menu item): a round button on every
 // page of the owner's login; the chat opens above it and stays open while he moves between pages. Phones: it fills the screen.
@@ -5926,7 +5862,7 @@ const askAside = () => { if (PHONE.matches) askToggle(false); };
 function askMount(){
   let w = $('#askw'); const on = acctOK(); document.body.classList.toggle('has-ask', on);
   if (!on){ if (w) w.remove(); S.ask = null; S.askOpen = false; document.body.classList.remove('ask-open'); return; }
-  tgStart(); if (w) return;
+  if (w) return;
   w = h('div',{id:'askw'}, h('section',{id:'askpanel', role:'dialog', 'aria-label':'Assistant', hidden:true, onkeydown:e => { if (e.key === 'Escape' && !e.defaultPrevented){ e.stopPropagation(); askToggle(false); $('#askbtn').focus(); } }}),
     h('button',{type:'button', id:'askbtn', 'aria-label':'Assistant', title:'Assistant', 'aria-expanded':'false', 'aria-controls':'askpanel', onclick:() => askToggle(!S.askOpen)}));
   document.body.append(w); askBtnLook();
@@ -5935,7 +5871,7 @@ function askMount(){
 function askBtnLook(){ const b = $('#askbtn'); if (!b) return;
   b.replaceChildren(dSvg(S.askOpen ? '<path d="M6 9l6 6 6-6"/>' : '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/>'), ...(S.askNew && !S.askOpen ? [h('i',{}, h('span',{class:'sr'}, 'New answer'))] : []));
   b.setAttribute('aria-expanded', String(!!S.askOpen)); b.classList.toggle('busy', !!(S.ask && S.ask.busy) && !S.askOpen); }
-function askToggle(on){ S.askOpen = on; if (on) S.askNew = false; $('#askpanel').hidden = !on; document.body.classList.toggle('ask-open', on); if (on){ renderAsk(true); tgPull(); } else askBtnLook(); }
+function askToggle(on){ S.askOpen = on; if (on) S.askNew = false; $('#askpanel').hidden = !on; document.body.classList.toggle('ask-open', on); if (on) renderAsk(true); else askBtnLook(); }
 const ASK_TRY = ['What needs my attention today?', 'How much have we sold this month, client by client?', 'What is still to be delivered, by client?', 'Make a PI: '];
 function renderAsk(end){
   const root = $('#askpanel'); askBtnLook(); if (!root || !S.askOpen) return;
@@ -5943,14 +5879,13 @@ function renderAsk(end){
   const ta = h('textarea',{rows:'2', 'aria-label':'Your instruction or question', placeholder: a.log.length ? 'Ask, or tell me what to change' : 'Ask, or tell me what to make', oninput:e => { a.text = e.target.value; }, onkeydown:e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !PHONE.matches){ e.preventDefault(); askSend(ta.value); } }});
   ta.value = a.text || '';
   const send = a.busy ? h('button',{type:'button', class:'btn', onclick: askStop}, 'Stop') : h('button',{type:'button', class:'btn primary', onclick:() => { if (!ta.value.trim()) return ta.focus(); askSend(ta.value); }}, 'Send');
-  const entry = m => m.card ? askCardEl(a.cards[m.card - 1]) : m.open ? h('div',{class:'row'}, askOpenBtn(m.open)) : h('div',{class:'askm ' + (m.who === 'me' ? 'me' : '') + (m.bad ? ' bad' : ''), 'data-tgf': m.tgf ? '' : null}, h('p',{}, m.text), m.tg ? h('small',{}, 'Telegram, ' + dyDayName(askDay(m.tg)) + ' ' + dyTime(m.tg)) : null, m.tgDrop ? h('div',{class:'row askmade'}, h('button',{type:'button', class:'btn', onclick:e => { tgSettle({tg: m.tgDrop}, 'dropped'); m.tgDrop = null; renderAsk(); }}, 'Remove it')) : null, m.opts && m.opts.length ? h('div',{class:'askopts'}, m.opts.map(t => h('button',{type:'button', class:'btn', disabled: a.busy || m !== a.log.at(-1) ? true : null, onclick:() => askSend(t)}, t))) : null);
-  const body = h('div',{class:'askbody', tabindex:'-1'}, a.view ? tgView() : a.log.length ? h('div',{class:'asklog', role:'log'}, a.log.map(entry), a.busy ? h('p',{class:'askbusy', role:'status'}, a.say) : null)
+  const entry = m => m.card ? askCardEl(a.cards[m.card - 1]) : m.open ? h('div',{class:'row'}, askOpenBtn(m.open)) : h('div',{class:'askm ' + (m.who === 'me' ? 'me' : '') + (m.bad ? ' bad' : '')}, h('p',{}, m.text), m.opts && m.opts.length ? h('div',{class:'askopts'}, m.opts.map(t => h('button',{type:'button', class:'btn', disabled: a.busy || m !== a.log.at(-1) ? true : null, onclick:() => askSend(t)}, t))) : null);
+  const body = h('div',{class:'askbody', tabindex:'-1'}, a.log.length ? h('div',{class:'asklog', role:'log'}, a.log.map(entry), a.busy ? h('p',{class:'askbusy', role:'status'}, a.say) : null)
     : [h('p',{class:'asklead'}, 'Ask about your business, or tell me what to make: PIs, invoices, client POs, job cards, samples, to-dos and follow-ups. You check everything before it is saved.'),
       h('div',{class:'asktry'}, ASK_TRY.map(t => h('button',{type:'button', class:'btn', onclick:() => { if (/: $/.test(t)){ a.text = t; renderAsk(); const x = root.querySelector('textarea'); x.focus(); x.setSelectionRange(t.length, t.length); } else askSend(t); }}, t.replace(/: $/, ''))))]);
-  root.replaceChildren(h('div',{class:'askhd'}, a.view ? h('button',{type:'button', class:'linkbtn', onclick:() => { a.view = ''; renderAsk(true); tgPull(); }}, '← Chat') : '', h('h2',{}, a.view ? 'Telegram' : 'Assistant'), a.log.length && !a.view ? h('button',{type:'button', class:'linkbtn', disabled: a.busy ? true : null, onclick:() => { S.ask = null; renderAsk(true); tgPull(); }}, 'Start again') : '',
-      window.firstboxTg && !a.view ? h('button',{type:'button', class:'linkbtn', onclick:() => { a.view = 'tg'; a.tgSt = null; renderAsk(); tgStatus(); }}, 'Telegram') : '',
+  root.replaceChildren(h('div',{class:'askhd'}, h('h2',{}, 'Assistant'), a.log.length ? h('button',{type:'button', class:'linkbtn', disabled: a.busy ? true : null, onclick:() => { S.ask = null; renderAsk(true); }}, 'Start again') : '',
       h('button',{type:'button', class:'askx', 'aria-label':'Close the assistant', onclick:() => { askToggle(false); $('#askbtn').focus(); }}, dSvg('<path d="M6 6l12 12M18 6L6 18"/>'))),
-    body, a.view ? '' : h('div',{class:'askbox'}, ta, send));
+    body, h('div',{class:'askbox'}, ta, send));
   if (had || (end && !PHONE.matches)){ ta.focus({preventScroll: true}); if (had) ta.setSelectionRange(pos, pos); }
   if (end){ const open = a.log.at(-1) && a.log.at(-1).opts ? null : [...body.querySelectorAll('.askpi')].pop(); body.scrollTop = open && !a.busy ? open.offsetTop - 12 : body.scrollHeight; } else body.scrollTop = sc;
 }
@@ -10859,7 +10794,7 @@ const diaryList = () => [...S.diary.values()].filter(x => x.kind !== 'job' && x.
 const dyLines = () => [...S.diary.values()].filter(x => x.kind === 'line');
 const dyKids = id => dyLines().filter(x => x.parent === id).sort((a, b) => n0(a.order) - n0(b.order));
 // Lines the assistant writes (Raj, Dec 2026) may also have client (heading = the client's name, points under it), note:true (information: stays on its day, is not
-// carried over) and remind 'YYYY-MM-DDTHH:MM' (Telegram message at that time; the line comes back on that day's page), reminded = when it was sent.
+// carried over) and remind 'YYYY-MM-DDTHH:MM' (a reminder card in the app at that time; the line comes back on that day's page), reminded = the reminder he has already dealt with.
 const dyDue = x => !x.note && !x.done && (!x.remind || x.remind.slice(0, 10) <= today());
 const dyOpenLine = x => dyDue(x) || dyKids(x.id).some(dyDue);
 const dyRemTxt = r => fmtDate(r.slice(0, 10)) + ', ' + ((h, m) => (h % 12 || 12) + ':' + m + (h < 12 ? ' am' : ' pm'))(+r.slice(11, 13), r.slice(14, 16));
@@ -10913,7 +10848,7 @@ async function diarySave(x){
   x.updatedAt = Date.now(); const doc = clone(x); delete doc.id; S.diary.set(x.id, {...doc, id: x.id});
   return flush('diary/' + x.id, () => doc);
 }
-const diaryRedraw = () => { if (S.view === 'diary') renderDiary(); else if (S.view === 'home') renderHome(); };
+const diaryRedraw = () => { if (dyLive() && (S.view === 'home' || (S.dyTab || 'page') === 'page')) return dyTouch(); if (S.view === 'diary') renderDiary(); else if (S.view === 'home') renderHome(); };
 // When is it due? Today / Tomorrow / pick a date / No date
 function dueChooser(get, set){
   const t = today(), tm = dyAddDays(1);
@@ -11123,12 +11058,30 @@ function renderDiary(){
   q.addEventListener('input', e => { S.dyQ = e.target.value; draw(); });
   draw();
 }
-const dyFit = el => { el.style.height = 'auto'; if (el.scrollHeight) el.style.height = el.scrollHeight + 'px'; };
+const DYFS = !!(window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'));   // newer browsers size the box to its text by themselves
+const dyFit = el => { if (DYFS) return; el.style.height = 'auto'; if (el.scrollHeight) el.style.height = el.scrollHeight + 'px'; };
+// Typing must never wait or lose the cursor (Raj, Dec 2026: "the cursor disappears, automatically the next line comes"): a line shows at once and is saved in the
+// background (tried again until it is saved), the box being typed in is never replaced, and nothing rebuilds Home or this page while the cursor is in it.
+const DYQ = new Set();   // lines not saved yet
+async function dyKeep(x){ const y = clone(x); y.updatedAt = Date.now(); S.diary.set(y.id, y); const ok = await flush('diary/' + y.id, () => { const o = clone(S.diary.get(y.id) || y); delete o.id; return o; });
+  if (ok) DYQ.delete(y.id); else { DYQ.add(y.id); clearTimeout(dyKeep.t); dyKeep.t = setTimeout(() => { for (const id of [...DYQ]){ const z = S.diary.get(id); if (z) dyKeep(z); else DYQ.delete(id); } }, 5000); } dyTouch(); }
+const dyLive = () => [...document.querySelectorAll('.dypage')].find(p => p.dyDraw && p.offsetParent);
+const dyTyping = () => { const e = document.activeElement, p = e && e.closest && e.closest('.dypage'); return p && p.dyDraw && /\b(dyline|dyremin|dyrem|dydel|dysubbtn)\b/.test(e.className) ? p : null; };
+function dyTouch(){ const p = dyLive(); if (p) p.dyDraw(); }   // the lines changed: update them in place
+// Reminders (Raj, Dec 2026): at its time a card shows on every page of the app until he presses a button (also later, when the app was closed at that time).
+const dyDueNow = () => { const n = today() + 'T' + new Date().toTimeString().slice(0, 5); return dyLines().filter(x => x.remind && !x.done && x.remind <= n && x.reminded !== x.remind).sort((a, b) => a.remind.localeCompare(b.remind)); };
+function dyRemShow(){
+  let box = $('#dyrems'); const li = acctOK() && S.loaded.diary ? dyDueNow() : []; if (!li.length){ if (box) box.remove(); return; } if (!box){ box = h('div',{id:'dyrems', role:'alert'}); document.body.append(box); }
+  const sig = li.map(x => x.id + x.remind + x.text).join(); if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  const set = (x, fn) => { const y = clone(S.diary.get(x.id) || x); fn(y); dyKeep(y); dyRemShow(); }, at = ms => { const e = new Date(Date.now() + ms); return ymd(e) + 'T' + e.toTimeString().slice(0, 5); };
+  box.replaceChildren(...li.slice(0, 4).map(x => h('section',{class:'card dyremcard'}, h('span',{class:'dn'}, 'Reminder, ' + dyRemTxt(x.remind)), h('b',{}, dyWho(x) || x.text), dyWho(x) ? h('p',{}, x.text) : null, h('div',{class:'row'},
+    h('button',{type:'button', class:'btn small primary', onclick:() => set(x, y => { y.done = {at: Date.now()}; })}, 'Done'), h('button',{type:'button', class:'btn small', onclick:() => set(x, y => { y.remind = at(3600000); })}, 'In 1 hour'), h('button',{type:'button', class:'btn small', onclick:() => set(x, y => { y.remind = dyAddDays(1) + 'T10:00'; })}, 'Tomorrow, 10 am'), h('button',{type:'button', class:'btn small', onclick:() => set(x, y => { y.reminded = y.remind; })}, 'Close')))), li.length > 4 ? h('p',{class:'card dyremcard dn'}, 'And ' + (li.length - 4) + ' more') : '');
+}
+setInterval(() => { if (S.role && acctOK()){ dyRemShow(); if (dyDueNow().length) notifySoon(); } }, 15000);
 // One diary page (Raj): type a line and press Enter for the next one; Tab makes it a sub-point of the line above (Shift+Tab back).
 function diaryPage(compact){
-  const t = today(), d = compact ? t : (S.dyDay || t);
-  S.dyDrafts = S.dyDrafts || {};
-  const wrap = h('div',{class:'dypage' + (compact ? ' compact' : '')});
+  const t = today(), d = compact ? t : (S.dyDay || t), D = S.dyDrafts = S.dyDrafts || {};
+  const wrap = h('div',{class:'dypage' + (compact ? ' compact' : ''), onfocusout:() => setTimeout(() => { if (S.homeLate && !dyTyping()){ S.homeLate = false; homeSoon(); } }, 400)});
   const go2 = n => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); S.dyDay = ymd(x); renderDiary(); };
   if (!compact) wrap.append(h('div',{class:'dypagehead'},
     h('button',{type:'button', class:'btn small', title:'Day before', 'aria-label':'Day before', onclick:() => go2(-1)}, '‹'),
@@ -11136,74 +11089,62 @@ function diaryPage(compact){
     h('button',{type:'button', class:'btn small', title:'Next day', 'aria-label':'Next day', onclick:() => go2(1)}, '›'),
     d !== t ? h('button',{type:'button', class:'btn small primary', onclick:() => { S.dyDay = t; renderDiary(); }}, 'Today') : null,
     h('input',{type:'date', value:d, style:'width:auto;margin-left:auto', 'aria-label':'Go to a date', onchange:e => { if (e.target.value){ S.dyDay = e.target.value; renderDiary(); } }})));
-  const mains = dyPageLines(d), redraw = () => compact ? renderHome() : renderDiary();
-  // Keep the cursor where Raj is typing when the page redraws (saving, or a change arriving from the database).
-  const focusLine = key => { S.dyFocus = key; setTimeout(() => { const el = document.querySelector('.dypage [data-dyline="' + key + '"]'); if (el){ el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch(_){} } }); };
-  const lostFocus = (el, key) => setTimeout(() => { if (el.isConnected && document.activeElement !== el && S.dyFocus === key) S.dyFocus = null; });
+  const one = v => String(v || '').replace(/\s*\n\s*/g, ' ').trim(), cur = id => S.diary.get(id);
+  let mains = dyPageLines(d);
   const lastMain = () => [...mains].reverse().find(x => x.date === d) || mains[mains.length - 1];
   const nextOrder = parent => Math.max(Date.now(), ...dyLines().filter(x => (x.parent || '') === (parent || '')).map(x => n0(x.order) + 1));
-  const addLine = async (text, parent) => {
-    const now = Date.now(), x = {id: 'l' + now.toString(36) + Math.random().toString(36).slice(2, 6), kind:'line', text, date: parent ? (S.diary.get(parent) || {}).date || d : d, order: nextOrder(parent), parent: parent || '', done: null, createdAt: now};
-    S.dyDrafts.new = ''; S.dyDrafts.newSub = !!parent; await diarySave(x); redraw(); focusLine('new');
-  };
-  const saveText = async (x, v) => {
-    v = String(v || '').replace(/\s*\n\s*/g, ' ').trim(); delete S.dyDrafts[x.id];
-    if (v === String(x.text || '')) return;
-    if (!v){ return; }   // empty: keep the old text (use × to remove)
-    const y = clone(x); y.text = v; await diarySave(y);
-  };
-  const tick = async (x, on) => { const y = clone(x); y.done = on ? {at: Date.now()} : null; await diarySave(y); redraw(); };
-  const move = async (x, parent) => { const y = clone(x); y.parent = parent || ''; y.order = nextOrder(parent); if (parent) y.date = (S.diary.get(parent) || {}).date || y.date; await diarySave(y); redraw(); focusLine(x.id); };
-  const del = async x => { for (const k of dyKids(x.id)){ S.diary.delete(k.id); await removeDoc('diary/' + k.id); } S.diary.delete(x.id); await removeDoc('diary/' + x.id); redraw(); };
-  const row = (x, n, sub, prevMain) => {
-    let sure = false;
-    const inp = h('textarea',{class:'dyline', rows:'1', 'data-dyline': x.id, 'aria-label':'Line ' + n,
-      oninput:e => { S.dyDrafts[x.id] = e.target.value; dyFit(e.target); },
-      onfocus:() => { S.dyFocus = x.id; },
-      onblur:e => { saveText(x, e.target.value); lostFocus(e.target, x.id); },
-      onkeydown:async e => {
-        if (e.key === 'Enter'){ e.preventDefault(); await saveText(x, e.target.value); redraw(); focusLine('new'); }
-        else if (e.key === 'Escape'){ delete S.dyDrafts[x.id]; e.target.value = x.text || ''; e.target.blur(); }
-        else if (e.key === 'Tab' && !e.shiftKey && !sub && prevMain && !dyKids(x.id).length){ e.preventDefault(); await saveText(x, e.target.value); move(S.diary.get(x.id) || x, prevMain.id); }
-        else if (e.key === 'Tab' && e.shiftKey && sub){ e.preventDefault(); await saveText(x, e.target.value); move(S.diary.get(x.id) || x, ''); }
-      }}, S.dyDrafts[x.id] != null ? S.dyDrafts[x.id] : (x.text || ''));
-    const when = h('input',{type:'datetime-local', hidden: true, class:'dyremin', 'aria-label':'Remind me on Telegram at', value: x.remind || '', onchange:async e => { const y = clone(S.diary.get(x.id) || x); if (e.target.value) y.remind = e.target.value.slice(0, 16); else delete y.remind; delete y.reminded; if (y.remind) delete y.note; await diarySave(y); redraw(); }});
-    const rem = x.done ? null : h('button',{type:'button', class:'dyrem' + (x.remind ? ' on' : ''), title:'Remind me on Telegram. Clear the date to remove the reminder.', 'aria-label': x.remind ? 'Reminder ' + dyRemTxt(x.remind) + ', change' : 'Set a reminder', onclick:() => { when.hidden = !when.hidden; if (!when.hidden) when.focus(); }}, dSvg(SDI.bell), x.remind ? h('span',{}, dyRemTxt(x.remind)) : null);
-    return h('div',{class:'dyrow' + (sub ? ' dysub' : '') + (x.done ? ' done' : '')},
-      h('span',{class:'dynum'}, String(n)), inp, rem, when,
+  const change = (id, fn) => { const x = cur(id); if (!x) return; const y = clone(x); fn(y); dyKeep(y); draw(); };
+  const saveText = (id, v) => { v = one(v); delete D[id]; const x = cur(id); if (x && v && v !== String(x.text || '')) change(id, y => { y.text = v; }); };   // emptied: the old text stays (use × to remove)
+  const move = (id, parent) => change(id, y => { y.parent = parent || ''; y.order = nextOrder(parent); if (parent) y.date = (cur(parent) || {}).date || y.date; });
+  const del = id => { for (const k of [...dyKids(id).map(k => k.id), id]){ S.diary.delete(k); DYQ.delete(k); const gone = () => SV.inflight['diary/' + k] ? setTimeout(gone, 150) : removeDoc('diary/' + k); gone(); } draw(); };   // a line still being saved is removed right after
+  // Enter: some phones report it only as "insert a line break"
+  const onEnter = (el, fn) => { el.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); if (!e.repeat) fn(); } }); el.addEventListener('beforeinput', e => { if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph'){ e.preventDefault(); fn(); } }); return el; };
+  const rows = new Map();   // id → {el, sig, ta, num}: a row is made again only when something other than its text changed
+  const makeRow = (x, sub) => {
+    const id = x.id; let sure = false;
+    const ta = h('textarea',{class:'dyline', rows:'1', enterkeyhint:'next', 'data-dyline': id, oninput:e => { D[id] = e.target.value; dyFit(e.target); }, onblur:e => { if (e.target.isConnected) saveText(id, e.target.value); },
+      onkeydown:e => {
+        if (e.key === 'Escape'){ delete D[id]; e.target.value = (cur(id) || x).text || ''; dyFit(e.target); e.target.blur(); }
+        else if (e.key === 'Tab'){ const i = mains.findIndex(m => m.id === id), up = mains[i - 1]; if (!e.shiftKey && !sub && up && !dyKids(id).length){ e.preventDefault(); saveText(id, ta.value); move(id, up.id); focusRow(id); } else if (e.shiftKey && sub){ e.preventDefault(); saveText(id, ta.value); move(id, ''); focusRow(id); } }
+      }}, D[id] != null ? D[id] : (x.text || ''));
+    onEnter(ta, () => { saveText(id, ta.value); newInp.focus(); });
+    const when = h('input',{type:'datetime-local', hidden: true, class:'dyremin', 'aria-label':'Remind me at', value: x.remind || '', onchange:e => { const v = e.target.value.slice(0, 16); if (v !== (cur(id) || {}).remind) change(id, y => { delete y.reminded; if (v){ y.remind = v; delete y.note; } else delete y.remind; }); }});
+    const rem = x.done ? null : h('button',{type:'button', class:'dyrem' + (x.remind ? ' on' : ''), title:'Set a reminder. Clear the date to remove it.', 'aria-label': x.remind ? 'Reminder ' + dyRemTxt(x.remind) + ', change' : 'Set a reminder', onclick:() => { when.hidden = !when.hidden; if (!when.hidden) when.focus(); }}, dSvg(SDI.bell), x.remind ? h('span',{}, dyRemTxt(x.remind)) : null);
+    const num = h('span',{class:'dynum'});
+    const el = h('div',{class:'dyrow' + (sub ? ' dysub' : '') + (x.done ? ' done' : '')}, num, ta, rem, when,
       !sub && x.date !== d ? h('span',{class:'dyfrom', title:'Written on ' + fmtDate(x.date)}, 'from ' + new Date(x.date + 'T00:00:00').toLocaleDateString('en-IN',{day:'numeric', month:'short'})) : null,
-      h('button',{type:'button', class:'dydel', title:'Remove this line', 'aria-label':'Remove line ' + n, onclick:e => { if (!sure){ sure = true; e.currentTarget.textContent = 'Remove?'; e.currentTarget.classList.add('sure'); return; } del(x); }}, '×'),
-      h('label',{class:'dytickwrap', title: x.done ? 'Done ' + fmtDate(ymd(new Date(x.done.at))) + ' — tap to undo' : 'Mark done'}, h('input',{type:'checkbox', class:'dytick', checked: x.done ? true : null, 'aria-label':'Done', onchange:e => tick(x, e.target.checked)}), h('span',{class:'dytickmark'}, '✓')));
+      h('button',{type:'button', class:'dydel', title:'Remove this line', 'aria-label':'Remove this line', onclick:e => { if (!sure){ sure = true; e.currentTarget.textContent = 'Remove?'; e.currentTarget.classList.add('sure'); return; } del(id); }}, '×'),
+      h('label',{class:'dytickwrap', title: x.done ? 'Done ' + fmtDate(ymd(new Date(x.done.at))) + ', tap to undo' : 'Mark done'}, h('input',{type:'checkbox', class:'dytick', checked: x.done ? true : null, 'aria-label':'Done', onchange:e => { const on = e.target.checked; change(id, y => { y.done = on ? {at: Date.now()} : null; }); }}), h('span',{class:'dytickmark'}, '✓')));
+    return {el, ta, num};
   };
-  const box = h('div',{class:'dylines'});
-  mains.forEach((x, i) => {
-    box.append(row(x, i + 1, false, mains[i - 1]));
-    dyKids(x.id).forEach((k, j) => box.append(row(k, j + 1, true)));
-  });
-  // the empty line at the bottom: write and press Enter
-  const lm = lastMain(), canSub = !!lm;
-  let sub = !!(S.dyDrafts.newSub && canSub);
-  const nnum = () => sub ? dyKids(lm.id).length + 1 : mains.length + 1;
-  const numEl = h('span',{class:'dynum'}, String(nnum()));
-  const newRow = h('div',{class:'dyrow new' + (sub ? ' dysub' : '')});
-  const newInp = h('input',{class:'dyline', 'data-dyline':'new', value: S.dyDrafts.new || '', placeholder: sub ? 'Sub-point under “' + String(lm.text || '').slice(0, 40) + '” — Shift+Tab to go back' : mains.length ? 'Next line… (Enter to add, Tab for a sub-point)' : 'Write your first line for the day and press Enter',
-    oninput:e => { S.dyDrafts.new = e.target.value; },
-    onfocus:() => { S.dyFocus = 'new'; }, onblur:e => lostFocus(e.target, 'new'),
-    onkeydown:e => {
-      if (e.key === 'Enter'){ e.preventDefault(); const v = String(e.target.value || '').trim(); if (v) addLine(v, sub ? lm.id : ''); }
-      else if (e.key === 'Tab' && canSub && (e.shiftKey ? sub : !sub)){ e.preventDefault(); sub = !e.shiftKey; S.dyDrafts.newSub = sub; newRow.classList.toggle('dysub', sub); numEl.textContent = String(nnum()); e.target.placeholder = sub ? 'Sub-point under “' + String(lm.text || '').slice(0, 40) + '” — Shift+Tab to go back' : 'Next line… (Enter to add, Tab for a sub-point)'; }
-    }});
-  newRow.append(numEl, newInp,
-    canSub ? h('button',{type:'button', class:'btn small dysubbtn', title:'Make it a sub-point of the line above (or press Tab)', onclick:() => { sub = !sub; S.dyDrafts.newSub = sub; newRow.classList.toggle('dysub', sub); numEl.textContent = String(nnum()); newInp.focus(); }}, '↳ Sub-point') : null);
-  box.append(newRow);
-  if (d < t && !mains.length) box.prepend(h('div',{class:'note', style:'padding:6px 4px'}, 'Nothing written on this day.'));
-  wrap.append(box); setTimeout(() => wrap.querySelectorAll('textarea.dyline').forEach(dyFit));
-  { const c = d === t ? dyComing() : []; if (c.length) wrap.append(h('div',{class:'dycoming'}, h('b',{}, 'Coming up'), h('ul',{}, c.slice(0, compact ? 5 : 30).map(x => h('li',{}, dyRemTxt(x.remind) + ': ' + [dyWho(x), x.text].filter(Boolean).join(', ')))))); }
-  if (S.dyFocus) setTimeout(() => { const el = wrap.querySelector('[data-dyline="' + S.dyFocus + '"]'); if (el && wrap.isConnected && document.activeElement !== el){ el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch(_){} } });
-  if (!compact){
-    const open = mains.filter(x => !x.done && dyOpenLine(x)).length, carried = mains.filter(x => x.date !== d).length;
-    wrap.append(h('div',{class:'note dypagefoot'}, mains.length ? open + ' of ' + mains.length + ' still to do' + (carried ? ' · ' + carried + ' carried from earlier days' : '') + '. Anything not ticked moves to the next day’s page by itself.' : 'Type a line and press Enter. Press Tab for a sub-point (like the samples under one line). Tick ✓ when it’s done; anything not ticked moves to the next day’s page by itself.'));
+  const focusRow = id => { const r = rows.get(id); if (r){ r.ta.focus(); const n = r.ta.value.length; r.ta.setSelectionRange(n, n); } };
+  const list = h('div',{class:'dylist'}), none = h('div',{class:'note', style:'padding:6px 4px'}, 'Nothing written on this day.'), foot = h('div',{});
+  // the empty line at the bottom: write and press Enter. This box stays the same one all the time, so the cursor never leaves it.
+  let sub = !!D.newSub;
+  const numEl = h('span',{class:'dynum'}), newRow = h('div',{class:'dyrow new'}), subBtn = h('button',{type:'button', class:'btn small dysubbtn', 'aria-label':'Make it a sub-point', title:'Make it a sub-point of the line above (or press Tab)', onclick:() => { sub = !sub; drawNew(); newInp.focus(); }}, PHONE.matches ? '↳' : '↳ Sub-point');
+  const newInp = h('textarea',{class:'dyline', rows:'1', enterkeyhint:'next', 'data-dyline':'new', 'aria-label':'New line', oninput:e => { D.new = e.target.value; dyFit(e.target); },
+    onkeydown:e => { if (e.key === 'Tab' && lastMain() && (e.shiftKey ? sub : !sub)){ e.preventDefault(); sub = !e.shiftKey; drawNew(); } }}, D.new || '');
+  onEnter(newInp, () => { const v = one(newInp.value), up = sub ? lastMain() : null; newInp.value = D.new = ''; dyFit(newInp); if (!v) return;
+    const now = Date.now(), x = {id: 'l' + now.toString(36) + Math.random().toString(36).slice(2, 6), kind:'line', text: v, date: up ? up.date || d : d, order: nextOrder(up ? up.id : ''), parent: up ? up.id : '', done: null, createdAt: now};
+    S.diary.set(x.id, x); draw(); dyKeep(x); const box = newRow.parentElement; if (box) box.scrollTop = box.scrollHeight; });
+  const drawNew = () => { const lm = lastMain(); if (!lm) sub = false; D.newSub = sub; newRow.classList.toggle('dysub', sub); subBtn.hidden = !lm; numEl.textContent = String(sub ? dyKids(lm.id).length + 1 : mains.length + 1);
+    newInp.placeholder = sub ? 'Sub-point under “' + String(lm.text || '').slice(0, 40) + '” — Shift+Tab to go back' : mains.length ? (PHONE.matches ? 'Next line…' : 'Next line… (Enter to add, Tab for a sub-point)') : 'Write your first line for the day and press Enter'; };
+  newRow.append(numEl, newInp, subBtn);
+  function draw(){
+    mains = dyPageLines(d); const want = [], add = (x, n, isSub) => { const sig = JSON.stringify([isSub, x.done, x.remind, x.date]); let r = rows.get(x.id);
+      if (!r || r.sig !== sig){ const had = r && document.activeElement === r.ta, pos = had ? r.ta.selectionStart : 0, nr = makeRow(x, isSub); nr.sig = sig; if (r && r.el.parentElement) { rows.set(x.id, nr); r.el.replaceWith(nr.el); } r = nr; rows.set(x.id, r); if (had){ r.ta.focus(); r.ta.setSelectionRange(pos, pos); } }
+      else if (D[x.id] == null && document.activeElement !== r.ta && r.ta.value !== (x.text || '')){ r.ta.value = x.text || ''; dyFit(r.ta); }
+      r.num.textContent = String(n); r.ta.setAttribute('aria-label', 'Line ' + n); want.push(r.el); };
+    mains.forEach((x, i) => { add(x, i + 1, false); dyKids(x.id).forEach((k, j) => add(k, j + 1, true)); });
+    const keep = new Set(want); for (const [id, r] of rows) if (!keep.has(r.el)){ r.el.remove(); rows.delete(id); }
+    want.forEach((el, i) => { if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null); if (!el.dyFitted && el.isConnected){ el.dyFitted = true; dyFit(el.querySelector('.dyline')); } });
+    none.hidden = !(d < t && !mains.length); drawNew();
+    const c = d === t ? dyComing() : [], open = mains.filter(x => !x.done && dyOpenLine(x)).length, carried = mains.filter(x => x.date !== d).length;
+    foot.replaceChildren(...(c.length ? [h('div',{class:'dycoming'}, h('b',{}, 'Coming up'), h('ul',{}, c.slice(0, compact ? 5 : 30).map(x => h('li',{}, dyRemTxt(x.remind) + ': ' + [dyWho(x), x.text].filter(Boolean).join(', ')))))] : []), ...(DYQ.size ? [h('div',{class:'note warnline'}, 'Not saved yet. Check your internet; it is tried again by itself.')] : []),
+      ...(compact ? [] : [h('div',{class:'note dypagefoot'}, mains.length ? open + ' of ' + mains.length + ' still to do' + (carried ? ', ' + carried + ' carried from earlier days' : '') + '. Anything not ticked moves to the next day’s page by itself.' : 'Type a line and press Enter. Press Tab for a sub-point (like the samples under one line). Tick ✓ when it’s done; anything not ticked moves to the next day’s page by itself.')]));
   }
+  wrap.append(h('div',{class:'dylines'}, none, list, newRow), foot); wrap.dyDraw = draw; draw();
+  setTimeout(() => wrap.querySelectorAll('textarea.dyline').forEach(dyFit));
   return wrap;
 }
 // Home (owner): overdue and today's to-dos, and a quick writing box.
@@ -11404,7 +11345,7 @@ function lockRO(node){
 }
 new MutationObserver(ms => { if (!isRO()) return; for (const m of ms) for (const n of m.addedNodes) lockRO(n); }).observe(document.body, {childList:true, subtree:true});
 let homeT = null;
-function homeSoon(){ notifySoon(); if (S.askOpen){ if (document.querySelector('#askpanel [data-wait]')) setTimeout(renderAsk); setTimeout(tgPull); } if (S.view !== 'home') return; clearTimeout(homeT); homeT = setTimeout(() => { if (S.view === 'home') renderHome(); }, 120); }
+function homeSoon(){ notifySoon(); if (S.askOpen){ if (document.querySelector('#askpanel [data-wait]')) setTimeout(renderAsk); } if (S.view !== 'home') return; clearTimeout(homeT); homeT = setTimeout(() => { if (S.view === 'home') renderHome(); }, 120); }
 // ---------- Notifications (Raj, Nov 2026): a 🔔 with a red count + pop-up alerts on the computer while the app is open ----------
 // Nothing new is stored: each alert is worked out from what the app already has (quotes on leads, payments, samples, job cards, POs),
 // for this login only, from the last 14 days. "Read up to" is kept per person on this device (localStorage).
@@ -11461,6 +11402,7 @@ function notesAll(){
         if (end < Date.now()) add('late-' + l.id + '-' + l.fresh.at, end, 'No reply yet to new lead ' + (l.name || ''), own ? 'With ' + leadOwnerName(l) : 'Reply now', open, false, own ? k : ''); }
     }
   }
+  if (acctOK() && S.loaded.diary) for (const x of dyDueNow()) add('dyr-' + x.id + '-' + x.remind, new Date(x.remind).getTime(), 'Reminder: ' + (dyWho(x) || x.text), dyWho(x) ? x.text : '', () => { S.dyTab = 'page'; S.dyDay = today(); go('diary'); });
   if (own && S.loaded.waChats) for (const c of S.waChats.values()){
     const open = () => { S.waOpen = c.id; go('wa'); };
     if (c.flag && c.flag.at) add('waf-' + c.id + '-' + c.flag.at, c.flag.at, 'WhatsApp: ' + c.flag.reason, waName(c), open, false, 'wa:' + c.id);
@@ -14259,9 +14201,7 @@ function dashOrderKind(o){
 // Everything waiting for the owner: [title, note, main button, open, extra button]
 function dashNeeds(){
   const inq = isOwnerRole() ? inqNew() : [];
-  const tw = acctOK() ? tgWaiting().length : 0;
   const out = inq.length ? [{t: sdPl(inq.length, 'enquiry', 'enquiries') + ' waiting for a reply', s: inq.slice(0, 3).map(inqName).join(', '), b:'Open', f:() => inqGo()}] : [], qtxt = (q, by) => [quoteProducts(q), quoteQtyText(q), by ? 'asked by ' + by : ''].filter(Boolean).join(', ');
-  if (tw) out.push({t: tw + (tw === 1 ? ' thing' : ' things') + ' from your Telegram to check', s:'prepared, not saved yet', b:'Open', f:() => askToggle(true)});
   if (S.loaded.leads){
     for (const {q, l} of allQuotes().filter(x => qStatus(x.q) === 'asked').sort((a, b) => n0(a.q.askedAt) - n0(b.q.askedAt)))
       out.push({t:'Give a price: ' + (l.name || 'client'), s: qtxt(q, q.askedBy || q.by), b:'Give price', f:() => openQuote(l, q, 'price')});
@@ -14400,12 +14340,13 @@ function renderDash(root){
     h('header',{class:'dhello'}, h('div',{}, h('h1',{}, 'Good ' + (hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening') + (S.myName ? ', ' + S.myName : '')), h('p',{}, new Date().toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long', year:'numeric'}))), btn),
     fold,
     h('div',{class:'dgrid'}, mine ? dashSalesCard() : null, dashRingCard(), mine ? null : dashTeamCard('ds8'), dashTiles(), diary, mine ? dashClientsCard() : null, mine ? dashTeamCard('ds3') : null));
-  { const nl = root.querySelector('.dylines'); if (nl) nl.scrollTop = S.dyFocus === 'new' ? nl.scrollHeight : dyTop; }
+  { const nl = root.querySelector('.dylines'); if (nl) nl.scrollTop = dyTop; }
   drawBells();
   if (had){ inp.focus(); if (!was) DASH.search.querySelector('.dres').hidden = true; }
 }
 function renderHome(){
   const root = $('#view-home');
+  { const p = dyTyping(); if (p && root.contains(p)){ S.homeLate = true; p.dyDraw(); return; } }   // he is writing in the diary: the rest of Home waits until he is done
   if (isDash()) return renderDash(root);
   root.replaceChildren();
   const month = today().slice(0, 7), loading = '…';
@@ -18069,11 +18010,11 @@ async function boot(){
     // My notes & to-dos (Raj, Dec 2026): only the owner's own page
     if (S.role === 'owner') db.collection('diary').onSnapshot(snap => {
       const m = new Map();
-      for (const d of snap.docs){ const path = 'diary/' + d.id; m.set(d.id, busy(path) && S.diary.has(d.id) ? S.diary.get(d.id) : {...d.data(), id:d.id}); }
-      for (const [id, x] of S.diary) if (!m.has(id) && busy('diary/' + id)) m.set(id, x);
+      for (const d of snap.docs){ const path = 'diary/' + d.id; m.set(d.id, (busy(path) || DYQ.has(d.id)) && S.diary.has(d.id) ? S.diary.get(d.id) : {...d.data(), id:d.id}); }
+      for (const [id, x] of S.diary) if (!m.has(id) && (busy('diary/' + id) || DYQ.has(id))) m.set(id, x);
       S.diary = m; if (!snap.metadata.fromCache) S.loaded.diary = true;
       const act = document.activeElement, typing = act && (act.closest('.dyadd') || act.closest('.dyitem.editing') || act.closest('.jbform'));
-      if (!typing){ if (S.view === 'diary') renderDiary(); else homeSoon(); }
+      dyRemShow(); if (dyLive()) dyTouch(); if (!typing){ if (S.view === 'diary'){ if (!dyLive()) renderDiary(); } else homeSoon(); }
       renderSide();
     }, () => { S.loaded.diary = true; });
     // Accounts (Raj, Dec 2026): bank & cash accounts, expenses, journal entries — owner/admin + accounts team

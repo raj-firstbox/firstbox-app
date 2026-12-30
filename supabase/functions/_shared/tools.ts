@@ -1,4 +1,4 @@
-// The owner's assistant: what it can look up and prepare. Used by the chat in the app (assistant) and by Telegram (telegram, only ask_raj + draft_*).
+// The owner's assistant: what it can look up and prepare. Used by the chat in the app (assistant).
 const s = (description?: string) => description ? { type: 'string', description } : { type: 'string' }, n = (description?: string) => description ? { type: 'number', description } : { type: 'number' }, b = { type: 'boolean' };
 const en = (e: string[], description?: string) => ({ type: 'string', enum: e, ...(description ? { description } : {}) }), arr = (items: any) => ({ type: 'array', items }), o = (properties: any, required: string[] = []) => ({ type: 'object', properties, required });
 const T = (name: string, description: string, input_schema: any) => ({ name, description, input_schema });
