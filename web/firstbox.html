@@ -1083,7 +1083,7 @@ textarea.dyline{field-sizing:content;resize:none;overflow:hidden;min-height:0!im
 .dyrem svg{width:15px;height:15px}.dyrem.on{opacity:1;color:var(--accent);font-weight:600}.dyrow:hover .dyrem,.dyrem:focus{opacity:1}
 @media (hover:none){.dyrem{opacity:1}}
 .dyremin{width:auto;flex:0 0 auto}
-#dyrems{position:fixed;top:16px;right:16px;z-index:95;display:grid;gap:10px;width:min(360px,calc(100vw - 32px))}
+#dyrems,#pfcards{position:fixed;top:16px;right:16px;z-index:95;display:grid;gap:10px;width:min(360px,calc(100vw - 32px))}
 .dyremcard{margin:0;padding:14px 16px;box-shadow:0 12px 40px rgba(60,30,10,.22);border-left:4px solid var(--accent);display:grid;gap:4px;overflow-wrap:anywhere}.dyremcard p{margin:0}.dyremcard .row{gap:6px;flex-wrap:wrap;margin-top:6px}
 .dycoming{margin-top:12px;font-size:13px;color:var(--muted)}.dycoming ul,.dycday ul{margin:4px 0 0;padding-left:20px}
 .dyccard{margin-bottom:12px;padding:14px 18px;max-width:900px}.dyccard h3{margin:0 0 6px;font-size:16px}.dycday{margin-top:8px}.dycday li{margin:3px 0;overflow-wrap:anywhere}.dycday li.done{color:var(--muted);text-decoration:line-through}
@@ -6344,6 +6344,8 @@ function renderBill(){
         !dc && !cn ? ['+ Record payment', () => newPaymentFor(b)] : null,
         canDelBill() ? ['Delete ' + kindWord, async () => { if (await deleteBill(b)){ S.billTab = nt ? 'notes' : b.type; go('bills'); } }, {danger:true, confirm:'Tap again to delete this ' + kindWord}] : null], 'More actions'))));
   root.append(h('div',{id:'bill-alert'}));
+  if (badPrint(b) && !isRO()) root.append(h('div',{class:'banner bad', role:'alert'}, h('b',{}, 'Check the printing on this bill. '), 'It says a printing colour, but the quotation it came from has no printing outside or inside. The app added it by mistake. ',
+    h('button',{type:'button', class:'btn small primary', onclick:() => { fixPrint(b); touch(); if (!NEWDOC.has(b.id)) saveAll(); renderBill(); }}, 'Change it to “No printing”')));
   if (editing && b.type === 'invoice' && einvOn(b) && !b.einv.test) root.append(h('div',{class:'banner'}, 'This invoice has an e-invoice (IRN ' + b.einv.irn.slice(0, 12) + '…). Changes made here do not reach the GST system — to correct it, cancel the e-invoice first (within 24 hours, “e-Invoice ✓” button) and generate it again.'));
   smpAdjSoon(b);
   // E-way bill panel (tax invoices): what's missing, the file for the portal, then the number back.
@@ -10822,7 +10824,7 @@ const SIDE = [
   {key:'cards', n:'Job cards', icon: () => ICONS.cards, view:'cards', on:() => ['cards', 'card'].includes(S.view)},
   // One button (Raj, Dec 2026): opens Overview (Today for the sales team); the other pages are the tabs on the page.
   {key:'crm', n:'Sales & marketing', icon: () => ICONS.crm, view:'crm', set: () => crmSub(null).set(), on:() => S.view === 'crm',
-    badge:() => { const qs = allQuotes(); return isOwnerRole() ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => ['priced', 'rejected'].includes(qStatus(x.q))).length; }},
+    badge:() => { const qs = allQuotes(); return isOwnerRole() ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => ['priced', 'rejected'].includes(qStatus(x.q)) || pfReady(x.q)).length; }},
   {key:'samples', n:'Samples', icon: () => ICONS.samples, view:'samples', hideFor:['sales']},
   {key:'orders', n:'Orders', icon: () => ICONS.orders, view:'pos', on:() => ['pos', 'order'].includes(S.view)},
   {key:'bills', n:'Billing', icon: () => ICONS.bills, view:'billhub', subs:[
@@ -10999,7 +11001,7 @@ function notesAll(){
       if (own && q.pi && q.pi.at && q.pi.by !== me && q.pi.status !== 'made') add('pi-' + q.id, q.pi.at, 'Proforma invoice requested' + (q.pi.by ? ' by ' + q.pi.by : ''), who, toQuotes, false, qk);
       if (role === 'sales' && q.reject && qStatus(q) === 'rejected' && (!q.askedBy || q.askedBy === me)) add('qr-' + q.id + '-' + q.reject.at, q.reject.at, 'Quotation request rejected – ' + ((QREJ_WHY.find(x => x[0] === q.reject.k) || [, ''])[1]).toLowerCase(), who + (q.reject.note ? ' · ' + q.reject.note : ''), toQuotes, false, qk);
       if (role === 'sales' && q.pricedAt && (!q.askedBy || q.askedBy === me) && qStatus(q) === 'priced') add('qp-' + q.id + (q.priceEdited ? '-' + q.pricedAt : ''), q.pricedAt, q.priceEdited ? 'Price changed – check it before sending' : 'Price ready – send it to the client', who, toQuotes, false, qk);
-      if (role === 'sales' && q.pi && q.pi.madeAt && (!q.pi.by || q.pi.by === me)) add('pm-' + q.id, q.pi.madeAt, 'Proforma invoice ' + (q.pi.billNo || '') + ' made', who, toQuotes, false, qk);
+      if (role === 'sales' && pfReady(q)){ const c = n0(q.pi.changedAt); add('pm-' + q.id + (c ? '-' + c : ''), c || q.pi.madeAt, 'Proforma ' + (q.pi.billNo || '') + (c ? ' was changed. Send the new one to the client' : ' is ready. Send it to the client'), who, toQuotes, false, qk); }
     }
     if (role === 'sales'){
       const f = followLists(), n = f.over.length + f.today.length;
@@ -11043,12 +11045,13 @@ function notesAll(){
     if (x.payConf && !x.payConf.override && x.payConf.by !== me && !(x.spf && n0((x.spf._paid || {}).got) > 0)) add('smppay-' + x.id, x.payConf.at, 'Payment confirmed for sample ' + x.id + ': ' + rs(n0(x.payConf.amount)), [x.client, x.payConf.mode, 'by ' + x.payConf.by, 'record it in Billing'].filter(Boolean).join(' · '), () => x.spf && S.bills.has(x.spf.id) ? go('bill', x.spf.id) : open(), false, 'smp:' + x.id);
     if (x.spfAsk && !x.spf && x.spfAsk.by !== me) add('spfask-' + x.id + '-' + x.spfAsk.at, x.spfAsk.at, 'Proforma asked for sample ' + x.id, [x.client, rs(n0(x.charge)), 'by ' + x.spfAsk.by].filter(Boolean).join(' · '), open, false, 'smp:' + x.id);
   }
+  const spfSeen = new Set();   // one proforma for several samples = one alert
   if (role === 'sales' && S.loaded.samples) for (const x of S.samples.values()){
     if (x.by && firstWord(x.by) !== firstWord(me)) continue;
     const open = () => { S.crmTab = 'sample'; S.smpOpen = x.id; go('crm'); };
     if (x.approved && x.ask && x.approved.by !== me) add('smpok-' + x.id, x.approved.at, 'Sample ' + x.id + ' approved', [x.client, 'by ' + x.approved.by].join(' · '), open, false, 'smp:' + x.id);
     if (x.status === 'declined' && x.declined) add('smpno-' + x.id + '-' + x.declined.at, x.declined.at, 'Sample request ' + x.id + ' declined', [x.client, x.declined.why].filter(Boolean).join(' · '), open, false, 'smp:' + x.id);
-    if (x.spf && x.spf.by !== me && x.spf.createdAt) add('spfmade-' + x.id, x.spf.createdAt, 'Proforma ' + x.spf.no + ' made for sample ' + x.id, x.client || '', open, false, 'smp:' + x.id);
+    if (x.spf && x.spf.by !== me && x.spf.createdAt && !x.payConf && !spfSeen.has(x.spf.id)){ spfSeen.add(x.spf.id); const c = n0(x.spfChanged); add('spfmade-' + x.id + (c ? '-' + c : ''), c || x.spf.createdAt, 'Proforma ' + x.spf.no + (c ? ' was changed. Send the new one to the client' : ' is ready for sample ' + x.id + '. Send it to the client'), x.client || '', open, false, 'smp:' + x.id); }
   }
   if ((role === 'jobcards' || role === 'inventory') && S.loaded.cards) for (const c of S.cards.values()){
     if (!c.createdAt || (c.by && c.by === me)) continue;
@@ -11083,7 +11086,16 @@ function popNote(n){
     return true;
   } catch(e){ return false; }
 }
+// A proforma for the sales team also shows as a card on every page until it is opened or closed (Raj, Dec 2026: "whenever I share a proforma, notify them").
+function pfCards(){
+  let box = $('#pfcards'); const li = S.role === 'sales' ? notesList.filter(n => /^(pm|spfmade)-/.test(n.id)).slice(0, 3) : [];
+  if (!li.length){ if (box) box.remove(); return; } if (!box){ box = h('div',{id:'pfcards', role:'status'}); document.body.append(box); }
+  const sig = li.map(n => n.id).join(); if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  box.replaceChildren(...li.map(n => h('section',{class:'card dyremcard'}, h('span',{class:'dn'}, 'Proforma invoice'), h('b',{}, n.sub || ''), h('p',{}, n.title), h('div',{class:'row'},
+    h('button',{type:'button', class:'btn small primary', onclick:() => { notesMarkDone([n.id]); n.open(); }}, 'Open'), h('button',{type:'button', class:'btn small', onclick:() => notesMarkDone([n.id])}, 'Close')))));
+}
 function drawBells(){
+  pfCards();
   const unread = notesList.length;   // Raj (Dec 2026): the count is what is still to be dealt with
   document.querySelectorAll('.bellwrap').forEach(w => {
     const bb = w.querySelector('.bellbtn:not(.refreshbtn)'); if (bb) bb.hidden = !notesFor();
@@ -11307,7 +11319,7 @@ function smpRespEditor(s){
   draw(); return box;
 }
 // Copy a sample into a new sample form (Raj, Dec 2026): same client and details, paid / free asked again, linked both ways on save.
-const RESAMPLE_SKIP = new Set(['id','status','by','createdAt','updatedAt','ask','approved','declined','readyBy','readyAt','readyTs','outcome','outHist','spf','spfAsk','payConf','holdPay','priceOk','paid','charge','adjust','chargeManual','special','picIds','picsDeleted','grp','talks','resampledBy','resampleOf','date','notes']);
+const RESAMPLE_SKIP = new Set(['id','status','by','createdAt','updatedAt','ask','approved','declined','readyBy','readyAt','readyTs','outcome','outHist','spf','spfAsk','spfChanged','payConf','holdPay','priceOk','paid','charge','adjust','chargeManual','special','picIds','picsDeleted','grp','talks','resampledBy','resampleOf','date','notes']);
 function startResample(s){
   const p = {}; for (const [k, v] of Object.entries(clone(s))) if (!RESAMPLE_SKIP.has(k)) p[k] = v;
   const l = smpLeadOf(s);
@@ -11515,7 +11527,7 @@ function syncSampleProformas(){
         const y = clone(x); y.spf = {...bill}; saveSample(y); continue;
       }
       const copy = clone({...b, _paid: billPaid(b)});
-      if (JSON.stringify(f) !== JSON.stringify(copy)){ const y = clone(x); y.spf = copy; saveSample(y); }
+      if (sameTxt(f) !== sameTxt(copy)){ const y = clone(x); if (pfKey(f) !== pfKey(copy)) y.spfChanged = Date.now(); y.spf = copy; saveSample(y); }
     }
   }, 2500);
 }
@@ -12605,7 +12617,7 @@ const qProdName = k => BOX[k] || k || '';
 function newQItem(product, qty){
   const unit = (() => { try { return localStorage.getItem('fb-smpUnit') || 'mm'; } catch(e){ return 'mm'; } })();
   return {id: uid(), product: product || '', rows:[{id: uid(), qty: qty ?? null}], l:null, w:null, h:null, unit, board:'', paper:'',
-    prints:[{id: uid(), print:'4c', note:''}], lam:'', fx:[], fxNote:'', insert:'', hasVars:'', vars:[], extras:'', prices:{},
+    prints:[{id: uid(), print:'', note:''}], lam:'', fx:[], fxNote:'', insert:'', hasVars:'', vars:[], extras:'', prices:{},
     style:'', styleNote:'', paperType:'', gsm:null, fab:[]};
 }
 function quoteItems(q){
@@ -12616,6 +12628,10 @@ function quoteItems(q){
     prints:[{id:'p1', print: q.print || '', note:''}], lam: q.lam || '', fx: Array.isArray(q.fx) ? q.fx : [], fxNote: q.fxNote || '', insert: q.insert || '',
     hasVars:'', vars:[], extras: q.extras || '', prices}];
 }
+// Printing options that count: a corrugated box printed neither outside nor inside has none (its price is kept under the first one). Everything that prices
+// or prints a quotation goes through this (Raj, 30 Dec 2026: proforma FB168 said "4 colour (CMYK)" for boxes asked without printing).
+const notPrinted = it => it.product === 'corrugated' && it.outPrint !== 'yes' && it.inPrint !== 'yes';
+const printsOf = it => notPrinted(it) ? [{id: ((it.prints || [])[0] || {id:'p1'}).id, print:'none', note:''}] : it.prints && it.prints.length ? it.prints : [{id:'p1', print:'', note:''}];
 const qPrice = (it, p, r) => { const v = (it.prices || {})[p.id + '|' + r.id]; return v === '' ? null : v ?? null; };
 const printName = p => ((QUOTE_PRINT.find(x => x[0] === p.print) || [, ''])[1] || '') + (p.note ? ' (' + p.note + ')' : '');
 const quoteHasPrice = q => quoteItems(q).some(it => Object.values(it.prices || {}).some(v => v != null && v !== ''));
@@ -12638,7 +12654,7 @@ function itemSpec(it){
   else if (qRigidLike(it.product)) add('Board thickness', it.board ? it.board + ' mm' : '');
   else if (mono && (it.paperType || it.gsm)) add('Paper', [optName(MONO_PAPERS, it.paperType), it.gsm ? fmtN(it.gsm) + ' GSM' : ''].filter(Boolean).join(' '));
   else add('Paper', it.paper);
-  const pr = corr && it.outPrint !== 'yes' && it.inPrint !== 'yes' ? [] : (it.prints || []).filter(p => p.print);
+  const pr = notPrinted(it) ? [] : (it.prints || []).filter(p => p.print);
   if (pr.length > 1) pr.forEach((p, i) => add('Printing option ' + (i + 1), printName(p))); else add('Printing', pr[0] ? printName(pr[0]) : '');
   const c = fixCoat({lam: it.lam, fx: [...(it.fx || [])]});
   add('Coating', it.lam ? coatName(c.lam) || 'None' : '');
@@ -12660,10 +12676,10 @@ const qClient = (it, p, r) => qQuoted(it, p, r) ?? qPrice(it, p, r);
 const priceTxt = (it, p, r) => { const c = qClient(it, p, r), g = qPrice(it, p, r); return c == null ? '—' : money2(c) + (g != null && c !== g ? ' (given ' + money2(g) + ')' : ''); };
 const quoteLine = q => { if (!q) return ''; const its = quoteItems(q), many = its.length > 1;
   return its.map((it, k) => (many ? 'Box ' + (k + 1) + ': ' : '') + it.rows.filter(r => r.qty).map(r => fmtN(r.qty) + ' pcs @ ' +
-    it.prints.map(p => priceTxt(it, p, r)).join(' / ')).join(' · ')).join('  |  '); };
-const priceLines = it => it.rows.filter(r => r.qty).map(r => '• ' + fmtN(r.qty) + ' pcs – ' + (it.prints.length === 1
-  ? (qClient(it, it.prints[0], r) != null ? money2(qClient(it, it.prints[0], r)) + ' per piece' : 'price on request')
-  : it.prints.map((p, i) => 'option ' + (i + 1) + ': ' + (qClient(it, p, r) != null ? money2(qClient(it, p, r)) + ' / pc' : 'on request')).join(' · ')));
+    printsOf(it).map(p => priceTxt(it, p, r)).join(' / ')).join(' · ')).join('  |  '); };
+const priceLines = it => it.rows.filter(r => r.qty).map(r => '• ' + fmtN(r.qty) + ' pcs – ' + (printsOf(it).length === 1
+  ? (qClient(it, printsOf(it)[0], r) != null ? money2(qClient(it, printsOf(it)[0], r)) + ' per piece' : 'price on request')
+  : printsOf(it).map((p, i) => 'option ' + (i + 1) + ': ' + (qClient(it, p, r) != null ? money2(qClient(it, p, r)) + ' / pc' : 'on request')).join(' · ')));
 function newQuote(l){
   return {mode:'new', leadId: l ? l.id : '', name: l ? l.name : '', contact: l ? (l.contact || '') : '', phone: l ? (l.phone || '') : '', date: today(),
     items:[newQItem(l && l.product || '', l && l.qty ? l.qty : null)], askNote:'',
@@ -12695,7 +12711,7 @@ function quoteMissing(it){
   else if (rig){ if (!it.board) return 'the board thickness'; }
   else if (mono){ if (!it.paperType) return 'the paper'; if (!n0(it.gsm)) return 'the paper GSM'; }
   else if (!String(it.paper || '').trim()) return 'the paper';
-  if ((!corr || it.outPrint === 'yes' || it.inPrint === 'yes') && (!(it.prints || []).length || it.prints.some(p => !p.print))) return 'the printing';
+  if ((!corr || it.outPrint === 'yes' || it.inPrint === 'yes') && (!(it.prints || []).length || it.prints.some(p => !p.print || (corr && p.print === 'none')))) return 'the printing (how many colours)';
   if (!it.lam) return 'the coating';
   if (!(it.fx || []).length) return 'special effects (tick None if there are none)';
   const ins = it.hasInsert || (it.insert ? 'yes' : ''); if (!ins) return 'inserts (Yes or None)'; if (ins === 'yes' && !String(it.insert || '').trim()) return 'what insert is needed';
@@ -12771,9 +12787,9 @@ function quoteForm(){
   // Price per piece for every quantity (rows) × printing option (columns).
   // editable: 'price' = the price given (owner); 'quoted' = the price the salesperson quotes to the client (shown next to the price given).
   const priceGrid = (it, editable) => h('div',{class:'qgridbox'}, h('table',{class:'qgrid'},
-    h('thead',{}, h('tr',{}, h('th',{}, 'Quantity'), it.prints.map((p, i) => h('th',{}, it.prints.length > 1 ? 'Option ' + (i + 1) + ': ' + (printName(p) || '—') : editable === 'quoted' ? 'Price given → quoted to client (₹ per piece)' : '₹ per piece')))),
+    h('thead',{}, h('tr',{}, h('th',{}, 'Quantity'), printsOf(it).map((p, i) => h('th',{}, printsOf(it).length > 1 ? 'Option ' + (i + 1) + ': ' + (printName(p) || '—') : editable === 'quoted' ? 'Price given → quoted to client (₹ per piece)' : '₹ per piece')))),
     h('tbody',{}, it.rows.filter(r => r.qty || editable === true).map(r => h('tr',{}, h('td',{}, r.qty ? fmtN(r.qty) + ' pcs' : '—'),
-      it.prints.map((p, i) => { const lab = (r.qty ? fmtN(r.qty) + ' pcs' : 'quantity') + (it.prints.length > 1 ? ', option ' + (i + 1) : '');
+      printsOf(it).map((p, i) => { const lab = (r.qty ? fmtN(r.qty) + ' pcs' : 'quantity') + (printsOf(it).length > 1 ? ', option ' + (i + 1) : '');
         return h('td',{}, editable === true
         ? numIn(qPrice(it, p, r), v => { it.prices = it.prices || {}; it.prices[p.id + '|' + r.id] = v; refresh(); }, {placeholder:'₹ / pc', 'aria-label':'Price per piece, ' + lab})
         : editable === 'quoted'
@@ -12880,7 +12896,7 @@ function quoteForm(){
     return h('div',{class:'row', style:'gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap'}, h('span',{class:'sub'}, 'Minimum order quantity'), inp, h('span',{class:'sub'}, 'pcs'),
       h('button',{type:'button', class:'btn small primary', onclick:() => { const m = Math.round(n0(v)); if (m <= 0) return;
         const asked = it.rows.filter(r => n0(r.qty) > 0 && n0(r.qty) < m).map(r => n0(r.qty));
-        for (const r of it.rows) if (n0(r.qty) > 0 && n0(r.qty) < m) for (const p of it.prints) delete (it.prices || {})[p.id + '|' + r.id];
+        for (const r of it.rows) if (n0(r.qty) > 0 && n0(r.qty) < m) for (const p of printsOf(it)) delete (it.prices || {})[p.id + '|' + r.id];
         it.rows = it.rows.filter(r => n0(r.qty) >= m);
         let row = it.rows.find(r => n0(r.qty) === m); if (!row){ row = {id: uid(), qty: m}; it.rows.unshift(row); it.moqRow = row.id; }
         it.rows.sort((a, b) => n0(a.qty) - n0(b.qty)); it.moq = m; it.moqAsked = asked; delete it._moqOpen; refresh(); draw(); }}, 'Use this MOQ'),
@@ -12977,7 +12993,7 @@ function quoteForm(){
     it.picIds = [...(mono ? it.picIds || [] : []), ...added]; if (!it.picIds.length) delete it.picIds;
     delete it.newPics;
   });
-  const tidyItems = items => items.forEach(it => { if (it.sizeBy === 'product'){ it.l = it.w = it.h = null; } it.rows = it.rows.filter(r => r.qty); if (it.hasVars !== 'yes') it.vars = []; else it.vars = (it.vars || []).filter(v => v.name || v.qty); });
+  const tidyItems = items => items.forEach(it => { if (notPrinted(it)) it.prints = printsOf(it); if (it.sizeBy === 'product'){ it.l = it.w = it.h = null; } it.rows = it.rows.filter(r => r.qty); if (it.hasVars !== 'yes') it.vars = []; else it.vars = (it.vars || []).filter(v => v.name || v.qty); });
   // a new quote: a lead for the client (found by name, or made now) and the quote on it
   const saveNew = status => {
     q.name = String(q.name || '').trim();
@@ -13039,7 +13055,7 @@ function quoteForm(){
     : mode === 'edit' ? 'Correct anything that was wrong: box details, quantities or prices. Press “Save changes”; the quote keeps its place and the change is noted in the client’s history.' + (qStatus(q) === 'sent' ? ' This quote was already sent: copy the updated message and send it again if the client needs it.' : '')
     : mode === 'pi' ? (piDone ? (q.pi.status === 'made' ? 'Proforma invoice ' + (q.pi.billNo || '') + ' has been made.' : 'Requested by ' + (q.pi.by || '—') + ' on ' + fmtDate(ymd(new Date(q.pi.at || Date.now()))) + '.') : known && known.gstin ? 'The client has agreed. Their GST number is already with us. Check the quote, add any notes, and press “Send for proforma invoice”.' : 'The client has agreed. Enter the client’s GST number (or tick “not available” and give the reason), add any notes, and press “Send for proforma invoice”.')
     : reprice ? 'Change the price per piece and press “Save new price”. ' + (q.askedBy || 'The salesperson') + ' is told about the new price. You can do this until the quotation is marked as sent to the client.'
-    : mode === 'price' ? 'Fill in the price per piece for each quantity' + (q.items.some(it => it.prints.length > 1) ? ' and printing option' : '') + ' and press “Send price”. The box details are on the right. If the quantity is below your minimum, press “MOQ needed”.'
+    : mode === 'price' ? 'Fill in the price per piece for each quantity' + (q.items.some(it => printsOf(it).length > 1) ? ' and printing option' : '') + ' and press “Send price”. The box details are on the right. If the quantity is below your minimum, press “MOQ needed”.'
     : mode === 'view' ? ''
     : mode === 'send' ? 'The price is ready. If you are quoting the client a different price, type it under “quoted to client” (leave it empty to use the price given). Check the message, then copy it or ' + (byMail(S.leads.get(q.leadId)) ? 'send it by e-mail.' : 'open WhatsApp to send it.')
     : mode === 'quoted' ? 'Type the price you quoted or agreed with the client for each quantity. Leave it empty to use the price given.'
@@ -13115,16 +13131,27 @@ function requoteQty(l, q){
 // Proforma invoice request (Raj): once the client agrees, sales sends the quote for a proforma with the client's GSTIN
 // (or the reason there is none) and notes. q.pi = {status 'requested' | 'made', gstin, noGst, reason, notes, at, by, billId, billNo}.
 const piOf = q => q.pi || null;
+// A proforma made from a quotation that the salesperson still has to send (or send again after a change); older ones than 14 days are left alone.
+const pfReady = q => { const p = q.pi, at = p ? Math.max(n0(p.madeAt), n0(p.changedAt)) : 0; return !!(p && p.status === 'made' && p.pdf && at > Date.now() - 14 * 864e5 && n0(p.sentAt) < at); };
+// Same content whatever the order of the fields: the database gives them back in its own order.
+const sameTxt = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).filter(y => x[y] != null && x[y] !== '').sort().map(y => [y, x[y]])) : x);
+const pfKey = b => b ? sameTxt([b.no, b.date, b.client, b.items, b.adj, b.terms, b.payTerms, b.roundMode].map(x => x == null ? '' : x)) : '';
+function markPfSent(l, q){ updQuote(l.id, q.id, (x, y) => { x.pi.sentAt = Date.now(); x.pi.sentBy = myName(); logLead(y, 'quote', 'Proforma ' + (x.pi.billNo || '') + ' sent to the client'); if (!LEAD_CLOSED.has(y.stage)){ y.nextFollow = addDays(today(), STAGE_FOLLOW.pf); y.followNote = ''; } }); notesVisit('q:' + q.id); notifySoon(); renderCrm(); sdToast('Marked as sent. Follow-up ' + sdDay(addDays(today(), STAGE_FOLLOW.pf))); }
 const piRequests = () => allQuotes().filter(x => (piOf(x.q) || {}).status === 'requested').sort((a, b) => n0(a.q.pi.at) - n0(b.q.pi.at));
 function piText(q, l){
   const pi = q.pi || {};
   return ['Proforma invoice needed – ' + ((l && l.name) || q.name || 'client') + (q.contact ? ' (' + q.contact + ')' : ''), 'Asked by ' + (pi.by || myName()),
     pi.noGst ? 'GST number: not available – ' + (pi.reason || '') : 'GST number: ' + (pi.gstin || '—'), '',
     ...quoteItems(q).flatMap((it, k) => [quoteItems(q).length > 1 ? 'Box ' + (k + 1) + ':' : null, ...itemSpec(it),
-      ...it.rows.filter(r => r.qty).map(r => fmtN(r.qty) + ' pcs @ ' + it.prints.map(p => priceTxt(it, p, r)).join(' / ')), '']),
+      ...it.rows.filter(r => r.qty).map(r => fmtN(r.qty) + ' pcs @ ' + printsOf(it).map(p => priceTxt(it, p, r)).join(' / ')), '']),
     pi.notes ? 'Notes: ' + pi.notes : null].filter(x => x != null).join('\n').trim().replace(/\n{3,}/g, '\n\n');
 }
 // Owner/admin: a proforma made from the request — client (with GSTIN, state, PAN), one line per quantity × printing option at the quoted price.
+// Bills whose corrugated line got a printing nobody asked for (proformas made from quotations, 2 to 30 Dec 2026, and what was made from them):
+// "4 colour (CMYK) · Mailer box, 3 ply …" with neither side printed. The owner is asked to correct each one; nothing changes by itself.
+const BAD_PRINT = /^(?:1 colour|2 colour|4 colour \(CMYK\)|4 colour \+ Pantone|Pantone only)(?: \([^)\n]*\))? · (?=[^\n]*\b[357] ply\b)(?![^\n]*printed (?:outside|inside))/im;
+const badPrint = b => ((b || {}).items || []).some(it => BAD_PRINT.test(String(it.desc || '')));
+const fixPrint = b => { for (const it of b.items || []) it.desc = String(it.desc || '').replace(new RegExp(BAD_PRINT.source, 'gim'), 'No printing · '); return b; };
 let pfqBusy = false;
 async function proformaFromQuote(l, q){
   if (pfqBusy) return; const cl = clientForQuote(l, q.pi || {});
@@ -13135,16 +13162,16 @@ async function proformaFromQuote(l, q){
   const c = billCfg(), pi = q.pi || {};
   const items = [];
   for (const it of quoteItems(q)){
-    const base = [it.product === 'mono' ? optName(MONO_STYLES, it.style) : '', it.product === 'corrugated' ? [optName(CORR_SHAPES, it.style), it.ply ? it.ply + ' ply' : '', it.outPrint === 'yes' ? 'printed outside' + (it.outPaper ? ' (' + optName(CORR_PAPERS, it.outPaper) + ')' : '') : it.outPrint === 'no' && it.outPaper ? 'plain ' + optName(CORR_PAPERS, it.outPaper) + ' outside' : '', it.inPrint === 'yes' ? 'printed inside' + (it.inPaper ? ' (' + optName(CORR_PAPERS, it.inPaper) + ')' : '') : it.inPrint === 'no' && it.inPaper ? 'plain ' + optName(CORR_PAPERS, it.inPaper) + ' inside' : ''].filter(Boolean).join(', ') : '', qRigidLike(it.product) && it.board ? it.board + ' mm board' : '', it.product === 'mono' && (it.paperType || it.gsm) ? [optName(MONO_PAPERS, it.paperType), it.gsm ? it.gsm + ' GSM' : ''].filter(Boolean).join(' ') : it.paper,
-      it.lam ? coatName(fixCoat({lam: it.lam, fx: []}).lam) : '', fxList(it.fx).join(', ')].filter(Boolean);
-    for (const r of it.rows.filter(r => r.qty)) for (const p of it.prints)
-      items.push({id: uid(), name: qProdName(it.product), hsn: c.hsn, size: '',
-        desc: [it.sizeBy === 'product' ? (RIGID.has(it.product) ? 'Dimensions (tray size): ' : 'Dimensions: ') + 'As per product received' : [it.l, it.w, it.h].some(v => v != null && v !== '') ? (RIGID.has(it.product) ? 'Dimensions (tray size): ' : 'Dimensions: ') + qSizeIn(it, it.unit === 'in' ? 'in' : 'mm') : '', [printName(p), ...base].filter(Boolean).join(' · ')].filter(Boolean).join('\n'), qty: n0(r.qty), unit: c.unit, rate: qClient(it, p, r), gst: n0(c.gst)});
+    // The description is the request itself, line by line (`itemSpec`, the same lines sales, the owner and the client saw): nothing is added, nothing left out.
+    const ps = printsOf(it), spec = itemSpec(it).filter(x => !/^Type of box: /.test(x)), at = spec.findIndex(x => /^Printing option /.test(x));
+    for (const r of it.rows.filter(r => r.qty)) for (const p of ps){
+      const lines = at < 0 ? spec : [...spec.slice(0, at), 'Printing: ' + printName(p), ...spec.slice(at).filter(x => !/^Printing option /.test(x))];
+      items.push({id: uid(), name: qProdName(it.product), hsn: c.hsn, size: '', desc: lines.map(x => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')).join('\n'), qty: n0(r.qty), unit: c.unit, rate: qClient(it, p, r), gst: n0(c.gst)}); }
   }
   const b = newBill('proforma', {client: cl, items, leadId: l.id, quoteId: q.id});
   if (pi.notes) b.payTerms = (b.payTerms ? b.payTerms + '\n' : '') + pi.notes;
   saveBill(b);
-  updQuote(l.id, q.id, (x, ld) => { x.pi = {...(x.pi || {}), status:'made', billId: b.id, billNo: b.no, madeAt: Date.now(), madeBy: myName()};
+  updQuote(l.id, q.id, (x, ld) => { x.pi = {...(x.pi || {}), status:'made', billId: b.id, billNo: b.no, madeAt: Date.now(), madeBy: myName(), pdf: clone({...b, _paid: billPaid(b)})};   // the sales team's copy goes with it at once
     logLead(ld, 'quote', 'Proforma invoice ' + b.no + ' made'); if (!['won', 'prod', 'lost'].includes(ld.stage)) setStage(ld, 'pf'); if (pi.gstin && !ld.gstin) ld.gstin = pi.gstin; });
   go('bill', b.id);
 }
@@ -13169,6 +13196,7 @@ function quoteActs(q, l){ const own = isOwnerRole(), st = qStatus(q);
         st === 'rejected' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small danger', title:'The client does not want it any more', onclick:e => { e.stopPropagation(); deleteReqAsk(l, q); }}, 'Delete request') : null,
         st === 'sent' && !piOf(q) && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, 'Send for proforma invoice') : null,
         piOf(q) && q.pi.status === 'made' && (S.bills.get(q.pi.billId) || q.pi.pdf) ? h('button',{type:'button', class:'btn small primary', title:'Download proforma ' + (q.pi.billNo || ''), onclick:e => { e.stopPropagation(); downloadBill(S.bills.get(q.pi.billId) || q.pi.pdf, e.currentTarget); }}, '⬇ Proforma ' + (q.pi.billNo || 'PDF')) : null,
+        S.role === 'sales' && pfReady(q) ? h('button',{type:'button', class:'btn small', title:'The client has the proforma', onclick:e => { e.stopPropagation(); markPfSent(l, q); }}, 'Mark as sent to client') : null,
         piOf(q) ? h('button',{type:'button', class:'btn small' + (own && q.pi.status === 'requested' ? ' primary' : ''), onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, own && q.pi.status === 'requested' ? 'Make proforma' : 'Proforma request') : null,
         st === 'sent' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small', title:'The price you quoted or agreed with the client', onclick:e => { e.stopPropagation(); openQuote(l, q, 'quoted'); }}, 'Quoted price') : null,
         st !== 'asked' && st !== 'rejected' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small', title:'Same boxes, new quantities', onclick:e => { e.stopPropagation(); requoteQty(l, q); }}, 'Request another quantity') : null,
@@ -13187,7 +13215,7 @@ function quoteTable(items, inLead){
       h('td',{style:'white-space:normal'}, quoteProducts(q) || '—', h('div',{class:'sub'}, quoteItems(q).length > 1 ? quoteItems(q).length + ' boxes' : itemSize(quoteItems(q)[0]))),
       h('td',{style:'white-space:normal'}, st === 'asked' || st === 'rejected' ? quoteQtyText(q) : quoteLine(q), quoteItems(q).some(it => it.moq) ? h('div',{class:'sub'}, quoteItems(q).filter(it => it.moq).map(moqText).join(' · ')) : null, q.rajNote ? h('div',{class:'sub'}, 'Note: ' + q.rajNote) : null),
       h('td',{}, q.askedBy || q.by || ''),
-      h('td',{style: st === 'rejected' ? 'white-space:normal;max-width:260px' : null}, h('span',{class:'qst qst-' + st}, QSTAT[st]), st === 'priced' && q.priceEdited ? h('div',{class:'sub'}, 'Price changed ' + fmtDate(ymd(new Date(q.pricedAt)))) : null, st === 'rejected' && q.reject ? h('div',{class:'sub qrejwhy'}, qRejText(q.reject)) : null, piOf(q) ? h('div',{class:'sub'}, q.pi.status === 'made' ? 'Proforma ' + (q.pi.billNo || 'made') : 'Proforma requested') : null),
+      h('td',{style: st === 'rejected' ? 'white-space:normal;max-width:260px' : null}, h('span',{class:'qst qst-' + st}, QSTAT[st]), st === 'priced' && q.priceEdited ? h('div',{class:'sub'}, 'Price changed ' + fmtDate(ymd(new Date(q.pricedAt)))) : null, st === 'rejected' && q.reject ? h('div',{class:'sub qrejwhy'}, qRejText(q.reject)) : null, piOf(q) ? h('div',{class:'sub'}, q.pi.status === 'made' ? 'Proforma ' + (q.pi.billNo || 'made') + (n0(q.pi.sentAt) ? ' sent ' + fmtDate(ymd(new Date(q.pi.sentAt))) : pfReady(q) ? (n0(q.pi.changedAt) ? ' changed, not sent yet' : ' ready, not sent yet') : '') : 'Proforma requested') : null),
       h('td',{}, h('div',{class:'row', style:'gap:6px;flex-wrap:wrap'}, quoteActs(q, l),
         inLead ? null : h('button',{type:'button', class:'linkbtn', onclick:e => { e.stopPropagation(); S.crmOpen = l.id; S.sdTab = 'time'; renderCrm(); }}, 'Client')))); }))));
 }
@@ -13206,7 +13234,7 @@ function sdQuoteWork(root){
   const own = isOwnerRole(), all = allQuotes().sort((a, b) => n0(b.q.askedAt || 0) - n0(a.q.askedAt || 0) || String(b.q.date).localeCompare(String(a.q.date))), by = k => all.filter(x => qStatus(x.q) === k), card = h('section',{class:'dcard', style:'margin-bottom:18px'});
   const sec = (title, list) => { if (list.length) card.append(h('h2',{style:'margin:' + (card.childNodes.length ? '18px' : '0') + ' 0 10px'}, title + ' (' + list.length + ')'), quoteTable(list)); };
   if (own){ sec('Proforma invoice requests', piRequests()); sec('Waiting for your price', by('asked')); sec('Price given, sales to send', by('priced')); }
-  else { sec('Rejected: request again or delete', by('rejected')); sec('Price ready: send to the client', by('priced')); sec('Waiting for price', by('asked')); }
+  else { sec('Proforma ready: send it to the client', all.filter(x => pfReady(x.q))); sec('Rejected: request again or delete', by('rejected')); sec('Price ready: send to the client', by('priced')); sec('Waiting for price', by('asked')); }
   const rej = own ? by('rejected') : []; if (rej.length) card.append(h('details',{style:'margin-top:12px'}, h('summary',{class:'crmh', style:'cursor:pointer'}, 'Rejected (' + rej.length + ')'), quoteTable(rej.slice(0, 100))));
   if (card.childNodes.length) root.append(card);
 }
@@ -13250,7 +13278,7 @@ function trackStat(l, q){
 }
 const TRACK = {won:['Won','g'], lost:['Lost',''], ans:['Answered','g'], quiet:['Quiet','b'], sent:['Sent','w'], old:['Older quote','']};
 // Amount of a quote: the first quantity and printing option of each box, at the price quoted to the client.
-const quoteValue = q => quoteItems(q).reduce((a, it) => { const r = it.rows.find(x => n0(x.qty)), p = it.prints[0]; return a + (r && p ? n0(r.qty) * n0(qClient(it, p, r)) : 0); }, 0);
+const quoteValue = q => quoteItems(q).reduce((a, it) => { const r = it.rows.find(x => n0(x.qty)), p = printsOf(it)[0]; return a + (r && p ? n0(r.qty) * n0(qClient(it, p, r)) : 0); }, 0);
 const maxDay = (a, b) => a > b ? a : b;
 // Next follow-up date of a live quote after n were sent: its own day (3, 5, 10, 14), but never sooner than 1–2 days from now.
 const fuNext = (q, n) => n >= 5 ? addDays(today(), 2) : maxDay(addDays(sentDay(q), FU_DAYS[n]), addDays(today(), n ? Math.min(2, FU_DAYS[n] - FU_DAYS[n - 1]) : 1));
@@ -13697,7 +13725,7 @@ function renderCrm(){
   if (!S.loaded.leads){ root.append(h('div',{class:'card empty'},'Loading…')); return; }
   if (S.crmOwner && !salesPeople().some(x => x.id === S.crmOwner)) S.crmOwner = '';
   const all = [...S.leads.values()].filter(l => tab !== 'leads' || !S.crmOwner || leadOwnerId(l) === S.crmOwner), qs = allQuotes();
-  const waiting = own ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => ['priced', 'rejected'].includes(qStatus(x.q))).length;
+  const waiting = own ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => ['priced', 'rejected'].includes(qStatus(x.q)) || pfReady(x.q)).length;
   const t = (k, n, badge) => h('button',{type:'button', class:'jctab', 'aria-current': tab === k ? 'page' : 'false', onclick:() => { S.crmTab = k; if (k === 'team') S.crmMember = null; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; S.smpPrefill = null; S.crmOpen = null; S.sdDone = null; S.sdMore = 0; renderCrm(); window.scrollTo(0, 0); }}, n, badge ? h('span',{class:'tabbadge'}, String(badge)) : null);
   root.append(h('nav',{class:'jump crmtabs', 'aria-label':'Sales & marketing sections', style:'position:static;margin-bottom:14px'},
     seesAllLeads() ? t('team', 'Overview') : null, canInq() && own ? t('inbox', 'Enquiries', inqNew().length) : null, t('today', seesAllLeads() ? 'Follow-ups' : 'Today', seesAllLeads() ? 0 : [...S.leads.values()].filter(l => sdDue(l) != null && sdDue(l) <= 0).length), canInq() && !own ? t('inbox', 'Enquiries', inqNew().length) : null, t('quote', 'Quotes', waiting), t('leads', 'Clients'), isRO() ? null : t('sample', S.role === 'sales' ? 'Request a sample' : 'Create sample', S.loaded.samples ? [...S.samples.values()].filter(x => x.status === 'declined' && firstWord(x.by) === firstWord(myName())).length : 0),
@@ -13807,7 +13835,7 @@ function syncProformaCopies(){
         const b = S.bills.get(pi.billId);
         if (!b){ if (pi.pdf){ delete pi.pdf; ch = true; } continue; }
         const copy = clone({...b, _paid: billPaid(b)});
-        if (JSON.stringify(pi.pdf || null) !== JSON.stringify(copy)){ pi.pdf = copy; pi.billNo = b.no || pi.billNo; ch = true; } }
+        if (sameTxt(pi.pdf || null) !== sameTxt(copy)){ if (pi.pdf && pfKey(pi.pdf) !== pfKey(copy)) pi.changedAt = Date.now(); pi.pdf = copy; pi.billNo = b.no || pi.billNo; ch = true; } }
       if (ch) saveLead(l); }
   }, 3000);
 }
@@ -13907,6 +13935,8 @@ function dashNeeds(){
       out.push({t:'Give a price: ' + (l.name || 'client'), s: qtxt(q, q.askedBy || q.by), b:'Give price', f:() => openQuote(l, q, 'price')});
     for (const {q, l} of piRequests()) out.push({t:'Make a proforma: ' + (l.name || 'client'), s: qtxt(q, q.pi.by), b:'Make proforma', f:() => openQuote(l, q, 'pi')});
   }
+  if (S.loaded.bills) for (const b of [...S.bills.values()].filter(badPrint).sort((x, y) => String(y.date).localeCompare(String(x.date))))
+    out.push({t:'Wrong printing on ' + (BILL_TYPE[b.type] || 'bill').toLowerCase() + ' ' + (b.no || ''), s: ((b.client || {}).name || '') + ': says a printing colour, the quotation has none', b:'Check it', f:() => go('bill', b.id)});
   if (S.loaded.samples) for (const s of smpRequests()){
     const see = () => { S.smpTab = 'ask'; S.smpOpen = s.id; if (s.status !== 'asked') S.spfEdit = s.id; go('samples'); };
     const by = (s.ask || s.spfAsk || {}).by;
@@ -14129,6 +14159,10 @@ function renderHome(){
         h('h2',{class:'hsub', style:'margin:0'}, 'Price ready – send to the client (' + ready.length + ')'),
         h('button',{class:'linkbtn', onclick:() => { S.crmTab = 'quote'; S.qdraft = null; go('crm'); }}, 'Quotations →')),
       quoteTable(ready.slice(0, 8)));
+  }
+  if (S.db && S.role === 'sales' && S.loaded.leads){
+    const pf = allQuotes().filter(x => pfReady(x.q));
+    if (pf.length) root.append(h('div',{class:'row', style:'justify-content:space-between;align-items:baseline;margin-top:26px'}, h('h2',{class:'hsub', style:'margin:0'}, 'Proforma ready: send it to the client (' + pf.length + ')')), quoteTable(pf.slice(0, 8)));
   }
   // Sales follow-ups due (Raj): overdue and today — only on the sales team's Home (Raj, Dec 2026: not owner/admin/manager).
   if (S.db && S.role === 'sales' && S.loaded.leads){
