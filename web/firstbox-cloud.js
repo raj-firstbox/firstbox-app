@@ -430,10 +430,10 @@
       return data || {};
     }
   });
-  // The owner's PI assistant (Raj, Dec 2026): the pi-assistant Edge Function turns his instruction into proforma details; it saves nothing.
+  // The owner's assistant (Raj, Dec 2026): one step of the conversation through the assistant Edge Function; it reads and saves nothing itself.
   window.firstboxAsk = Object.freeze({
-    async pi(o) {
-      const { data, error } = await sb.functions.invoke('pi-assistant', { body: o });
+    async step(o) {
+      const { data, error } = await sb.functions.invoke('assistant', { body: o });
       if (error) {
         let msg = 'Could not reach the AI. Check the internet and try again.';
         try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* keep the message */ }

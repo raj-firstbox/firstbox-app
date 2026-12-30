@@ -1450,10 +1450,11 @@ dialog.leave,.sharecard{border-radius:22px}
 .aic{border:0;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1px #E2D9D2;color:var(--fg);font-size:13.5px;font-weight:500;min-height:34px;padding:5px 11px}.aic:hover{background:#FFF6F0}.aibar[aria-busy] button{opacity:.55}.aisay{font-size:14px;color:var(--muted)}.aisay:empty{display:none}.aisay.warn{color:#6F5200;background:var(--warn-soft);border-radius:10px;padding:8px 10px;font-weight:600}.aisay.bad{color:#A52B23}
 @media (max-width:640px){.aitop{flex-wrap:wrap}.aitop input{flex:1 1 100%}.aiw{flex:1!important}.aic{min-height:40px}}
 #sdmsg{max-height:calc(100dvh - 24px);overflow:auto}
-/* PI assistant */
+/* the owner's assistant */
 .dhb{display:flex;gap:10px;flex-wrap:wrap}.dneed.dask{background:#EB6123}.dneed.dask:hover{background:#D4531A}
 #view-ask{max-width:760px;margin-inline:auto}#view-ask .asklead{margin:-6px 0 18px;max-width:60ch}.asklog{display:grid;gap:10px;margin-bottom:16px}.askm{justify-self:start;max-width:88%;background:#fff;border-radius:16px;padding:12px 16px;box-shadow:var(--dsh)}.askm p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.askm.me{justify-self:end;background:#FFE6D8;box-shadow:none}.askm.bad{background:#FCEBE9;color:#8E241D;box-shadow:none}.askmade{margin-top:12px;flex-wrap:wrap}
 .askpi{padding:22px;margin-bottom:16px}.askpi h2{margin:0;overflow-wrap:anywhere}.askcl p{margin:3px 0 0}.askit{margin:16px 0 0}.askit>div{display:flex;justify-content:space-between;gap:18px;padding:13px 0;border-top:1px solid var(--line)}.askit>div>div{min-width:0}.askit .num,.askt b{white-space:nowrap;font-variant-numeric:tabular-nums}.askd{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 0;color:var(--muted);font-size:14.5px}.askq{margin:5px 0 0}.askt{border-top:1px solid var(--line);padding:12px 0;display:grid;gap:6px}.askt>div{display:flex;justify-content:space-between;gap:16px}.askt .tot{font-size:19px;padding-top:8px}.askpi>.row{margin-top:14px;flex-wrap:wrap}
+.askbig{margin:10px 0 0;font-size:16.5px;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}.askcl .askbig{margin-top:6px}.askf{border-top:0}.askf:empty{display:none}.askf>div{justify-content:flex-start}.askf span{flex:0 0 132px;color:var(--muted)}.askf b{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;font-weight:600}.askbusy{margin:0;color:var(--muted)}.asktry{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.asktry .btn{white-space:normal;text-align:left}.asklog>.card,.asklog>.askpi{margin:0}
 .askwarn{margin:12px 0 0;color:#6F5200;background:var(--warn-soft);border-radius:12px;padding:10px 12px;font-size:14.5px}.askwarn label{display:flex;gap:9px;align-items:flex-start}.askwarn input{flex:none;margin-top:3px}
 .askbox{padding:14px}.askbox textarea{width:100%;min-height:88px;border:0;background:transparent;resize:vertical;padding:6px;box-shadow:none}.askbox .row{align-items:center}.askbox .btn{margin-left:auto}.askbox:focus-within{box-shadow:0 0 0 2px #EB6123}.askbox textarea:focus{outline:0;box-shadow:none}
 @media (max-width:640px){.dhb{width:100%}.dneed.dask{justify-content:center}.askm{max-width:95%}.askpi{padding:17px}.askpi>.row .btn,.askmade .btn{flex:1 1 auto}}
@@ -1626,7 +1627,7 @@ nav.jump:not([aria-label="Calculators"]){width:fit-content;max-width:100%}
 <script src="vendor/supabase.js"></script>
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="config.js?v=df28e7afb3"></script>
-<script src="firstbox-cloud.js?v=d77959ed19"></script>
+<script src="firstbox-cloud.js?v=c1795bd80c"></script>
 <script>
 /* QRCode for JavaScript — Copyright (c) 2009 Kazuhiko Arase, MIT license (http://www.d-project.com/). "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
    Bundled from qrcode-terminal 0.12.0 vendor/QRCode for the Firstbox app (e-invoice QR codes). */
@@ -5502,107 +5503,306 @@ function rememberClient(cl){
 }
 const clientFor = name => { const c = findClient(name, ''); return c ? {name:c.name, address:c.address || '', state:c.state || '', pin:c.pin || '', gstin:c.gstin || '', pan:c.pan || '', email:c.email || '', phone:c.phone || ''} : {name: name || '', address:'', state:'', pin:'', gstin:'', pan:'', email:'', phone:''}; };
 
-// ---------- PI assistant (Raj, Dec 2026: "an agent to whom I can send instructions … then it makes and sends me the PI", only for him) ----------
-// The owner types an instruction; the Edge Function pi-assistant turns it into details (client, items, qty, rate) or asks what is missing.
-// The details show as a card; "Make PI" numbers it, saves it as a normal proforma and gives the PDF. Nothing is saved before that press.
-const askState = () => S.ask = S.ask || {log: [], draft: null, last: null, busy: false, text: ''};
+// ---------- The owner's assistant (Raj, Dec 2026: "an agent to whom I can send instructions", first for PIs, then "this is not just for pi") ----------
+// The conversation runs here: Claude (Edge Function assistant) answers or asks for a tool, askTool() runs it on the data already open in this
+// app and sends the result back. draft_* tools only add a card; the owner's press on the card (askCards[kind].make) is what saves.
+const askState = () => S.ask = S.ask || {log: [], msgs: [], events: [], cards: [], busy: false, text: '', say: ''};
+const askNorm = x => coNorm(x).join('');
+const askIs = (name, q) => { if (!q) return true; const a = askNorm(name), k = askNorm(q); return !!a && !!k && (a === k || (k.length > 2 && a.includes(k)) || (a.length > 4 && k.includes(a))); };
+const askN = v => Math.round(n0(v) * 100) / 100;
+const askDay = at => at ? ymd(new Date(typeof at === 'string' && !/^\d+$/.test(at) ? at : +at)) : '';
+const askCut = (x, n) => { x = String(x || ''); return x.length > n ? x.slice(0, n) + '…' : x; };
 function askClients(){   // the client book, then clients known only in Sales & marketing
-  const book = realClients().map(c => ({c, s: c.name + ' | ' + (GST_STATES[c.state] || '')})), have = new Set(book.map(x => coNorm(x.c.name).join('')));
-  for (const l of S.leads.values()){ const k = coNorm(l.name).join(''); if (k && !have.has(k)){ have.add(k); book.push({c: findClient(l.name, leadGstin(l)) || {name: l.name, phone: l.phone || '', email: l.email || '', gstin: leadGstin(l) || '', city: l.city}, s: l.name + ' | ' + (l.city || '')}); } }
-  return book;
+  const out = realClients().map(c => ({ref: 'c:' + c.id, name: c.name || '', c})), at = new Map(out.map(x => [askNorm(x.name), x]));
+  for (const l of S.leads.values()){ const k = askNorm(l.name), g = String(leadGstin(l) || '').toUpperCase(), hit = at.get(k) || (g && out.find(x => String(x.c.gstin || '').toUpperCase() === g));
+    if (hit) hit.l = hit.l || l; else { const x = {ref: 'l:' + l.id, name: l.name || '', l, c: {name: l.name || '', phone: l.phone || '', email: l.email || '', gstin: g}}; out.push(x); if (k) at.set(k, x); } }
+  for (const n of knownClients()){ const k = askNorm(n); if (k && !at.has(k)){ const x = {ref: 'n:' + n, name: n, c: {name: n}}; out.push(x); at.set(k, x); } }
+  return out.filter(x => x.name);
+}
+function askPick(name, ref){
+  const all = askClients(), r = ref && all.find(x => x.ref === ref); if (r) return {hit: r};
+  const k = askNorm(name), same = all.filter(x => normC(x.name) === normC(name)), eq = same.length ? same : all.filter(x => k && askNorm(x.name) === k);
+  if (eq.length > 1) return {many: eq}; return {hit: eq[0] || null};
 }
 const askBillClient = c => { const g = gstinInfo(c.gstin); return {name: c.name || '', address: c.address || '', state: c.state || (g && g.ok ? g.code : ''), pin: c.pin || '', gstin: c.gstin || '', pan: c.pan || (g && g.ok ? g.pan : ''), email: c.email || '', phone: c.phone || ''}; };
-async function askSend(text){
-  const a = askState(); text = String(text || '').trim(); if (!text || a.busy) return;
-  const chat = a.log.filter(m => m.text).slice(-12).map(m => ({who: m.who, text: m.text})), list = askClients(), d = a.draft;
-  a.log.push({who:'me', text}); a.busy = true; a.text = ''; renderAsk();
-  try {
-    if (!window.firstboxAsk) throw new Error('This works in the Firstbox app, not here.');
-    const r = await window.firstboxAsk.pi({text, chat, today: today(), clients: list.map(x => x.s), last: a.last, draft: d ? d.raw : null});
-    if (r.ask) a.log.push({who:'app', text: r.ask});
-    else {
-      const p = r.pi, hit = p.clientNo ? (list[p.clientNo - 1] || {}).c : null; let cl = hit ? askBillClient(hit) : askBillClient({name: p.client}), warn = '';
-      // the same client as in the draft stays as it is (a GST number typed earlier is not lost)
-      const from = normC(cl.name), same = !!d && (from === d.from || from === normC(d.client.name)); if (same) cl = d.client;
-      if (p.gstin && p.gstin !== String(cl.gstin || '').toUpperCase()){
-        const g = gstinInfo(p.gstin), saved = realClients().find(c => String(c.gstin || '').toUpperCase() === p.gstin);
-        if (!g || !g.ok) warn = 'The GST number ' + p.gstin + ' is not correct, so it is left out. Check it and type it again.';
-        else if (saved) cl = askBillClient(saved);
-        else { cl = {...cl, gstin: p.gstin, state: g.code, pan: g.pan, address:'', pin:''};
-          if (gstLookupReady()) try { const x = clientFromTaxpayer(await window.firstboxGst.lookup(p.gstin) || {}, p.gstin); if (x.name) cl = {...cl, name: x.name, address: x.address, pin: x.pin}; } catch(e){}
-          if (!cl.address) warn = 'The address could not be fetched from the GST number. Add it with Edit by hand.'; }
-      }
-      const c = billCfg(), incl = p.items.some(i => i.inclusive);
-      const items = p.items.map(i => { const s = findItem(i.name), gst = i.gst != null ? i.gst : s && s.gst != null ? n0(s.gst) : n0(c.gst);
-        return {id: uid(), name: i.name, hsn: (s && s.hsn) || c.hsn, size:'', desc: rtEsc(i.desc), qty: i.qty, unit: (s && s.unit) || c.unit, rate: i.inclusive ? r2(i.rate / (1 + gst / 100)) : i.rate, gst}; });
-      const extras = p.extras.map(e => ({id: uid(), label: e.label || (e.sign < 0 ? 'Discount' : 'Additional charges'), sign: e.sign, mode: e.mode, val: e.val}));
-      a.draft = {raw: {...p, client: cl.name, gstin: cl.gstin || ''}, from: same ? d.from : from, client: cl, items, extras, date: p.date || '', terms: p.terms, warn, incl, smp: same ? d.smp : new Set()};
-      a.log.push({who:'app', text: d ? 'Changed. Check it below.' : 'Here is the PI. Check it, then press Make PI.'});
-    }
-  } catch(e){ a.log.push({who:'app', bad: true, note: e.message}); a.text = a.text || text; }
-  a.busy = false; if (S.view === 'ask') renderAsk(true);
+
+// Every kind of record as plain rows: [id, open, row, sums, parts (for "by product")]
+const ASK_BILL = {proforma:'proforma', invoice:'invoice', credit_note:'credit', debit_note:'debit', challan:'challan'};
+const ASK_NEEDS = {proforma:'bills', invoice:'bills', credit_note:'bills', debit_note:'bills', challan:'bills', po:'orders', temp_job_card:'tmpCards', job_card:'cards', sample:'samples', quotation:'leads', client:'leads', follow_up:'leads', costing:'jobs', todo:'diary', stock:'stock', purchase_bill:'purchases', supplier_payment:'supPays', receipt:'payments', enquiry:'inbox', price_history:'past'};
+function askRows(type){
+  const out = [], add = (id, open, row, sums, parts, raw) => out.push({id, open, row, sums: sums || {}, parts, raw});
+  if (ASK_BILL[type]) for (const b of S.bills.values()){ if (b.type !== ASK_BILL[type] || NEWDOC.has(b.id)) continue; const c = billCalc(b), ch = type === 'challan', to = b.toId && S.bills.get(b.toId), qty = (b.items || []).reduce((a, i) => a + n0(i.qty), 0);
+    add(b.id, () => go('bill', b.id), {no: b.no, date: b.date, client: (b.client || {}).name || '', items: c.rows.map(r => [r.it.name, fmtN(n0(r.it.qty)) + ' pcs', ch ? '' : '@ ' + askN(r.it.rate)].filter(Boolean).join(' ')).join('; '), status: type === 'proforma' ? (to ? 'invoiced as ' + to.no : 'open, no invoice yet') : isNote(b) ? noteWhy(b) : ''},
+      ch ? {qty} : {amount: c.amount, total_with_gst: c.total, qty}, c.rows.map(r => ({product: r.it.name || 'No name', sums: ch ? {qty: n0(r.it.qty)} : {amount: r.amt, qty: n0(r.it.qty)}})), b); }
+  if (type === 'po') for (const o of S.orders.values()){ const s = poStats(o), v = poValues(o, s), st = PO_STATUS[poStatus(o, s)][0];
+    add(o.id, () => go('order', o.id), {no: o.poNo || '', date: o.poDate || askDay(o.createdAt), client: o.client || '', items: partsOf(o).map(p => (p.name || o.item || 'Item') + ' ' + fmtN(p.variants.reduce((a, x) => a + n0(x.qty), 0))).join('; '), status: (s.remaining > 0 ? 'open, pending, ' : '') + st.toLowerCase(), due: o.due || '', last_dispatch: s.last},
+      {qty: s.ordered, delivered: s.delivered, pending: s.remaining, amount: v.rem + v.dl, pending_value: v.rem, orders_without_rate: (o.variants || []).some(x => vRate(o, x.id) == null) ? 1 : 0}, partsOf(o).map(p => { const q = p.variants.reduce((a, x) => a + n0(x.qty), 0), d = p.variants.reduce((a, x) => a + n0(s.del[x.id]), 0); return {product: p.name || o.item || 'Item', sums: {qty: q, delivered: d, pending: o.closed ? 0 : p.variants.reduce((a, x) => a + Math.max(0, n0(x.qty) - n0(s.del[x.id])), 0)}}; }), {...o, rates: Object.fromEntries((o.variants || []).map(x => [x.name || o.item, vRate(o, x.id)]))}); }
+  if (type === 'temp_job_card') for (const t of S.tmpCards.values()) add(t.id, () => { S.cardsTab = 'tmp'; S.tmpDraft = clone(t); S.tmpOpen = t.id; go('cards'); }, {no: t.no, date: t.date, client: t.party || '', items: tmpJobs(t).map(j => j.name).filter(Boolean).join('; '), job_type: tmpJType(t)}, {amount: tmpTotals(t).amt}, null, t);
+  if (type === 'job_card') for (const c of S.cards.values()) add(c.id, () => go('card', c.id), {no: c.id, date: c.date || askDay(c.createdAt), client: c.client || '', items: [c.item, BOX[c.boxType]].filter(Boolean).join(', '), due: c.due || ''}, {qty: n0(c.qty)}, null, c);
+  if (type === 'sample') for (const x of S.samples.values()) add(x.id, () => { S.smpTab = 'all'; S.smpQ = x.id; S.smpOpen = x.id; go('samples'); }, {no: x.id, date: x.date || askDay(x.createdAt), client: x.client || '', items: smpWhat(x), spec: smpSpec(x), status: smpStatusText(x), client_said: (x.outcome || {}).note || '', person: x.by || ''}, {qty: n0(x.qty), amount: n0(x.charge)}, null, x);
+  if (type === 'quotation') for (const {q, l} of allQuotes()) add(q.id, () => { S.crmTab = 'leads'; S.crmOpen = l.id; go('crm'); }, {id: q.id, date: q.date || askDay(q.sentAt || q.askedAt || q.at), client: l.name || '', items: [quoteProducts(q), quoteQtyText(q)].filter(Boolean).join(', '), status: q.pi ? 'sent, proforma ' + (q.pi.status === 'made' ? 'made ' + (q.pi.billNo || '') : 'asked') : QSTAT[qStatus(q)] || qStatus(q), prices: quoteItems(q).flatMap(it => it.rows.flatMap(r => it.prints.map(p => { const v = qClient(it, p, r); return v ? fmtN(r.qty) + ' pcs @ ' + v : ''; }))).filter(Boolean).join('; '), person: q.by || q.askedBy || leadOwnerName(l)}, {amount: quoteValue(q)}, null, q);
+  if (type === 'costing') for (const j of S.jobs.values()){ const f = jobFigures(j); add(j.id, () => go('job', j.id), {id: j.id, date: j.date || askDay(j.createdAt), client: j.client || '', items: [j.description || j.item, BOX[j.boxType]].filter(Boolean).join(', '), cost_per_pc: askN(f.costPc), quoted_per_pc: f.pricePc, profit_percent_on_cost: f.onCost == null ? null : askN(f.onCost)}, {qty: n0(j.qty), cost: f.cost, amount: n0(f.value), estimated_profit: n0(f.profit)}, null, j); }
+  if (type === 'client' || type === 'follow_up') for (const l of S.leads.values()){ if (type === 'follow_up' && !l.nextFollow) continue; const last = (l.log || []).at(-1);
+    add(l.id, () => { S.crmTab = 'leads'; S.crmOpen = l.id; go('crm'); }, {client: l.name || '', date: type === 'follow_up' ? l.nextFollow : askDay(l.createdAt), contact: l.contact || '', city: l.city || '', product: BOX[l.product] || '', status: stageName(l.stage) + (type === 'follow_up' && l.nextFollow < today() ? ', late' : ''), next_follow_up: l.nextFollow || '', follow_up_note: l.followNote || '', person: leadOwnerName(l), last_note: last ? askCut(last.date + ' ' + last.text, 160) : ''}, {}, null, l); }
+  if (type === 'todo') for (const x of S.diary.values()) add(x.id, () => go('diary'), {id: x.id, date: x.due || x.promise || x.date || '', client: x.client || '', kind: {line:'diary line', job:'job in hand', todo:'to-do', note:'note'}[x.kind] || 'note', text: askCut(x.text, 300), status: x.done || x.sent ? 'done' : x.kind === 'note' ? '' : 'open' + ((x.due || x.promise) && (x.due || x.promise) < today() ? ', late' : '')}, {}, null, x);
+  if (type === 'stock') for (const i of S.stock.values()) add(i.id, () => go('stock'), {id: i.id, items: stockLabel(i), unit: i.unit || '', order_when_below: n0(i.reorder) || '', status: n0(i.qty) < 0 ? 'short' : n0(i.reorder) > 0 && n0(i.qty) <= n0(i.reorder) ? 'low' : 'ok'}, {qty: n0(i.qty)}, null, i);
+  if (type === 'purchase_bill') for (const p of S.purchases.values()){ if (NEWDOC.has(p.id)) continue; const c = purCalc(p); add(p.id, () => go('purchase', p.id), {no: p.no, date: p.date, client: (p.sup || {}).name || '', items: (p.items || []).map(i => i.name + ' ' + fmtN(n0(i.qty)) + ' ' + (i.unit || '') + ' @ ' + askN(i.rate)).join('; ')}, {amount: c.amount, total_with_gst: c.total}, c.rows.map(r => ({product: r.it.name || 'No name', sums: {amount: r.amt, qty: n0(r.it.qty)}})), p); }
+  if (type === 'supplier_payment') for (const p of S.supPays.values()) add(p.id, () => { S.purTab = 'pay'; go('purch'); }, {id: p.id, date: p.date, client: (p.sup || {}).name || p.sup || '', mode: p.mode || '', reference: p.ref || ''}, {amount: n0(p.amount)}, null, p);
+  if (type === 'receipt') for (const p of S.payments.values()){ if (NEWDOC.has(p.id)) continue; add(p.id, () => go('pay', p.id), {no: p.no, date: p.date, client: (p.client || {}).name || '', against: payFor(p), mode: p.mode || '', status: p.cancelled ? 'cancelled' : ''}, {amount: p.cancelled ? 0 : n0(p.amount)}, null, p); }
+  if (type === 'expense') for (const x of S.expenses.values()) add(x.id, () => { S.acctTab = 'exp'; go('acct'); }, {id: x.id, date: x.date, client: x.payee || '', items: [(S.accounts.get(x.head) || {}).name, x.desc].filter(Boolean).join(', ')}, {amount: expCalc(x).amt}, [{product: (S.accounts.get(x.head) || {}).name || 'Other', sums: {amount: expCalc(x).amt}}], x);
+  if (type === 'enquiry') for (const x of (S.inbox || new Map()).values()) add(x.id, () => inqGo(), {id: x.id, date: askDay((inqLast(x) || {}).at), client: inqName(x), items: [x.product, x.qty ? x.qty + ' pcs' : ''].filter(Boolean).join(', '), summary: askCut(x.summary, 300), city: x.city || '', status: x.status || '', person: x.toName || ''}, {}, null, x);
+  if (type === 'price_history') for (const p of pastEntries()) add(p.id, () => go('past'), {id: p.id, date: p.date || '', client: p.client || '', items: [BOX[p.boxType], p.item].filter(Boolean).join(', '), size_mm: [p.l, p.w, p.h].filter(Boolean).join(' × '), price_per_pc: p.pricePc}, {qty: n0(p.qty)}, null, p);
+  return out;
 }
-function askBill(){
-  const d = askState().draft, c = billCfg();
-  const b = newBill('proforma', {client: clone(d.client), items: clone(d.items), adj: clone(d.extras), fromAsk: true});
-  if (d.date) b.date = d.date;
-  if (d.terms) b.payTerms = [c.pfPayTerms, d.terms].filter(Boolean).join('\n');
-  const smp = smpAdjFor(b), on = smp.filter(x => d.smp.has(x.id));
+const askSum = (into, s) => { for (const [k, v] of Object.entries(s || {})) into[k] = (into[k] || 0) + n0(v); return into; };
+const askRound = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, askN(v)]));
+function askSearch(i){
+  if (!ASK_NEEDS[i.type] && i.type !== 'expense') return {error: 'Unknown type ' + i.type};
+  if (ASK_NEEDS[i.type] && !S.loaded[ASK_NEEDS[i.type]]) return {error: 'This data has not loaded yet. Ask Raj to try again in a few seconds.'};
+  const ws = String(i.text || '').toLowerCase().split(/\s+/).filter(Boolean), st = String(i.status || '').toLowerCase().split(/[\s,]+/).filter(Boolean);
+  const all = askRows(i.type).filter(x => askIs(x.row.client, i.client) && (!i.from || String(x.row.date || '') >= i.from) && (!i.to || (x.row.date && String(x.row.date).slice(0, 10) <= i.to))
+    && st.every(w => String(x.row.status || '').toLowerCase().includes(w)) && ws.every(w => Object.values(x.row).join(' ').toLowerCase().includes(w)));
+  const by = i.sort === 'amount' || i.sort === 'qty' ? (a, b) => n0(b.sums[i.sort]) - n0(a.sums[i.sort]) : i.type === 'follow_up' ? (a, b) => String(a.row.date).localeCompare(String(b.row.date)) : (a, b) => String(b.row.date || '').localeCompare(String(a.row.date || '')) || String(b.row.no || '').localeCompare(String(a.row.no || ''), 'en', {numeric: true});
+  const list = [...all].sort(by), lim = Math.max(0, Math.min(60, i.limit == null ? 15 : n0(i.limit))), res = {matches: all.length, totals: askRound(all.reduce((a, x) => askSum(a, x.sums), {}))}; if (i.client) res.names_included = [...new Set(all.map(x => x.row.client))].slice(0, 20);
+  if (i.group_by){ const g = new Map(), put = (k, s, id) => { k = String(k || '').trim() || 'Not set'; const key = i.group_by === 'client' ? askNorm(k) || k : normC(k), e = g.get(key) || {name: k, ids: new Set(), s: {}}; e.ids.add(id); askSum(e.s, s); g.set(key, e); };
+    for (const x of all) if (i.group_by === 'product' && x.parts) x.parts.forEach(p => put(p.product, p.sums, x.id)); else put(i.group_by === 'month' ? String(x.row.date || '').slice(0, 7) : i.group_by === 'product' ? x.row.items || x.row.product : x.row[i.group_by], x.sums, x.id);
+    const gs = [...g.values()].map(e => ({name: e.name, records: e.ids.size, ...askRound(e.s)}));
+    gs.sort(i.group_by === 'month' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => n0(b.amount) - n0(a.amount) || n0(b.qty) - n0(a.qty) || b.records - a.records);
+    res.groups = gs.slice(0, 60); if (gs.length > 60) res.groups_left_out = gs.length - 60; }
+  res.rows = list.slice(0, i.group_by && i.limit == null ? 0 : lim).map(x => ({...Object.fromEntries(Object.entries(x.row).filter(([, v]) => v !== '' && v != null).map(([k, v]) => [k, typeof v === 'string' ? askCut(v, 500) : v])), ...askRound(x.sums)}));
+  if (res.rows.length < all.length && !i.group_by) res.note = 'Only the first ' + res.rows.length + ' of ' + all.length + ' are listed; the totals cover all.';
+  if (i.type === 'po') res.about = 'amount = value of the pieces ordered at the known rates (orders_without_rate are not counted in it, so say so); pending = pieces still to deliver';
+  return res;
+}
+function askFind(type, no){
+  if (ASK_NEEDS[type] && !S.loaded[ASK_NEEDS[type]]) return null;
+  const k = normNo(no), all = askRows(type); if (!k) return null;
+  return all.find(x => normNo(x.row.no) === k || x.id === no) || all.find(x => x.row.no && normNo(x.row.no).replace(/^[A-Z-]+/, '') === k.replace(/^[A-Z-]+/, '')) || (type === 'client' || type === 'follow_up' ? all.find(x => askNorm(x.row.client) === askNorm(no)) : null) || null;
+}
+function askFull(i){
+  const x = askFind(i.type, i.no); if (!x) return {error: 'No ' + i.type + ' with the number ' + i.no + ' found.'};
+  const drop = new Set(['terms', 'picIds', '_paid', 'pdf', 'spf', 'createdAt', 'updatedAt', 'byId', 'color']), slim = (v, d) => Array.isArray(v) ? v.slice(-80).map(y => slim(y, d + 1)) : v && typeof v === 'object' ? d > 7 ? '…' : Object.fromEntries(Object.entries(v).filter(([k, y]) => !drop.has(k) && y !== '' && y != null && !(Array.isArray(y) && !y.length)).map(([k, y]) => [k, slim(y, d + 1)])) : typeof v === 'string' ? askCut(descPlain(v), 1500) : v;
+  const res = {summary: {...x.row, ...askRound(x.sums)}, full: slim(x.raw, 0)};
+  if (i.type === 'po'){ const s = poStats(x.raw); res.items = (x.raw.variants || []).map(v => ({name: v.name || x.raw.item, ordered: n0(v.qty), delivered: n0(s.del[v.id]), pending: x.raw.closed ? 0 : Math.max(0, n0(v.qty) - n0(s.del[v.id])), rate: vRate(x.raw, v.id)})); }
+  if (i.type === 'costing'){ const c = computeJob(x.raw); res.costs = {by_section: askRound(c.partSub), overheads: askN(c.overhead), total_cost: askN(c.total), cost_per_pc: askN(c.perPc), suggested_price_per_pc: askN(c.suggested)}; delete res.full.lines; }
+  let t = JSON.stringify(res); if (t.length > 24000){ delete res.full; res.note = 'Too long to show in full.'; } return res;
+}
+function askOverview(i){
+  const p = askPick(i.client); if (p.many) return {ask: 'Several clients have this name', clients: p.many.map(x => ({ref: x.ref, name: x.name, state: GST_STATES[x.c.state] || '', gstin: x.c.gstin || ''}))};
+  if (!p.hit) return {error: 'No client called ' + i.client + '. Use find_clients.'};
+  const {c, l, name} = p.hit, names = [name, ...(l ? leadNames(l) : [])], mine = x => names.some(n => askNorm(n) === askNorm(x)), fy = +today().slice(5, 7) >= 4 ? +today().slice(0, 4) : +today().slice(0, 4) - 1;
+  const inv = askRows('invoice').filter(x => mine(x.row.client)), notes = [...askRows('credit_note').map(x => [x, -1]), ...askRows('debit_note').map(x => [x, 1])].filter(([x]) => mine(x.row.client));
+  const sale = f => askN(inv.filter(x => f(x.row.date)).reduce((a, x) => a + x.sums.amount, 0) + notes.filter(([x]) => f(x.row.date)).reduce((a, [x, s]) => a + s * x.sums.amount, 0)), months = {};
+  for (const x of inv) if (x.row.date >= fy + '-04-01'){ const m = x.row.date.slice(0, 7); months[m] = sale(d => String(d).startsWith(m)); }
+  const last = (t, n) => askRows(t).filter(x => mine(x.row.client)).sort((a, b) => String(b.row.date).localeCompare(String(a.row.date))).slice(0, n).map(x => ({...x.row, ...askRound(x.sums)})), pend = clientPending(name);
+  return {name, gst_number: c.gstin || '', address: c.address || '', state: GST_STATES[c.state] || '', phone: c.phone || (l || {}).phone || '', email: c.email || (l || {}).email || '',
+    sales_and_marketing: l ? {contact: l.contact || '', city: l.city || '', stage: stageName(l.stage), salesperson: leadOwnerName(l), next_follow_up: l.nextFollow || '', follow_up_note: l.followNote || '', recent_notes: (l.log || []).slice(-8).reverse().map(x => x.date + ' ' + (x.by || '') + ': ' + askCut(x.text, 220))} : 'not in Sales & marketing',
+    sales_before_gst: {this_financial_year: sale(d => d >= fy + '-04-01'), last_financial_year: sale(d => d >= fy - 1 + '-04-01' && d < fy + '-04-01'), by_month: months},
+    pending_delivery: {pieces: pend.pending, value: askN(pend.value), items: pend.items.filter(x => x.pending).map(x => ({product: x.name, pending: x.pending}))},
+    last_invoices: last('invoice', 5), last_proformas: last('proforma', 4), last_orders: last('po', 4), samples: last('sample', 6), quotations: last('quotation', 5)};
+}
+function askToday(){
+  const d = diaryOpen(), short = x => ({text: askCut(x.text, 200), client: x.client || '', due: x.due || x.promise || ''}), fu = askRows('follow_up').filter(x => x.row.date <= today() && !LEAD_CLOSED.has(x.raw.stage)).map(x => ({client: x.row.client, due: x.row.date, person: x.row.person, note: x.row.follow_up_note}));
+  return {waiting_for_you: dashNeeds().map(x => x.t + (x.s ? ' (' + x.s + ')' : '')), todos_overdue: d.over.map(short), todos_today: d.today.map(short), jobs_in_hand_late: jobsOpen().filter(jobLate).map(short), diary_lines_open: dyPageLines(today()).filter(x => !x.done).map(x => askCut(x.text, 160)), client_follow_ups_due: fu.slice(0, 40), client_follow_ups_due_count: fu.length};
+}
+
+// ----- cards -----
+function askCard(kind, i, data){
+  const a = askState(); let old = i.replaces && a.cards.find(c => c.id === n0(i.replaces) && c.state === 'open'); if (old && old.kind !== kind) old = null;
+  if (old) old.state = 'replaced';
+  const c = {id: a.cards.length + 1, kind, state: 'open', smp: new Set(), ...data}; if (old && old.client && data.client && normC(old.client.name) === normC(data.client.name)) c.smp = old.smp;
+  a.cards.push(c); a.log.push({who:'app', card: c.id}); return c;
+}
+async function askBillDraft(kind, i){
+  const a = askState(), old = i.replaces && a.cards.find(c => c.id === n0(i.replaces));
+  if (!S.loaded.bills) return {error: 'The bills have not loaded yet. Ask Raj to try again in a few seconds.'};
+  if (kind === 'invoice' && i.from_pi){
+    const f = askFind('proforma', i.from_pi); if (!f) return {error: 'No PI with the number ' + i.from_pi + '.'}; const p = f.raw;
+    if (p.toId && S.bills.has(p.toId)) return {error: 'PI ' + p.no + ' is already invoiced as ' + S.bills.get(p.toId).no + '. No second invoice was prepared.'};
+    const c = askCard('invoice', i, {pi: p.id, client: p.client, items: clone(p.items), extras: clone(p.adj || []), date: ''}); return {card: c.id, client: p.client.name, total: billCalc(p).total, note: 'Everything is copied from PI ' + p.no}; }
+  if (!i.client || !(i.items || []).length) return {error: 'A client and at least one item are needed.'};
+  for (const x of i.items){ if (!String(x.name || '').trim() || !(n0(x.qty) > 0) || !(n0(x.rate) > 0)) return {error: 'Every item needs a name, a quantity and a rate. Ask Raj for what is missing' + (x.name ? ' for ' + x.name : '') + '.'}; if (x.gst != null && !GST_RATES.includes(n0(x.gst))) return {error: 'The GST rate can be 0, 5 or 18 only. Ask Raj which.'}; }
+  const p = askPick(i.client, i.client_ref); if (p.many) return {error: 'Several clients have this name. Ask Raj which one.', clients: p.many.map(x => ({ref: x.ref, name: x.name, state: GST_STATES[x.c.state] || '', gstin: x.c.gstin || ''}))};
+  let cl = askBillClient(p.hit ? p.hit.c : {name: String(i.client).trim()}), warn = ''; const from = normC(cl.name), g0 = String(i.gstin || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (old && old.from && (from === old.from || from === normC(old.client.name))) cl = old.client;   // a GST number given earlier is not lost
+  if (g0 && g0 !== String(cl.gstin || '').toUpperCase()){
+    const g = gstinInfo(g0), saved = realClients().find(c => String(c.gstin || '').toUpperCase() === g0);
+    if (!g || !g.ok) warn = 'The GST number ' + g0 + ' is not correct, so it is left out. Check it and type it again.';
+    else if (saved) cl = askBillClient(saved);
+    else { cl = {...cl, gstin: g0, state: g.code, pan: g.pan, address:'', pin:''};
+      if (gstLookupReady()) try { const x = clientFromTaxpayer(await window.firstboxGst.lookup(g0) || {}, g0); if (x.name) cl = {...cl, name: x.name, address: x.address, pin: x.pin}; } catch(e){}
+      if (!cl.address) warn = 'The address could not be fetched from the GST number. Add it with Edit by hand.'; } }
+  const c = billCfg(), items = i.items.map(x => { const s = findItem(x.name), gst = x.gst != null ? n0(x.gst) : s && s.gst != null ? n0(s.gst) : n0(c.gst);
+    return {id: uid(), name: String(x.name).trim(), hsn: (s && s.hsn) || c.hsn, size:'', desc: rtEsc(String(x.desc || '').trim()), qty: n0(x.qty), unit: (s && s.unit) || c.unit, rate: x.inclusive ? r2(n0(x.rate) / (1 + gst / 100)) : n0(x.rate), gst}; });
+  const card = askCard(kind, i, {client: cl, from: old && cl === old.client ? old.from : from, items, warn, incl: i.items.some(x => x.inclusive), date: askIso(i.date), terms: String(i.terms || '').trim(),
+    extras: (i.extras || []).filter(e => n0(e.val) > 0).map(e => ({id: uid(), label: e.label || (n0(e.sign) < 0 ? 'Discount' : 'Additional charges'), sign: n0(e.sign) < 0 ? -1 : 1, mode: e.mode === 'pct' ? 'pct' : 'amt', val: n0(e.val)}))});
+  const calc = billCalc(askBill(card).b); return {card: card.id, client: cl.name, client_known: !!p.hit, gst_number: cl.gstin || 'none', amount: calc.amount, total: calc.total, gst_rates: items.map(x => x.name + ' ' + x.gst + '%'), warning: warn || undefined};
+}
+const askIso = d => /^\d{4}-\d\d-\d\d$/.test(String(d || '')) && !isNaN(Date.parse(d)) ? d : '';
+function askBill(d){
+  const c = billCfg(), b = newBill(d.kind === 'invoice' ? 'invoice' : 'proforma', {client: clone(d.client), items: clone(d.items), adj: clone(d.extras || []), fromAsk: true});
+  if (d.date) b.date = d.date; if (d.terms) b.payTerms = [c.pfPayTerms, d.terms].filter(Boolean).join('\n');
+  const smp = d.pi ? [] : smpAdjFor(b), on = smp.filter(x => d.smp.has(x.id));
   for (const x of on) b.adj.push({id: uid(), label:'Sampling charge adjusted (' + x.id + ')', sign: -1, mode:'amt', val: n0(x.adjust)});
-  if (on.length) b.smpAdj = on.map(x => x.id);
-  if (smp.length) b.smpAsked = true;
+  if (on.length) b.smpAdj = on.map(x => x.id); if (smp.length) b.smpAsked = true;
   return {b, smp};
 }
-async function askMake(btn){
-  const a = askState(); if (a.busy || !a.draft) return;
-  const {b} = askBill(), dup = dupNoMsg(b, false); if (dup){ a.log.push({who:'app', bad: true, note: dup}); return renderAsk(true); }
-  a.busy = true; btn.disabled = true; btn.textContent = 'Making…'; b.updatedAt = Date.now();
-  const ok = await flush('invoices/' + b.id, () => clone(b));
-  a.busy = false;
-  if (!ok){ a.log.push({who:'app', bad: true, note:'The PI could not be saved. Check your internet and press Make PI again.'}); return renderAsk(true); }
-  if (!S.bills.has(b.id)) S.bills.set(b.id, b);
-  (S.billDone = S.billDone || new Set()).add(b.id);
-  b.items.forEach(rememberItem); if (b.client.gstin) rememberClient(b.client);
-  a.last = a.draft.raw; a.draft = null; a.text = ''; a.log.push({who:'app', bill: b.id, text:'PI ' + b.no + ' made for ' + b.client.name + '.'});
-  renderAsk(true);
-  const dl = [...document.querySelectorAll('#view-ask [data-askdl]')].pop(); if (dl) dl.click();   // the PDF comes at once
+function askJobCard(i){
+  if (!S.loaded.tmpCards) return {error: 'The job cards have not loaded yet. Ask Raj to try again in a few seconds.'};
+  const p = askPick(i.party), v = x => x == null || x === 0 ? '' : String(x), f = {coat: i.coating || '', lamType: i.coating === 'lam' ? i.lamination_type || '' : '', opt: '', fx: i.effects || [], fxNote: i.effects_note || '', ins: i.insert || '', insNote: i.insert_note || '', die: i.die_cutting || '', side: !!i.side_pasting, window: !!i.window_pasting, euro: !!i.euro_slot, note: i.fabrication_note || ''};
+  const opts = TMP_COAT_OPTS[i.coating === 'lam' ? f.lamType || 'thermal' : i.coating] || [], hit = opts.find(x => normC(x) === normC(i.coating_name)); if (hit){ f.opt = hit; } else if (i.coating_name) f.note = [f.note, i.coating_name].filter(Boolean).join(', ');
+  if (i.coating === 'lam' && !f.lamType && hit && !['Gloss', 'Matte'].includes(hit)) f.lamType = 'thermal';
+  const jobs = (i.jobs || []).map(j => ({id: uid(), name: String(j.name || '').trim(), rows: (j.sheets || []).map(s => ({...tmpBlankRow(), len: v(s.length), wid: v(s.width), paper: s.paper || '', gsm: v(s.gsm), sheets: v(s.sheets), print: s.printing || '', rpt: s.new_or_repeat || '', name: s.name || '', qty: v(s.qty), rate: v(s.rate)})).filter(tmpRowUsed)})).filter(j => j.name || j.rows.length);
+  if (!String(i.party || '').trim() || !jobs.length) return {error: 'The party and at least one job are needed.'};
+  const c = askCard('job', i, {t: {date: askIso(i.date) || today(), party: p.hit ? p.hit.name : String(i.party).trim(), jtype: i.job_type || '', jobs, fab: f, notes: i.notes || '', boards: i.job_type === 'rigid' ? (i.boards || []).map(b => ({id: uid(), thick: v(b.thickness_mm).replace(/\s*mm$/i, ''), col: b.colour || '', note: b.note || ''})) : []}});
+  return {card: c.id, party: c.t.party, party_known: !!p.hit, boards_left_out: i.job_type !== 'rigid' && (i.boards || []).length ? 'Kappa board is only for job type rigid' : undefined};
 }
-function askCard(){
-  const a = askState(), d = a.draft, {b, smp} = askBill(), c = billCalc(b), cl = b.client;
-  const ready = S.loaded.bills, make = h('button',{type:'button', class:'btn primary', disabled: !ready || a.busy ? true : null, onclick:() => askMake(make)}, ready ? 'Make PI ' + b.no : 'Loading your PIs…');
-  const line = (l, v, cls) => h('div',{class: cls || ''}, h('span',{}, l), h('b',{}, v));
-  return h('section',{class:'card askpi', 'aria-label':'The PI to check'},
-    h('div',{class:'askcl'}, h('h2',{}, cl.name), h('p',{class:'note'}, [cl.gstin ? 'GSTIN ' + cl.gstin : '', cl.address, cl.pin].filter(Boolean).join(', ') || 'Only the name is known.'), h('p',{class:'note'}, 'Date ' + fmtDate(b.date))),
+function askSample(i){
+  const p = askPick(i.client), n = v => n0(v) || null, st = {client: p.hit ? p.hit.name : String(i.client || '').trim(), prod: i.product, make: i.product === 'corr' ? 'corrdie' : SMP_MAKE_FOR[i.product] && SMP_MAKE_FOR[i.product].includes(i.style) ? i.style : '', boxType: i.product === 'mono' ? 'mono' : i.product === 'corr' ? 'corrugated' : i.box_type || '',
+    sizeBy: i.as_product_received ? 'product' : 'input', l: n(i.length), w: n(i.width), h: n(i.height), paper: i.paper || '', gsm: n(i.gsm), board: String(i.board_mm || '').replace(/\s*mm$/i, ''), ply: i.ply || '', print: i.printed || '', lam: i.lamination || '', fx: i.effects || [], fxNote: i.effects_note || '', insert: i.insert || '', qty: n(i.qty), notes: i.notes || '', paid: i.paid || ''};
+  if (i.unit) st.unit = i.unit; if (i.insert) st.hasInsert = 'yes'; if (p.hit && p.hit.l) st.leadId = p.hit.l.id;
+  if (!st.client) return {error: 'Which client is the sample for?'};
+  const c = askCard('sample', i, {st}); return {card: c.id, client: st.client, client_known: !!p.hit, note: 'The sample form asks him for whatever is still open.'};
+}
+function askUpdate(i){
+  const p = askPick(i.client, i.client_ref), l = p.hit && p.hit.l; if (p.many) return {error: 'Several clients have this name. Ask Raj which one.', clients: p.many.map(x => ({ref: x.ref, name: x.name}))};
+  if (!l) return {error: i.client + ' is not in Sales & marketing, so there is no follow-up or salesperson for them.'};
+  let to = null; if (i.give_to){ const f = salesPeople().filter(x => normC(x.name) === normC(i.give_to) || normC(x.name).split(' ')[0] === normC(i.give_to)); if (f.length !== 1) return {error: 'The sales team is: ' + salesPeople().map(x => x.name).join(', ') + '. Ask Raj who he means.'}; to = f[0]; }
+  if (i.follow_up && !askIso(i.follow_up)) return {error: 'The follow-up date must be YYYY-MM-DD.'};
+  if (!i.follow_up && !i.note && !to) return {error: 'Nothing to change was given.'};
+  const c = askCard('client', i, {lead: l.id, name: l.name, follow: i.follow_up || '', followNote: i.follow_up_note || '', note: i.note || '', to}); return {card: c.id, client: l.name, now: {next_follow_up: l.nextFollow || '', salesperson: leadOwnerName(l)}};
+}
+async function askTool(name, i){
+  if (name === 'find_clients'){ const q = String(i.text || '').trim(), all = askClients(); if (!q) return {clients: all.map(x => x.name).slice(0, 1500), count: all.length};
+    const ws = q.toLowerCase().split(/\s+/), hay = x => [x.name, x.c.gstin, x.c.phone, x.c.address, x.l && [x.l.contact, x.l.phone, x.l.city, ...(x.l.aka || [])].join(' ')].join(' ').toLowerCase();
+    let m = all.filter(x => ws.every(w => hay(x).includes(w)) || askIs(x.name, q)); const near = !m.length; if (near) m = all.map(x => ({x, s: (bestClientFor(q, [x]) || {score: 0}).score})).filter(y => y.s >= 0.34).sort((a, b) => b.s - a.s).map(y => y.x);
+    return {found: m.length, ...(near && m.length ? {note: 'No exact match; these are near'} : {}), clients: m.slice(0, 12).map(x => ({ref: x.ref, name: x.name, gstin: x.c.gstin || '', state: GST_STATES[x.c.state] || '', city: (x.l || {}).city || '', in_sales: x.l ? stageName(x.l.stage) + ', ' + leadOwnerName(x.l) : ''})), ...(m.length ? {} : {note: 'None found. Empty text lists all names.'})}; }
+  if (name === 'client_overview') return askOverview(i);
+  if (name === 'search_records') return askSearch(i);
+  if (name === 'get_record') return askFull(i);
+  if (name === 'today') return askToday();
+  if (name === 'profit_and_loss'){ if (!askIso(i.from) || !askIso(i.to)) return {error: 'Dates must be YYYY-MM-DD.'}; const P = plFor(i.from, i.to), m = x => Object.fromEntries(x);
+    return {from: i.from, to: i.to, sales: P.sales, invoices: P.salesN, purchases: P.purch, purchase_bills: P.purchN, direct_expenses: m(P.dexp), opening_stock: P.openStock, closing_stock: P.closeStock, closing_stock_was_typed: P.closeKnown, gross_profit: P.gross, other_income: m(P.iinc), indirect_expenses: m(P.iexp), net_profit: P.net, accounts_start_on: booksFrom(), warning: (i.from < booksFrom() ? 'Purchases and expenses before ' + booksFrom() + ' may not be in the app, so profit for this period may be too high. ' : '') + (P.purchN ? '' : 'No purchase bills are entered for this period, so this is not the real profit.')}; }
+  if (name === 'show_button'){ const x = askFind(i.type, i.no); if (!x) return {error: 'Not found.'}; askState().log.push({who:'app', open: {type: i.type, id: x.id, label: 'Open ' + String(i.type).replace(/_/g, ' ').replace('proforma', 'PI') + ' ' + (x.row.no || x.row.client || '')}}); return {ok: true}; }
+  if (name === 'draft_proforma') return askBillDraft('pi', i);
+  if (name === 'draft_invoice') return askBillDraft('invoice', i);
+  if (name === 'draft_job_card') return askJobCard(i);
+  if (name === 'draft_sample') return askSample(i);
+  if (name === 'draft_client_update') return askUpdate(i);
+  if (name === 'draft_po'){ const p = askPick(i.client), parts = (i.parts || []).filter(x => (x.variants || []).some(v => n0(v.qty) > 0)); if (!parts.length) return {error: 'At least one product with a quantity is needed.'};
+    const po = {client: p.hit ? p.hit.name : i.client, poNo: i.po_no || '', poDate: askIso(i.po_date) || today(), due: askIso(i.due), parts}, same = i.po_no && askFind('po', i.po_no); const c = askCard('po', i, {po, warn: same && askIs(same.row.client, po.client) ? 'PO ' + i.po_no + ' of this client is already in Orders.' : ''}); return {card: c.id, client: po.client, client_known: !!p.hit, warning: c.warn || undefined}; }
+  if (name === 'draft_todo'){ const text = String(i.text || '').trim(); if (!text) return {error: 'What should the to-do say?'}; if (i.due && !askIso(i.due)) return {error: 'The day must be YYYY-MM-DD.'}; const p = i.client ? askPick(i.client) : {}; const c = askCard('todo', i, {todo: {kind: i.kind === 'note' ? 'note' : 'todo', text, client: p.hit ? p.hit.name : i.client || '', due: i.kind === 'note' ? '' : i.due || ''}}); return {card: c.id}; }
+  return {error: 'There is no tool called ' + name};
+}
+const ASK_SAY = {find_clients:'Finding the client…', client_overview:'Reading the client’s details…', search_records:'Looking through your records…', get_record:'Opening the record…', profit_and_loss:'Working out the profit…', today:'Checking today’s work…'};
+async function askSend(text){
+  const a = askState(); text = String(text || '').trim(); if (!text || a.busy) return;
+  const back = a.msgs.slice(), ev = a.events.slice(), cardsWere = a.cards.map(c => [c, c.state]), run = a.run = {};
+  a.log.push({who:'me', text}); a.busy = true; a.text = ''; a.say = 'Thinking…'; a.events = []; a.evBack = ev;
+  a.msgs.push({role:'user', content: [...ev.map(e => '[App] ' + e), text].join('\n')}); renderAsk(true);
+  const live = () => S.ask === a && a.run === run;
+  try {
+    if (!window.firstboxAsk) throw new Error('This works in the Firstbox app, not here.');
+    while (JSON.stringify(a.msgs).length > 260000){ const k = a.msgs.findIndex((m, i) => i > 0 && m.role === 'user' && typeof m.content === 'string'); if (k < 1) break; a.msgs.splice(0, k); }
+    for (let step = 0; ; step++){
+      if (step >= 14) throw new Error('This took too many steps. Try asking for one part of it.');
+      const r = await window.firstboxAsk.step({messages: a.msgs, today: today(), team: salesPeople().map(p => p.name)}); if (!live()) return;
+      a.msgs.push({role:'assistant', content: r.content});
+      const say = r.content.filter(c => c.type === 'text').map(c => c.text).join('\n').replace(/\*\*(.+?)\*\*/g, '$1').trim(), use = r.content.filter(c => c.type === 'tool_use');
+      if (!use.length){ a.log.push({who:'app', text: say || 'Done.'}); break; }
+      if (say) a.log.push({who:'app', text: say});
+      const res = [];
+      for (const u of use){ a.say = ASK_SAY[u.name] || 'Preparing it…'; renderAsk(); let o; try { o = await askTool(u.name, u.input || {}); } catch(e){ console.error(e); o = {error: 'This could not be read in the app.'}; } if (!live()) return;
+        let t = JSON.stringify(o); if (t.length > 60000) t = t.slice(0, 60000) + '… (cut, ask for less)'; res.push({type:'tool_result', tool_use_id: u.id, content: t, ...(o && o.error ? {is_error: true} : {})}); }
+      a.msgs.push({role:'user', content: res}); a.say = 'Thinking…'; renderAsk();
+    }
+  } catch(e){ if (!live()) return;
+    a.msgs = back; a.events = ev; for (const c of a.cards) c.state = (cardsWere.find(x => x[0] === c) || [0, 'dropped'])[1];   // nothing of a failed turn is kept
+    a.log.push({who:'app', bad: true, text: e.message}); a.text = a.text || text; }
+  a.busy = false; a.say = ''; if (S.view === 'ask') renderAsk(true);
+}
+function askStop(){ const a = askState(); if (!a.busy) return; a.run = null; a.busy = false; a.say = '';
+  while (a.msgs.length && !(a.msgs.at(-1).role === 'user' && typeof a.msgs.at(-1).content === 'string')) a.msgs.pop();   // back to before this question
+  a.msgs.pop(); a.events = a.evBack || []; a.log.push({who:'app', text:'Stopped.'}); renderAsk(true); }
+const askDone = (c, ev, extra) => { const a = askState(); c.state = 'done'; a.events.push('Card ' + c.id + ': ' + ev); Object.assign(c, extra || {}); };
+const askBad = t => { askState().log.push({who:'app', bad: true, text: t}); renderAsk(true); };
+const askRow = (l, v, cls) => v ? h('div',{class: cls || ''}, h('span',{}, l), h('b',{}, v)) : null;
+const askFacts = rows => h('div',{class:'askt askf'}, rows.map(([l, v]) => askRow(l, v)));
+// What each card shows and what its button does. make() saves, or opens the normal form filled in.
+const ASK_CARDS = {
+  pi: {title: () => 'Proforma invoice', body: askBillBody, btn: c => S.loaded.bills ? 'Make PI ' + newBill('proforma').no : '', async make(c){
+      const {b} = askBill(c), dup = dupNoMsg(b, false); if (dup) return askBad(dup); b.updatedAt = Date.now();
+      if (!await flush('invoices/' + b.id, () => clone(b))) return askBad('The PI could not be saved. Check your internet and press the button again.');
+      if (!S.bills.has(b.id)) S.bills.set(b.id, b); (S.billDone = S.billDone || new Set()).add(b.id); b.items.forEach(rememberItem); if (b.client.gstin) rememberClient(b.client);
+      askDone(c, 'PI ' + b.no + ' made', {bill: b.id}); return 'dl'; }, hand: true},
+  invoice: {title: c => 'Tax invoice' + (c.pi ? ' from PI ' + ((S.bills.get(c.pi) || {}).no || '') : ''), body: askBillBody, note: 'It opens in the invoice page, where you add packing, client PO and transport.', btn: c => c.pi ? 'Make the invoice' : 'Open the invoice', async make(c){
+      if (c.pi){ const p = S.bills.get(c.pi); if (!p) return askBad('This PI has been deleted.'); askDone(c, 'tax invoice made from PI ' + p.no + ' and opened'); convertToInvoice(p); return; }
+      askHand(c); }},
+  po: {title: () => 'Client PO', btn: () => 'Open the PO form', note: 'The form opens filled in. Press Create PO there to save it.', body: c => [askFacts([['Client', c.po.client], ['PO no.', c.po.poNo || 'not given'], ['PO date', fmtDate(c.po.poDate)], ['Deliver by', c.po.due ? fmtDate(c.po.due) : '']]), c.warn ? h('p',{class:'askwarn'}, c.warn) : null,
+      h('div',{class:'askit'}, c.po.parts.map(p => { const q = p.variants.reduce((a, v) => a + n0(v.qty), 0); return h('div',{}, h('div',{}, h('b',{}, p.name), p.variants.length > 1 || p.variants[0].name ? h('p',{class:'askd'}, p.variants.map(v => (v.name || p.name) + ' ' + fmtN(n0(v.qty))).join('\n')) : null, h('p',{class:'askq'}, n0(p.rate) ? rsN(p.rate) + ' a piece' : 'No rate given')), h('b',{class:'num'}, fmtN(q) + ' pcs')); }))], async make(c){
+      const d = poFromPdf(c.po, ''); delete d._pdf; askDone(c, 'PO form opened filled in'); S.ordCopy = null; S.ordPdf = d; S.ordNew = true; go('pos'); window.scrollTo(0, 0); }},
+  job: {title: () => 'Temporary job card', btn: () => 'Make job card VO-' + String(tmpNextNo()).padStart(2, '0'), body: c => { const t = c.t; return [askFacts([['Party', t.party], ['Date', fmtDate(t.date)], ['Job type', tmpJType(t)]]),
+      h('div',{class:'askit'}, t.jobs.map((j, i) => h('div',{}, h('div',{}, h('b',{}, j.name || 'Job ' + (i + 1)), h('p',{class:'askd'}, j.rows.map(r => [r.name, r.len || r.wid ? r.len + ' × ' + r.wid : '', r.paper, r.gsm ? r.gsm + ' GSM' : '', r.sheets ? fmtN(n0(r.sheets)) + ' sheets' : '', r.print, r.rpt === 'repeat' ? 'repeat' : r.rpt === 'new' ? 'new' : '', r.qty ? fmtN(n0(r.qty)) + ' pcs' : '', r.rate ? '@ ' + rsN(n0(r.rate)) : ''].filter(Boolean).join(', ')).join('\n') || 'No sheet details'))))),
+      askFacts([['Kappa board', tmpBoards(t).map(tmpBoardText).join('; ')], ['Fabrication', tmpFabParts(t.fab).join('; ')], ['Notes', t.notes]])]; }, async make(c){
+      const n = tmpNextNo(), no = 'VO-' + String(n).padStart(2, '0'); if (S.tmpCards.has(no)) return askBad('Job card ' + no + ' already exists. Try again.');
+      const x = {...clone(c.t), id: no, no, num: n, by: myName(), createdAt: Date.now(), updatedAt: Date.now()}; if (!await flush('tmpCards/' + no, () => clone(x))) return askBad('The job card could not be saved. Check your internet and press the button again.');
+      S.tmpCards.set(no, x); askDone(c, 'temporary job card ' + no + ' made', {tmp: no}); return 'dl'; }},
+  sample: {title: () => 'Sample', btn: () => 'Open the sample form', note: 'The form opens filled in. Finish the open questions and save it there.', body: c => { const s = c.st; return [askFacts([['Client', s.client], ['Product', s.prod === 'rigid' ? BOX[s.boxType] || 'Rigid box' : BOX[s.boxType]], ['Style', s.make ? SMP_MAKE[s.make] : ''], ['Paid or free', s.paid === 'paid' ? 'Paid' : s.paid === 'free' ? 'Free' : ''], ['Size', s.sizeBy === 'product' ? 'As per product received' : [s.l, s.w, s.h].filter(Boolean).join(' × ') + (s.l ? ' ' + (s.unit || 'mm') : '')], ['Paper', [s.gsm ? s.gsm + ' GSM' : '', optName(SMP_PAPERS, s.paper)].filter(Boolean).join(' ')], ['Board', s.board ? s.board + ' mm' : ''], ['Ply', s.ply], ['Printed', s.print === 'yes' ? 'Yes' : s.print === 'no' ? 'No' : ''], ['Lamination', coatName(s.lam)], ['Special effects', [fxList(s.fx).join(', '), s.fxNote].filter(Boolean).join(', ')], ['Insert', s.insert], ['Number of samples', s.qty ? String(s.qty) : ''], ['Notes', s.notes]])]; }, async make(c){
+      askDone(c, 'sample form opened filled in'); S.smpPrefill = {...clone(c.st), date: today()}; S.smpEdit = null; S.smpNew = true; S.smpResp = null; go('samples'); window.scrollTo(0, 0); }},
+  todo: {title: c => c.todo.kind === 'note' ? 'Note' : 'To-do', btn: c => c.todo.kind === 'note' ? 'Save note' : 'Save to-do', body: c => [h('p',{class:'askbig'}, c.todo.text), askFacts([['Due', c.todo.kind === 'note' ? '' : c.todo.due ? dyDayName(c.todo.due) : 'No date'], ['Client', c.todo.client]])], async make(c){
+      const x = {id: uid(), ...c.todo, date: today(), createdAt: Date.now()}; if (!await diarySave(x)){ S.diary.delete(x.id); return askBad('It could not be saved. Check your internet and press the button again.'); } askDone(c, 'saved', {open: {type:'todo', id: x.id, label: 'Open my notes'}}); }},
+  client: {title: () => 'Change a client', btn: () => 'Save the change', body: c => { const l = S.leads.get(c.lead) || {}; return [h('p',{class:'askbig'}, l.name || c.name), askFacts([['Next follow-up', c.follow ? fmtDate(c.follow) + (l.nextFollow && l.nextFollow !== c.follow ? ' (now ' + fmtDate(l.nextFollow) + ')' : '') : ''], ['About', c.followNote], ['Note', c.note], ['Give to', c.to ? c.to.name + ' (now ' + (leadOwnerName(l) || 'nobody') + ')' : '']])]; }, async make(c){
+      const l = S.leads.get(c.lead); if (!l) return askBad('This client has been deleted.'); const x = clone(l);
+      if (c.follow){ x.nextFollow = c.follow; x.followNote = c.followNote || ''; } if (c.note) logLead(x, 'note', c.note); if (c.follow || c.note) saveLead(x);
+      if (c.to && leadOwnerId(x) !== c.to.id) sdGive(x, c.to.id);
+      askDone(c, 'client changed', {open: {type:'client', id: c.lead, label: 'Open the client'}}); }},
+};
+function askHand(c){ const b = askBill(c).b; askDone(c, 'opened in the editor, not saved yet'); S.bills.set(b.id, b); NEWDOC.add(b.id); go('bill', b.id); pageSave('invoices/' + b.id, () => clone(S.bdraft || b)); }
+function askBillBody(d){
+  const {b, smp} = askBill(d), c = billCalc(b), cl = b.client;
+  return [h('div',{class:'askcl'}, h('p',{class:'askbig'}, cl.name), h('p',{class:'note'}, [cl.gstin ? 'GSTIN ' + cl.gstin : '', cl.address, cl.pin].filter(Boolean).join(', ') || 'Only the name is known.'), h('p',{class:'note'}, 'Date ' + fmtDate(b.date))),
     d.warn ? h('p',{class:'askwarn'}, d.warn) : null,
-    !cl.gstin && !d.warn ? h('p',{class:'askwarn'}, 'No GST number for this client, so the PI has only ' + (cl.address ? 'the name and address' : 'the name') + ' and is taxed as ' + (billInter(b) ? 'another state' : 'Delhi') + '. Type the GST number below to add it.') : null,
+    !cl.gstin && !d.warn && !d.pi ? h('p',{class:'askwarn'}, 'No GST number for this client, so the bill has only ' + (cl.address ? 'the name and address' : 'the name') + ' and is taxed as ' + (billInter(b) ? 'another state' : 'Delhi') + '. Type the GST number below to add it.') : null,
     h('div',{class:'askit'}, c.rows.map(r => h('div',{}, h('div',{}, h('b',{}, r.it.name), r.it.desc ? h('p',{class:'askd'}, descPlain(r.it.desc)) : null, h('p',{class:'askq'}, fmtN(r.it.qty) + ' pcs × ' + rsN(r.it.rate) + ', GST ' + n0(r.it.gst) + '%')), h('b',{class:'num'}, rsN(r.amt))))),
     d.incl ? h('p',{class:'note'}, 'The rate you gave includes GST. The rate shown is before GST.') : null,
     smp.length ? h('div',{class:'askwarn'}, smp.map(x => h('label',{}, h('input',{type:'checkbox', checked: d.smp.has(x.id) ? true : null, onchange:e => { e.target.checked ? d.smp.add(x.id) : d.smp.delete(x.id); renderAsk(); }}), 'Take off the sampling charge already paid (' + x.id + ', ' + rsN(x.adjust) + ')'))) : null,
-    h('div',{class:'askt'}, line('Amount', rsN(c.amount)), Object.entries(c.taxes).map(([g, v]) => line((c.inter ? 'IGST ' : 'CGST + SGST ') + g + '%', rsN(v))), c.adj.map(x => line(adjLabel(x), (x.amt < 0 ? '− ' : '+ ') + rsN(Math.abs(x.amt)))), c.round ? line('Round off', (c.round < 0 ? '− ' : '+ ') + rsN(Math.abs(c.round))) : null, line('Total', rsN(c.total), 'tot')),
-    d.terms ? h('p',{class:'askd'}, h('b',{}, 'Terms: '), d.terms) : null,
-    h('div',{class:'row'}, make,
-      h('button',{type:'button', class:'btn', disabled: !ready || a.busy ? true : null, onclick:() => { const x = askBill().b; a.last = d.raw; a.draft = null; a.log.push({who:'app', text:'Opened for editing by hand. Press Save there to keep it.'}); S.bills.set(x.id, x); NEWDOC.add(x.id); go('bill', x.id); pageSave('invoices/' + x.id, () => clone(S.bdraft || x)); }}, 'Edit by hand'),
-      h('button',{type:'button', class:'btn', disabled: a.busy ? true : null, onclick:() => { a.draft = null; a.log.push({who:'app', text:'Dropped. Nothing was made.'}); renderAsk(); }}, 'Drop it')));
+    h('div',{class:'askt'}, askRow('Amount', rsN(c.amount)), Object.entries(c.taxes).map(([g, v]) => askRow((c.inter ? 'IGST ' : 'CGST + SGST ') + g + '%', rsN(v))), c.adj.map(x => askRow(adjLabel(x), (x.amt < 0 ? '− ' : '+ ') + rsN(Math.abs(x.amt)))), c.round ? askRow('Round off', (c.round < 0 ? '− ' : '+ ') + rsN(Math.abs(c.round))) : null, askRow('Total', rsN(c.total), 'tot')),
+    d.terms ? h('p',{class:'askd'}, h('b',{}, 'Terms: '), d.terms) : null];
 }
-function askMade(id){
-  const b = S.bills.get(id); if (!b) return h('p',{class:'note'}, 'This PI has been deleted.');
-  const dl = h('button',{type:'button', class:'btn primary', 'data-askdl':'', onclick:() => downloadBill(b, dl)}, 'Download PDF'), sh = h('button',{type:'button', class:'btn', onclick:() => shareBill(b, sh)}, 'Share on WhatsApp');
-  return h('div',{class:'row askmade'}, dl, sh, h('button',{type:'button', class:'btn', onclick:() => go('bill', id)}, 'Open PI'));
+const askOpenBtn = o => { const x = askRows(o.type).find(y => y.id === o.id); return x ? h('button',{type:'button', class:'btn', onclick: x.open}, o.label) : null; };
+function askCardEl(c){
+  const a = askState(), K = ASK_CARDS[c.kind];
+  if (c.state === 'replaced') return null;
+  if (c.state === 'dropped') return h('p',{class:'note'}, K.title(c) + ' dropped. Nothing was saved.');
+  if (c.state === 'done'){
+    if (c.bill){ const b = S.bills.get(c.bill); if (!b) return h('p',{class:'note'}, 'This PI has been deleted.');
+      const dl = h('button',{type:'button', class:'btn primary', 'data-askdl': c.id, onclick:() => downloadBill(b, dl)}, 'Download PDF'), sh = h('button',{type:'button', class:'btn', onclick:() => shareBill(b, sh)}, 'Share on WhatsApp');
+      return h('div',{class:'askm'}, h('p',{}, 'PI ' + b.no + ' made for ' + b.client.name + '.'), h('div',{class:'row askmade'}, dl, sh, h('button',{type:'button', class:'btn', onclick:() => go('bill', b.id)}, 'Open PI'))); }
+    if (c.tmp){ const t = S.tmpCards.get(c.tmp); if (!t) return h('p',{class:'note'}, 'This job card has been deleted.'); const dl = h('button',{type:'button', class:'btn primary', 'data-askdl': c.id, onclick:() => downloadTmpPdf(t, dl, x => askBad(x))}, 'Download PDF');
+      return h('div',{class:'askm'}, h('p',{}, 'Job card ' + t.no + ' made for ' + t.party + '.'), h('div',{class:'row askmade'}, dl, askOpenBtn({type:'temp_job_card', id: t.id, label:'Open job card'}))); }
+    return h('div',{class:'askm'}, h('p',{}, K.title(c) + (c.open ? ' saved.' : ' opened.')), c.open ? h('div',{class:'row askmade'}, askOpenBtn(c.open)) : null); }
+  const lbl = K.btn(c), go1 = h('button',{type:'button', class:'btn primary', disabled: !lbl || a.busy || a.making ? true : null, onclick: async () => {
+    if (a.busy || a.making || c.state !== 'open') return; a.making = true; go1.disabled = true; go1.textContent = 'Working…'; let r;
+    try { r = await K.make(c); } catch(e){ console.error(e); a.making = false; return askBad('That did not work. Nothing more was changed. Try again.'); } a.making = false;
+    if (S.view !== 'ask') return; renderAsk(true); if (r === 'dl'){ const d = document.querySelector('#view-ask [data-askdl="' + c.id + '"]'); if (d) d.click(); } }}, lbl || 'Loading…');
+  return h('section',{class:'card askpi', 'aria-label': K.title(c) + ' to check', 'data-card': c.id}, h('h2',{}, K.title(c)), K.body(c), K.note ? h('p',{class:'note'}, K.note) : null,
+    h('div',{class:'row'}, go1, K.hand ? h('button',{type:'button', class:'btn', disabled: !lbl || a.busy ? true : null, onclick:() => askHand(c)}, 'Edit by hand') : null,
+      h('button',{type:'button', class:'btn', disabled: a.busy ? true : null, onclick:() => { c.state = 'dropped'; a.events.push('Card ' + c.id + ' was dropped by Raj'); renderAsk(); }}, 'Drop it')));
 }
+const ASK_TRY = ['What needs my attention today?', 'How much have we sold this month, client by client?', 'What is still to be delivered, by client?', 'Make a PI: '];
 function renderAsk(end){
-  const root = $('#view-ask'), a = askState(), old = root.querySelector('textarea'), had = old && document.activeElement === old, pos = old ? old.selectionStart : 0;
-  if (old && !a.busy && !end) a.text = old.value;
-  const ta = h('textarea',{rows:'3', 'aria-label':'Your instruction', placeholder: a.draft ? 'Change something, for example: make the rate 88 and add gold foiling' : 'Example: PI for Nayra Cosmetics, magnetic rigid box 8 × 6 × 2 inch, matte lamination, gold foil logo, 2,000 pcs at ₹85', oninput:e => { a.text = e.target.value; }, onkeydown:e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && PHONE.matches === false){ e.preventDefault(); askSend(ta.value); } }});
+  const root = $('#view-ask'), a = askState(), old = root.querySelector('textarea'), had = old && document.activeElement === old, pos = old ? old.selectionStart : 0, sc = window.scrollY;
+  const ta = h('textarea',{rows:'3', 'aria-label':'Your instruction or question', placeholder: a.log.length ? 'Ask, or tell me what to change' : 'Example: PI for Nayra Cosmetics, magnetic rigid box 8 × 6 × 2 inch, matte lamination, 2,000 pcs at ₹85', oninput:e => { a.text = e.target.value; }, onkeydown:e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && PHONE.matches === false){ e.preventDefault(); askSend(ta.value); } }});
   ta.value = a.text || '';
-  const send = h('button',{type:'button', class:'btn primary', disabled: a.busy ? true : null, onclick:() => { if (!ta.value.trim()) return ta.focus(); askSend(ta.value); }}, a.busy ? 'Reading…' : a.draft ? 'Change it' : 'Send');
-  root.replaceChildren(...[h('div',{class:'head'}, h('h1',{}, 'PI assistant'), h('span',{class:'grow'}), a.log.length ? h('button',{type:'button', class:'btn', disabled: a.busy ? true : null, onclick:() => { S.ask = null; renderAsk(true); }}, 'Start again') : null),
-    h('p',{class:'note asklead'}, 'Say the client, product, description, quantity and rate, in any words. You check the PI before it is made.'),
+  const send = a.busy ? h('button',{type:'button', class:'btn', onclick: askStop}, 'Stop') : h('button',{type:'button', class:'btn primary', onclick:() => { if (!ta.value.trim()) return ta.focus(); askSend(ta.value); }}, 'Send');
+  const entry = m => m.card ? askCardEl(a.cards[m.card - 1]) : m.open ? h('div',{class:'row'}, askOpenBtn(m.open)) : h('div',{class:'askm ' + (m.who === 'me' ? 'me' : '') + (m.bad ? ' bad' : '')}, h('p',{}, m.text));
+  root.replaceChildren(...[h('div',{class:'head'}, h('h1',{}, 'Assistant'), h('span',{class:'grow'}), a.log.length ? h('button',{type:'button', class:'btn', disabled: a.busy ? true : null, onclick:() => { S.ask = null; renderAsk(true); }}, 'Start again') : null),
+    a.log.length ? null : h('p',{class:'note asklead'}, 'Ask about your business, or tell me what to make: PIs, invoices, client POs, job cards, samples, to-dos and follow-ups. You check everything before it is saved.'),
     h('div',{id:'bill-alert', role:'status'}),
-    a.log.length ? h('div',{class:'asklog', 'aria-live':'polite'}, a.log.map(m => h('div',{class:'askm ' + (m.who === 'me' ? 'me' : '') + (m.bad ? ' bad' : '')}, h('p',{}, m.text || m.note), m.bill ? askMade(m.bill) : null)), a.busy && !a.draft ? h('div',{class:'askm'}, h('p',{}, 'Reading…')) : null) : null,
-    a.draft ? askCard() : null,
-    h('div',{class:'askbox card'}, ta, h('div',{class:'row'}, h('span',{class:'note'}, PHONE.matches ? 'You can also use the mic on your keyboard.' : 'Enter sends, Shift + Enter makes a new line.'), h('span',{class:'grow'}), send))].filter(Boolean));
-  if (had || (end && !PHONE.matches)){ ta.focus({preventScroll: true}); if (had && !end) ta.setSelectionRange(pos, pos); }
-  if (end) (root.querySelector('.askpi') || root.querySelector('.askbox')).scrollIntoView({block:'nearest', behavior:'smooth'});
+    a.log.length ? h('div',{class:'asklog', role:'log'}, a.log.map(entry), a.busy ? h('p',{class:'askbusy', role:'status'}, a.say) : null) : h('div',{class:'asktry'}, ASK_TRY.map(t => h('button',{type:'button', class:'btn', onclick:() => { if (/: $/.test(t)){ a.text = t; renderAsk(); const x = root.querySelector('textarea'); x.focus(); x.setSelectionRange(t.length, t.length); } else askSend(t); }}, t.replace(/: $/, '')))),
+    h('div',{class:'askbox card'}, ta, h('div',{class:'row'}, h('span',{class:'note'}, PHONE.matches ? 'You can also use the mic on your keyboard.' : 'Enter sends, Shift + Enter makes a new line.'), send))].filter(Boolean));
+  if (had || (end && !PHONE.matches)){ const x = root.querySelector('textarea'); x.focus({preventScroll: true}); if (had) x.setSelectionRange(pos, pos); }
+  if (end){ const last = root.querySelector('.asklog > :last-child'), open = [...root.querySelectorAll('.askpi')].pop(); (open && !a.busy ? open : last || root).scrollIntoView({block: open && !a.busy ? 'start' : 'end'}); } else window.scrollTo(0, sc);
 }
 
 // Proforma for a whole PO, and a tax invoice for one dispatch lot (all its parts, each PO at its own rate).
@@ -10878,7 +11078,7 @@ const SDI_ASK = '<path d="M12 3.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2zM19 
 const SIDE = [
   {key:'home', n:'Home', icon: SIDE_ICONS.home, view:'home'},
   {key:'diary', n:'My notes & to-dos', icon: () => ICONS.diary, view:'diary', when: () => acctOK(), badge:() => diaryNeeds()},
-  {key:'ask', n:'PI assistant', icon: () => SDI_ASK, view:'ask', when: () => acctOK()},
+  {key:'ask', n:'Assistant', icon: () => SDI_ASK, view:'ask', when: () => acctOK()},
   {key:'jobs', n:'Cost calculator', icon: () => ICONS.jobs, view:'jobs', on:() => ['jobs', 'job'].includes(S.view)},
   {key:'cards', n:'Job cards', icon: () => ICONS.cards, view:'cards', on:() => ['cards', 'card'].includes(S.view)},
   // One button (Raj, Dec 2026): opens Overview (Today for the sales team); the other pages are the tabs on the page.
@@ -14001,7 +14201,7 @@ function renderDash(root){
     h('div',{class:'dtop'},
       h('button',{type:'button', class:'dib dmenu', 'aria-label':'Menu', onclick:() => document.body.classList.toggle('side-open')}, dSvg('<path d="M4 7h16M4 12h16M4 17h16"/>')),
       dashSearch(), h('button',{type:'button', class:'dib', title:'Dark or light look', 'aria-label':'Switch dark or light look', onclick:() => dashSetDark(!document.body.classList.contains('dark'))}, dSvg('<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>')), bellButton()),
-    h('header',{class:'dhello'}, h('div',{}, h('h1',{}, 'Good ' + (hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening') + (S.myName ? ', ' + S.myName : '')), h('p',{}, new Date().toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long', year:'numeric'}))), h('div',{class:'dhb'}, mine ? h('button',{type:'button', class:'dneed dask', onclick:() => go('ask')}, dSvg(SDI_ASK), 'Make a PI') : null, btn)),
+    h('header',{class:'dhello'}, h('div',{}, h('h1',{}, 'Good ' + (hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening') + (S.myName ? ', ' + S.myName : '')), h('p',{}, new Date().toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long', year:'numeric'}))), h('div',{class:'dhb'}, mine ? h('button',{type:'button', class:'dneed dask', onclick:() => go('ask')}, dSvg(SDI_ASK), 'Ask assistant') : null, btn)),
     fold,
     h('div',{class:'dgrid'}, mine ? dashSalesCard() : null, dashRingCard(), mine ? null : dashTeamCard('ds8'), dashTiles(), diary, mine ? dashClientsCard() : null, mine ? dashTeamCard('ds3') : null));
   { const nl = root.querySelector('.dylines'); if (nl) nl.scrollTop = S.dyFocus === 'new' ? nl.scrollHeight : dyTop; }
