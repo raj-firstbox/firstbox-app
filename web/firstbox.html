@@ -1436,14 +1436,23 @@ dialog.leave,.sharecard{border-radius:22px}
 .aic{border:0;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1px #E2D9D2;color:var(--fg);font-size:13.5px;font-weight:500;min-height:34px;padding:5px 11px}.aic:hover{background:#FFF6F0}.aibar[aria-busy] button{opacity:.55}.aisay{font-size:14px;color:var(--muted)}.aisay:empty{display:none}.aisay.warn{color:#6F5200;background:var(--warn-soft);border-radius:10px;padding:8px 10px;font-weight:600}.aisay.bad{color:#A52B23}
 @media (max-width:640px){.aitop{flex-wrap:wrap}.aitop input{flex:1 1 100%}.aiw{flex:1!important}.aic{min-height:40px}}
 #sdmsg{max-height:calc(100dvh - 24px);overflow:auto}
-/* the owner's assistant */
-.dhb{display:flex;gap:10px;flex-wrap:wrap}.dneed.dask{background:#EB6123}.dneed.dask:hover{background:#D4531A}
-#view-ask{max-width:760px;margin-inline:auto}#view-ask .asklead{margin:-6px 0 18px;max-width:60ch}.asklog{display:grid;gap:10px;margin-bottom:16px}.askm{justify-self:start;max-width:88%;background:#fff;border-radius:16px;padding:12px 16px;box-shadow:var(--dsh)}.askm p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.askm.me{justify-self:end;background:#FFE6D8;box-shadow:none}.askm.bad{background:#FCEBE9;color:#8E241D;box-shadow:none}.askmade{margin-top:12px;flex-wrap:wrap}
-.askpi{padding:22px;margin-bottom:16px}.askpi h2{margin:0;overflow-wrap:anywhere}.askcl p{margin:3px 0 0}.askit{margin:16px 0 0}.askit>div{display:flex;justify-content:space-between;gap:18px;padding:13px 0;border-top:1px solid var(--line)}.askit>div>div{min-width:0}.askit .num,.askt b{white-space:nowrap;font-variant-numeric:tabular-nums}.askd{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 0;color:var(--muted);font-size:14.5px}.askq{margin:5px 0 0}.askt{border-top:1px solid var(--line);padding:12px 0;display:grid;gap:6px}.askt>div{display:flex;justify-content:space-between;gap:16px}.askt .tot{font-size:19px;padding-top:8px}.askpi>.row{margin-top:14px;flex-wrap:wrap}
-.askbig{margin:10px 0 0;font-size:16.5px;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}.askcl .askbig{margin-top:6px}.askf{border-top:0}.askf:empty{display:none}.askf>div{justify-content:flex-start}.askf span{flex:0 0 132px;color:var(--muted)}.askf b{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;font-weight:600}.askbusy{margin:0;color:var(--muted)}.asktry{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.asktry .btn{white-space:normal;text-align:left}.asklog>.card,.asklog>.askpi{margin:0}
+/* the owner's assistant: floating chat */
+body.has-ask main.wrap{padding-bottom:104px!important}
+#askbtn{position:fixed;z-index:29;left:20px;bottom:20px;width:58px;height:58px;padding:0;border:0;border-radius:50%;background:#EB6123;color:#fff;display:grid;place-items:center;box-shadow:0 10px 26px rgba(150,55,10,.34);transition:background .15s,transform .15s}#askbtn:hover{background:#D4531A;transform:translateY(-2px)}#askbtn:focus-visible{outline:3px solid #231A15;outline-offset:3px}#askbtn>span{display:grid}#askbtn svg{width:27px;height:27px}#askbtn i{position:absolute;top:2px;right:2px;width:15px;height:15px;border-radius:50%;background:#231A15;border:2.5px solid #fff}#askbtn.busy svg{animation:askbeat 1.1s ease-in-out infinite}@keyframes askbeat{50%{opacity:.4}}
+#askpanel{position:fixed;z-index:29;left:20px;bottom:90px;width:430px;height:min(680px,calc(100dvh - 116px));background:#FBF8F6;color:var(--fg);border-radius:22px;box-shadow:0 0 0 1px rgba(140,62,18,.08),0 26px 70px rgba(80,30,5,.28);display:flex;flex-direction:column;overflow:hidden;transform-origin:0 100%;animation:askin .18s ease-out}#askpanel[hidden]{display:none}@keyframes askin{from{opacity:0;transform:scale(.96) translateY(8px)}}
+@media (min-width:641px) and (hover:hover) and (pointer:fine){body.has-side #askbtn,body.has-side #askpanel{left:104px}}@media (min-width:1340px) and (hover:hover) and (pointer:fine){body.has-side #askbtn,body.has-side #askpanel{left:280px}}
+.askhd{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 20px;background:#fff;border-bottom:1px solid var(--line)}.askhd h2{margin:0 auto 0 0;font-size:18px}.askx{border:0;background:transparent;width:40px;height:40px;padding:0;border-radius:12px;display:grid;place-items:center;color:var(--muted)}.askx span{display:grid}.askx:hover{background:#F4EFEB;color:var(--fg)}
+.askbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px;position:relative;outline:0}.asklead{margin:0 0 16px}.asklog{display:grid;gap:10px;align-content:start}.asktry{display:grid;justify-items:start;gap:8px}.asktry .btn{white-space:normal;text-align:left}.askbusy{margin:0;color:var(--muted)}
+.askm{justify-self:start;max-width:90%;background:#fff;border-radius:16px;padding:11px 15px;box-shadow:0 0 0 1px rgba(140,62,18,.06)}.askm p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.askm.me{justify-self:end;background:#FFE1D1;box-shadow:none}.askm.bad{background:#FCEBE9;color:#8E241D;box-shadow:none}.askmade{margin-top:11px;flex-wrap:wrap}
+.askpi{padding:17px;min-width:0;margin:0}.askpi h2{margin:0;font-size:16.5px;overflow-wrap:anywhere}.askcl p{margin:3px 0 0}.askbig{margin:10px 0 0;font-size:16.5px;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}.askcl .askbig{margin-top:6px}
+.askit{margin:14px 0 0}.askit>div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line)}.askit>div>div{min-width:0}.askit .num,.askt b{white-space:nowrap;font-variant-numeric:tabular-nums}.askd{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 0;color:var(--muted);font-size:14.5px}.askq{margin:5px 0 0}
+.askt{border-top:1px solid var(--line);padding:12px 0;display:grid;gap:6px}.askt>div{display:flex;justify-content:space-between;gap:16px}.askt .tot{font-size:18px;padding-top:6px}.askf{border-top:0}.askf:empty{display:none}.askf>div{justify-content:flex-start}.askf span{flex:0 0 116px;color:var(--muted)}.askf b{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;font-weight:600}.askpi>.row{margin-top:12px;flex-wrap:wrap}
 .askwarn{margin:12px 0 0;color:#6F5200;background:var(--warn-soft);border-radius:12px;padding:10px 12px;font-size:14.5px}.askwarn label{display:flex;gap:9px;align-items:flex-start}.askwarn input{flex:none;margin-top:3px}
-.askbox{padding:14px}.askbox textarea{width:100%;min-height:88px;border:0;background:transparent;resize:vertical;padding:6px;box-shadow:none}.askbox .row{align-items:center}.askbox .btn{margin-left:auto}.askbox:focus-within{box-shadow:0 0 0 2px #EB6123}.askbox textarea:focus{outline:0;box-shadow:none}
-@media (max-width:640px){.dhb{width:100%}.dneed.dask{justify-content:center}.askm{max-width:95%}.askpi{padding:17px}.askpi>.row .btn,.askmade .btn{flex:1 1 auto}}
+.askbox{display:flex;gap:10px;align-items:flex-end;padding:12px;background:#fff;border-top:1px solid var(--line)}.askbox textarea{flex:1;min-width:0;min-height:52px;max-height:150px;border:0;background:#F6F1ED;border-radius:14px;padding:10px 12px;resize:none;box-shadow:none;margin:0}.askbox textarea:focus{outline:2px solid #EB6123;outline-offset:-1px;box-shadow:none}.askbox .btn{flex:none;min-height:44px}
+@media (max-width:640px){#askbtn{left:14px;bottom:calc(78px + env(safe-area-inset-bottom,0px));width:54px;height:54px}body.no-pbar #askbtn{bottom:calc(18px + env(safe-area-inset-bottom,0px))}body.typing #askbtn,body.ask-open #askbtn{display:none}body.ask-open{overflow:hidden}#askpanel{left:0;right:0;bottom:auto;top:var(--vt,0);width:auto;height:var(--vh,100dvh);border-radius:0;z-index:70}.askhd{padding-top:calc(12px + env(safe-area-inset-top,0px))}.askbox{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}body.has-ask main.wrap{padding-bottom:150px!important}.askpi>.row .btn,.askmade .btn{flex:1 1 auto}}
+.on-home.dash.dark #askpanel{background:#1D1613;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 26px 70px rgba(0,0,0,.6)}.on-home.dash.dark .askhd,.on-home.dash.dark .askbox{background:#2A211D}.on-home.dash.dark .askm,.on-home.dash.dark #askpanel .askpi{background:#30261F}.on-home.dash.dark .askm.me{background:#6A3218}.on-home.dash.dark .askm.bad{background:#4E211D;color:#FFD9D4}.on-home.dash.dark .askbox textarea{background:#1D1613;color:var(--fg)}.on-home.dash.dark .askwarn{background:#4A3B14;color:#FFE9AE}.on-home.dash.dark .askx:hover{background:#3A2E27}
+.on-home.dash.dark #askpanel .btn:not(.primary),.on-home.dash.dark .side .sidefoot .btn{background:#3A2E27;color:#F6EEE8;border-color:#55463D}
+@media (prefers-reduced-motion:reduce){#askpanel,#askbtn.busy svg{animation:none}#askbtn{transition:none}}@media print{#askw{display:none!important}}
 /* bars */
 .prog{height:10px;border-radius:8px;background:var(--track)}.prog>i{border-radius:8px;background:linear-gradient(90deg,#F58A55,#EB6123)}.prog.done>i{background:linear-gradient(90deg,#4DB27A,#1C7743)}
 .mix{padding:18px 20px;margin-bottom:20px}
@@ -1590,7 +1599,6 @@ nav.jump:not([aria-label="Calculators"]){width:fit-content;max-width:100%}
   <section id="view-acct" hidden></section>
   <section id="view-safety" hidden></section>
   <section id="view-diary" hidden></section>
-  <section id="view-ask" hidden></section>
   <section id="view-wa" hidden></section>
   <section id="view-purchase" hidden></section>
   <section id="view-bill" hidden></section>
@@ -3930,7 +3938,7 @@ function go(view, id, force){
   if (view === 'orders') view = 'pos';
   if (view === 'acct' && !acctOK()) view = 'billhub';
   if (view === 'safety' && !acctOK()) view = homeView();
-  if ((view === 'diary' || view === 'ask') && !acctOK()) view = homeView();
+  if (view === 'diary' && !acctOK()) view = homeView();
   if (view !== S.view) S.dyEdit = null;
   if (view === 'wa' && !waOK()) view = homeView();
   if (S.role && S.role !== 'owner' && ROLES[S.role] && !canView(view)){ view = homeView(); id = null; }
@@ -3990,7 +3998,7 @@ function fromHash(){
   else if (hsh.startsWith('bill-')) go('bill', hsh.slice(5));
   else if (hsh.startsWith('pay-')) go('pay', hsh.slice(4));
   else if (hsh.startsWith('purchase-')) go('purchase', hsh.slice(9));
-  else go(['home','jobs','rates','history','cards','stock','team','past','orders','pos','samples','crm','bills','billing','clients','items','purch','billhub','ledger','acct','safety','wa','diary','ask'].includes(hsh) ? hsh : homeView());
+  else go(['home','jobs','rates','history','cards','stock','team','past','orders','pos','samples','crm','bills','billing','clients','items','purch','billhub','ledger','acct','safety','wa','diary'].includes(hsh) ? hsh : homeView());
 }
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { closeSettings(); if (b.dataset.go === 'crm') sideGo(SIDE.find(x => x.key === 'crm')); else go(b.dataset.go); }));
 // Settings menu (top-left gear): Rate list and Price history.
@@ -4011,7 +4019,7 @@ function render(){
   renderSide();
   const ready = S.role === 'owner' || !!ROLES[S.role];
   $('#view-access').hidden = ready;
-  if (!ready){ ['home','past','jobs','job','rates','history','cards','stock','card','team','orders','order','pos','samples','crm','bills','bill','billing','clients','items','pay','purch','purchase','billhub','ledger','acct','safety','wa','diary','ask'].forEach(v => $('#view-' + v).hidden = true); renderAccess(); return; }
+  if (!ready){ ['home','past','jobs','job','rates','history','cards','stock','card','team','orders','order','pos','samples','crm','bills','bill','billing','clients','items','pay','purch','purchase','billhub','ledger','acct','safety','wa','diary'].forEach(v => $('#view-' + v).hidden = true); renderAccess(); return; }
   $('#view-team').hidden = S.view !== 'team';
   $('#tab-team').setAttribute('aria-current', S.view === 'team' ? 'page' : 'false');
   $('#view-home').hidden = S.view !== 'home';
@@ -4046,7 +4054,6 @@ function render(){
   $('#view-acct').hidden = S.view !== 'acct';
   $('#view-safety').hidden = S.view !== 'safety';
   $('#view-diary').hidden = S.view !== 'diary';
-  $('#view-ask').hidden = S.view !== 'ask';
   $('#view-wa').hidden = S.view !== 'wa';
   $('#view-purchase').hidden = S.view !== 'purchase';
   $('#view-billing').hidden = S.view !== 'billing';
@@ -4090,7 +4097,6 @@ function render(){
   else if (S.view === 'acct') renderAcct();
   else if (S.view === 'safety') renderSafety();
   else if (S.view === 'diary') renderDiary();
-  else if (S.view === 'ask') renderAsk();
   else if (S.view === 'wa') renderWa();
   else if (S.view === 'purchase') renderPurchase();
   else if (S.view === 'billing') renderBilling();
@@ -5700,7 +5706,7 @@ async function askSend(text){
   } catch(e){ if (!live()) return;
     a.msgs = back; a.events = ev; for (const c of a.cards) c.state = (cardsWere.find(x => x[0] === c) || [0, 'dropped'])[1];   // nothing of a failed turn is kept
     a.log.push({who:'app', bad: true, text: e.message}); a.text = a.text || text; }
-  a.busy = false; a.say = ''; if (S.view === 'ask') renderAsk(true);
+  a.busy = false; a.say = ''; if (!S.askOpen) S.askNew = true; renderAsk(true);
 }
 function askStop(){ const a = askState(); if (!a.busy) return; a.run = null; a.busy = false; a.say = '';
   while (a.msgs.length && !(a.msgs.at(-1).role === 'user' && typeof a.msgs.at(-1).content === 'string')) a.msgs.pop();   // back to before this question
@@ -5716,26 +5722,26 @@ const ASK_CARDS = {
       if (!await flush('invoices/' + b.id, () => clone(b))) return askBad('The PI could not be saved. Check your internet and press the button again.');
       if (!S.bills.has(b.id)) S.bills.set(b.id, b); (S.billDone = S.billDone || new Set()).add(b.id); b.items.forEach(rememberItem); if (b.client.gstin) rememberClient(b.client);
       askDone(c, 'PI ' + b.no + ' made', {bill: b.id}); return 'dl'; }, hand: true},
-  invoice: {title: c => 'Tax invoice' + (c.pi ? ' from PI ' + ((S.bills.get(c.pi) || {}).no || '') : ''), body: askBillBody, note: 'It opens in the invoice page, where you add packing, client PO and transport.', btn: c => c.pi ? 'Make the invoice' : 'Open the invoice', async make(c){
+  invoice: {title: c => 'Tax invoice' + (c.pi ? ' from PI ' + ((S.bills.get(c.pi) || {}).no || '') : ''), body: askBillBody, note: 'It opens in the invoice page, where you add packing, client PO and transport.', btn: c => c.pi ? 'Make the invoice' : 'Open the invoice', leaves: true, async make(c){
       if (c.pi){ const p = S.bills.get(c.pi); if (!p) return askBad('This PI has been deleted.'); askDone(c, 'tax invoice made from PI ' + p.no + ' and opened'); convertToInvoice(p); return; }
       askHand(c); }},
   po: {title: () => 'Client PO', btn: () => 'Open the PO form', note: 'The form opens filled in. Press Create PO there to save it.', body: c => [askFacts([['Client', c.po.client], ['PO no.', c.po.poNo || 'not given'], ['PO date', fmtDate(c.po.poDate)], ['Deliver by', c.po.due ? fmtDate(c.po.due) : '']]), c.warn ? h('p',{class:'askwarn'}, c.warn) : null,
-      h('div',{class:'askit'}, c.po.parts.map(p => { const q = p.variants.reduce((a, v) => a + n0(v.qty), 0); return h('div',{}, h('div',{}, h('b',{}, p.name), p.variants.length > 1 || p.variants[0].name ? h('p',{class:'askd'}, p.variants.map(v => (v.name || p.name) + ' ' + fmtN(n0(v.qty))).join('\n')) : null, h('p',{class:'askq'}, n0(p.rate) ? rsN(p.rate) + ' a piece' : 'No rate given')), h('b',{class:'num'}, fmtN(q) + ' pcs')); }))], async make(c){
+      h('div',{class:'askit'}, c.po.parts.map(p => { const q = p.variants.reduce((a, v) => a + n0(v.qty), 0); return h('div',{}, h('div',{}, h('b',{}, p.name), p.variants.length > 1 || p.variants[0].name ? h('p',{class:'askd'}, p.variants.map(v => (v.name || p.name) + ' ' + fmtN(n0(v.qty))).join('\n')) : null, h('p',{class:'askq'}, n0(p.rate) ? rsN(p.rate) + ' a piece' : 'No rate given')), h('b',{class:'num'}, fmtN(q) + ' pcs')); }))], leaves: true, async make(c){
       const d = poFromPdf(c.po, ''); delete d._pdf; askDone(c, 'PO form opened filled in'); S.ordCopy = null; S.ordPdf = d; S.ordNew = true; go('pos'); window.scrollTo(0, 0); }},
   job: {title: () => 'Temporary job card', btn: () => 'Make job card VO-' + String(tmpNextNo()).padStart(2, '0'), body: c => { const t = c.t; return [askFacts([['Party', t.party], ['Date', fmtDate(t.date)], ['Job type', tmpJType(t)]]),
       h('div',{class:'askit'}, t.jobs.map((j, i) => h('div',{}, h('div',{}, h('b',{}, j.name || 'Job ' + (i + 1)), h('p',{class:'askd'}, j.rows.map(r => [r.name, r.len || r.wid ? r.len + ' × ' + r.wid : '', r.paper, r.gsm ? r.gsm + ' GSM' : '', r.sheets ? fmtN(n0(r.sheets)) + ' sheets' : '', r.print, r.rpt === 'repeat' ? 'repeat' : r.rpt === 'new' ? 'new' : '', r.qty ? fmtN(n0(r.qty)) + ' pcs' : '', r.rate ? '@ ' + rsN(n0(r.rate)) : ''].filter(Boolean).join(', ')).join('\n') || 'No sheet details'))))),
       askFacts([['Kappa board', tmpBoards(t).map(tmpBoardText).join('; ')], ['Fabrication', tmpFabParts(t.fab).join('; ')], ['Notes', t.notes]])]; }, async make(c){
       const n = tmpNextNo(), no = 'VO-' + String(n).padStart(2, '0'); if (S.tmpCards.has(no)) return askBad('Job card ' + no + ' already exists. Try again.');
       const x = {...clone(c.t), id: no, no, num: n, by: myName(), createdAt: Date.now(), updatedAt: Date.now()}; if (!await flush('tmpCards/' + no, () => clone(x))) return askBad('The job card could not be saved. Check your internet and press the button again.');
-      S.tmpCards.set(no, x); askDone(c, 'temporary job card ' + no + ' made', {tmp: no}); return 'dl'; }},
-  sample: {title: () => 'Sample', btn: () => 'Open the sample form', note: 'The form opens filled in. Finish the open questions and save it there.', body: c => { const s = c.st; return [askFacts([['Client', s.client], ['Product', s.prod === 'rigid' ? BOX[s.boxType] || 'Rigid box' : BOX[s.boxType]], ['Style', s.make ? SMP_MAKE[s.make] : ''], ['Paid or free', s.paid === 'paid' ? 'Paid' : s.paid === 'free' ? 'Free' : ''], ['Size', s.sizeBy === 'product' ? 'As per product received' : [s.l, s.w, s.h].filter(Boolean).join(' × ') + (s.l ? ' ' + (s.unit || 'mm') : '')], ['Paper', [s.gsm ? s.gsm + ' GSM' : '', optName(SMP_PAPERS, s.paper)].filter(Boolean).join(' ')], ['Board', s.board ? s.board + ' mm' : ''], ['Ply', s.ply], ['Printed', s.print === 'yes' ? 'Yes' : s.print === 'no' ? 'No' : ''], ['Lamination', coatName(s.lam)], ['Special effects', [fxList(s.fx).join(', '), s.fxNote].filter(Boolean).join(', ')], ['Insert', s.insert], ['Number of samples', s.qty ? String(s.qty) : ''], ['Notes', s.notes]])]; }, async make(c){
+      S.tmpCards.set(no, x); if (S.view === 'cards' && !S.tmpOpen) renderCards(); askDone(c, 'temporary job card ' + no + ' made', {tmp: no}); return 'dl'; }},
+  sample: {title: () => 'Sample', btn: () => 'Open the sample form', note: 'The form opens filled in. Finish the open questions and save it there.', body: c => { const s = c.st; return [askFacts([['Client', s.client], ['Product', s.prod === 'rigid' ? BOX[s.boxType] || 'Rigid box' : BOX[s.boxType]], ['Style', s.make ? SMP_MAKE[s.make] : ''], ['Paid or free', s.paid === 'paid' ? 'Paid' : s.paid === 'free' ? 'Free' : ''], ['Size', s.sizeBy === 'product' ? 'As per product received' : [s.l, s.w, s.h].filter(Boolean).join(' × ') + (s.l ? ' ' + (s.unit || 'mm') : '')], ['Paper', [s.gsm ? s.gsm + ' GSM' : '', optName(SMP_PAPERS, s.paper)].filter(Boolean).join(' ')], ['Board', s.board ? s.board + ' mm' : ''], ['Ply', s.ply], ['Printed', s.print === 'yes' ? 'Yes' : s.print === 'no' ? 'No' : ''], ['Lamination', coatName(s.lam)], ['Special effects', [fxList(s.fx).join(', '), s.fxNote].filter(Boolean).join(', ')], ['Insert', s.insert], ['Number of samples', s.qty ? String(s.qty) : ''], ['Notes', s.notes]])]; }, leaves: true, async make(c){
       askDone(c, 'sample form opened filled in'); S.smpPrefill = {...clone(c.st), date: today()}; S.smpEdit = null; S.smpNew = true; S.smpResp = null; go('samples'); window.scrollTo(0, 0); }},
   todo: {title: c => c.todo.kind === 'note' ? 'Note' : 'To-do', btn: c => c.todo.kind === 'note' ? 'Save note' : 'Save to-do', body: c => [h('p',{class:'askbig'}, c.todo.text), askFacts([['Due', c.todo.kind === 'note' ? '' : c.todo.due ? dyDayName(c.todo.due) : 'No date'], ['Client', c.todo.client]])], async make(c){
-      const x = {id: uid(), ...c.todo, date: today(), createdAt: Date.now()}; if (!await diarySave(x)){ S.diary.delete(x.id); return askBad('It could not be saved. Check your internet and press the button again.'); } askDone(c, 'saved', {open: {type:'todo', id: x.id, label: 'Open my notes'}}); }},
+      const x = {id: uid(), ...c.todo, date: today(), createdAt: Date.now()}; if (!await diarySave(x)){ S.diary.delete(x.id); return askBad('It could not be saved. Check your internet and press the button again.'); } diaryRedraw(); askDone(c, 'saved', {open: {type:'todo', id: x.id, label: 'Open my notes'}}); }},
   client: {title: () => 'Change a client', btn: () => 'Save the change', body: c => { const l = S.leads.get(c.lead) || {}; return [h('p',{class:'askbig'}, l.name || c.name), askFacts([['Next follow-up', c.follow ? fmtDate(c.follow) + (l.nextFollow && l.nextFollow !== c.follow ? ' (now ' + fmtDate(l.nextFollow) + ')' : '') : ''], ['About', c.followNote], ['Note', c.note], ['Give to', c.to ? c.to.name + ' (now ' + (leadOwnerName(l) || 'nobody') + ')' : '']])]; }, async make(c){
       const l = S.leads.get(c.lead); if (!l) return askBad('This client has been deleted.'); const x = clone(l);
       if (c.follow){ x.nextFollow = c.follow; x.followNote = c.followNote || ''; } if (c.note) logLead(x, 'note', c.note); if (c.follow || c.note) saveLead(x);
-      if (c.to && leadOwnerId(x) !== c.to.id) sdGive(x, c.to.id);
+      if (c.to && leadOwnerId(x) !== c.to.id) sdGive(x, c.to.id, true); else if (S.view === 'crm') renderCrm();
       askDone(c, 'client changed', {open: {type:'client', id: c.lead, label: 'Open the client'}}); }},
 };
 function askHand(c){ const b = askBill(c).b; askDone(c, 'opened in the editor, not saved yet'); S.bills.set(b.id, b); NEWDOC.add(b.id); go('bill', b.id); pageSave('invoices/' + b.id, () => clone(S.bdraft || b)); }
@@ -5750,40 +5756,62 @@ function askBillBody(d){
     h('div',{class:'askt'}, askRow('Amount', rsN(c.amount)), Object.entries(c.taxes).map(([g, v]) => askRow((c.inter ? 'IGST ' : 'CGST + SGST ') + g + '%', rsN(v))), c.adj.map(x => askRow(adjLabel(x), (x.amt < 0 ? '− ' : '+ ') + rsN(Math.abs(x.amt)))), c.round ? askRow('Round off', (c.round < 0 ? '− ' : '+ ') + rsN(Math.abs(c.round))) : null, askRow('Total', rsN(c.total), 'tot')),
     d.terms ? h('p',{class:'askd'}, h('b',{}, 'Terms: '), d.terms) : null];
 }
-const askOpenBtn = o => { const x = askRows(o.type).find(y => y.id === o.id); return x ? h('button',{type:'button', class:'btn', onclick: x.open}, o.label) : null; };
+const askOpenBtn = o => { const x = askRows(o.type).find(y => y.id === o.id); return x ? h('button',{type:'button', class:'btn', onclick:() => askLeaving(() => { askAside(); x.open(); })}, o.label) : null; };
 function askCardEl(c){
   const a = askState(), K = ASK_CARDS[c.kind];
   if (c.state === 'replaced') return null;
   if (c.state === 'dropped') return h('p',{class:'note'}, K.title(c) + ' dropped. Nothing was saved.');
   if (c.state === 'done'){
     if (c.bill){ const b = S.bills.get(c.bill); if (!b) return h('p',{class:'note'}, 'This PI has been deleted.');
-      const dl = h('button',{type:'button', class:'btn primary', 'data-askdl': c.id, onclick:() => downloadBill(b, dl)}, 'Download PDF'), sh = h('button',{type:'button', class:'btn', onclick:() => shareBill(b, sh)}, 'Share on WhatsApp');
-      return h('div',{class:'askm'}, h('p',{}, 'PI ' + b.no + ' made for ' + b.client.name + '.'), h('div',{class:'row askmade'}, dl, sh, h('button',{type:'button', class:'btn', onclick:() => go('bill', b.id)}, 'Open PI'))); }
+      const dl = h('button',{type:'button', class:'btn primary', 'data-askdl': c.id, onclick:() => downloadBill(b, dl, false, askBad)}, 'Download PDF'), sh = h('button',{type:'button', class:'btn', onclick:() => shareBill(b, sh, askBad)}, 'Share on WhatsApp');
+      return h('div',{class:'askm'}, h('p',{}, 'PI ' + b.no + ' made for ' + b.client.name + '.'), h('div',{class:'row askmade'}, dl, sh, h('button',{type:'button', class:'btn', onclick:() => { askAside(); go('bill', b.id); }}, 'Open PI'))); }
     if (c.tmp){ const t = S.tmpCards.get(c.tmp); if (!t) return h('p',{class:'note'}, 'This job card has been deleted.'); const dl = h('button',{type:'button', class:'btn primary', 'data-askdl': c.id, onclick:() => downloadTmpPdf(t, dl, x => askBad(x))}, 'Download PDF');
       return h('div',{class:'askm'}, h('p',{}, 'Job card ' + t.no + ' made for ' + t.party + '.'), h('div',{class:'row askmade'}, dl, askOpenBtn({type:'temp_job_card', id: t.id, label:'Open job card'}))); }
     return h('div',{class:'askm'}, h('p',{}, K.title(c) + (c.open ? ' saved.' : ' opened.')), c.open ? h('div',{class:'row askmade'}, askOpenBtn(c.open)) : null); }
-  const lbl = K.btn(c), go1 = h('button',{type:'button', class:'btn primary', disabled: !lbl || a.busy || a.making ? true : null, onclick: async () => {
+  const lbl = K.btn(c), go1 = h('button',{type:'button', class:'btn primary', disabled: !lbl || a.busy || a.making ? true : null, onclick:() => K.leaves ? askLeaving(run) : run()}, lbl || 'Loading…'); if (!lbl) go1.dataset.wait = '';
+  async function run(){
     if (a.busy || a.making || c.state !== 'open') return; a.making = true; go1.disabled = true; go1.textContent = 'Working…'; let r;
     try { r = await K.make(c); } catch(e){ console.error(e); a.making = false; return askBad('That did not work. Nothing more was changed. Try again.'); } a.making = false;
-    if (S.view !== 'ask') return; renderAsk(true); if (r === 'dl'){ const d = document.querySelector('#view-ask [data-askdl="' + c.id + '"]'); if (d) d.click(); } }}, lbl || 'Loading…');
+    renderAsk(true); if (r === 'dl'){ const d = document.querySelector('#askpanel [data-askdl="' + c.id + '"]'); if (d) d.click(); }
+    if (K.leaves && c.state === 'done') askAside();
+  }
   return h('section',{class:'card askpi', 'aria-label': K.title(c) + ' to check', 'data-card': c.id}, h('h2',{}, K.title(c)), K.body(c), K.note ? h('p',{class:'note'}, K.note) : null,
-    h('div',{class:'row'}, go1, K.hand ? h('button',{type:'button', class:'btn', disabled: !lbl || a.busy ? true : null, onclick:() => askHand(c)}, 'Edit by hand') : null,
+    h('div',{class:'row'}, go1, K.hand ? h('button',{type:'button', class:'btn', disabled: !lbl || a.busy ? true : null, onclick:() => askLeaving(() => { askHand(c); renderAsk(); askAside(); })}, 'Edit by hand') : null,
       h('button',{type:'button', class:'btn', disabled: a.busy ? true : null, onclick:() => { c.state = 'dropped'; a.events.push('Card ' + c.id + ' was dropped by Raj'); renderAsk(); }}, 'Drop it')));
 }
+// The floating chat (Raj, Dec 2026: "make it as a chatbot with a floating widget at the bottom left", no page and no menu item): a round button on every
+// page of the owner's login; the chat opens above it and stays open while he moves between pages. Phones: it fills the screen.
+const askLeaving = f => isDirty() ? askLeave(f) : f();
+const askAside = () => { if (PHONE.matches) askToggle(false); };
+function askMount(){
+  let w = $('#askw'); const on = acctOK(); document.body.classList.toggle('has-ask', on);
+  if (!on){ if (w) w.remove(); S.ask = null; S.askOpen = false; document.body.classList.remove('ask-open'); return; }
+  if (w) return;
+  w = h('div',{id:'askw'}, h('section',{id:'askpanel', role:'dialog', 'aria-label':'Assistant', hidden:true, onkeydown:e => { if (e.key === 'Escape' && !e.defaultPrevented){ e.stopPropagation(); askToggle(false); $('#askbtn').focus(); } }}),
+    h('button',{type:'button', id:'askbtn', 'aria-label':'Assistant', title:'Assistant', 'aria-expanded':'false', 'aria-controls':'askpanel', onclick:() => askToggle(!S.askOpen)}));
+  document.body.append(w); askBtnLook();
+  if (window.visualViewport){ const v = window.visualViewport, fit = () => { w.style.setProperty('--vh', v.height + 'px'); w.style.setProperty('--vt', v.offsetTop + 'px'); }; v.addEventListener('resize', fit); v.addEventListener('scroll', fit); fit(); }
+}
+function askBtnLook(){ const b = $('#askbtn'); if (!b) return;
+  b.replaceChildren(dSvg(S.askOpen ? '<path d="M6 9l6 6 6-6"/>' : '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/>'), ...(S.askNew && !S.askOpen ? [h('i',{}, h('span',{class:'sr'}, 'New answer'))] : []));
+  b.setAttribute('aria-expanded', String(!!S.askOpen)); b.classList.toggle('busy', !!(S.ask && S.ask.busy) && !S.askOpen); }
+function askToggle(on){ S.askOpen = on; if (on) S.askNew = false; $('#askpanel').hidden = !on; document.body.classList.toggle('ask-open', on); if (on) renderAsk(true); else askBtnLook(); }
 const ASK_TRY = ['What needs my attention today?', 'How much have we sold this month, client by client?', 'What is still to be delivered, by client?', 'Make a PI: '];
 function renderAsk(end){
-  const root = $('#view-ask'), a = askState(), old = root.querySelector('textarea'), had = old && document.activeElement === old, pos = old ? old.selectionStart : 0, sc = window.scrollY;
-  const ta = h('textarea',{rows:'3', 'aria-label':'Your instruction or question', placeholder: a.log.length ? 'Ask, or tell me what to change' : 'Example: PI for Nayra Cosmetics, magnetic rigid box 8 × 6 × 2 inch, matte lamination, 2,000 pcs at ₹85', oninput:e => { a.text = e.target.value; }, onkeydown:e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && PHONE.matches === false){ e.preventDefault(); askSend(ta.value); } }});
+  const root = $('#askpanel'); askBtnLook(); if (!root || !S.askOpen) return;
+  const a = askState(), old = root.querySelector('textarea'), had = old && document.activeElement === old, pos = old ? old.selectionStart : 0, ob = root.querySelector('.askbody'), sc = ob ? ob.scrollTop : 0;
+  const ta = h('textarea',{rows:'2', 'aria-label':'Your instruction or question', placeholder: a.log.length ? 'Ask, or tell me what to change' : 'Ask, or tell me what to make', oninput:e => { a.text = e.target.value; }, onkeydown:e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !PHONE.matches){ e.preventDefault(); askSend(ta.value); } }});
   ta.value = a.text || '';
   const send = a.busy ? h('button',{type:'button', class:'btn', onclick: askStop}, 'Stop') : h('button',{type:'button', class:'btn primary', onclick:() => { if (!ta.value.trim()) return ta.focus(); askSend(ta.value); }}, 'Send');
   const entry = m => m.card ? askCardEl(a.cards[m.card - 1]) : m.open ? h('div',{class:'row'}, askOpenBtn(m.open)) : h('div',{class:'askm ' + (m.who === 'me' ? 'me' : '') + (m.bad ? ' bad' : '')}, h('p',{}, m.text));
-  root.replaceChildren(...[h('div',{class:'head'}, h('h1',{}, 'Assistant'), h('span',{class:'grow'}), a.log.length ? h('button',{type:'button', class:'btn', disabled: a.busy ? true : null, onclick:() => { S.ask = null; renderAsk(true); }}, 'Start again') : null),
-    a.log.length ? null : h('p',{class:'note asklead'}, 'Ask about your business, or tell me what to make: PIs, invoices, client POs, job cards, samples, to-dos and follow-ups. You check everything before it is saved.'),
-    h('div',{id:'bill-alert', role:'status'}),
-    a.log.length ? h('div',{class:'asklog', role:'log'}, a.log.map(entry), a.busy ? h('p',{class:'askbusy', role:'status'}, a.say) : null) : h('div',{class:'asktry'}, ASK_TRY.map(t => h('button',{type:'button', class:'btn', onclick:() => { if (/: $/.test(t)){ a.text = t; renderAsk(); const x = root.querySelector('textarea'); x.focus(); x.setSelectionRange(t.length, t.length); } else askSend(t); }}, t.replace(/: $/, '')))),
-    h('div',{class:'askbox card'}, ta, h('div',{class:'row'}, h('span',{class:'note'}, PHONE.matches ? 'You can also use the mic on your keyboard.' : 'Enter sends, Shift + Enter makes a new line.'), send))].filter(Boolean));
-  if (had || (end && !PHONE.matches)){ const x = root.querySelector('textarea'); x.focus({preventScroll: true}); if (had) x.setSelectionRange(pos, pos); }
-  if (end){ const last = root.querySelector('.asklog > :last-child'), open = [...root.querySelectorAll('.askpi')].pop(); (open && !a.busy ? open : last || root).scrollIntoView({block: open && !a.busy ? 'start' : 'end'}); } else window.scrollTo(0, sc);
+  const body = h('div',{class:'askbody', tabindex:'-1'}, a.log.length ? h('div',{class:'asklog', role:'log'}, a.log.map(entry), a.busy ? h('p',{class:'askbusy', role:'status'}, a.say) : null)
+    : [h('p',{class:'asklead'}, 'Ask about your business, or tell me what to make: PIs, invoices, client POs, job cards, samples, to-dos and follow-ups. You check everything before it is saved.'),
+      h('div',{class:'asktry'}, ASK_TRY.map(t => h('button',{type:'button', class:'btn', onclick:() => { if (/: $/.test(t)){ a.text = t; renderAsk(); const x = root.querySelector('textarea'); x.focus(); x.setSelectionRange(t.length, t.length); } else askSend(t); }}, t.replace(/: $/, ''))))]);
+  root.replaceChildren(h('div',{class:'askhd'}, h('h2',{}, 'Assistant'), a.log.length ? h('button',{type:'button', class:'linkbtn', disabled: a.busy ? true : null, onclick:() => { S.ask = null; renderAsk(true); }}, 'Start again') : '',
+      h('button',{type:'button', class:'askx', 'aria-label':'Close the assistant', onclick:() => { askToggle(false); $('#askbtn').focus(); }}, dSvg('<path d="M6 6l12 12M18 6L6 18"/>'))),
+    body, h('div',{class:'askbox'}, ta, send));
+  if (had || (end && !PHONE.matches)){ ta.focus({preventScroll: true}); if (had) ta.setSelectionRange(pos, pos); }
+  if (end){ const open = [...body.querySelectorAll('.askpi')].pop(); body.scrollTop = open && !a.busy ? open.offsetTop - 12 : body.scrollHeight; } else body.scrollTop = sc;
 }
 
 // Proforma for a whole PO, and a tax invoice for one dispatch lot (all its parts, each PO at its own rate).
@@ -7363,9 +7391,9 @@ function renderBilling(){
   root.append(saveFoot());   // Save button at the bottom too
 }
 
-async function downloadBill(b, btn, receiving){
+async function downloadBill(b, btn, receiving, tell){
   const label = btn.textContent; btn.disabled = true; btn.textContent = 'Making PDF…';
-  const say = t => { const a = $('#bill-alert'); if (a) a.replaceChildren(h('div',{class:'banner'}, t)); };
+  const say = tell || (t => { const a = $('#bill-alert'); if (a) a.replaceChildren(h('div',{class:'banner'}, t)); });
   try {
     const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
     if (!dl){ say('Downloading isn’t available in this view.'); return; }
@@ -7422,7 +7450,7 @@ async function sharePdf(make, name, text, phone, btn, say){
     say('The PDF is in your Downloads and WhatsApp is open' + (ph ? ' on the client’s chat' : '') + ' — attach the PDF in the chat (drag it in, or 📎) and send.');
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
 }
-const shareBill = (b, btn) => sharePdf(() => buildBillPdf(b), billFileName(b), billMessage(b), (b.client || {}).phone, btn, t => { const a = $('#bill-alert'); if (a) a.replaceChildren(h('div',{class:'banner'}, t)); });
+const shareBill = (b, btn, tell) => sharePdf(() => buildBillPdf(b), billFileName(b), billMessage(b), (b.client || {}).phone, btn, tell || (t => { const a = $('#bill-alert'); if (a) a.replaceChildren(h('div',{class:'banner'}, t)); }));
 
 // ----- Reports (Raj, Dec 2026): the monthly GST sales report (GSTR-1) the accounts team used to make by hand in Excel -----
 // Every tax invoice dated in the month, one line per HSN + GST rate on each invoice: taxable value by rate, quantity, tax and total;
@@ -11055,11 +11083,9 @@ const crmSub = k => ({view:'crm', set:() => { S.crmTab = k; S.qdraft = null; S.q
 const billSub = k => ({view:'bills', set:() => { S.billTab = k; S.billQ = ''; }, on:() => (S.view === 'bills' && (S.billTab || 'proforma') === k) || (k === 'payments' && S.view === 'pay') || (S.view === 'bill' && S.bdraft && (S.bdraft.type === k || (k === 'notes' && isNote(S.bdraft))))});
 const purSub = k => ({view:'purch', set:() => { S.purTab = k; S.purQ = ''; S.spEdit = null; S.supOpen = null; }, on:() => (S.view === 'purch' && (S.purTab || 'bills') === k) || (k === 'bills' && S.view === 'purchase')});
 const acctSub = k => ({view:'acct', when: () => acctOK(), set:() => { S.acctTab = k; S.accOpenId = null; S.accEdit = null; S.expEdit = null; S.jvEdit = null; }, on:() => S.view === 'acct' && (S.acctTab || 'bank') === k});
-const SDI_ASK = '<path d="M12 3.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2zM19 16.5v4M17 18.5h4"/>';
 const SIDE = [
   {key:'home', n:'Home', icon: SIDE_ICONS.home, view:'home'},
   {key:'diary', n:'My notes & to-dos', icon: () => ICONS.diary, view:'diary', when: () => acctOK(), badge:() => diaryNeeds()},
-  {key:'ask', n:'Assistant', icon: () => SDI_ASK, view:'ask', when: () => acctOK()},
   {key:'jobs', n:'Cost calculator', icon: () => ICONS.jobs, view:'jobs', on:() => ['jobs', 'job'].includes(S.view)},
   {key:'cards', n:'Job cards', icon: () => ICONS.cards, view:'cards', on:() => ['cards', 'card'].includes(S.view)},
   // One button (Raj, Dec 2026): opens Overview (Today for the sales team); the other pages are the tabs on the page.
@@ -11087,6 +11113,7 @@ function sideGo(it){
   go(it.view);
 }
 function renderSide(){
+  askMount();
   const side = $('#side'); if (!side) return;
   const own = isOwnerRole(), ready = own || !!ROLES[S.role];
   document.body.classList.toggle('has-side', ready);
@@ -11199,7 +11226,7 @@ function lockRO(node){
 }
 new MutationObserver(ms => { if (!isRO()) return; for (const m of ms) for (const n of m.addedNodes) lockRO(n); }).observe(document.body, {childList:true, subtree:true});
 let homeT = null;
-function homeSoon(){ notifySoon(); if (S.view !== 'home') return; clearTimeout(homeT); homeT = setTimeout(() => { if (S.view === 'home') renderHome(); }, 120); }
+function homeSoon(){ notifySoon(); if (S.askOpen && document.querySelector('#askpanel [data-wait]')) setTimeout(renderAsk); if (S.view !== 'home') return; clearTimeout(homeT); homeT = setTimeout(() => { if (S.view === 'home') renderHome(); }, 120); }
 // ---------- Notifications (Raj, Nov 2026): a 🔔 with a red count + pop-up alerts on the computer while the app is open ----------
 // Nothing new is stored: each alert is worked out from what the app already has (quotes on leads, payments, samples, job cards, POs),
 // for this login only, from the last 14 days. "Read up to" is kept per person on this device (localStorage).
@@ -13583,7 +13610,7 @@ function sdFresh(l, give){
     : give ? sel([['', 'Give to someone else'], ...salesPeople().filter(p => p.id !== leadOwnerId(l)).map(p => [p.id, p.id === S.myId ? 'Me' : p.name])], '', {'aria-label':'Give this lead to', style:'width:100%;margin-top:10px', onchange:e => { if (e.target.value) sdGive(l, e.target.value); }})
     : sdMsgBtn(l, () => sdCompose(l, true), 'Send first reply', 'sdb o'));
 }
-function sdGive(l, to){ const x = clone(l), was = leadOwnerName(l); x.ownerId = to; x.owner = memberName(to) || (to === S.myId ? myName() : ''); sdLog(x, 'note', 'Moved from ' + (was || '—') + ' to ' + (x.owner || '—') + ' by ' + myName(), {auto: true}); if (x.fresh) giveLead(x); waPauseForMove(x, to); sdSave(x); sdToast((x.name || 'Client') + ' given to ' + (x.owner || 'them')); }
+function sdGive(l, to, quiet){ const x = clone(l), was = leadOwnerName(l); x.ownerId = to; x.owner = memberName(to) || (to === S.myId ? myName() : ''); sdLog(x, 'note', 'Moved from ' + (was || '—') + ' to ' + (x.owner || '—') + ' by ' + myName(), {auto: true}); if (x.fresh) giveLead(x); waPauseForMove(x, to); if (quiet && S.view !== 'crm'){ saveLead(x); notifySoon(); } else sdSave(x); sdToast((x.name || 'Client') + ' given to ' + (x.owner || 'them')); }
 // ---- Enquiries (Raj, Dec 2026): e-mails from people asking about boxes, with replies from here (Edge Function lead-intake) ----
 // inbox/<id> {status new|client|closed, to, toName, name, company, phone, email, city, product, qty, summary, subject, leadId, msgs [{id, dir in|out, at, by, text, state, files}]}.
 // Only the function writes them (window.firstboxLeads.set / reply). Someone who writes, or writes back, stays an enquiry until
@@ -14182,7 +14209,7 @@ function renderDash(root){
     h('div',{class:'dtop'},
       h('button',{type:'button', class:'dib dmenu', 'aria-label':'Menu', onclick:() => document.body.classList.toggle('side-open')}, dSvg('<path d="M4 7h16M4 12h16M4 17h16"/>')),
       dashSearch(), h('button',{type:'button', class:'dib', title:'Dark or light look', 'aria-label':'Switch dark or light look', onclick:() => dashSetDark(!document.body.classList.contains('dark'))}, dSvg('<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>')), bellButton()),
-    h('header',{class:'dhello'}, h('div',{}, h('h1',{}, 'Good ' + (hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening') + (S.myName ? ', ' + S.myName : '')), h('p',{}, new Date().toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long', year:'numeric'}))), h('div',{class:'dhb'}, mine ? h('button',{type:'button', class:'dneed dask', onclick:() => go('ask')}, dSvg(SDI_ASK), 'Ask assistant') : null, btn)),
+    h('header',{class:'dhello'}, h('div',{}, h('h1',{}, 'Good ' + (hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening') + (S.myName ? ', ' + S.myName : '')), h('p',{}, new Date().toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long', year:'numeric'}))), btn),
     fold,
     h('div',{class:'dgrid'}, mine ? dashSalesCard() : null, dashRingCard(), mine ? null : dashTeamCard('ds8'), dashTiles(), diary, mine ? dashClientsCard() : null, mine ? dashTeamCard('ds3') : null));
   { const nl = root.querySelector('.dylines'); if (nl) nl.scrollTop = S.dyFocus === 'new' ? nl.scrollHeight : dyTop; }
