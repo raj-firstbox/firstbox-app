@@ -1446,7 +1446,8 @@ body.has-ask main.wrap{padding-bottom:104px!important}
 .askpi{padding:17px;min-width:0;margin:0}.askpi h2{margin:0;font-size:16.5px;overflow-wrap:anywhere}.askcl p{margin:3px 0 0}.askbig{margin:10px 0 0;font-size:16.5px;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}.askcl .askbig{margin-top:6px}
 .askit{margin:14px 0 0}.askit>div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line)}.askit>div>div{min-width:0}.askit .num,.askt b{white-space:nowrap;font-variant-numeric:tabular-nums}.askd{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 0;color:var(--muted);font-size:14.5px}.askq{margin:5px 0 0}
 .askt{border-top:1px solid var(--line);padding:12px 0;display:grid;gap:6px}.askt>div{display:flex;justify-content:space-between;gap:16px}.askt .tot{font-size:18px;padding-top:6px}.askf{border-top:0}.askf:empty{display:none}.askf>div{justify-content:flex-start}.askf span{flex:0 0 116px;color:var(--muted)}.askf b{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;font-weight:600}.askpi>.row{margin-top:12px;flex-wrap:wrap}
-.askwarn{margin:12px 0 0;color:#6F5200;background:var(--warn-soft);border-radius:12px;padding:10px 12px;font-size:14.5px}.askwarn label{display:flex;gap:9px;align-items:flex-start}.askwarn input{flex:none;margin-top:3px}
+.askwarn{margin:12px 0 0;color:#6F5200;background:var(--warn-soft);border-radius:12px;padding:10px 12px;font-size:14.5px}.askwarn p{margin:4px 0 0}.askm small{display:block;margin-top:4px;color:var(--muted);font-size:12.5px}.asktg{display:grid;gap:14px}.asktg p,.asktg h3{margin:0}.asktg h3{font-size:15.5px;margin-top:8px}.asktg ol{margin:0;padding-left:20px;display:grid;gap:9px}.asktg a:not(.btn){color:var(--accink);font-weight:600}.asktg .row{flex-wrap:wrap}.askday{text-align:center}
+.askwarn label{display:flex;gap:9px;align-items:flex-start}.askwarn input{flex:none;margin-top:3px}
 .askbox{display:flex;gap:10px;align-items:flex-end;padding:12px;background:#fff;border-top:1px solid var(--line)}.askbox textarea{flex:1;min-width:0;min-height:52px;max-height:150px;border:0;background:#F6F1ED;border-radius:14px;padding:10px 12px;resize:none;box-shadow:none;margin:0}.askbox textarea:focus{outline:2px solid #EB6123;outline-offset:-1px;box-shadow:none}.askbox .btn{flex:none;min-height:44px}
 @media (max-width:640px){#askbtn{right:14px;bottom:calc(78px + env(safe-area-inset-bottom,0px));width:54px;height:54px}body.no-pbar #askbtn{bottom:calc(18px + env(safe-area-inset-bottom,0px))}body.typing #askbtn,body.ask-open #askbtn{display:none}body.ask-open{overflow:hidden}#askpanel{left:0;right:0;bottom:auto;top:var(--vt,0);width:auto;height:var(--vh,100dvh);border-radius:0;z-index:70}.askhd{padding-top:calc(12px + env(safe-area-inset-top,0px))}.askbox{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}body.has-ask main.wrap{padding-bottom:150px!important}.askpi>.row .btn,.askmade .btn{flex:1 1 auto}}
 .on-home.dash.dark #askpanel{background:#1D1613;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 26px 70px rgba(0,0,0,.6)}.on-home.dash.dark .askhd,.on-home.dash.dark .askbox{background:#2A211D}.on-home.dash.dark .askm,.on-home.dash.dark #askpanel .askpi{background:#30261F}.on-home.dash.dark .askm.me{background:#6A3218}.on-home.dash.dark .askm.bad{background:#4E211D;color:#FFD9D4}.on-home.dash.dark .askbox textarea{background:#1D1613;color:var(--fg)}.on-home.dash.dark .askwarn{background:#4A3B14;color:#FFE9AE}.on-home.dash.dark .askx:hover{background:#3A2E27}
@@ -5492,6 +5493,7 @@ const clientFor = name => { const c = findClient(name, ''); return c ? {name:c.n
 // ---------- The owner's assistant (Raj, Dec 2026: "an agent to whom I can send instructions", first for PIs, then "this is not just for pi") ----------
 // The conversation runs here: Claude (Edge Function assistant) answers or asks for a tool, askTool() runs it on the data already open in this
 // app and sends the result back. draft_* tools only add a card; the owner's press on the card (askCards[kind].make) is what saves.
+S.tg = new Map();
 const askState = () => S.ask = S.ask || {log: [], msgs: [], events: [], cards: [], busy: false, text: '', say: ''};
 const askNorm = x => coNorm(x).join('');
 const askIs = (name, q) => { if (!q) return true; const a = askNorm(name), k = askNorm(q); return !!a && !!k && (a === k || (k.length > 2 && a.includes(k)) || (a.length > 4 && k.includes(a))); };
@@ -5596,14 +5598,15 @@ function askToday(){
 function askCard(kind, i, data){
   const a = askState(); let old = i.replaces && a.cards.find(c => c.id === n0(i.replaces) && c.state === 'open'); if (old && old.kind !== kind) old = null;
   if (old) old.state = 'replaced';
-  const c = {id: a.cards.length + 1, kind, state: 'open', smp: new Set(), cleared: !!(i.doubts_cleared || (old && old.cleared)), ...data}; if (old && old.client && data.client && normC(old.client.name) === normC(data.client.name)) c.smp = old.smp;
+  const c = {id: a.cards.length + 1, kind, state: 'open', smp: new Set(), cleared: !!(i.doubts_cleared || (old && old.cleared)), tg: i._tg || (old && old.tg) || null, doubts: i._doubts && i._doubts.length ? i._doubts : null, ...data}; if (old && old.client && data.client && normC(old.client.name) === normC(data.client.name)) c.smp = old.smp;
   a.cards.push(c); a.log.push({who:'app', card: c.id}); return c;
 }
 // Doubts the app itself finds before a card is shown (Raj, Dec 2026: "ask me if it has any doubt rather than just creating"). The AI must ask him, then call again
 // with doubts_cleared; an answer already given for the card being changed is not asked again.
 const askDoubts = (i, old, list) => { const a = askState(), d = list.filter(Boolean), told = i.doubts_cleared && a.doubt && a.turn > a.doubt;   // cleared counts only when he has written since the doubt was raised
+  if (i._tg){ i._doubts.push(...d); return null; }   // from Telegram: the card is shown with its doubts on it
   if (!d.length || told || (old && old.cleared)) return null; a.doubt = a.turn; return {no_card_yet: true, ask_raj_first: d, then: 'Ask all of these together with ask_raj. After he answers, call this tool again with his answers and doubts_cleared true.'}; };
-const askNewClient = (name, hit) => hit || /\b(new|naya|naye|nayi) (client|party|customer)\b/i.test((askState().log.filter(m => m.who === 'me').at(-1) || {}).text || '') ? '' : '"' + String(name || '').trim() + '" is not among the clients in the app. Is this a new client, or one of these?' + (l => l.length ? ' Nearest names: ' + l.join(', ') : ' (no name comes near)')(askClients().map(x => ({n: x.name, s: (bestClientFor(name, [x]) || {score: 0}).score})).filter(x => x.s >= 0.34).sort((a, b) => b.s - a.s).slice(0, 4).map(x => x.n));
+const askNewClient = (name, hit) => hit || /\b(new|naya|naye|nayi) (client|party|customer)\b/i.test((askState().log.filter(m => m.who === 'me').at(-1) || {}).text || '') ? '' : '"' + String(name || '').trim() + '" is not among the clients in the app. Is this a new client' + (l => l.length ? ', or one of these: ' + l.join(', ') + '?' : '?')(askClients().map(x => ({n: x.name, s: (bestClientFor(name, [x]) || {score: 0}).score})).filter(x => x.s >= 0.34).sort((a, b) => b.s - a.s).slice(0, 4).map(x => x.n));
 function askBillDoubts(kind, i, hit, name){
   const mine = x => normC((x.client || {}).name) === normC(name) || askNorm((x.client || {}).name) === askNorm(name), bills = [...S.bills.values()].filter(b => (b.type === 'proforma' || b.type === 'invoice') && !b.fromSample && !NEWDOC.has(b.id) && mine(b)).sort((a, b) => String(b.date).localeCompare(String(a.date)) || n0(b.createdAt) - n0(a.createdAt));
   const out = [askNewClient(i.client, hit)], week = dyAddDays(-7), type = kind === 'invoice' ? 'invoice' : 'proforma';
@@ -5725,12 +5728,12 @@ async function askSend(text){
   } catch(e){ if (!live()) return;
     a.msgs = back; a.events = ev; for (const c of a.cards) c.state = (cardsWere.find(x => x[0] === c) || [0, 'dropped'])[1];   // nothing of a failed turn is kept
     a.log.push({who:'app', bad: true, text: e.message}); a.text = a.text || text; }
-  a.busy = false; a.say = ''; if (!S.askOpen) S.askNew = true; renderAsk(true);
+  a.busy = false; a.say = ''; if (!S.askOpen) S.askNew = true; renderAsk(true); tgPull();
 }
 function askStop(){ const a = askState(); if (!a.busy) return; a.run = null; a.busy = false; a.say = '';
   while (a.msgs.length && !(a.msgs.at(-1).role === 'user' && typeof a.msgs.at(-1).content === 'string')) a.msgs.pop();   // back to before this question
   a.msgs.pop(); a.events = a.evBack || []; a.log.push({who:'app', text:'Stopped.'}); renderAsk(true); }
-const askDone = (c, ev, extra) => { const a = askState(); c.state = 'done'; a.events.push('Card ' + c.id + ': ' + ev); Object.assign(c, extra || {}); };
+const askDone = (c, ev, extra) => { const a = askState(); c.state = 'done'; tgSettle(c, 'done'); a.events.push('Card ' + c.id + ': ' + ev); Object.assign(c, extra || {}); };
 const askBad = t => { askState().log.push({who:'app', bad: true, text: t}); renderAsk(true); };
 const askRow = (l, v, cls) => v ? h('div',{class: cls || ''}, h('span',{}, l), h('b',{}, v)) : null;
 const askFacts = rows => h('div',{class:'askt askf'}, rows.map(([l, v]) => askRow(l, v)));
@@ -5794,9 +5797,71 @@ function askCardEl(c){
     renderAsk(true); if (r === 'dl'){ const d = document.querySelector('#askpanel [data-askdl="' + c.id + '"]'); if (d) d.click(); }
     if (K.leaves && c.state === 'done') askAside();
   }
-  return h('section',{class:'card askpi', 'aria-label': K.title(c) + ' to check', 'data-card': c.id}, h('h2',{}, K.title(c)), K.body(c), K.note ? h('p',{class:'note'}, K.note) : null,
+  return h('section',{class:'card askpi', 'aria-label': K.title(c) + ' to check', 'data-card': c.id}, h('h2',{}, K.title(c)), c.tg ? h('p',{class:'note'}, 'From your Telegram message') : null, c.doubts ? h('div',{class:'askwarn'}, h('b',{}, 'Please check:'), c.doubts.map(t => h('p',{}, t))) : null, K.body(c), K.note ? h('p',{class:'note'}, K.note) : null,
     h('div',{class:'row'}, go1, K.hand ? h('button',{type:'button', class:'btn', disabled: !lbl || a.busy ? true : null, onclick:() => askLeaving(() => { askHand(c); renderAsk(); askAside(); })}, 'Edit by hand') : null,
-      h('button',{type:'button', class:'btn', disabled: a.busy ? true : null, onclick:() => { c.state = 'dropped'; a.events.push('Card ' + c.id + ' was dropped by Raj'); renderAsk(); }}, 'Drop it')));
+      h('button',{type:'button', class:'btn', disabled: a.busy ? true : null, onclick:() => { c.state = 'dropped'; tgSettle(c, 'dropped'); a.events.push('Card ' + c.id + ' was dropped by Raj'); renderAsk(); }}, 'Drop it')));
+}
+// ----- Telegram (Raj, Dec 2026: "i keep typing there and it can automatically feed to this agent … next day when i come to office it shows on my screen") -----
+// The Edge Function telegram keeps his messages and its replies as asktg/<id> {who, at, text, drafts [{n, name, input, state wait|done|dropped|replaced}], saved, opts, seen}.
+// Here the new ones are put into the chat; every waiting draft becomes a normal card (with the app's own doubts shown on it) and stays until made or dropped.
+const tgSorted = () => [...S.tg.values()].sort((a, b) => n0(a.at) - n0(b.at) || String(a.id).localeCompare(String(b.id)));
+const tgWaiting = () => tgSorted().flatMap(x => (x.drafts || []).filter(d => d.state === 'wait').map(d => ({x, d})));
+const tgNew = () => tgSorted().filter(x => !x.seen);
+const tgSaveDoc = x => { S.tg.set(x.id, x); const doc = clone(x); delete doc.id; return flush('asktg/' + x.id, () => doc); };
+function tgSettle(c, state){ if (!c.tg) return; const x = S.tg.get(c.tg.id), d = x && (x.drafts || []).find(y => y.n === c.tg.n); if (!d || d.state === state) return; const y = clone(x); y.drafts.find(z => z.n === d.n).state = state; tgSaveDoc(y); }
+const TG_LOADS = ['bills', 'orders', 'tmpCards', 'samples', 'leads'];
+let tgBusy = false;
+async function tgPull(){   // called when the chat is open: adds what came from Telegram since
+  const a = askState(); if (tgBusy || a.busy || !S.askOpen || a.view || !TG_LOADS.every(k => S.loaded[k])) return;
+  const inChat = a.tgIn = a.tgIn || new Set();
+  // a message the server is still answering is marked seen only afterwards, so the two never overwrite each other
+  const markSeen = () => { for (const x of tgSorted()) if (inChat.has(x.id) && !x.seen && (x.who !== 'me' || x.ans || Date.now() - n0(x.at) > 180000)) tgSaveDoc({...clone(x), seen: true}); };
+  const list = tgSorted().filter(x => !inChat.has(x.id) && (!x.seen || (x.drafts || []).some(d => d.state === 'wait'))); if (!list.length) return markSeen();
+  tgBusy = true;
+  try { for (const x of list){ inChat.add(x.id); a.log.push({who: x.who, text: x.text, tg: x.at, bad: x.bad, tgf: x === list[0]});
+      for (const d of (x.drafts || []).filter(d => d.state === 'wait')){ const was = a.cards.length, inp = {...d.input, _tg: {id: x.id, n: d.n}, _doubts: []}; let r; try { r = await askTool(d.name, inp); } catch(e){ console.error(e); r = {error: 'It could not be read in the app.'}; }
+        if (S.ask !== a) return;
+        if (a.cards.length > was) a.events.push('Card ' + a.cards.length + ' came from his Telegram message (' + d.name + '): ' + JSON.stringify(d.input));
+        else a.log.push({who:'app', bad: true, text: 'This could not be made into a card. ' + ((r && r.error) || ''), tgDrop: {id: x.id, n: d.n}}); }
+    }
+  } finally { tgBusy = false; }
+  markSeen();
+  S.askNew = false; renderAsk(true); { const f = [...document.querySelectorAll('#askpanel [data-tgf]')].pop(); if (f) f.closest('.askbody').scrollTop = f.offsetTop - 12; } if (S.view === 'home') homeSoon();
+}
+function tgStart(){   // from askMount: only once the login is known to be the owner's
+  if (tgStart.on || !S.db) return; tgStart.on = true; let first = true;
+  const busy = p => !!(SV.timers[p] || SV.inflight[p] || SV.pending[p]);
+  S.db.collection('asktg').onSnapshot(snap => { const m = new Map();
+    for (const d of snap.docs) m.set(d.id, busy('asktg/' + d.id) && S.tg.has(d.id) ? S.tg.get(d.id) : {...d.data(), id: d.id});
+    S.tg = m; if (snap.metadata.fromCache) return; tgCame(first); first = false; }, () => {});
+}
+function tgCame(first){   // new data from the database
+  const n = tgNew().length, w = tgWaiting().length;
+  if (S.askOpen) tgPull(); else if (n){ S.askNew = true; askBtnLook(); }
+  // the first look of the day: on a computer the chat opens by itself on Home when something came in
+  if (first && (n || w) && !PHONE.matches && S.view === 'home' && !S.askOpen && !document.querySelector('dialog[open]') && n) setTimeout(() => { if (S.view === 'home' && !S.askOpen) askToggle(true); }, 600);
+  if (S.view === 'home') homeSoon();
+}
+async function tgStatus(){ const a = askState(); try { a.tgSt = await window.firstboxTg.call('status'); } catch(e){ a.tgSt = {error: e.message}; } if (a.view === 'tg') renderAsk(); }
+function tgView(){
+  const a = askState(), st = a.tgSt, li = tgSorted().slice(-200), box = h('div',{class:'asktg'});
+  const link = (href, t) => h('a',{href, target:'_blank', rel:'noopener'}, t);
+  const connect = h('button',{type:'button', class:'btn primary', onclick: async () => { connect.disabled = true; connect.textContent = 'Connecting…'; try { const r = await window.firstboxTg.call('connect'); if (!r.ready) a.tgSt = r; else a.tgSt = {...r, url: r.url}; } catch(e){ a.tgSt = {ready: true, error: e.message}; } renderAsk(); }}, st && st.linked ? 'Connect another phone' : 'Connect');
+  if (!st) box.append(h('p',{class:'note'}, 'Checking…'));
+  else if (st.error) box.append(h('p',{class:'askwarn'}, st.error), h('div',{class:'row'}, st.ready ? connect : h('button',{type:'button', class:'btn', onclick:() => { a.tgSt = null; renderAsk(); tgStatus(); }}, 'Try again')));
+  else if (!st.ready) box.append(h('p',{}, 'Write to the assistant from Telegram when you are away. It takes a few minutes to set up, once.'), h('ol',{},
+      h('li',{}, 'In Telegram, open ', link('https://t.me/BotFather', '@BotFather'), ' and send /newbot. Give it a name, such as Firstbox Assistant, and a username that ends in bot.'),
+      h('li',{}, 'BotFather replies with a token. Copy it. Do not share it with anyone.'),
+      h('li',{}, 'In Supabase, open ', link('https://supabase.com/dashboard/project/zxphitjhwssycbrokbrs/functions/secrets', 'Edge Functions › Secrets'), ' and add TELEGRAM_BOT_TOKEN with that token.'),
+      h('li',{}, 'Come back here and press Check again.')), h('div',{class:'row'}, h('button',{type:'button', class:'btn primary', onclick:() => { a.tgSt = null; renderAsk(); tgStatus(); }}, 'Check again')));
+  else if (st.url) box.append(h('p',{}, 'Open Telegram with this button and press Start there. It works for 30 minutes.'), h('div',{class:'row'}, h('a',{class:'btn primary', href: st.url, target:'_blank', rel:'noopener'}, 'Open Telegram'), h('button',{type:'button', class:'btn', onclick:() => { a.tgSt = null; renderAsk(); tgStatus(); }}, 'I pressed Start')),
+      h('details',{}, h('summary',{}, 'Telegram is only on my phone'), h('p',{class:'note'}, 'Open this chat in the Firstbox app on your phone and press Connect there.')));
+  else if (st.linked){ const off = h('button',{type:'button', class:'btn', onclick: async () => { if (off.dataset.sure !== '1'){ off.dataset.sure = '1'; off.textContent = 'Tap again to disconnect'; return; } off.disabled = true; try { a.tgSt = await window.firstboxTg.call('off'); } catch(e){ a.tgSt = {...st, error: e.message}; } renderAsk(); }}, 'Disconnect');
+      box.append(h('p',{}, 'Connected to ' + (st.name || 'your Telegram') + '. Only this Telegram account gets answers.'), h('div',{class:'row'}, st.bot ? h('a',{class:'btn', href:'https://t.me/' + st.bot, target:'_blank', rel:'noopener'}, 'Open Telegram') : null, off)); }
+  else box.append(h('p',{}, 'The bot is ready. Now connect your own Telegram to it.'), h('div',{class:'row'}, connect));
+  if (li.length){ let day = ''; box.append(h('h3',{}, 'Your Telegram messages')); const log = h('div',{class:'asklog'});
+    for (const x of li){ const d = askDay(x.at); if (d !== day){ day = d; log.append(h('p',{class:'note askday'}, dyDayName(d))); } log.append(h('div',{class:'askm ' + (x.who === 'me' ? 'me' : '')}, h('p',{}, x.text), h('small',{}, dyTime(x.at)))); } box.append(log); }
+  return box;
 }
 // The floating chat (Raj, Dec 2026: "make it as a chatbot with a floating widget at the bottom left", no page and no menu item): a round button on every
 // page of the owner's login; the chat opens above it and stays open while he moves between pages. Phones: it fills the screen.
@@ -5805,7 +5870,7 @@ const askAside = () => { if (PHONE.matches) askToggle(false); };
 function askMount(){
   let w = $('#askw'); const on = acctOK(); document.body.classList.toggle('has-ask', on);
   if (!on){ if (w) w.remove(); S.ask = null; S.askOpen = false; document.body.classList.remove('ask-open'); return; }
-  if (w) return;
+  tgStart(); if (w) return;
   w = h('div',{id:'askw'}, h('section',{id:'askpanel', role:'dialog', 'aria-label':'Assistant', hidden:true, onkeydown:e => { if (e.key === 'Escape' && !e.defaultPrevented){ e.stopPropagation(); askToggle(false); $('#askbtn').focus(); } }}),
     h('button',{type:'button', id:'askbtn', 'aria-label':'Assistant', title:'Assistant', 'aria-expanded':'false', 'aria-controls':'askpanel', onclick:() => askToggle(!S.askOpen)}));
   document.body.append(w); askBtnLook();
@@ -5814,7 +5879,7 @@ function askMount(){
 function askBtnLook(){ const b = $('#askbtn'); if (!b) return;
   b.replaceChildren(dSvg(S.askOpen ? '<path d="M6 9l6 6 6-6"/>' : '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/>'), ...(S.askNew && !S.askOpen ? [h('i',{}, h('span',{class:'sr'}, 'New answer'))] : []));
   b.setAttribute('aria-expanded', String(!!S.askOpen)); b.classList.toggle('busy', !!(S.ask && S.ask.busy) && !S.askOpen); }
-function askToggle(on){ S.askOpen = on; if (on) S.askNew = false; $('#askpanel').hidden = !on; document.body.classList.toggle('ask-open', on); if (on) renderAsk(true); else askBtnLook(); }
+function askToggle(on){ S.askOpen = on; if (on) S.askNew = false; $('#askpanel').hidden = !on; document.body.classList.toggle('ask-open', on); if (on){ renderAsk(true); tgPull(); } else askBtnLook(); }
 const ASK_TRY = ['What needs my attention today?', 'How much have we sold this month, client by client?', 'What is still to be delivered, by client?', 'Make a PI: '];
 function renderAsk(end){
   const root = $('#askpanel'); askBtnLook(); if (!root || !S.askOpen) return;
@@ -5822,13 +5887,14 @@ function renderAsk(end){
   const ta = h('textarea',{rows:'2', 'aria-label':'Your instruction or question', placeholder: a.log.length ? 'Ask, or tell me what to change' : 'Ask, or tell me what to make', oninput:e => { a.text = e.target.value; }, onkeydown:e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !PHONE.matches){ e.preventDefault(); askSend(ta.value); } }});
   ta.value = a.text || '';
   const send = a.busy ? h('button',{type:'button', class:'btn', onclick: askStop}, 'Stop') : h('button',{type:'button', class:'btn primary', onclick:() => { if (!ta.value.trim()) return ta.focus(); askSend(ta.value); }}, 'Send');
-  const entry = m => m.card ? askCardEl(a.cards[m.card - 1]) : m.open ? h('div',{class:'row'}, askOpenBtn(m.open)) : h('div',{class:'askm ' + (m.who === 'me' ? 'me' : '') + (m.bad ? ' bad' : '')}, h('p',{}, m.text), m.opts && m.opts.length ? h('div',{class:'askopts'}, m.opts.map(t => h('button',{type:'button', class:'btn', disabled: a.busy || m !== a.log.at(-1) ? true : null, onclick:() => askSend(t)}, t))) : null);
-  const body = h('div',{class:'askbody', tabindex:'-1'}, a.log.length ? h('div',{class:'asklog', role:'log'}, a.log.map(entry), a.busy ? h('p',{class:'askbusy', role:'status'}, a.say) : null)
+  const entry = m => m.card ? askCardEl(a.cards[m.card - 1]) : m.open ? h('div',{class:'row'}, askOpenBtn(m.open)) : h('div',{class:'askm ' + (m.who === 'me' ? 'me' : '') + (m.bad ? ' bad' : ''), 'data-tgf': m.tgf ? '' : null}, h('p',{}, m.text), m.tg ? h('small',{}, 'Telegram, ' + dyDayName(askDay(m.tg)) + ' ' + dyTime(m.tg)) : null, m.tgDrop ? h('div',{class:'row askmade'}, h('button',{type:'button', class:'btn', onclick:e => { tgSettle({tg: m.tgDrop}, 'dropped'); m.tgDrop = null; renderAsk(); }}, 'Remove it')) : null, m.opts && m.opts.length ? h('div',{class:'askopts'}, m.opts.map(t => h('button',{type:'button', class:'btn', disabled: a.busy || m !== a.log.at(-1) ? true : null, onclick:() => askSend(t)}, t))) : null);
+  const body = h('div',{class:'askbody', tabindex:'-1'}, a.view ? tgView() : a.log.length ? h('div',{class:'asklog', role:'log'}, a.log.map(entry), a.busy ? h('p',{class:'askbusy', role:'status'}, a.say) : null)
     : [h('p',{class:'asklead'}, 'Ask about your business, or tell me what to make: PIs, invoices, client POs, job cards, samples, to-dos and follow-ups. You check everything before it is saved.'),
       h('div',{class:'asktry'}, ASK_TRY.map(t => h('button',{type:'button', class:'btn', onclick:() => { if (/: $/.test(t)){ a.text = t; renderAsk(); const x = root.querySelector('textarea'); x.focus(); x.setSelectionRange(t.length, t.length); } else askSend(t); }}, t.replace(/: $/, ''))))]);
-  root.replaceChildren(h('div',{class:'askhd'}, h('h2',{}, 'Assistant'), a.log.length ? h('button',{type:'button', class:'linkbtn', disabled: a.busy ? true : null, onclick:() => { S.ask = null; renderAsk(true); }}, 'Start again') : '',
+  root.replaceChildren(h('div',{class:'askhd'}, a.view ? h('button',{type:'button', class:'linkbtn', onclick:() => { a.view = ''; renderAsk(true); tgPull(); }}, '← Chat') : '', h('h2',{}, a.view ? 'Telegram' : 'Assistant'), a.log.length && !a.view ? h('button',{type:'button', class:'linkbtn', disabled: a.busy ? true : null, onclick:() => { S.ask = null; renderAsk(true); tgPull(); }}, 'Start again') : '',
+      window.firstboxTg && !a.view ? h('button',{type:'button', class:'linkbtn', onclick:() => { a.view = 'tg'; a.tgSt = null; renderAsk(); tgStatus(); }}, 'Telegram') : '',
       h('button',{type:'button', class:'askx', 'aria-label':'Close the assistant', onclick:() => { askToggle(false); $('#askbtn').focus(); }}, dSvg('<path d="M6 6l12 12M18 6L6 18"/>'))),
-    body, h('div',{class:'askbox'}, ta, send));
+    body, a.view ? '' : h('div',{class:'askbox'}, ta, send));
   if (had || (end && !PHONE.matches)){ ta.focus({preventScroll: true}); if (had) ta.setSelectionRange(pos, pos); }
   if (end){ const open = a.log.at(-1) && a.log.at(-1).opts ? null : [...body.querySelectorAll('.askpi')].pop(); body.scrollTop = open && !a.busy ? open.offsetTop - 12 : body.scrollHeight; } else body.scrollTop = sc;
 }
@@ -11245,7 +11311,7 @@ function lockRO(node){
 }
 new MutationObserver(ms => { if (!isRO()) return; for (const m of ms) for (const n of m.addedNodes) lockRO(n); }).observe(document.body, {childList:true, subtree:true});
 let homeT = null;
-function homeSoon(){ notifySoon(); if (S.askOpen && document.querySelector('#askpanel [data-wait]')) setTimeout(renderAsk); if (S.view !== 'home') return; clearTimeout(homeT); homeT = setTimeout(() => { if (S.view === 'home') renderHome(); }, 120); }
+function homeSoon(){ notifySoon(); if (S.askOpen){ if (document.querySelector('#askpanel [data-wait]')) setTimeout(renderAsk); setTimeout(tgPull); } if (S.view !== 'home') return; clearTimeout(homeT); homeT = setTimeout(() => { if (S.view === 'home') renderHome(); }, 120); }
 // ---------- Notifications (Raj, Nov 2026): a 🔔 with a red count + pop-up alerts on the computer while the app is open ----------
 // Nothing new is stored: each alert is worked out from what the app already has (quotes on leads, payments, samples, job cards, POs),
 // for this login only, from the last 14 days. "Read up to" is kept per person on this device (localStorage).
@@ -14092,7 +14158,9 @@ function dashOrderKind(o){
 // Everything waiting for the owner: [title, note, main button, open, extra button]
 function dashNeeds(){
   const inq = isOwnerRole() ? inqNew() : [];
+  const tw = acctOK() ? tgWaiting().length : 0;
   const out = inq.length ? [{t: sdPl(inq.length, 'enquiry', 'enquiries') + ' waiting for a reply', s: inq.slice(0, 3).map(inqName).join(', '), b:'Open', f:() => inqGo()}] : [], qtxt = (q, by) => [quoteProducts(q), quoteQtyText(q), by ? 'asked by ' + by : ''].filter(Boolean).join(', ');
+  if (tw) out.push({t: tw + (tw === 1 ? ' thing' : ' things') + ' from your Telegram to check', s:'prepared, not saved yet', b:'Open', f:() => askToggle(true)});
   if (S.loaded.leads){
     for (const {q, l} of allQuotes().filter(x => qStatus(x.q) === 'asked').sort((a, b) => n0(a.q.askedAt) - n0(b.q.askedAt)))
       out.push({t:'Give a price: ' + (l.name || 'client'), s: qtxt(q, q.askedBy || q.by), b:'Give price', f:() => openQuote(l, q, 'price')});
