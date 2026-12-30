@@ -143,7 +143,7 @@ async function reply(id: string, rid: string, text: string, by: string, allowed:
   const mark = (state: string, error = '') => patch(id, (x) => { const m = (x.msgs || []).find((y: any) => y.id === rid); if (!m) return null; m.state = state; if (error) m.error = error; else delete m.error; return x; });
   const before = d.msgs.filter((m: any) => m.id !== rid && m.mid), last = [...before].reverse().find((m: any) => m.dir === 'in') || before[before.length - 1], lastIn = [...d.msgs].reverse().find((m: any) => m.dir === 'in');
   const quote = lastIn ? '\n\nOn ' + new Date(lastIn.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ', ' + lastIn.by + ' wrote:\n' + String(lastIn.text).slice(0, 3000).split('\n').map((l: string) => '> ' + l).join('\n') : '';
-  const raw = buildMail({ from: user, fromName: by + ' from FirstBox', to: d.email, subject: /^re:/i.test(d.subject || '') ? d.subject : 'Re: ' + (d.subject || 'Your enquiry'), text: text + quote, id: mid, inReplyTo: last?.mid, references: before.map((m: any) => m.mid) });
+  const raw = buildMail({ from: user, fromName: 'Team FirstBox', to: d.email, subject: /^re:/i.test(d.subject || '') ? d.subject : 'Re: ' + (d.subject || 'Your enquiry'), text: text + quote, id: mid, inReplyTo: last?.mid, references: before.map((m: any) => m.mid) });
   let c: any = null, timer: any; try {
     c = await Deno.connectTls({ hostname: env('LEAD_SMTP_HOST', 'smtp.hostinger.com'), port: 465 }); timer = setTimeout(() => { try { c.close(); } catch { /* closed */ } }, 40000);
     await sendMail(c, user, pass, d.email, raw);

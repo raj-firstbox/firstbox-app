@@ -4504,7 +4504,7 @@ function clientPending(client){
 }
 const pendFileName = c => pdfName('Pending deliveries ' + c + ' ' + fmtDate(today()));
 function pendMessage(c, P){
-  return 'Dear ' + c + ',\nPlease find attached the list of deliveries still pending from our side against your open purchase orders (' + P.pos.length + (P.pos.length === 1 ? ' PO' : ' POs') + ', ' + fmtN(P.pending) + ' pcs pending) as on ' + fmtDate(today()) + '.\nRegards,\nFirstBox';
+  return 'Dear ' + c + ',\nPlease find attached the list of deliveries still pending from our side against your open purchase orders (' + P.pos.length + (P.pos.length === 1 ? ' PO' : ' POs') + ', ' + fmtN(P.pending) + ' pcs pending) as on ' + fmtDate(today()) + '.\n' + SIGN;
 }
 async function buildPendingPdf(client){
   const withRates = false;   // Raj (Dec 2026): the printout is pieces only — no rates or values
@@ -7117,7 +7117,7 @@ function billFileName(b, receiving){ return pdfName((b.type === 'proforma' ? 'Pr
 function billMessage(b){
   const cl = b.client || {}, what = b.type === 'proforma' ? 'proforma invoice' : b.type === 'challan' ? 'delivery challan' : isNote(b) ? BILL_TYPE[b.type].toLowerCase() + (b.against && b.against.no ? ' (against invoice ' + b.against.no + ')' : '') : 'tax invoice';
   const amt = b.type === 'challan' ? '' : ' for ' + rsN(billCalc(b).total);
-  return 'Dear ' + (cl.name || 'Sir/Madam') + ',\nPlease find attached our ' + what + ' no. ' + (b.no || '') + (b.date ? ' dated ' + fmtDate(b.date) : '') + amt + '.\nThank you!\nRegards,\nFirstBox';
+  return 'Dear ' + (cl.name || 'Sir/Madam') + ',\nPlease find attached our ' + what + ' no. ' + (b.no || '') + (b.date ? ' dated ' + fmtDate(b.date) : '') + amt + '.\nThank you!\n' + SIGN;
 }
 function shareReadyCard(file, text){
   const old = document.getElementById('share-ready'); if (old) old.remove();
@@ -8468,7 +8468,7 @@ const payDocTxt = p => { const b = p.billId && S.bills.get(p.billId); return b ?
 function payMessage(p){
   const cfg = billCfg();
   return 'Dear ' + ((p.client || {}).name || 'Sir/Madam') + ',\nWe have received ' + rsN(p.amount) + ' on ' + fmtDate(p.date) + (p.mode ? ' by ' + p.mode : '') + (payRef(p) ? ' (' + (/UPI/.test(p.mode || '') ? 'a/c ' : 'ref. ') + payRef(p) + ')' : '') + (payDocTxt(p) ? ' ' + payDocTxt(p) : '') + '.' +
-    (n0(p.tds) ? '\nTDS deducted: ' + rsN(p.tds) + '.' : '') + '\nPayment receipt no. ' + (p.no || '') + ' is attached.\nThank you!\n' + (cfg.name || 'Firstbox');
+    (n0(p.tds) ? '\nTDS deducted: ' + rsN(p.tds) + '.' : '') + '\nPayment receipt no. ' + (p.no || '') + ' is attached.\nThank you!\n\n' + SIGN;
 }
 async function copyPayMsg(p, btn){
   const t = payMessage(p), old = btn.textContent;
@@ -9444,7 +9444,7 @@ function gst2bTab(box){
   if (notIn.length){
     box.append(head('Your bills not in any GSTR-2B yet (' + notIn.length + ')', 'The supplier hasn’t filed these in their GSTR-1 (or filed them with another number). You can claim the GST only once they file. Remind them.'));
     box.append(table(['Supplier', 'Bill no.', 'Date', 'Taxable', 'GST', ''], notIn.map(p => { const c = purCalc(p), s = supOf(p), ph = String((s && s.phone) || (p.sup || {}).phone || '').replace(/\D/g, '');
-      const msg2 = 'Dear ' + ((p.sup || {}).name || 'Sir/Madam') + ',\nYour bill no. ' + (p.no || '') + ' dated ' + fmtDate(p.date) + ' (' + rsN(c.total) + ') is not showing in our GSTR-2B. Please file it in your GSTR-1 with our GSTIN ' + upc(cfg.gstin) + '.\nThank you,\n' + (cfg.name || 'Firstbox');
+      const msg2 = 'Dear ' + ((p.sup || {}).name || 'Sir/Madam') + ',\nYour bill no. ' + (p.no || '') + ' dated ' + fmtDate(p.date) + ' (' + rsN(c.total) + ') is not showing in our GSTR-2B. Please file it in your GSTR-1 with our GSTIN ' + upc(cfg.gstin) + '.\n\n' + SIGN;
       return h('tr',{},
         h('td',{}, h('div',{class:'jobno'}, (p.sup || {}).name || '—'), h('div',{class:'sub'}, supGstin(p))), h('td',{}, h('button',{class:'linkbtn jcno', onclick:() => go('purchase', p.id)}, p.no || '—')), h('td',{}, fmtDate(p.date)),
         h('td',{class:'n'}, rs2(c.amount)), h('td',{class:'n'}, rs2(c.tax)),
@@ -12150,6 +12150,9 @@ function meetAsk(x, ok, cancel){
   dlg.addEventListener('cancel', e => { e.preventDefault(); close(); if (cancel) cancel(); });
   document.body.append(dlg); dlg.showModal();
 }
+// Every message ends the same way, never with a person's name (Raj, Dec 2026). reSign: a message saved earlier with a name under it.
+const SIGN = 'Warm Regards,\nTeam FirstBox';
+const reSign = t => String(t || '').replace(/(?:Warm )?Regards,\s*\n(?:[^\n]{0,60}\n)?(?:Team )?FirstBox\s*$/i, SIGN);
 const LEAD_SOURCES = [['online','Online enquiry'], ['indiamart','IndiaMART'], ['email','E-mail'], ['whatsapp','WhatsApp'], ['reference','Reference'], ['other','Other']];
 const LOG_KINDS = [['call','Call'], ['whatsapp','WhatsApp'], ['meeting','Meeting'], ['visit','Visit'], ['email','Email'], ['req','Requirement'], ['price','Price'], ['note','Note']];
 const QUOTE_PRINT = [['none','No printing'], ['1c','1 colour'], ['2c','2 colour'], ['4c','4 colour (CMYK)'], ['4c+p','4 colour + Pantone'], ['pantone','Pantone only']];
@@ -12712,16 +12715,16 @@ function quoteMessage(q, signer){
     'GST ' + fmtN(q.gst, 1) + '% extra.', 'Transport charges extra, as actual (paid by the client).',
     'This quote is valid for ' + QUOTE_VALID + ' days.',   // Raj: no delivery line; always 15 days (Dec 2026)
     q.note ? q.note : null, '',
-    'Regards,', signer || myName(), 'FirstBox'
+    SIGN
   ].filter(x => x != null).join('\n').replace(/\n{3,}/g, '\n\n');
 }
 // The request as Raj reads it (in the app, and on WhatsApp if the salesperson also sends it there).
 function quoteAskText(q){
   const its = quoteItems(q), many = its.length > 1;
-  return ['Quote needed – ' + (q.name || 'client') + (q.contact ? ' (' + q.contact + ')' : ''), 'Date: ' + fmtDate(q.date || today()), '',
+  return ['Quote needed – ' + (q.name || 'client') + (q.contact ? ' (' + q.contact + ')' : ''), 'Asked by ' + (q.askedBy || myName()) + ' on ' + fmtDate(q.date || today()), '',
     ...its.flatMap((it, k) => [many ? 'Box ' + (k + 1) + ':' : null, ...itemSpec(it), 'Quantity: ' + (it.rows.map(r => r.qty ? fmtN(r.qty) : '').filter(Boolean).join(' / ') || '—') + ' pcs', '']),
-    q.askNote ? 'Note: ' + q.askNote : null, q.askNote ? '' : null, 'From ' + (q.askedBy || myName()) + ' · Firstbox app → Sales & marketing → Quotes']
-    .filter(x => x != null).join('\n').replace(/\n{3,}/g, '\n\n');
+    q.askNote ? 'Note: ' + q.askNote : null]
+    .filter(x => x != null).join('\n').trim().replace(/\n{3,}/g, '\n\n');
 }
 function updQuote(leadId, quoteId, fn){
   const cur = S.leads.get(leadId); if (!cur) return null;
@@ -13115,11 +13118,11 @@ const piOf = q => q.pi || null;
 const piRequests = () => allQuotes().filter(x => (piOf(x.q) || {}).status === 'requested').sort((a, b) => n0(a.q.pi.at) - n0(b.q.pi.at));
 function piText(q, l){
   const pi = q.pi || {};
-  return ['Proforma invoice needed – ' + ((l && l.name) || q.name || 'client') + (q.contact ? ' (' + q.contact + ')' : ''),
+  return ['Proforma invoice needed – ' + ((l && l.name) || q.name || 'client') + (q.contact ? ' (' + q.contact + ')' : ''), 'Asked by ' + (pi.by || myName()),
     pi.noGst ? 'GST number: not available – ' + (pi.reason || '') : 'GST number: ' + (pi.gstin || '—'), '',
     ...quoteItems(q).flatMap((it, k) => [quoteItems(q).length > 1 ? 'Box ' + (k + 1) + ':' : null, ...itemSpec(it),
       ...it.rows.filter(r => r.qty).map(r => fmtN(r.qty) + ' pcs @ ' + it.prints.map(p => priceTxt(it, p, r)).join(' / ')), '']),
-    pi.notes ? 'Notes: ' + pi.notes : null, pi.notes ? '' : null, 'From ' + (pi.by || myName())].filter(x => x != null).join('\n').replace(/\n{3,}/g, '\n\n');
+    pi.notes ? 'Notes: ' + pi.notes : null].filter(x => x != null).join('\n').trim().replace(/\n{3,}/g, '\n\n');
 }
 // Owner/admin: a proforma made from the request — client (with GSTIN, state, PAN), one line per quantity × printing option at the quoted price.
 let pfqBusy = false;
@@ -13161,7 +13164,7 @@ function quoteActs(q, l){ const own = isOwnerRole(), st = qStatus(q);
         st === 'rejected' && own ? h('button',{type:'button', class:'btn small', title:'Put it back to waiting for price', onclick:e => { e.stopPropagation(); unrejectQuote(l, q); }}, 'Undo reject') : null,
         st === 'priced' && own ? h('button',{type:'button', class:'btn small primary', title:'Change the price until it is marked as sent to the client', onclick:e => { e.stopPropagation(); openQuote(l, q, 'price'); }}, 'Edit price') : null,
         st === 'priced' ? h('button',{type:'button', class:'btn small' + (own ? '' : ' primary'), onclick:e => { e.stopPropagation(); openQuote(l, q, 'send'); }}, 'Send to client') : null,
-        st === 'sent' ? h('button',{type:'button', class:'btn small', onclick: async e => { e.stopPropagation(); const b = e.currentTarget; await copyText(q.message || ''); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy message', 1500); }}, 'Copy message') : null,
+        st === 'sent' ? h('button',{type:'button', class:'btn small', onclick: async e => { e.stopPropagation(); const b = e.currentTarget; await copyText(reSign(q.message)); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy message', 1500); }}, 'Copy message') : null,
         (own && st !== 'asked' && st !== 'rejected') || (S.role === 'sales' && !piOf(q)) ? h('button',{type:'button', class:'btn small' + (st === 'rejected' && !own ? ' primary' : ''), title: st === 'asked' ? 'Correct this quotation request' : own ? 'Check and correct this quote' : 'Change this request — it goes back for a new price', onclick:e => { e.stopPropagation(); openQuote(l, q, 'edit'); }}, st === 'rejected' && !own ? 'Edit and request again' : st === 'asked' || !own ? 'Edit request' : st === 'priced' ? 'Edit box details' : 'Edit quote') : null,
         st === 'rejected' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small danger', title:'The client does not want it any more', onclick:e => { e.stopPropagation(); deleteReqAsk(l, q); }}, 'Delete request') : null,
         st === 'sent' && !piOf(q) && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small primary', onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, 'Send for proforma invoice') : null,
@@ -13169,7 +13172,7 @@ function quoteActs(q, l){ const own = isOwnerRole(), st = qStatus(q);
         piOf(q) ? h('button',{type:'button', class:'btn small' + (own && q.pi.status === 'requested' ? ' primary' : ''), onclick:e => { e.stopPropagation(); openQuote(l, q, 'pi'); }}, own && q.pi.status === 'requested' ? 'Make proforma' : 'Proforma request') : null,
         st === 'sent' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small', title:'The price you quoted or agreed with the client', onclick:e => { e.stopPropagation(); openQuote(l, q, 'quoted'); }}, 'Quoted price') : null,
         st !== 'asked' && st !== 'rejected' && (own || S.role === 'sales') ? h('button',{type:'button', class:'btn small', title:'Same boxes, new quantities', onclick:e => { e.stopPropagation(); requoteQty(l, q); }}, 'Request another quantity') : null,
-        st === 'sent' && byMail(l) ? h('button',{type:'button', class:'btn small', onclick:e => { e.stopPropagation(); sdCompose(l, false, {text: q.message}); }}, 'E-mail') : st === 'sent' && waNumber(l.phone) ? h('a',{class:'btn small', href:'https://wa.me/' + waNumber(l.phone) + '?text=' + encodeURIComponent(q.message || ''), target:'_blank', rel:'noopener', onclick:e => e.stopPropagation()}, 'WhatsApp') : null].filter(Boolean);
+        st === 'sent' && byMail(l) ? h('button',{type:'button', class:'btn small', onclick:e => { e.stopPropagation(); sdCompose(l, false, {text: reSign(q.message)}); }}, 'E-mail') : st === 'sent' && waNumber(l.phone) ? h('a',{class:'btn small', href:'https://wa.me/' + waNumber(l.phone) + '?text=' + encodeURIComponent(reSign(q.message)), target:'_blank', rel:'noopener', onclick:e => e.stopPropagation()}, 'WhatsApp') : null].filter(Boolean);
 }
 function quoteTable(items, inLead){
   const own = isOwnerRole();
@@ -13293,7 +13296,7 @@ function sdMessage(l){
     : l.stage === 'meet' ? 'I am looking forward to our meeting' + (l.nextFollow && l.nextFollow >= today() ? ' on ' + fmtDate(l.nextFollow) : '') + '. Please let me know if the time still suits you.'
     : l.stage === 'prod' ? 'Your order is in production. I will keep you updated.'
     : 'Thank you for your enquiry with FirstBox. Please share the box size, quantity and printing you need, and I will get the price for you.';
-  return ['Hello' + (who ? ' ' + who : '') + ',', '', body, '', 'Regards,', myName(), 'FirstBox'].join('\n');
+  return ['Hello' + (who ? ' ' + who : '') + ',', '', body, '', SIGN].join('\n');
 }
 // ---- actions ----
 const sdSave = x => { saveLead(x); renderCrm(); notifySoon(); };
@@ -13336,7 +13339,7 @@ const sdMsgBtn = (l, fn, label, cls) => h('button',{type:'button', class: cls ||
 const aiNote = {};
 function aiBar(o){
   if (!window.firstboxReply || isRO()) return null;
-  const key = o.kind + o.id, say = h('div',{class:'aisay', role:'status', 'aria-live':'polite'}), sign = '\n\nRegards,\n' + myName() + '\nFirstBox'; let on = false, before = null;
+  const key = o.kind + o.id, say = h('div',{class:'aisay', role:'status', 'aria-live':'polite'}), sign = '\n\n' + SIGN; let on = false, before = null;
   const note = h('input',{type:'text', value: aiNote[key] || '', 'aria-label':'What should it say (optional)', placeholder:'Optional: what to say, or paste the client’s message', oninput:e => { aiNote[key] = e.target.value; }, onkeydown:e => { if (e.key === 'Enter'){ e.preventDefault(); run('write', main); } }});
   const put = t => { o.area.value = t; o.set(t); };
   const undo = h('button',{type:'button', class:'linkbtn', hidden:true, onclick:() => { put(before); undo.hidden = true; say.textContent = ''; }}, 'Undo');
@@ -13443,8 +13446,8 @@ function inqMakeClient(x){
   logLead(l, 'note', 'Added (E-mail)'); saveLead(l); inqSet(x, {status: 'client', leadId: l.id}, l.name + ' is now a client');
 }
 const inqFirst = x => { const who = String(x.name || '').trim().split(/\s+/)[0], ask = ['the size (length × width × height)', x.qty ? '' : 'the quantity', 'the printing and finish you want'].filter(Boolean);
-  return 'Hello' + (who && !/@/.test(who) ? ' ' + who : '') + ',\n\nThank you for writing to FirstBox' + (x.product ? ' about ' + (x.qty ? fmtN(x.qty) + ' pcs of ' : '') + x.product.charAt(0).toLowerCase() + x.product.slice(1) : '') + '.\n\nTo give you the right price, please share ' + ask.join(', ') + ', and the date you need them by. If you have a photo or artwork, please attach it.\n\nRegards,\n' + myName() + '\nFirstBox'; };
-const inqDraft = x => { const D = S.inqDrafts = S.inqDrafts || {}; return D[x.id] != null ? D[x.id] : x.status === 'client' || inqMsgs(x).some(m => m.dir === 'out') ? 'Hello,\n\n\n\nRegards,\n' + myName() + '\nFirstBox' : inqFirst(x); };
+  return 'Hello' + (who && !/@/.test(who) ? ' ' + who : '') + ',\n\nThank you for writing to FirstBox' + (x.product ? ' about ' + (x.qty ? fmtN(x.qty) + ' pcs of ' : '') + x.product.charAt(0).toLowerCase() + x.product.slice(1) : '') + '.\n\nTo give you the right price, please share ' + ask.join(', ') + ', and the date you need them by. If you have a photo or artwork, please attach it.\n\n' + SIGN; };
+const inqDraft = x => { const D = S.inqDrafts = S.inqDrafts || {}; return D[x.id] != null ? D[x.id] : x.status === 'client' || inqMsgs(x).some(m => m.dir === 'out') ? 'Hello,\n\n\n\n' + SIGN : inqFirst(x); };
 // One e-mail reply. The same text pressed twice keeps its id, so it can't go out twice.
 async function inqSend(x, text){
   const R = S.inqRid = S.inqRid || {}, k = x.id + '|' + text, rid = R[k] = R[k] || 'r' + uid() + Date.now().toString(36);
@@ -13456,7 +13459,7 @@ function inqTalk(x){
   const D = S.inqDrafts = S.inqDrafts || {}, ro = isRO() || !window.firstboxLeads, time = t => fmtDate(ymd(new Date(t))) + ', ' + new Date(t).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'});
   const say = h('p',{class:'dn', role:'status'}), area = h('textarea',{rows:13, 'aria-label':'Your reply', oninput:e => { D[x.id] = e.target.value; }}, inqDraft(x));
   const send = h('button',{type:'button', class:'sdb o', onclick:async () => {
-    const text = area.value.trim(); if (!text || /^Hello,\s*Regards,/.test(text.replace(/\s+/g, ' '))){ say.textContent = 'Write the reply first.'; area.focus(); return; }
+    const text = area.value.trim(); if (!text || /^Hello,\s*(?:Warm )?Regards,/i.test(text.replace(/\s+/g, ' '))){ say.textContent = 'Write the reply first.'; area.focus(); return; }
     send.disabled = area.disabled = true; say.textContent = 'Sending…';
     try { await inqSend(x, text); delete D[x.id]; sdToast('Reply sent to ' + x.email); send.blur(); renderCrm(); notifySoon(); }
     catch(e){ send.disabled = area.disabled = false; say.textContent = e.message; }
