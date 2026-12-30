@@ -8,7 +8,7 @@
 // The link is kept in config/telegram {chat, user, name, bot, code, codeAt, at}.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { TOOLS } from '../_shared/tools.ts';
+import { openDetails, TOOLS } from '../_shared/tools.ts';
 
 const env = (k: string, d = '') => Deno.env.get(k) ?? d;
 const MODEL = env('ANTHROPIC_ASSISTANT_MODEL', 'claude-sonnet-5-5'), TOKEN = env('TELEGRAM_BOT_TOKEN').trim(), WAIT = Number(env('TELEGRAM_WAIT_MS', '2500'));
@@ -48,7 +48,7 @@ What to do with a message
 - One message can hold several of these: handle all.
 
 Ask when in doubt
-- He wants to be asked rather than have wrong work prepared. If something needed is missing, a name or figure could be read two ways, a client is not in the CLIENTS list or two could fit, or it is unclear what he wants, call ask_raj alone with ONE short question holding all doubts and up to 5 tap answers. For a PI or invoice, ask the GST rate (5% or 18%) if he did not say it. Do not ask about optional details.
+- He wants to be asked rather than have wrong work prepared. If something needed is missing, a name or figure could be read two ways, a client is not in the CLIENTS list or two could fit, or it is unclear what he wants, call ask_raj alone with ONE short question holding all doubts and up to 5 tap answers. For a PI or invoice, ask the GST rate (5% or 18%) if he did not say it. For a sample or job card, also ask for the details the floor needs that he has not given: the tool tells you which. List them all in the one question, so he can answer in one message, and give the tap answer "I will fill it in the app". If he taps that, or answers only some, prepare it with what you have and details_later true; do not ask a second time.
 - Use only what he said. Never invent a client, quantity, rate, size, GST rate or date. Use the client's exact name from the CLIENTS list; a new name only after he says it is a new client.
 - "2k" = 2000, "dedh hazaar" = 1500, "1 lakh" = 100000. Rate is rupees for one piece before GST; inclusive only if he says so. Dates are YYYY-MM-DD.
 - To change waiting work, call the same tool again with the whole details and replaces = its number.
@@ -81,13 +81,14 @@ async function answer(chat: number, mine: string) {
     const lines = log.filter((x) => x.data.at > Date.now() - 3 * 86400000).slice(-30).filter((x) => !open.includes(x)).map((x) => india(x.data.at).slice(0, 16).replace('T', ' ') + (x.data.who === 'me' ? ' Raj: ' : ' You: ') + String(x.data.text).slice(0, 1500) + ((x.data.saved || []).length ? ' [saved: ' + x.data.saved.map((s: any) => s.text).join('; ') + ']' : ''));
     const msgs: any[] = [{ role: 'user', content: 'EARLIER MESSAGES:\n' + (lines.join('\n') || '(none)') + '\n\nWORK STILL WAITING IN THE APP:\n' + (waiting.map((w) => 'number ' + w.d.n + ' ' + w.d.name + ' ' + JSON.stringify(w.d.input)).join('\n').slice(0, 20000) || '(none)') + '\n\nRAJ NOW WRITES:\n' + open.map((x) => x.data.text).join('\n') }];
     const context = 'Today is ' + day + ' ' + today + ' (India). Sales team: ' + (people.join(', ') || 'none') + '.\nCLIENTS:\n' + (names.join('\n') || '(none)');
+    const asked = !!log.filter((x) => x.data.who === 'app').at(-1)?.data.asked;   // he is answering a question: what is still open now is left for the app
     for (let step = 0; step < 6; step++) {
       const c = await claude(msgs, context), use = c.filter((x) => x.type === 'tool_use'), text = c.filter((x) => x.type === 'text').map((x) => x.text).join('\n').replace(/\*\*(.+?)\*\*/g, '$1').trim();
       if (!step && await later()) return;   // he wrote more meanwhile: the newer message answers for both
       if (!use.length) { out.text = text; break; }
       msgs.push({ role: 'assistant', content: c });
       const q = use.find((u) => u.name === 'ask_raj');
-      if (q) { out.text = String(q.input?.question || text || 'Can you say that again?').trim(); opts = (Array.isArray(q.input?.options) ? q.input.options : []).map((x: any) => String(x).trim()).filter(Boolean).slice(0, 5); break; }
+      if (q) { out.asked = true; out.text = String(q.input?.question || text || 'Can you say that again?').trim(); opts = (Array.isArray(q.input?.options) ? q.input.options : []).map((x: any) => String(x).trim()).filter(Boolean).slice(0, 5); break; }
       if (!step) await Promise.all(open.map((x) => put('asktg', x.id, { ...x.data, ans: true })));
       const res = [];
       for (const u of use) {
@@ -96,9 +97,11 @@ async function answer(chat: number, mine: string) {
           const t = String(i.text || '').trim(), due = /^\d{4}-\d\d-\d\d$/.test(i.due || '') && i.kind !== 'note' ? i.due : '';
           if (!t) r = { error: 'No text' };
           else { const id = uid(); await put('diary', id, { kind: i.kind === 'note' ? 'note' : 'todo', text: t, client: String(i.client || '').trim(), date: today, due, from: 'telegram', createdAt: Date.now(), updatedAt: Date.now() }); out.saved.push({ id, kind: i.kind === 'note' ? 'note' : 'todo', text: t, due }); r = { saved: true, due: due || 'no date' }; }
+        } else if (openDetails(u.name, i).length && !asked) {
+          r = { not_prepared: true, ask_raj_first: openDetails(u.name, i), then: 'Ask him for all of these in one ask_raj question. After his answer call this tool again.' };
         } else if (MINE.some((t: any) => t.name === u.name)) {
           const old = i.replaces && waiting.find((w) => w.d.n === Number(i.replaces) && w.d.name === u.name); if (old) { old.d.state = 'replaced'; await put('asktg', old.doc.id, old.doc.data); }
-          const input = { ...i }; delete input.replaces; delete input.doubts_cleared; const d = { n: ++n, name: u.name, input, state: 'wait' }; out.drafts.push(d); r = { waiting_in_app: true, number: d.n };
+          const input = { ...i }; delete input.replaces; delete input.doubts_cleared; delete input.details_later; const d = { n: ++n, name: u.name, input, state: 'wait' }; out.drafts.push(d); r = { waiting_in_app: true, number: d.n };
         } else r = { error: 'Not possible from Telegram' };
         res.push({ type: 'tool_result', tool_use_id: u.id, content: JSON.stringify(r) });
       }

@@ -5679,15 +5679,26 @@ function askJobCard(i){
   const opts = TMP_COAT_OPTS[i.coating === 'lam' ? f.lamType || 'thermal' : i.coating] || [], hit = opts.find(x => normC(x) === normC(i.coating_name)); if (hit){ f.opt = hit; } else if (i.coating_name) f.note = [f.note, i.coating_name].filter(Boolean).join(', ');
   if (i.coating === 'lam' && !f.lamType && hit && !['Gloss', 'Matte'].includes(hit)) f.lamType = 'thermal';
   const jobs = (i.jobs || []).map(j => ({id: uid(), name: String(j.name || '').trim(), rows: (j.sheets || []).map(s => ({...tmpBlankRow(), len: v(s.length), wid: v(s.width), paper: s.paper || '', gsm: v(s.gsm), sheets: v(s.sheets), print: s.printing || '', rpt: s.new_or_repeat || '', name: s.name || '', qty: v(s.qty), rate: v(s.rate)})).filter(tmpRowUsed)})).filter(j => j.name || j.rows.length);
-  if (!String(i.party || '').trim() || !jobs.length) return {error: 'The party and at least one job are needed.'}; { const q = askDoubts(i, askOld(i), [askNewClient(i.party, p.hit), i.job_type ? '' : 'Is this a rigid box, a carton or a printing job?']); if (q) return q; }
+  if (!String(i.party || '').trim() || !jobs.length) return {error: 'The party and at least one job are needed.'}; { const q = askDoubts(i, askOld(i), [askNewClient(i.party, p.hit), askOpen('job', i)]); if (q) return q; }
   const c = askCard('job', i, {t: {date: askIso(i.date) || today(), party: p.hit ? p.hit.name : String(i.party).trim(), jtype: i.job_type || '', jobs, fab: f, notes: i.notes || '', boards: i.job_type === 'rigid' ? (i.boards || []).map(b => ({id: uid(), thick: v(b.thickness_mm).replace(/\s*mm$/i, ''), col: b.colour || '', note: b.note || ''})) : []}});
   return {card: c.id, party: c.t.party, party_known: !!p.hit, boards_left_out: i.job_type !== 'rigid' && (i.boards || []).length ? 'Kappa board is only for job type rigid' : undefined};
+}
+// Details the floor needs that he has not given (same list as openDetails in supabase/functions/_shared/tools.ts)
+function askOpen(kind, i){
+  const out = [], need = (ok, t) => { if (!ok) out.push(t); };
+  if (kind === 'sample'){
+    if (i.product === 'rigid') need(i.box_type, 'type of rigid box'); if (i.product !== 'corr') need(i.style, i.product === 'mono' ? 'laser cut or die cut proofing' : 'basic (no dies) or with insert and dies');
+    need(i.paid, 'paid or free'); need(i.as_product_received || (i.length && i.width && i.height), 'size, or as per product received'); if (i.product === 'rigid') need(i.board_mm, 'board thickness'); if (i.product === 'mono') need(i.paper && i.gsm, 'paper and GSM'); if (i.product === 'corr') need(i.ply, 'ply');
+    need(i.printed, 'printed or not'); need(i.lamination, 'lamination'); need(i.qty, 'number of samples'); }
+  else { const sh = (i.jobs || []).flatMap(j => j.sheets || []), every = k => sh.length && sh.every(x => x[k]);
+    need(i.job_type, 'rigid box, carton or printing job'); need(every('length') && every('width'), 'sheet size'); need(every('paper') && every('gsm'), 'paper and GSM'); need(every('sheets'), 'number of sheets'); need(every('printing'), 'printing'); need(i.coating, 'lamination or other coating'); }
+  return out.length ? 'Not given yet: ' + out.join('; ') + '.' : '';
 }
 function askSample(i){
   const p = askPick(i.client), n = v => n0(v) || null, st = {client: p.hit ? p.hit.name : String(i.client || '').trim(), prod: i.product, make: i.product === 'corr' ? 'corrdie' : SMP_MAKE_FOR[i.product] && SMP_MAKE_FOR[i.product].includes(i.style) ? i.style : '', boxType: i.product === 'mono' ? 'mono' : i.product === 'corr' ? 'corrugated' : i.box_type || '',
     sizeBy: i.as_product_received ? 'product' : 'input', l: n(i.length), w: n(i.width), h: n(i.height), paper: i.paper || '', gsm: n(i.gsm), board: String(i.board_mm || '').replace(/\s*mm$/i, ''), ply: i.ply || '', print: i.printed || '', lam: i.lamination || '', fx: i.effects || [], fxNote: i.effects_note || '', insert: i.insert || '', qty: n(i.qty), notes: i.notes || '', paid: i.paid || ''};
   if (i.unit) st.unit = i.unit; if (i.insert) st.hasInsert = 'yes'; if (p.hit && p.hit.l) st.leadId = p.hit.l.id;
-  if (!st.client) return {error: 'Which client is the sample for?'}; { const q = askDoubts(i, askOld(i), [askNewClient(i.client, p.hit)]); if (q) return q; }
+  if (!st.client) return {error: 'Which client is the sample for?'}; { const q = askDoubts(i, askOld(i), [askNewClient(i.client, p.hit), askOpen('sample', i)]); if (q) return q; }
   const c = askCard('sample', i, {st}); return {card: c.id, client: st.client, client_known: !!p.hit, note: 'The sample form asks him for whatever is still open.'};
 }
 function askUpdate(i){
