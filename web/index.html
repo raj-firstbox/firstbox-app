@@ -1450,6 +1450,13 @@ dialog.leave,.sharecard{border-radius:22px}
 .aic{border:0;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1px #E2D9D2;color:var(--fg);font-size:13.5px;font-weight:500;min-height:34px;padding:5px 11px}.aic:hover{background:#FFF6F0}.aibar[aria-busy] button{opacity:.55}.aisay{font-size:14px;color:var(--muted)}.aisay:empty{display:none}.aisay.warn{color:#6F5200;background:var(--warn-soft);border-radius:10px;padding:8px 10px;font-weight:600}.aisay.bad{color:#A52B23}
 @media (max-width:640px){.aitop{flex-wrap:wrap}.aitop input{flex:1 1 100%}.aiw{flex:1!important}.aic{min-height:40px}}
 #sdmsg{max-height:calc(100dvh - 24px);overflow:auto}
+/* PI assistant */
+.dhb{display:flex;gap:10px;flex-wrap:wrap}.dneed.dask{background:#EB6123}.dneed.dask:hover{background:#D4531A}
+#view-ask{max-width:760px;margin-inline:auto}#view-ask .asklead{margin:-6px 0 18px;max-width:60ch}.asklog{display:grid;gap:10px;margin-bottom:16px}.askm{justify-self:start;max-width:88%;background:#fff;border-radius:16px;padding:12px 16px;box-shadow:var(--dsh)}.askm p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.askm.me{justify-self:end;background:#FFE6D8;box-shadow:none}.askm.bad{background:#FCEBE9;color:#8E241D;box-shadow:none}.askmade{margin-top:12px;flex-wrap:wrap}
+.askpi{padding:22px;margin-bottom:16px}.askpi h2{margin:0;overflow-wrap:anywhere}.askcl p{margin:3px 0 0}.askit{margin:16px 0 0}.askit>div{display:flex;justify-content:space-between;gap:18px;padding:13px 0;border-top:1px solid var(--line)}.askit>div>div{min-width:0}.askit .num,.askt b{white-space:nowrap;font-variant-numeric:tabular-nums}.askd{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 0;color:var(--muted);font-size:14.5px}.askq{margin:5px 0 0}.askt{border-top:1px solid var(--line);padding:12px 0;display:grid;gap:6px}.askt>div{display:flex;justify-content:space-between;gap:16px}.askt .tot{font-size:19px;padding-top:8px}.askpi>.row{margin-top:14px;flex-wrap:wrap}
+.askwarn{margin:12px 0 0;color:#6F5200;background:var(--warn-soft);border-radius:12px;padding:10px 12px;font-size:14.5px}.askwarn label{display:flex;gap:9px;align-items:flex-start}.askwarn input{flex:none;margin-top:3px}
+.askbox{padding:14px}.askbox textarea{width:100%;min-height:88px;border:0;background:transparent;resize:vertical;padding:6px;box-shadow:none}.askbox .row{align-items:center}.askbox .btn{margin-left:auto}.askbox:focus-within{box-shadow:0 0 0 2px #EB6123}.askbox textarea:focus{outline:0;box-shadow:none}
+@media (max-width:640px){.dhb{width:100%}.dneed.dask{justify-content:center}.askm{max-width:95%}.askpi{padding:17px}.askpi>.row .btn,.askmade .btn{flex:1 1 auto}}
 /* bars */
 .prog{height:10px;border-radius:8px;background:var(--track)}.prog>i{border-radius:8px;background:linear-gradient(90deg,#F58A55,#EB6123)}.prog.done>i{background:linear-gradient(90deg,#4DB27A,#1C7743)}
 .mix{padding:18px 20px;margin-bottom:20px}
@@ -1597,6 +1604,7 @@ nav.jump:not([aria-label="Calculators"]){width:fit-content;max-width:100%}
   <section id="view-acct" hidden></section>
   <section id="view-safety" hidden></section>
   <section id="view-diary" hidden></section>
+  <section id="view-ask" hidden></section>
   <section id="view-wa" hidden></section>
   <section id="view-purchase" hidden></section>
   <section id="view-bill" hidden></section>
@@ -1618,7 +1626,7 @@ nav.jump:not([aria-label="Calculators"]){width:fit-content;max-width:100%}
 <script src="vendor/supabase.js"></script>
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="config.js?v=df28e7afb3"></script>
-<script src="firstbox-cloud.js?v=dc27cf1cb1"></script>
+<script src="firstbox-cloud.js?v=d77959ed19"></script>
 <script>
 /* QRCode for JavaScript — Copyright (c) 2009 Kazuhiko Arase, MIT license (http://www.d-project.com/). "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
    Bundled from qrcode-terminal 0.12.0 vendor/QRCode for the Firstbox app (e-invoice QR codes). */
@@ -3940,7 +3948,7 @@ function go(view, id, force){
   if (view === 'orders') view = 'pos';
   if (view === 'acct' && !acctOK()) view = 'billhub';
   if (view === 'safety' && !acctOK()) view = homeView();
-  if (view === 'diary' && !acctOK()) view = homeView();
+  if ((view === 'diary' || view === 'ask') && !acctOK()) view = homeView();
   if (view !== S.view) S.dyEdit = null;
   if (view === 'wa' && !waOK()) view = homeView();
   if (S.role && S.role !== 'owner' && ROLES[S.role] && !canView(view)){ view = homeView(); id = null; }
@@ -4000,7 +4008,7 @@ function fromHash(){
   else if (hsh.startsWith('bill-')) go('bill', hsh.slice(5));
   else if (hsh.startsWith('pay-')) go('pay', hsh.slice(4));
   else if (hsh.startsWith('purchase-')) go('purchase', hsh.slice(9));
-  else go(['home','jobs','rates','history','cards','stock','team','past','orders','pos','samples','crm','bills','billing','clients','items','purch','billhub','ledger','acct','safety','wa','diary'].includes(hsh) ? hsh : homeView());
+  else go(['home','jobs','rates','history','cards','stock','team','past','orders','pos','samples','crm','bills','billing','clients','items','purch','billhub','ledger','acct','safety','wa','diary','ask'].includes(hsh) ? hsh : homeView());
 }
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { closeSettings(); if (b.dataset.go === 'crm') sideGo(SIDE.find(x => x.key === 'crm')); else go(b.dataset.go); }));
 // Settings menu (top-left gear): Rate list and Price history.
@@ -4021,7 +4029,7 @@ function render(){
   renderSide();
   const ready = S.role === 'owner' || !!ROLES[S.role];
   $('#view-access').hidden = ready;
-  if (!ready){ ['home','past','jobs','job','rates','history','cards','stock','card','team','orders','order','pos','samples','crm','bills','bill','billing','clients','items','pay','purch','purchase','billhub','ledger','acct','safety','wa','diary'].forEach(v => $('#view-' + v).hidden = true); renderAccess(); return; }
+  if (!ready){ ['home','past','jobs','job','rates','history','cards','stock','card','team','orders','order','pos','samples','crm','bills','bill','billing','clients','items','pay','purch','purchase','billhub','ledger','acct','safety','wa','diary','ask'].forEach(v => $('#view-' + v).hidden = true); renderAccess(); return; }
   $('#view-team').hidden = S.view !== 'team';
   $('#tab-team').setAttribute('aria-current', S.view === 'team' ? 'page' : 'false');
   $('#view-home').hidden = S.view !== 'home';
@@ -4056,6 +4064,7 @@ function render(){
   $('#view-acct').hidden = S.view !== 'acct';
   $('#view-safety').hidden = S.view !== 'safety';
   $('#view-diary').hidden = S.view !== 'diary';
+  $('#view-ask').hidden = S.view !== 'ask';
   $('#view-wa').hidden = S.view !== 'wa';
   $('#view-purchase').hidden = S.view !== 'purchase';
   $('#view-billing').hidden = S.view !== 'billing';
@@ -4099,6 +4108,7 @@ function render(){
   else if (S.view === 'acct') renderAcct();
   else if (S.view === 'safety') renderSafety();
   else if (S.view === 'diary') renderDiary();
+  else if (S.view === 'ask') renderAsk();
   else if (S.view === 'wa') renderWa();
   else if (S.view === 'purchase') renderPurchase();
   else if (S.view === 'billing') renderBilling();
@@ -5491,6 +5501,109 @@ function rememberClient(cl){
   }, 1200);
 }
 const clientFor = name => { const c = findClient(name, ''); return c ? {name:c.name, address:c.address || '', state:c.state || '', pin:c.pin || '', gstin:c.gstin || '', pan:c.pan || '', email:c.email || '', phone:c.phone || ''} : {name: name || '', address:'', state:'', pin:'', gstin:'', pan:'', email:'', phone:''}; };
+
+// ---------- PI assistant (Raj, Dec 2026: "an agent to whom I can send instructions … then it makes and sends me the PI", only for him) ----------
+// The owner types an instruction; the Edge Function pi-assistant turns it into details (client, items, qty, rate) or asks what is missing.
+// The details show as a card; "Make PI" numbers it, saves it as a normal proforma and gives the PDF. Nothing is saved before that press.
+const askState = () => S.ask = S.ask || {log: [], draft: null, last: null, busy: false, text: ''};
+function askClients(){   // the client book, then clients known only in Sales & marketing
+  const book = realClients().map(c => ({c, s: c.name + ' | ' + (GST_STATES[c.state] || '')})), have = new Set(book.map(x => coNorm(x.c.name).join('')));
+  for (const l of S.leads.values()){ const k = coNorm(l.name).join(''); if (k && !have.has(k)){ have.add(k); book.push({c: findClient(l.name, leadGstin(l)) || {name: l.name, phone: l.phone || '', email: l.email || '', gstin: leadGstin(l) || '', city: l.city}, s: l.name + ' | ' + (l.city || '')}); } }
+  return book;
+}
+const askBillClient = c => { const g = gstinInfo(c.gstin); return {name: c.name || '', address: c.address || '', state: c.state || (g && g.ok ? g.code : ''), pin: c.pin || '', gstin: c.gstin || '', pan: c.pan || (g && g.ok ? g.pan : ''), email: c.email || '', phone: c.phone || ''}; };
+async function askSend(text){
+  const a = askState(); text = String(text || '').trim(); if (!text || a.busy) return;
+  const chat = a.log.filter(m => m.text).slice(-12).map(m => ({who: m.who, text: m.text})), list = askClients(), d = a.draft;
+  a.log.push({who:'me', text}); a.busy = true; a.text = ''; renderAsk();
+  try {
+    if (!window.firstboxAsk) throw new Error('This works in the Firstbox app, not here.');
+    const r = await window.firstboxAsk.pi({text, chat, today: today(), clients: list.map(x => x.s), last: a.last, draft: d ? d.raw : null});
+    if (r.ask) a.log.push({who:'app', text: r.ask});
+    else {
+      const p = r.pi, hit = p.clientNo ? (list[p.clientNo - 1] || {}).c : null; let cl = hit ? askBillClient(hit) : askBillClient({name: p.client}), warn = '';
+      // the same client as in the draft stays as it is (a GST number typed earlier is not lost)
+      const from = normC(cl.name), same = !!d && (from === d.from || from === normC(d.client.name)); if (same) cl = d.client;
+      if (p.gstin && p.gstin !== String(cl.gstin || '').toUpperCase()){
+        const g = gstinInfo(p.gstin), saved = realClients().find(c => String(c.gstin || '').toUpperCase() === p.gstin);
+        if (!g || !g.ok) warn = 'The GST number ' + p.gstin + ' is not correct, so it is left out. Check it and type it again.';
+        else if (saved) cl = askBillClient(saved);
+        else { cl = {...cl, gstin: p.gstin, state: g.code, pan: g.pan, address:'', pin:''};
+          if (gstLookupReady()) try { const x = clientFromTaxpayer(await window.firstboxGst.lookup(p.gstin) || {}, p.gstin); if (x.name) cl = {...cl, name: x.name, address: x.address, pin: x.pin}; } catch(e){}
+          if (!cl.address) warn = 'The address could not be fetched from the GST number. Add it with Edit by hand.'; }
+      }
+      const c = billCfg(), incl = p.items.some(i => i.inclusive);
+      const items = p.items.map(i => { const s = findItem(i.name), gst = i.gst != null ? i.gst : s && s.gst != null ? n0(s.gst) : n0(c.gst);
+        return {id: uid(), name: i.name, hsn: (s && s.hsn) || c.hsn, size:'', desc: rtEsc(i.desc), qty: i.qty, unit: (s && s.unit) || c.unit, rate: i.inclusive ? r2(i.rate / (1 + gst / 100)) : i.rate, gst}; });
+      const extras = p.extras.map(e => ({id: uid(), label: e.label || (e.sign < 0 ? 'Discount' : 'Additional charges'), sign: e.sign, mode: e.mode, val: e.val}));
+      a.draft = {raw: {...p, client: cl.name, gstin: cl.gstin || ''}, from: same ? d.from : from, client: cl, items, extras, date: p.date || '', terms: p.terms, warn, incl, smp: same ? d.smp : new Set()};
+      a.log.push({who:'app', text: d ? 'Changed. Check it below.' : 'Here is the PI. Check it, then press Make PI.'});
+    }
+  } catch(e){ a.log.push({who:'app', bad: true, note: e.message}); a.text = a.text || text; }
+  a.busy = false; if (S.view === 'ask') renderAsk(true);
+}
+function askBill(){
+  const d = askState().draft, c = billCfg();
+  const b = newBill('proforma', {client: clone(d.client), items: clone(d.items), adj: clone(d.extras), fromAsk: true});
+  if (d.date) b.date = d.date;
+  if (d.terms) b.payTerms = [c.pfPayTerms, d.terms].filter(Boolean).join('\n');
+  const smp = smpAdjFor(b), on = smp.filter(x => d.smp.has(x.id));
+  for (const x of on) b.adj.push({id: uid(), label:'Sampling charge adjusted (' + x.id + ')', sign: -1, mode:'amt', val: n0(x.adjust)});
+  if (on.length) b.smpAdj = on.map(x => x.id);
+  if (smp.length) b.smpAsked = true;
+  return {b, smp};
+}
+async function askMake(btn){
+  const a = askState(); if (a.busy || !a.draft) return;
+  const {b} = askBill(), dup = dupNoMsg(b, false); if (dup){ a.log.push({who:'app', bad: true, note: dup}); return renderAsk(true); }
+  a.busy = true; btn.disabled = true; btn.textContent = 'Making…'; b.updatedAt = Date.now();
+  const ok = await flush('invoices/' + b.id, () => clone(b));
+  a.busy = false;
+  if (!ok){ a.log.push({who:'app', bad: true, note:'The PI could not be saved. Check your internet and press Make PI again.'}); return renderAsk(true); }
+  if (!S.bills.has(b.id)) S.bills.set(b.id, b);
+  (S.billDone = S.billDone || new Set()).add(b.id);
+  b.items.forEach(rememberItem); if (b.client.gstin) rememberClient(b.client);
+  a.last = a.draft.raw; a.draft = null; a.text = ''; a.log.push({who:'app', bill: b.id, text:'PI ' + b.no + ' made for ' + b.client.name + '.'});
+  renderAsk(true);
+  const dl = [...document.querySelectorAll('#view-ask [data-askdl]')].pop(); if (dl) dl.click();   // the PDF comes at once
+}
+function askCard(){
+  const a = askState(), d = a.draft, {b, smp} = askBill(), c = billCalc(b), cl = b.client;
+  const ready = S.loaded.bills, make = h('button',{type:'button', class:'btn primary', disabled: !ready || a.busy ? true : null, onclick:() => askMake(make)}, ready ? 'Make PI ' + b.no : 'Loading your PIs…');
+  const line = (l, v, cls) => h('div',{class: cls || ''}, h('span',{}, l), h('b',{}, v));
+  return h('section',{class:'card askpi', 'aria-label':'The PI to check'},
+    h('div',{class:'askcl'}, h('h2',{}, cl.name), h('p',{class:'note'}, [cl.gstin ? 'GSTIN ' + cl.gstin : '', cl.address, cl.pin].filter(Boolean).join(', ') || 'Only the name is known.'), h('p',{class:'note'}, 'Date ' + fmtDate(b.date))),
+    d.warn ? h('p',{class:'askwarn'}, d.warn) : null,
+    !cl.gstin && !d.warn ? h('p',{class:'askwarn'}, 'No GST number for this client, so the PI has only ' + (cl.address ? 'the name and address' : 'the name') + ' and is taxed as ' + (billInter(b) ? 'another state' : 'Delhi') + '. Type the GST number below to add it.') : null,
+    h('div',{class:'askit'}, c.rows.map(r => h('div',{}, h('div',{}, h('b',{}, r.it.name), r.it.desc ? h('p',{class:'askd'}, descPlain(r.it.desc)) : null, h('p',{class:'askq'}, fmtN(r.it.qty) + ' pcs × ' + rsN(r.it.rate) + ', GST ' + n0(r.it.gst) + '%')), h('b',{class:'num'}, rsN(r.amt))))),
+    d.incl ? h('p',{class:'note'}, 'The rate you gave includes GST. The rate shown is before GST.') : null,
+    smp.length ? h('div',{class:'askwarn'}, smp.map(x => h('label',{}, h('input',{type:'checkbox', checked: d.smp.has(x.id) ? true : null, onchange:e => { e.target.checked ? d.smp.add(x.id) : d.smp.delete(x.id); renderAsk(); }}), 'Take off the sampling charge already paid (' + x.id + ', ' + rsN(x.adjust) + ')'))) : null,
+    h('div',{class:'askt'}, line('Amount', rsN(c.amount)), Object.entries(c.taxes).map(([g, v]) => line((c.inter ? 'IGST ' : 'CGST + SGST ') + g + '%', rsN(v))), c.adj.map(x => line(adjLabel(x), (x.amt < 0 ? '− ' : '+ ') + rsN(Math.abs(x.amt)))), c.round ? line('Round off', (c.round < 0 ? '− ' : '+ ') + rsN(Math.abs(c.round))) : null, line('Total', rsN(c.total), 'tot')),
+    d.terms ? h('p',{class:'askd'}, h('b',{}, 'Terms: '), d.terms) : null,
+    h('div',{class:'row'}, make,
+      h('button',{type:'button', class:'btn', disabled: !ready || a.busy ? true : null, onclick:() => { const x = askBill().b; a.last = d.raw; a.draft = null; a.log.push({who:'app', text:'Opened for editing by hand. Press Save there to keep it.'}); S.bills.set(x.id, x); NEWDOC.add(x.id); go('bill', x.id); pageSave('invoices/' + x.id, () => clone(S.bdraft || x)); }}, 'Edit by hand'),
+      h('button',{type:'button', class:'btn', disabled: a.busy ? true : null, onclick:() => { a.draft = null; a.log.push({who:'app', text:'Dropped. Nothing was made.'}); renderAsk(); }}, 'Drop it')));
+}
+function askMade(id){
+  const b = S.bills.get(id); if (!b) return h('p',{class:'note'}, 'This PI has been deleted.');
+  const dl = h('button',{type:'button', class:'btn primary', 'data-askdl':'', onclick:() => downloadBill(b, dl)}, 'Download PDF'), sh = h('button',{type:'button', class:'btn', onclick:() => shareBill(b, sh)}, 'Share on WhatsApp');
+  return h('div',{class:'row askmade'}, dl, sh, h('button',{type:'button', class:'btn', onclick:() => go('bill', id)}, 'Open PI'));
+}
+function renderAsk(end){
+  const root = $('#view-ask'), a = askState(), old = root.querySelector('textarea'), had = old && document.activeElement === old, pos = old ? old.selectionStart : 0;
+  if (old && !a.busy && !end) a.text = old.value;
+  const ta = h('textarea',{rows:'3', 'aria-label':'Your instruction', placeholder: a.draft ? 'Change something, for example: make the rate 88 and add gold foiling' : 'Example: PI for Nayra Cosmetics, magnetic rigid box 8 × 6 × 2 inch, matte lamination, gold foil logo, 2,000 pcs at ₹85', oninput:e => { a.text = e.target.value; }, onkeydown:e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && PHONE.matches === false){ e.preventDefault(); askSend(ta.value); } }});
+  ta.value = a.text || '';
+  const send = h('button',{type:'button', class:'btn primary', disabled: a.busy ? true : null, onclick:() => { if (!ta.value.trim()) return ta.focus(); askSend(ta.value); }}, a.busy ? 'Reading…' : a.draft ? 'Change it' : 'Send');
+  root.replaceChildren(...[h('div',{class:'head'}, h('h1',{}, 'PI assistant'), h('span',{class:'grow'}), a.log.length ? h('button',{type:'button', class:'btn', disabled: a.busy ? true : null, onclick:() => { S.ask = null; renderAsk(true); }}, 'Start again') : null),
+    h('p',{class:'note asklead'}, 'Say the client, product, description, quantity and rate, in any words. You check the PI before it is made.'),
+    h('div',{id:'bill-alert', role:'status'}),
+    a.log.length ? h('div',{class:'asklog', 'aria-live':'polite'}, a.log.map(m => h('div',{class:'askm ' + (m.who === 'me' ? 'me' : '') + (m.bad ? ' bad' : '')}, h('p',{}, m.text || m.note), m.bill ? askMade(m.bill) : null)), a.busy && !a.draft ? h('div',{class:'askm'}, h('p',{}, 'Reading…')) : null) : null,
+    a.draft ? askCard() : null,
+    h('div',{class:'askbox card'}, ta, h('div',{class:'row'}, h('span',{class:'note'}, PHONE.matches ? 'You can also use the mic on your keyboard.' : 'Enter sends, Shift + Enter makes a new line.'), h('span',{class:'grow'}), send))].filter(Boolean));
+  if (had || (end && !PHONE.matches)){ ta.focus({preventScroll: true}); if (had && !end) ta.setSelectionRange(pos, pos); }
+  if (end) (root.querySelector('.askpi') || root.querySelector('.askbox')).scrollIntoView({block:'nearest', behavior:'smooth'});
+}
 
 // Proforma for a whole PO, and a tax invoice for one dispatch lot (all its parts, each PO at its own rate).
 // Raj (Dec 2026): prices agreed on mail → the client sends a PO → a proforma (PI) is made from the PO for the accounts team.
@@ -10761,9 +10874,11 @@ const crmSub = k => ({view:'crm', set:() => { S.crmTab = k; S.qdraft = null; S.q
 const billSub = k => ({view:'bills', set:() => { S.billTab = k; S.billQ = ''; }, on:() => (S.view === 'bills' && (S.billTab || 'proforma') === k) || (k === 'payments' && S.view === 'pay') || (S.view === 'bill' && S.bdraft && (S.bdraft.type === k || (k === 'notes' && isNote(S.bdraft))))});
 const purSub = k => ({view:'purch', set:() => { S.purTab = k; S.purQ = ''; S.spEdit = null; S.supOpen = null; }, on:() => (S.view === 'purch' && (S.purTab || 'bills') === k) || (k === 'bills' && S.view === 'purchase')});
 const acctSub = k => ({view:'acct', when: () => acctOK(), set:() => { S.acctTab = k; S.accOpenId = null; S.accEdit = null; S.expEdit = null; S.jvEdit = null; }, on:() => S.view === 'acct' && (S.acctTab || 'bank') === k});
+const SDI_ASK = '<path d="M12 3.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2zM19 16.5v4M17 18.5h4"/>';
 const SIDE = [
   {key:'home', n:'Home', icon: SIDE_ICONS.home, view:'home'},
   {key:'diary', n:'My notes & to-dos', icon: () => ICONS.diary, view:'diary', when: () => acctOK(), badge:() => diaryNeeds()},
+  {key:'ask', n:'PI assistant', icon: () => SDI_ASK, view:'ask', when: () => acctOK()},
   {key:'jobs', n:'Cost calculator', icon: () => ICONS.jobs, view:'jobs', on:() => ['jobs', 'job'].includes(S.view)},
   {key:'cards', n:'Job cards', icon: () => ICONS.cards, view:'cards', on:() => ['cards', 'card'].includes(S.view)},
   // One button (Raj, Dec 2026): opens Overview (Today for the sales team); the other pages are the tabs on the page.
@@ -13886,7 +14001,7 @@ function renderDash(root){
     h('div',{class:'dtop'},
       h('button',{type:'button', class:'dib dmenu', 'aria-label':'Menu', onclick:() => document.body.classList.toggle('side-open')}, dSvg('<path d="M4 7h16M4 12h16M4 17h16"/>')),
       dashSearch(), h('button',{type:'button', class:'dib', title:'Dark or light look', 'aria-label':'Switch dark or light look', onclick:() => dashSetDark(!document.body.classList.contains('dark'))}, dSvg('<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>')), bellButton()),
-    h('header',{class:'dhello'}, h('div',{}, h('h1',{}, 'Good ' + (hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening') + (S.myName ? ', ' + S.myName : '')), h('p',{}, new Date().toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long', year:'numeric'}))), btn),
+    h('header',{class:'dhello'}, h('div',{}, h('h1',{}, 'Good ' + (hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening') + (S.myName ? ', ' + S.myName : '')), h('p',{}, new Date().toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long', year:'numeric'}))), h('div',{class:'dhb'}, mine ? h('button',{type:'button', class:'dneed dask', onclick:() => go('ask')}, dSvg(SDI_ASK), 'Make a PI') : null, btn)),
     fold,
     h('div',{class:'dgrid'}, mine ? dashSalesCard() : null, dashRingCard(), mine ? null : dashTeamCard('ds8'), dashTiles(), diary, mine ? dashClientsCard() : null, mine ? dashTeamCard('ds3') : null));
   { const nl = root.querySelector('.dylines'); if (nl) nl.scrollTop = S.dyFocus === 'new' ? nl.scrollHeight : dyTop; }

@@ -35,3 +35,6 @@ jobs:
       - name: Deploy reply-writer (writes a reply for the sales team to check; checks the login inside)
         if: steps.tok.outputs.ok == 'yes'
         run: supabase functions deploy reply-writer --project-ref "$PROJECT_REF" --no-verify-jwt --yes
+      - name: Deploy pi-assistant (turns the owner's typed instruction into proforma details; owner login only, checked inside)
+        if: steps.tok.outputs.ok == 'yes'
+        run: supabase functions deploy pi-assistant --project-ref "$PROJECT_REF" --no-verify-jwt --yes
