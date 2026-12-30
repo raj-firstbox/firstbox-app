@@ -1348,6 +1348,7 @@ body::after,body.desk::after,body.dash::after{content:"";position:fixed;inset:0;
 #view-crm{--dsh:0 0 0 1px rgba(140,62,18,.07),0 10px 26px rgba(130,60,20,.07);--track:#F4EFEB;--sline:#ECE6E1}
 .dhello,.sdhello,.sdhello h1,.sdhello p{color:var(--fg)!important}.dhello p,.sdhello p{color:var(--muted)!important}
 #view-crm .sdlab{color:var(--muted)}
+.xask{display:grid;gap:6px;border:1.5px solid #E0A100;background:#FFF9E8;border-radius:14px;padding:12px 14px;margin-top:4px}.xask.done{border-color:var(--line);background:var(--sunk)}.xopts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:560px;margin-top:4px}.xopt{display:grid;gap:2px;text-align:left;background:#fff;color:inherit;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:56px;cursor:pointer;font:inherit}.xopt[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.xopt[aria-pressed=true] b{color:var(--accent)}
 @media (min-width:1100px){#view-crm .sdboard{grid-auto-columns:minmax(128px,1fr);grid-template-columns:repeat(8,minmax(128px,1fr));gap:6px}#view-crm .sdcolb{padding-left:6px;padding-right:6px}#view-crm .sdcolb>div:first-child{font-size:13.5px}#view-crm .sdcolb .sdtk{padding-left:10px;padding-right:8px}#view-crm .sdcolb .sdtk *{white-space:normal}}#view-crm .sdtk{overflow-wrap:anywhere}
 .sdhello .sdb.p{background:#EB6123;box-shadow:0 6px 14px rgba(235,97,35,.22)}.sdhello .sdb.p:hover{background:#D4531A}
 dialog.leave h2 + .row{justify-content:flex-start;margin-top:12px}.jump .jn{flex:none}
@@ -3378,6 +3379,7 @@ function docMissing(){
     if (!String((b.client || {}).name || '').trim()) m.push(b.type === 'challan' ? 'choose the consignee (client)' : 'choose a client');
     if (!(b.items || []).some(it => String(it.name || '').trim())) m.push('add at least one item');
     if (!String(b.no || '').trim()) m.push('enter its number');
+    if (invPoOK(b)) for (const it of b.items || []) if (it.po && it.po.all && it.po.ask) m.push('choose if the ' + fmtN(packExtra(b, it)) + ' extra pieces of ' + (it.name || 'the item') + ' are added to the bill or sent free of cost');
     if (isNote(b) && !String((b.against || {}).no || '').trim()) m.push('choose the tax invoice it is against');
     if (isNote(b) && !b.reason) m.push('choose the reason');
     return m.length ? 'To save this ' + (BILL_TYPE[b.type] || 'bill').toLowerCase() + ', ' + m.join(' and ') + '.' : dupNoMsg(b, false); }
@@ -5254,11 +5256,29 @@ function invAlloc(b){
       let need = q;
       for (const r of itm.refs){ const k = r.o.id + '|' + r.v.id; if (!left.has(k)) left.set(k, Math.max(0, invPoLeft(b, r.o, r.v)));
         const take = Math.min(left.get(k), need); if (take > 0){ out.push({o: r.o, v: r.v, q: take, key}); left.set(k, left.get(k) - take); need -= take; } if (need <= 0) break; }
-      if (need > 0){ const r = itm.refs[itm.refs.length - 1], ex = out.find(x => x.key === key && x.o === r.o && x.v === r.v); if (ex){ ex.q += need; ex.extra = true; } else out.push({o: r.o, v: r.v, q: need, key, extra: true}); } }
+      if (need > 0){ const r = itm.refs[itm.refs.length - 1], ex = out.find(x => x.key === key && x.o === r.o && x.v === r.v); if (ex){ ex.q += need; ex.extra = true; ex.xq = need; } else out.push({o: r.o, v: r.v, q: need, key, extra: true, xq: need}); } }
     per.set(it.id, out);
     for (const x of out){ const w = byPo[x.o.id] = byPo[x.o.id] || {}; w[x.v.id] = (w[x.v.id] || 0) + x.q; } }
   return {per, byPo, items};
 }
+// More pieces packed than the client's POs still need (Raj, Dec 2026: "ordered 4,000, packed 4,400"): the invoice asks whether the extra goes on the
+// bill or free of cost. it.po.extra 'bill' | 'free' (answered for it.po.extraQty pieces; another number asks again), it.po.ask = still to be answered
+// (Save waits for it), it.free = pieces sent free: not in Quantity or the amount, but counted on the PO, the challan and the e-way bill.
+const packExtra = (b, it, al) => ((al || invAlloc(b)).per.get(it.id) || []).reduce((a, x) => a + n0(x.xq), 0);
+const freeLine = n => 'Includes ' + n + (n === 1 ? ' Piece' : ' Pieces') + ' extra, free of cost';
+const FREE_RE = /(?:^|\n)Includes \d+ Pieces? extra, free of cost/g;
+function settleExtra(b, it, al){
+  const p = it.po; if (!p || !p.all) return false;
+  const over = packExtra(b, it, al), g = Object.values(p.pk || {}).reduce((a, rows) => a + packTotal(rows), 0), was = JSON.stringify([p.extra, p.extraQty, p.ask, it.free, it.qty]);
+  if (!over){ delete p.extra; delete p.extraQty; delete p.ask; }
+  else if (p.extra && n0(p.extraQty) === over) delete p.ask;
+  else { delete p.extra; delete p.extraQty; p.ask = true; }
+  const free = p.extra === 'free' ? over : 0;
+  if (free || it.free){ it.qty = g ? g - free : null; it.desc = String(it.desc || '').replace(FREE_RE, '') + (free ? (it.desc ? '\n' : '') + freeLine(free) : ''); }
+  if (free) it.free = free; else delete it.free;
+  return was !== JSON.stringify([p.extra, p.extraQty, p.ask, it.free, it.qty]);
+}
+const dropFree = x => { if (x.free) x.desc = String(x.desc || '').replace(FREE_RE, ''); delete x.free; return x; };
 // "PO 4501: Oud 7,156 · Rose 1,000 · PO 4610: Oud 200"
 const allocText = list => { const by = new Map(); for (const x of list){ if (!by.has(x.o)) by.set(x.o, []); by.get(x.o).push(vShort(x.o, x.v) + ' ' + fmtN(x.q)); }
   return [...by.entries()].map(([o, a]) => 'PO ' + (o.poNo || '(no no.)') + ': ' + a.join(' · ')).join('  ·  '); };
@@ -5987,7 +6007,7 @@ function duplicateBill(src){
   saveAll();
   const c = billCfg(), keepPay = !(src.fromPo || src.fromSample || src.fromQuote);
   const b = newBill(src.type, {client: clone(src.client || {}),
-    items: clone(src.items || []).map(it => { const x = {...it, id: uid()}; delete x.po; return x; }),
+    items: clone(src.items || []).map(it => { const x = {...it, id: uid()}; delete x.po; return dropFree(x); }),
     adj: clone(src.adj || []).filter(a => !/Sampling charge adjusted/i.test(a.label || '')).map(a => ({...a, id: uid()})),
     roundOff: false, roundMode: 'auto',
     terms: src.terms != null ? src.terms : undefined,
@@ -6001,7 +6021,7 @@ function duplicateBill(src){
 function noteFromInvoice(inv, type){
   { const miss = docMissing(); if (miss){ saveBlocked(miss); return; } }
   saveAll();
-  const b = newBill(type, {client: clone(inv.client || {}), items: clone(inv.items || []).map(it => { const x = {...it, id: uid()}; delete x.po; return x; }),
+  const b = newBill(type, {client: clone(inv.client || {}), items: clone(inv.items || []).map(it => { const x = {...it, id: uid()}; delete x.po; return dropFree(x); }),
     roundOff: false, roundMode: 'auto', taxHalf: inv.taxHalf || undefined, against: {id: inv.id, no: inv.no, date: inv.date}, reason: '', reasonNote: ''});
   S.bills.set(b.id, b); NEWDOC.add(b.id); go('bill', b.id); pageSave('invoices/' + b.id, () => clone(S.bdraft || b));
 }
@@ -6701,10 +6721,12 @@ function renderBill(){
   // Raj (Dec 2026): under each line "Item from a client PO?" Yes / No. Yes → the dispatch box: every item of all the client's open POs
   // (each item once), no. of packets × pcs in each = total, "+ Add another" for packets with fewer pieces. The totals fill the line's
   // quantity and description ("Oud- 92 pkts x 63 pcs = 5796 nos."); Save takes them off the oldest PO first.
+  const poShow = new Map();   // line id → redraw its figures (another line of the same item can change how many pieces are extra)
+  const settleAll = () => { const al = invAlloc(b); for (const x of b.items) settleExtra(b, x, al); };
   const poLink = (it, changed) => {
     const all = !!(it.po && it.po.all);
     if (!editing){
-      if (all){ const a = invAlloc(b).per.get(it.id) || []; return a.length ? h('span',{class:'note'}, 'From client PO') : null; }
+      if (all){ const a = invAlloc(b).per.get(it.id) || []; return a.length ? h('span',{class:'note'}, 'From client PO' + (n0(it.free) ? ', ' + fmtN(it.free) + ' pcs extra sent free of cost' : '')) : null; }
       const sp = invLineSplit(b, it), o = sp && sp.o; if (!o) return null;
       const took = Object.entries(sp.items).map(([vid, q]) => { const v = (o.variants || []).find(x => x.id === vid); return (v ? vShort(o, v) : '?') + ' ' + fmtN(q); }).join(' · ');
       return h('span',{class:'note'}, 'Against ' + invPoLabel(o, false) + (took ? ' · ' + took : ''));
@@ -6713,7 +6735,7 @@ function renderBill(){
     const yn = h('div',{class:'row', style:'gap:8px;align-items:center'}, h('span',{class:'note'}, 'Item from a client PO?'),
       h('div',{class:'smpchoice', role:'group'},
         h('button',{type:'button', class:'jctab', 'aria-pressed': String(on), onclick:() => { if (!on){ it.po = {all: true, unit: 'pkts', pk: {}}; touch(); drawItems(); } }}, 'Yes'),
-        h('button',{type:'button', class:'jctab', 'aria-pressed': String(!on), onclick:() => { if (on){ delete it.po; touch(); drawItems(); } }}, 'No')));
+        h('button',{type:'button', class:'jctab', 'aria-pressed': String(!on), onclick:() => { if (on){ const f = n0(it.free); dropFree(it); if (f) it.qty = n0(it.qty) + f; delete it.po; settleAll(); touch(); drawItems(); } }}, 'No')));
     if (!on) return yn;
     if (!all){   // a line saved with the earlier one-PO way
       const sp = invLineSplit(b, it), o = sp && sp.o;
@@ -6750,13 +6772,20 @@ function renderBill(){
       grandEl.textContent = fmtN(g) + ' pcs';
       const a = invAlloc(b).per.get(it.id) || [];
       takesEl.textContent = '';   // Raj (Dec 2026): no PO numbers on the invoice screen — only pieces left
-      const over = a.filter(x => x.extra);
-      warnEl.replaceChildren(...(over.length ? [h('span',{class:'warnline'}, 'More than left on the POs: ' + [...new Set(over.map(x => items.get(x.key).vname))].join(', ') + ' (the extra goes on the newest PO).')] : []));
+      const over = a.filter(x => n0(x.xq) > 0), xq = over.reduce((t, x) => t + n0(x.xq), 0), p = it.po, okd = !!p.extra && n0(p.extraQty) === xq;
+      const pick = k => { p.extra = k; p.extraQty = xq; settleExtra(b, it); changed(); refresh(); };
+      const opt = (k, t, sub) => h('button',{type:'button', class:'xopt', 'aria-pressed': String(okd && p.extra === k), onclick:() => pick(k)}, h('b',{}, t), h('span',{class:'sub'}, sub));
+      warnEl.replaceChildren(...(xq ? [h('div',{class:'xask' + (okd ? ' done' : ''), role:'group', 'aria-label':'Extra pieces'},
+        h('b',{}, 'You are sending ' + fmtN(xq) + ' pcs extra. Add them to the bill, or send them free of cost?'),
+        ...over.map(x => h('span',{class:'note'}, (items.size > 1 ? items.get(x.key).vname + ': ' : '') + fmtN(a.filter(y => y.key === x.key).reduce((t, y) => t + y.q, 0) - n0(x.xq)) + ' pcs left on the order, ' + fmtN(a.filter(y => y.key === x.key).reduce((t, y) => t + y.q, 0)) + ' packed, ' + fmtN(x.xq) + ' extra')),
+        h('div',{class:'xopts'}, opt('bill', 'Add to bill', 'Bill all ' + fmtN(g) + ' pcs'), opt('free', 'Free of cost', 'Bill ' + fmtN(g - xq) + ' pcs, ' + fmtN(xq) + ' pcs free')))] : []));
       return g;
     };
     const regen = () => {
-      const g = refresh(), d = packDescAll(it, items);
-      it.qty = g || null; it.desc = d.text;
+      const g = Object.values(pk).reduce((a, rows) => a + packTotal(rows), 0), d = packDescAll(it, items), al = invAlloc(b);
+      delete it.free; it.qty = g || null; it.desc = d.text; settleExtra(b, it, al);
+      for (const x of b.items) if (x !== it && settleExtra(b, x, al) && poShow.has(x.id)) poShow.get(x.id)();
+      refresh();
       if (d.prods.size === 1){ const pn = d.typed[0].itm.pname; if (!String(it.name || '').trim() || it.name === it.po.autoName){ it.name = pn; it.po.autoName = pn; } }
       if ((it.rate == null || it.rate === '') && d.typed.length){ const r0 = d.typed[0].itm.refs[0], r = vRate(r0.o, r0.v.id); if (r != null) it.rate = r; }
       changed();
@@ -6805,7 +6834,7 @@ function renderBill(){
         h('tbody',{}, body))),
       h('div',{class:'row', style:'justify-content:space-between'}, h('span',{class:'note'}, 'The total goes into Quantity and the breakup into the Description. Saving takes it off the oldest PO first.'), h('span',{}, 'Total: ', grandEl)),
       lockNote, takesEl, warnEl);
-    refresh();
+    refresh(); poShow.set(it.id, () => { changed(); refresh(); });
     return h('div',{style:'display:grid;gap:8px;width:100%'}, yn, box);
   };
   const drawItems = () => {
@@ -6833,8 +6862,8 @@ function renderBill(){
       upd();
       return h('div',{class:'inv-row'},
         h('div',{class:'row', style:'justify-content:space-between'}, h('b',{}, (i + 1) + '.'), h('div',{class:'row', style:'gap:2px'},
-          h('button',{type:'button', class:'iconbtn', title:'Duplicate', 'aria-label':'Duplicate item ' + (i + 1), onclick:() => { b.items.splice(i + 1, 0, {...clone(it), id: uid()}); touch(); drawItems(); }}, icon('copy')),
-          h('button',{type:'button', class:'iconbtn', title:'Remove', 'aria-label':'Remove item ' + (i + 1), onclick:() => { b.items.splice(i, 1); touch(); drawItems(); }}, icon('x')))),
+          h('button',{type:'button', class:'iconbtn', title:'Duplicate', 'aria-label':'Duplicate item ' + (i + 1), onclick:() => { b.items.splice(i + 1, 0, {...clone(it), id: uid()}); settleAll(); touch(); drawItems(); }}, icon('copy')),
+          h('button',{type:'button', class:'iconbtn', title:'Remove', 'aria-label':'Remove item ' + (i + 1), onclick:() => { b.items.splice(i, 1); settleAll(); touch(); drawItems(); }}, icon('x')))),
         h('div',{class:'inv-cols', style:'grid-template-columns:' + tpl()},
           h('div',{'data-l':'Item', class:'c-item'}, name),
           pf ? null : h('div',{'data-l':'HSN/SAC'}, h('input',{value: it.hsn || '', 'aria-label':'HSN/SAC', oninput:e => { it.hsnTouched = true; set('hsn', e.target.value); }})),
@@ -7982,7 +8011,7 @@ function einvPayload(b){
   const items = rows.map((r, i) => {
     const hsn = String(r.it.hsn || '').trim(), svc = /^99/.test(hsn), cg = inter ? 0 : half(r.tax);
     return {SlNo: String(i + 1), PrdDesc: ewbTxt(r.it.name || 'Item', '/. -&,()', 300) || 'Item', IsServc: svc ? 'Y' : 'N', HsnCd: hsn,
-      Qty: r2(n0(r.it.qty)), Unit: EWB_UQC[String(r.it.unit || '').toUpperCase()] || 'OTH', UnitPrice: r2(n0(r.it.rate)), TotAmt: r.amt, Discount: 0, AssAmt: r.amt,
+      Qty: r2(n0(r.it.qty)), ...(n0(r.it.free) ? {FreeQty: n0(r.it.free)} : {}), Unit: EWB_UQC[String(r.it.unit || '').toUpperCase()] || 'OTH', UnitPrice: r2(n0(r.it.rate)), TotAmt: r.amt, Discount: 0, AssAmt: r.amt,
       GstRt: n0(r.it.gst), IgstAmt: inter ? r.tax : 0, CgstAmt: cg, SgstAmt: inter ? 0 : r2(r.tax - cg), CesRt: 0, CesAmt: 0, CesNonAdvlAmt: 0,
       StateCesRt: 0, StateCesAmt: 0, StateCesNonAdvlAmt: 0, OthChrg: 0, TotItemVal: r.total};
   });
@@ -8073,7 +8102,7 @@ function ewbBill(b){
     transporterId: String(tr.id || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase(), transporterName: ewbTxt(tr.name, '@#/,&. -', 100),
     transDocNo: ewbTxt(trDocNo(tr), '/. -', 15), transDocDate: trDocNo(tr) ? ewbDate(b.date) : '',   // doc date = invoice date (Raj)
     itemList: goods.map((r, i) => ({itemNo: i + 1, productName: '', productDesc: ewbTxt(r.it.name, '/. -&,', 100), hsnCode: +String(r.it.hsn).trim(),
-      qtyUnit: EWB_UQC[String(r.it.unit || '').toUpperCase()] || 'OTH', quantity: n0(r.it.qty), taxableAmount: r.amt,
+      qtyUnit: EWB_UQC[String(r.it.unit || '').toUpperCase()] || 'OTH', quantity: n0(r.it.qty) + n0(r.it.free), taxableAmount: r.amt,
       sgstRate: inter ? 0 : r.gst / 2, cgstRate: inter ? 0 : r.gst / 2, igstRate: inter ? r.gst : 0, cessRate: 0, cessNonAdvol: 0})),
     mainHsnCode: +(Object.entries(hsnAmt).sort((x, y) => y[1] - x[1])[0] || ['0'])[0]};
   if (mode === 1 && !partA){ const v = ewbVehicle(tr.vehicle); if (v) bill.vehicleNo = v; bill.vehicleType = 'R'; }
@@ -8197,7 +8226,7 @@ function challanFromInvoice(inv){
   { const miss = docMissing(); if (miss){ saveBlocked(miss); return; } }
   saveAll();
   if (inv.challanId && S.bills.has(inv.challanId)){ go('bill', inv.challanId); return; }
-  const b = newBill('challan', {client: clone(inv.client || {}), items: clone(inv.items || []).map(it => ({...it, id: uid(), rate: null, po: undefined})),
+  const b = newBill('challan', {client: clone(inv.client || {}), items: clone(inv.items || []).map(it => ({...it, id: uid(), rate: null, po: undefined, qty: n0(it.free) ? n0(it.qty) + n0(it.free) : it.qty, free: undefined})),
     ship: clone(inv.ship || {on:false, same:true}), transport: clone(inv.transport || {on:false, mode:'Road'}), fromId: inv.id, orderIds: inv.orderIds || [], date: inv.date || today()});
   b.payTerms = 'Against tax invoice ' + (inv.no || '') + (inv.date ? ' dated ' + billDate(inv.date) : '');
   saveBill(b); inv.challanId = b.id; saveBill(inv); go('bill', b.id);
