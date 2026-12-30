@@ -13659,13 +13659,13 @@ function sdTimeline(l){
   else if (!LEAD_CLOSED.has(l.stage)){
     const n = live ? fuN(live) : 0, set = x => { const y = clone(S.leads.get(l.id)); y.nextFollow = x; sdSave(y); sdToast('Follow-up set for ' + sdDay(x)); };
     out.push(h('p',{class:'sdlab'}, 'Coming up'), h('div',{class:'sdev up'}, h('span',{class:'ei'}, dSvg(live ? (byMail(l) ? SDI.mail : SDI.wa) : SDI.day)), h('b',{}, live && n < 5 ? 'Follow-up ' + (n + 1) + ' of 5, day ' + FU_DAYS[n] : d == null ? 'No follow-up set' : sdWhy(l)), h('time',{}, d == null ? '' : d < 0 ? sdPl(-d, 'day') + ' late' : sdDay(l.nextFollow)),
-      ro ? null : h('div',{class:'bub'}, sdMessage(l)), ro ? null : h('div',{class:'sdacts'}, sdMsgBtn(l, () => sdCompose(l, true), 'Check and send'), h('button',{type:'button', class:'sdb', onclick:() => { S.sdDone = l.id; S.sdNote = ''; DASH.sdTop = null; renderCrm(); }}, 'Mark done'), h('button',{type:'button', class:'sdb', onclick:() => set(addDays(today(), 1))}, 'Tomorrow'),
+      ro ? null : h('div',{class:'sdacts'}, h('button',{type:'button', class:'sdb', onclick:() => { S.sdDone = l.id; S.sdNote = ''; DASH.sdTop = null; renderCrm(); }}, 'Mark done'), h('button',{type:'button', class:'sdb', onclick:() => set(addDays(today(), 1))}, 'Tomorrow'),
         h('input',{type:'date', 'aria-label':'Follow-up date', value: l.nextFollow || '', min: today(), style:'width:auto', onchange:e => { if (e.target.value) set(e.target.value); }}))));
   }
   let last = ''; const ic = {WhatsApp: SDI.wa, Email: SDI.mail, Call: SDI.call, Reminder: SDI.bell, Quote: ICONS.items, Stage: SDI.stage, Sample: ICONS.samples};
   const tl = clientTimeline(l); if (!tl.length) out.push(h('p',{class:'dn'}, 'Nothing written yet.'));
   for (const e of tl.slice(0, S.sdTl || 60)){ const day = e.at ? ymd(new Date(e.at)) : ''; if (day !== last){ out.push(h('p',{class:'sdlab'}, !day ? 'Earlier' : day === today() ? 'Today' : fmtDate(day))); last = day; }
-    out.push(h('div',{class:'sdev' + (e.note ? ' nt' : '')}, h('span',{class:'ei'}, dSvg(e.note ? SDI.note : ic[e.k] || SDI.ok)), h('b',{}, (e.ref ? (/^SM-/.test(e.ref) ? e.ref + ': ' : '') : '') + e.text), h('time',{}, e.at ? new Date(e.at).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'}) : ''), h('span',{class:'dn'}, [e.k, e.by].filter(Boolean).join(', ')), e.msg ? h('div',{class:'bub'}, e.msg) : null)); }
+    out.push(h('div',{class:'sdev' + (e.note ? ' nt' : '')}, h('span',{class:'ei'}, dSvg(e.note ? SDI.note : ic[e.k] || SDI.ok)), h('b',{}, (e.ref ? (/^SM-/.test(e.ref) ? e.ref + ': ' : '') : '') + e.text), h('time',{}, e.at ? new Date(e.at).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'}) : ''), h('span',{class:'dn'}, [e.k, e.by].filter(Boolean).join(', ')))); }   // no message texts on the client's trail (Raj, Dec 2026)
   if (tl.length > (S.sdTl || 60)) out.push(h('button',{type:'button', class:'sdb', 'data-ro-ok':'', onclick:() => { S.sdTl = (S.sdTl || 60) + 100; renderCrm(); }}, 'Show older'));
   return out;
 }
