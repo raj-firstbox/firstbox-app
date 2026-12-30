@@ -35,9 +35,9 @@ jobs:
       - name: Deploy reply-writer (writes a reply for the sales team to check; checks the login inside)
         if: steps.tok.outputs.ok == 'yes'
         run: supabase functions deploy reply-writer --project-ref "$PROJECT_REF" --no-verify-jwt --yes
-      - name: Deploy assistant (the owner's assistant, one step of the conversation; owner login only, checked inside)
+      - name: Remove the owner's assistant (Raj, Dec 2026 — he does the work by hand, to avoid errors)
         if: steps.tok.outputs.ok == 'yes'
-        run: supabase functions deploy assistant --project-ref "$PROJECT_REF" --no-verify-jwt --yes
+        run: supabase functions delete assistant --project-ref "$PROJECT_REF" --yes || supabase functions delete assistant --project-ref "$PROJECT_REF" || echo "already removed"
       - name: Remove the first version of the assistant (only made PIs)
         if: steps.tok.outputs.ok == 'yes'
         run: supabase functions delete pi-assistant --project-ref "$PROJECT_REF" --yes || supabase functions delete pi-assistant --project-ref "$PROJECT_REF" || echo "already removed"

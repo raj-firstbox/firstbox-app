@@ -430,18 +430,6 @@
       return data || {};
     }
   });
-  // The owner's assistant (Raj, Dec 2026): one step of the conversation through the assistant Edge Function; it reads and saves nothing itself.
-  window.firstboxAsk = Object.freeze({
-    async step(o) {
-      const { data, error } = await sb.functions.invoke('assistant', { body: o });
-      if (error) {
-        let msg = 'Could not reach the AI. Check the internet and try again.';
-        try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* keep the message */ }
-        throw new Error(msg);
-      }
-      return data || {};
-    }
-  });
   window.firstboxWa = Object.freeze({
     async send(phone, text) {
       const { data, error } = await sb.functions.invoke('whatsapp-webhook', { body: { action: 'send', phone, text } });
