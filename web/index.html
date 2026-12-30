@@ -10833,9 +10833,7 @@ const SIDE_ICONS = {
 };
 const sideSvg = (d, cls) => { const s = h('span',{class: cls || 'sico', 'aria-hidden':'true'}); s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; return s; };
 const crmSub = k => ({view:'crm', set:() => { S.crmTab = k; S.qdraft = null; S.qsentText = null; S.piSent = false; S.crmSampleDone = null; S.crmOpen = null; S.crmMember = null; }, on:() => S.view === 'crm' && (S.crmTab || (seesAllLeads() ? 'team' : 'today')) === k});
-const billSub = k => ({view:'bills', set:() => { S.billTab = k; S.billQ = ''; }, on:() => (S.view === 'bills' && (S.billTab || 'proforma') === k) || (k === 'payments' && S.view === 'pay') || (S.view === 'bill' && S.bdraft && (S.bdraft.type === k || (k === 'notes' && isNote(S.bdraft))))});
 const purSub = k => ({view:'purch', set:() => { S.purTab = k; S.purQ = ''; S.spEdit = null; S.supOpen = null; }, on:() => (S.view === 'purch' && (S.purTab || 'bills') === k) || (k === 'bills' && S.view === 'purchase')});
-const acctSub = k => ({view:'acct', when: () => acctOK(), set:() => { S.acctTab = k; S.accOpenId = null; S.accEdit = null; S.expEdit = null; S.jvEdit = null; }, on:() => S.view === 'acct' && (S.acctTab || 'bank') === k});
 const SIDE = [
   {key:'home', n:'Home', icon: SIDE_ICONS.home, view:'home'},
   {key:'diary', n:'My notes & to-dos', icon: () => ICONS.diary, view:'diary', when: () => acctOK(), badge:() => diaryNeeds()},
@@ -10846,13 +10844,8 @@ const SIDE = [
     badge:() => { const qs = allQuotes(); return isOwnerRole() ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => ['priced', 'rejected'].includes(qStatus(x.q)) || pfReady(x.q)).length; }},
   {key:'samples', n:'Samples', icon: () => ICONS.samples, view:'samples', hideFor:['sales']},
   {key:'orders', n:'Orders', icon: () => ICONS.orders, view:'pos', on:() => ['pos', 'order'].includes(S.view)},
-  {key:'bills', n:'Billing', icon: () => ICONS.bills, view:'billhub', subs:[
-    {n:'Billing home', view:'billhub'},
-    {key:'b-sale', n:'Sale', subs:[{n:'Proforma invoices', ...billSub('proforma')}, {n:'Tax invoices', ...billSub('invoice')}, {n:'Delivery challans', ...billSub('challan')}, {n:'Payment receipts', ...billSub('payments')}, {n:'Reports', ...billSub('reports')}]},
-    {key:'b-pur', n:'Purchase', subs:[{n:'Bills', ...purSub('bills')}, {n:'Payments made', ...purSub('pay')}, {n:'Suppliers & dues', ...purSub('sup')}, {n:'GSTR-2B check', ...purSub('2b')}]},
-    {n:'Credit / debit notes', ...billSub('notes')},
-    {n:'Ledger', view:'ledger'},
-    {key:'b-acct', n:'Accounts', when: () => acctOK(), subs:[{n:'Bank & cash', ...acctSub('bank')}, {n:'Expenses', ...acctSub('exp')}, {n:'Journal entries', ...acctSub('jv')}, {n:'List of accounts', ...acctSub('coa')}, {n:'Profit & loss', ...acctSub('pl')}]}]},
+  // One button (Raj, Dec 2026): opens Billing home; its tiles and the tabs inside them lead to everything else.
+  {key:'bills', n:'Billing', icon: () => ICONS.bills, view:'billhub', on:() => ['billhub', 'bills', 'bill', 'pay', 'purch', 'purchase', 'ledger', 'acct'].includes(S.view)},
   {key:'stock', n:'Stock', icon: () => ICONS.stock, view:'stock'},
   {key:'db', n:'Database', icon: () => ICONS.past, view:'past', staffOnly:true},
   {key:'set', n:'Settings', icon: SIDE_ICONS.set, when: () => isOwnerRole() || S.role === 'jobcards', subs:[
