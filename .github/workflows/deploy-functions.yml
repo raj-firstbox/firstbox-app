@@ -5,7 +5,7 @@ name: Deploy Supabase functions
 on:
   push:
     branches: [main]
-    paths: ['supabase/functions/**']
+    paths: ['supabase/functions/**', 'web/firstbox.html', 'tools/make-core.mjs']   # Telegram runs the page's own code, so it follows page changes
   workflow_dispatch:
 jobs:
   deploy:
@@ -41,6 +41,9 @@ jobs:
       - name: Remove the first version of the assistant (only made PIs)
         if: steps.tok.outputs.ok == 'yes'
         run: supabase functions delete pi-assistant --project-ref "$PROJECT_REF" --yes || supabase functions delete pi-assistant --project-ref "$PROJECT_REF" || echo "already removed"
+      - name: Take the app's rules and PDFs out of the page for Telegram
+        if: steps.tok.outputs.ok == 'yes'
+        run: npm install --no-save --prefix /tmp/acorn acorn@8 && ACORN_FROM=/tmp/acorn/node_modules/ node tools/make-core.mjs
       - name: Deploy telegram (the owner writes to his assistant on Telegram; checks Telegram's secret or the owner login inside)
         if: steps.tok.outputs.ok == 'yes'
         run: supabase functions deploy telegram --project-ref "$PROJECT_REF" --no-verify-jwt --yes

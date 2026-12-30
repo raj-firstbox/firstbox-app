@@ -5617,13 +5617,13 @@ function askToday(){
 function askCard(kind, i, data){
   const a = askState(); let old = i.replaces && a.cards.find(c => c.id === n0(i.replaces) && c.state === 'open'); if (old && old.kind !== kind) old = null;
   if (old) old.state = 'replaced';
-  const c = {id: a.cards.length + 1, kind, state: 'open', smp: new Set(), cleared: !!(i.doubts_cleared || (old && old.cleared)), tg: i._tg || (old && old.tg) || null, doubts: i._doubts && i._doubts.length ? i._doubts : null, ...data}; if (old && old.client && data.client && normC(old.client.name) === normC(data.client.name)) c.smp = old.smp;
+  const c = {id: a.cards.length + 1, kind, state: 'open', input: i, smp: new Set(), cleared: !!(i.doubts_cleared || (old && old.cleared)), tg: i._tg || (old && old.tg) || null, doubts: i._doubts && i._doubts.length ? i._doubts : null, ...data}; if (old && old.client && data.client && normC(old.client.name) === normC(data.client.name)) c.smp = old.smp;
   a.cards.push(c); a.log.push({who:'app', card: c.id}); return c;
 }
 // Doubts the app itself finds before a card is shown (Raj, Dec 2026: "ask me if it has any doubt rather than just creating"). The AI must ask him, then call again
 // with doubts_cleared; an answer already given for the card being changed is not asked again.
 const askDoubts = (i, old, list) => { const a = askState(), d = list.filter(Boolean), told = i.doubts_cleared && a.doubt && a.turn > a.doubt;   // cleared counts only when he has written since the doubt was raised
-  if (i._tg){ i._doubts.push(...d); return null; }   // from Telegram: the card is shown with its doubts on it
+  if (i._tg){ if (!i.doubts_cleared) i._doubts.push(...d); return null; }   // from Telegram: the card is shown with its doubts on it
   if (!d.length || told || (old && old.cleared)) return null; a.doubt = a.turn; return {no_card_yet: true, ask_raj_first: d, then: 'Ask all of these together with ask_raj. After he answers, call this tool again with his answers and doubts_cleared true.'}; };
 const askNewClient = (name, hit) => hit || /\b(new|naya|naye|nayi) (client|party|customer)\b/i.test((askState().log.filter(m => m.who === 'me').at(-1) || {}).text || '') ? '' : '"' + String(name || '').trim() + '" is not among the clients in the app. Is this a new client' + (l => l.length ? ', or one of these: ' + l.join(', ') + '?' : '?')(askClients().map(x => ({n: x.name, s: (bestClientFor(name, [x]) || {score: 0}).score})).filter(x => x.s >= 0.34).sort((a, b) => b.s - a.s).slice(0, 4).map(x => x.n));
 function askBillDoubts(kind, i, hit, name){
@@ -5634,6 +5634,7 @@ function askBillDoubts(kind, i, hit, name){
     const last = bills.flatMap(b => (b.items || []).filter(it => normC(it.name) === k && n0(it.rate) > 0).map(it => ({b, it})))[0];
     if (last && !inc && Math.abs(rate - n0(last.it.rate)) > 0.25 * n0(last.it.rate)) out.push('The rate for ' + x.name + ' is ' + rsN(rate) + ', but on ' + BILL_TYPE[last.b.type] + ' ' + last.b.no + ' (' + fmtDate(last.b.date) + ') this client had ' + rsN(last.it.rate) + '. Is the new rate right?'); }
   const twin = bills.find(b => b.type === type && String(b.date) >= week && i.items.every(x => (b.items || []).some(it => normC(it.name) === normC(x.name) && n0(it.qty) === n0(x.qty))));
+  { const sm = smpAdjFor({client: {name, gstin: hit ? hit.c.gstin : ''}, type}); if (sm.length && i.take_off_sampling == null) out.push('This client has paid sampling charges to adjust (' + sm.map(x => x.id + ' ' + rsN(x.adjust)).join(', ') + '). Take them off this bill?'); }
   if (twin) out.push(BILL_TYPE[type] + ' ' + twin.no + ' of ' + fmtDate(twin.date) + ' for this client already has the same product and quantity. Is another one wanted?');
   return out;
 }
@@ -5656,11 +5657,12 @@ async function askBillDraft(kind, i){
     else if (saved) cl = askBillClient(saved);
     else { cl = {...cl, gstin: g0, state: g.code, pan: g.pan, address:'', pin:''};
       if (gstLookupReady()) try { const x = clientFromTaxpayer(await window.firstboxGst.lookup(g0) || {}, g0); if (x.name) cl = {...cl, name: x.name, address: x.address, pin: x.pin}; } catch(e){}
-      if (!cl.address) warn = 'The address could not be fetched from the GST number. Add it with Edit by hand.'; } }
+      if (!cl.address) warn = 'The address could not be fetched from the GST number. ' + (S.onServer ? 'Add it in the app.' : 'Add it with Edit by hand.'); } }
   const c = billCfg(), items = i.items.map(x => { const s = findItem(x.name), gst = x.gst != null ? n0(x.gst) : s && s.gst != null ? n0(s.gst) : n0(c.gst);
     return {id: uid(), name: String(x.name).trim(), hsn: (s && s.hsn) || c.hsn, size:'', desc: rtEsc(String(x.desc || '').trim()), qty: n0(x.qty), unit: (s && s.unit) || c.unit, rate: x.inclusive ? r2(n0(x.rate) / (1 + gst / 100)) : n0(x.rate), gst}; });
   const card = askCard(kind, i, {client: cl, from: old && cl === old.client ? old.from : from, items, warn, incl: i.items.some(x => x.inclusive), date: askIso(i.date), terms: String(i.terms || '').trim(),
     extras: (i.extras || []).filter(e => n0(e.val) > 0).map(e => ({id: uid(), label: e.label || (n0(e.sign) < 0 ? 'Discount' : 'Additional charges'), sign: n0(e.sign) < 0 ? -1 : 1, mode: e.mode === 'pct' ? 'pct' : 'amt', val: n0(e.val)}))});
+  if (i.take_off_sampling) askBill(card).smp.forEach(x => card.smp.add(x.id));
   const calc = billCalc(askBill(card).b); return {card: card.id, client: cl.name, client_known: !!p.hit, gst_number: cl.gstin || 'none', amount: calc.amount, total: calc.total, gst_rates: items.map(x => x.name + ' ' + x.gst + '%'), warning: warn || undefined};
 }
 const askIso = d => /^\d{4}-\d\d-\d\d$/.test(String(d || '')) && !isNaN(Date.parse(d)) ? d : '';
@@ -5689,17 +5691,17 @@ function askOpen(kind, i){
   if (kind === 'sample'){
     if (i.product === 'rigid') need(i.box_type, 'type of rigid box'); if (i.product !== 'corr') need(i.style, i.product === 'mono' ? 'laser cut or die cut proofing' : 'basic (no dies) or with insert and dies');
     need(i.paid, 'paid or free'); need(i.as_product_received || (i.length && i.width && i.height), 'size, or as per product received'); if (i.product === 'rigid') need(i.board_mm, 'board thickness'); if (i.product === 'mono') need(i.paper && i.gsm, 'paper and GSM'); if (i.product === 'corr') need(i.ply, 'ply');
-    need(i.printed, 'printed or not'); need(i.lamination, 'lamination'); need(i.qty, 'number of samples'); }
+    if (i.product !== 'mono') need(i.printed, 'printed or not'); need(i.lamination, 'lamination'); if (i.product !== 'rigid') need(i.qty, 'number of samples'); if (i.paid === 'paid' && (i.product === 'corr' || i.style === 'proof')) need(i.charge != null && i.adjust != null, 'sampling charge and the amount to adjust later'); }
   else { const sh = (i.jobs || []).flatMap(j => j.sheets || []), every = k => sh.length && sh.every(x => x[k]);
     need(i.job_type, 'rigid box, carton or printing job'); need(every('length') && every('width'), 'sheet size'); need(every('paper') && every('gsm'), 'paper and GSM'); need(every('sheets'), 'number of sheets'); need(every('printing'), 'printing'); need(i.coating, 'lamination or other coating'); }
   return out.length ? 'Not given yet: ' + out.join('; ') + '.' : '';
 }
 function askSample(i){
   const p = askPick(i.client), n = v => n0(v) || null, st = {client: p.hit ? p.hit.name : String(i.client || '').trim(), prod: i.product, make: i.product === 'corr' ? 'corrdie' : SMP_MAKE_FOR[i.product] && SMP_MAKE_FOR[i.product].includes(i.style) ? i.style : '', boxType: i.product === 'mono' ? 'mono' : i.product === 'corr' ? 'corrugated' : i.box_type || '',
-    sizeBy: i.as_product_received ? 'product' : 'input', l: n(i.length), w: n(i.width), h: n(i.height), paper: i.paper || '', gsm: n(i.gsm), board: String(i.board_mm || '').replace(/\s*mm$/i, ''), ply: i.ply || '', print: i.printed || '', lam: i.lamination || '', fx: i.effects || [], fxNote: i.effects_note || '', insert: i.insert || '', qty: n(i.qty), notes: i.notes || '', paid: i.paid || ''};
+    sizeBy: i.as_product_received ? 'product' : 'input', l: n(i.length), w: n(i.width), h: n(i.height), paper: i.paper || '', gsm: n(i.gsm), board: String(i.board_mm || '').replace(/\s*mm$/i, ''), ply: i.ply || '', print: i.printed || '', lam: i.lamination || '', fx: i.effects || [], fxNote: i.effects_note || '', insert: i.insert || '', qty: n(i.qty), notes: i.notes || '', paid: i.paid || '', ...(i.charge != null ? {charge: n0(i.charge), adjust: i.adjust == null ? null : n0(i.adjust)} : {})};
   if (i.unit) st.unit = i.unit; if (i.insert) st.hasInsert = 'yes'; if (p.hit && p.hit.l) st.leadId = p.hit.l.id;
   if (!st.client) return {error: 'Which client is the sample for?'}; { const q = askDoubts(i, askOld(i), [askNewClient(i.client, p.hit), askOpen('sample', i)]); if (q) return q; }
-  const c = askCard('sample', i, {st}); return {card: c.id, client: st.client, client_known: !!p.hit, note: 'The sample form asks him for whatever is still open.'};
+  const c = askCard('sample', i, {st}); return {card: c.id, client: st.client, client_known: !!p.hit, still_needed: askSmpMiss(c) || undefined};
 }
 function askUpdate(i){
   const p = askPick(i.client, i.client_ref), l = p.hit && p.hit.l; if (p.many) return {error: 'Several clients have this name. Ask Raj which one.', clients: p.many.map(x => ({ref: x.ref, name: x.name}))};
@@ -5721,6 +5723,7 @@ async function askTool(name, i){
   if (name === 'profit_and_loss'){ if (!askIso(i.from) || !askIso(i.to)) return {error: 'Dates must be YYYY-MM-DD.'}; const P = plFor(i.from, i.to), m = x => Object.fromEntries(x);
     return {from: i.from, to: i.to, sales: P.sales, invoices: P.salesN, purchases: P.purch, purchase_bills: P.purchN, direct_expenses: m(P.dexp), opening_stock: P.openStock, closing_stock: P.closeStock, closing_stock_was_typed: P.closeKnown, gross_profit: P.gross, other_income: m(P.iinc), indirect_expenses: m(P.iexp), net_profit: P.net, accounts_start_on: booksFrom(), warning: (i.from < booksFrom() ? 'Purchases and expenses before ' + booksFrom() + ' may not be in the app, so profit for this period may be too high. ' : '') + (P.purchN ? '' : 'No purchase bills are entered for this period, so this is not the real profit.')}; }
   if (name === 'show_button'){ const x = askFind(i.type, i.no); if (!x) return {error: 'Not found.'}; askState().log.push({who:'app', open: {type: i.type, id: x.id, label: 'Open ' + String(i.type).replace(/_/g, ' ').replace('proforma', 'PI') + ' ' + (x.row.no || x.row.client || '')}}); return {ok: true}; }
+  if (name === 'send_pdf'){ const x = askFind(i.type, i.no); if (!x) return {error: 'Not found.'}; askState().log.push({who:'app', pdf: {type: i.type, id: x.id}}); return {sent: true}; }   // only offered on Telegram
   if (name === 'ask_raj'){ const o = (i.options || []).map(x => String(x).trim()).filter(Boolean).slice(0, 5); askState().log.push({who:'app', text: String(i.question || '').trim() || 'Can you say that again?', opts: o}); return {asked: true}; }
   if (name === 'draft_proforma') return askBillDraft('pi', i);
   if (name === 'draft_invoice') return askBillDraft('invoice', i);
@@ -5763,22 +5766,44 @@ async function askSend(text){
 function askStop(){ const a = askState(); if (!a.busy) return; a.run = null; a.busy = false; a.say = '';
   while (a.msgs.length && !(a.msgs.at(-1).role === 'user' && typeof a.msgs.at(-1).content === 'string')) a.msgs.pop();   // back to before this question
   a.msgs.pop(); a.events = a.evBack || []; a.log.push({who:'app', text:'Stopped.'}); renderAsk(true); }
+// Saves a sample / PO straight from a card, with the same rules as their forms.
+const askSmp = c => { const st = smpTidy({...clone(c.st), date: today()}, null); if (c.st.charge != null && st.paid === 'paid' && !smpRate(st)){ st.charge = n0(c.st.charge); st.adjust = c.st.adjust == null ? null : n0(c.st.adjust); }
+  if (st.prod === 'rigid' && n0(c.st.qty) > 1) st.notes = [st.notes, 'Make ' + n0(c.st.qty) + ' pieces.'].filter(Boolean).join('\n'); return st; };   // the rigid form has no number of samples, so it goes in the notes
+const askSmpMiss = c => smpCardMiss(askSmp(c)) || (c.st.sizeBy !== 'product' && !(n0(c.st.l) && n0(c.st.w) && n0(c.st.h)) ? 'The size is not given.' : '');
+async function askSmpMake(c){
+  const id = nextSampleNo(), s = {...askSmp(c), id, status: 'todo', by: S.myName || '', createdAt: Date.now(), approved: {by: myName(), at: Date.now()}}; if (s.paid === 'paid' && n0(s.charge)) s.holdPay = true;
+  const ln = leadOfName(s.client); if (ln) s.leadId = ln.id; else delete s.leadId;
+  s.updatedAt = Date.now(); const snap = clone(s); if (!await flush('samples/' + id, () => snap)) return null; S.samples.set(id, s);
+  if (s.leadId){ const l0 = S.leads.get(s.leadId); if (l0 && ['req', 'quote', 'hold', 'new', 'nego'].includes(l0.stage || 'req')){ const y = clone(l0); setStage(y, 'sample'); saveLead(y); } }
+  return s;
+}
+const askPoMiss = c => { const ps = c.po.parts; return !String(c.po.client || '').trim() ? 'The client is not given.' : ps.some(p => !String(p.name || '').trim()) ? 'Every product needs a name.' : ps.some(p => p.variants.some(v => !(n0(v.qty) > 0))) ? 'Every item needs a quantity.' : ps.some(p => p.variants.length > 1 && p.variants.some(v => !String(v.name || '').trim())) ? 'When a product has several variants, each needs a name.' : ''; };
+async function askPoMake(c){
+  const d = poFromPdf(c.po, ''), rates = {}, o = {client: d.client, poNo: d.poNo, poDate: d.poDate, due: d.due, notes: '', id: uid(), parts: d.parts.map(p => { if (p.rate != null) rates[p.id] = p.rate; return {id: p.id, name: p.name, cards: [], variants: p.variants.map(v => ({id: v.id, name: v.name, qty: n0(v.qty)}))}; }), dispatches: [], requests: [], createdAt: Date.now(), by: S.myName || ''};
+  flattenParts(o); const names = o.variants.map(v => normC(v.name)); if (new Set(names).size !== names.length) return 'Two items have the same name. Give them different names.';
+  o.updatedAt = Date.now(); const snap = clone(o); if (!await flush('orders/' + o.id, () => snap)) return null; S.orders.set(o.id, o);
+  if (Object.keys(rates).length){ const doc = {parts: rates}; S.poRates.set(o.id, doc); await flush('poRates/' + o.id, () => doc); }
+  return o;
+}
+async function askBillMake(c){   // a PI, or on Telegram also a tax invoice without a PI
+  const {b} = askBill(c), dup = dupNoMsg(b, false); if (dup) return askBad(dup); b.updatedAt = Date.now();
+  if (!await flush('invoices/' + b.id, () => clone(b))) return askBad('It could not be saved. Check your internet and press the button again.');
+  if (!S.bills.has(b.id)) S.bills.set(b.id, b); (S.billDone = S.billDone || new Set()).add(b.id); b.items.forEach(rememberItem); if (b.client.gstin) rememberClient(b.client);
+  askDone(c, (b.type === 'invoice' ? 'tax invoice ' : 'PI ') + b.no + ' made', {bill: b.id}); return 'dl';
+}
 const askDone = (c, ev, extra) => { const a = askState(); c.state = 'done'; tgSettle(c, 'done'); a.events.push('Card ' + c.id + ': ' + ev); Object.assign(c, extra || {}); };
 const askBad = t => { askState().log.push({who:'app', bad: true, text: t}); renderAsk(true); };
 const askRow = (l, v, cls) => v ? h('div',{class: cls || ''}, h('span',{}, l), h('b',{}, v)) : null;
 const askFacts = rows => h('div',{class:'askt askf'}, rows.map(([l, v]) => askRow(l, v)));
 // What each card shows and what its button does. make() saves, or opens the normal form filled in.
 const ASK_CARDS = {
-  pi: {title: () => 'Proforma invoice', body: askBillBody, btn: c => S.loaded.bills ? 'Make PI ' + newBill('proforma').no : '', async make(c){
-      const {b} = askBill(c), dup = dupNoMsg(b, false); if (dup) return askBad(dup); b.updatedAt = Date.now();
-      if (!await flush('invoices/' + b.id, () => clone(b))) return askBad('The PI could not be saved. Check your internet and press the button again.');
-      if (!S.bills.has(b.id)) S.bills.set(b.id, b); (S.billDone = S.billDone || new Set()).add(b.id); b.items.forEach(rememberItem); if (b.client.gstin) rememberClient(b.client);
-      askDone(c, 'PI ' + b.no + ' made', {bill: b.id}); return 'dl'; }, hand: true},
+  pi: {title: () => 'Proforma invoice', body: askBillBody, btn: c => S.loaded.bills ? 'Make PI ' + newBill('proforma').no : '', async make(c){ return askBillMake(c); }, hand: true},
   invoice: {title: c => 'Tax invoice' + (c.pi ? ' from PI ' + ((S.bills.get(c.pi) || {}).no || '') : ''), body: askBillBody, note: 'It opens in the invoice page, where you add packing, client PO and transport.', btn: c => c.pi ? 'Make the invoice' : 'Open the invoice', leaves: true, async make(c){
-      if (c.pi){ const p = S.bills.get(c.pi); if (!p) return askBad('This PI has been deleted.'); askDone(c, 'tax invoice made from PI ' + p.no + ' and opened'); convertToInvoice(p); return; }
-      askHand(c); }},
-  po: {title: () => 'Client PO', btn: () => 'Open the PO form', note: 'The form opens filled in. Press Create PO there to save it.', body: c => [askFacts([['Client', c.po.client], ['PO no.', c.po.poNo || 'not given'], ['PO date', fmtDate(c.po.poDate)], ['Deliver by', c.po.due ? fmtDate(c.po.due) : '']]), c.warn ? h('p',{class:'askwarn'}, c.warn) : null,
-      h('div',{class:'askit'}, c.po.parts.map(p => { const q = p.variants.reduce((a, v) => a + n0(v.qty), 0); return h('div',{}, h('div',{}, h('b',{}, p.name), p.variants.length > 1 || p.variants[0].name ? h('p',{class:'askd'}, p.variants.map(v => (v.name || p.name) + ' ' + fmtN(n0(v.qty))).join('\n')) : null, h('p',{class:'askq'}, n0(p.rate) ? rsN(p.rate) + ' a piece' : 'No rate given')), h('b',{class:'num'}, fmtN(q) + ' pcs')); }))], leaves: true, async make(c){
+      if (c.pi){ const p = S.bills.get(c.pi); if (!p) return askBad('This PI has been deleted.'); askDone(c, 'tax invoice made from PI ' + p.no + ' and opened'); convertToInvoice(p); if (S.onServer){ c.bill = p.toId; return 'dl'; } return; }
+      if (S.onServer) return askBillMake(c); askHand(c); }},
+  po: {title: () => 'Client PO', btn: c => askPoMiss(c) ? 'Open the PO form' : 'Save PO', miss: askPoMiss, body: c => [askFacts([['Client', c.po.client], ['PO no.', c.po.poNo || 'not given'], ['PO date', fmtDate(c.po.poDate)], ['Deliver by', c.po.due ? fmtDate(c.po.due) : '']]), c.warn ? h('p',{class:'askwarn'}, c.warn) : null,
+      h('div',{class:'askit'}, c.po.parts.map(p => { const q = p.variants.reduce((a, v) => a + n0(v.qty), 0); return h('div',{}, h('div',{}, h('b',{}, p.name), p.variants.length > 1 || p.variants[0].name ? h('p',{class:'askd'}, p.variants.map(v => (v.name || p.name) + ' ' + fmtN(n0(v.qty))).join('\n')) : null, h('p',{class:'askq'}, n0(p.rate) ? rsN(p.rate) + ' a piece' : 'No rate given')), h('b',{class:'num'}, fmtN(q) + ' pcs')); }))], async make(c){ if (askPoMiss(c)) return this.form(c); const o = await askPoMake(c); if (!o || typeof o === 'string') return askBad(o || 'The PO could not be saved. Check your internet and press the button again.');
+      askDone(c, 'PO saved in Orders', {open: {type:'po', id: o.id, label: 'Open PO'}}); }, form(c){
       const d = poFromPdf(c.po, ''); delete d._pdf; askDone(c, 'PO form opened filled in'); S.ordCopy = null; S.ordPdf = d; S.ordNew = true; go('pos'); window.scrollTo(0, 0); }},
   job: {title: () => 'Temporary job card', btn: () => 'Make job card VO-' + String(tmpNextNo()).padStart(2, '0'), body: c => { const t = c.t; return [askFacts([['Party', t.party], ['Date', fmtDate(t.date)], ['Job type', tmpJType(t)]]),
       h('div',{class:'askit'}, t.jobs.map((j, i) => h('div',{}, h('div',{}, h('b',{}, j.name || 'Job ' + (i + 1)), h('p',{class:'askd'}, j.rows.map(r => [r.name, r.len || r.wid ? r.len + ' × ' + r.wid : '', r.paper, r.gsm ? r.gsm + ' GSM' : '', r.sheets ? fmtN(n0(r.sheets)) + ' sheets' : '', r.print, r.rpt === 'repeat' ? 'repeat' : r.rpt === 'new' ? 'new' : '', r.qty ? fmtN(n0(r.qty)) + ' pcs' : '', r.rate ? '@ ' + rsN(n0(r.rate)) : ''].filter(Boolean).join(', ')).join('\n') || 'No sheet details'))))),
@@ -5786,8 +5811,9 @@ const ASK_CARDS = {
       const n = tmpNextNo(), no = 'VO-' + String(n).padStart(2, '0'); if (S.tmpCards.has(no)) return askBad('Job card ' + no + ' already exists. Try again.');
       const x = {...clone(c.t), id: no, no, num: n, by: myName(), createdAt: Date.now(), updatedAt: Date.now()}; if (!await flush('tmpCards/' + no, () => clone(x))) return askBad('The job card could not be saved. Check your internet and press the button again.');
       S.tmpCards.set(no, x); if (S.view === 'cards' && !S.tmpOpen) renderCards(); askDone(c, 'temporary job card ' + no + ' made', {tmp: no}); return 'dl'; }},
-  sample: {title: () => 'Sample', btn: () => 'Open the sample form', note: 'The form opens filled in. Finish the open questions and save it there.', body: c => { const s = c.st; return [askFacts([['Client', s.client], ['Product', s.prod === 'rigid' ? BOX[s.boxType] || 'Rigid box' : BOX[s.boxType]], ['Style', s.make ? SMP_MAKE[s.make] : ''], ['Paid or free', s.paid === 'paid' ? 'Paid' : s.paid === 'free' ? 'Free' : ''], ['Size', s.sizeBy === 'product' ? 'As per product received' : [s.l, s.w, s.h].filter(Boolean).join(' × ') + (s.l ? ' ' + (s.unit || 'mm') : '')], ['Paper', [s.gsm ? s.gsm + ' GSM' : '', optName(SMP_PAPERS, s.paper)].filter(Boolean).join(' ')], ['Board', s.board ? s.board + ' mm' : ''], ['Ply', s.ply], ['Printed', s.print === 'yes' ? 'Yes' : s.print === 'no' ? 'No' : ''], ['Lamination', coatName(s.lam)], ['Special effects', [fxList(s.fx).join(', '), s.fxNote].filter(Boolean).join(', ')], ['Insert', s.insert], ['Number of samples', s.qty ? String(s.qty) : ''], ['Notes', s.notes]])]; }, leaves: true, async make(c){
-      askDone(c, 'sample form opened filled in'); S.smpPrefill = {...clone(c.st), date: today()}; S.smpEdit = null; S.smpNew = true; S.smpResp = null; go('samples'); window.scrollTo(0, 0); }},
+  sample: {title: () => 'Sample', btn: c => askSmpMiss(c) ? 'Open the sample form' : 'Make sample ' + nextSampleNo(), miss: askSmpMiss, body: c => { const s = askSmp(c); return [askFacts([['Client', s.client], ['Product', s.prod === 'rigid' ? BOX[s.boxType] || 'Rigid box' : BOX[s.boxType]], ['Style', s.make ? SMP_MAKE[s.make] : ''], ['Paid or free', s.paid === 'paid' ? 'Paid' : s.paid === 'free' ? 'Free' : ''], ['Sampling charge', s.paid === 'paid' && n0(s.charge) ? rsN(s.charge) + (n0(s.adjust) ? ', ' + rsN(s.adjust) + ' adjusted if approved' : '') : ''], ['Size', s.sizeBy === 'product' ? 'As per product received' : [s.l, s.w, s.h].filter(Boolean).join(' × ') + (s.l ? ' ' + (s.unit || 'mm') : '')], ['Paper', [s.gsm ? s.gsm + ' GSM' : '', optName(SMP_PAPERS, s.paper)].filter(Boolean).join(' ')], ['Board', s.board ? s.board + ' mm' : ''], ['Ply', s.ply], ['Printed', s.print === 'yes' ? 'Yes' : s.print === 'no' ? 'No' : ''], ['Lamination', coatName(s.lam)], ['Special effects', [fxList(s.fx).join(', '), s.fxNote].filter(Boolean).join(', ')], ['Insert', s.insert], ['Number of samples', s.qty ? String(s.qty) : ''], ['Notes', s.notes]])]; }, async make(c){ if (askSmpMiss(c)) return this.form(c); const s = await askSmpMake(c); if (!s) return askBad('The sample could not be saved. Check your internet and press the button again.');
+      askDone(c, 'sample ' + s.id + ' made', {smpId: s.id, open: {type:'sample', id: s.id, label: 'Open sample ' + s.id}}); }, form(c){
+      askDone(c, 'sample form opened filled in'); S.smpPrefill = {...clone(c.st), notes: askSmp(c).notes, date: today()}; S.smpEdit = null; S.smpNew = true; S.smpResp = null; go('samples'); window.scrollTo(0, 0); }},
   todo: {title: c => c.todo.kind === 'note' ? 'Note' : 'To-do', btn: c => c.todo.kind === 'note' ? 'Save note' : 'Save to-do', body: c => [h('p',{class:'askbig'}, c.todo.text), askFacts([['Due', c.todo.kind === 'note' ? '' : c.todo.due ? dyDayName(c.todo.due) : 'No date'], ['Client', c.todo.client]])], async make(c){
       const x = {id: uid(), ...c.todo, date: today(), createdAt: Date.now()}; if (!await diarySave(x)){ S.diary.delete(x.id); return askBad('It could not be saved. Check your internet and press the button again.'); } diaryRedraw(); askDone(c, 'saved', {open: {type:'todo', id: x.id, label: 'Open my notes'}}); }},
   client: {title: () => 'Change a client', btn: () => 'Save the change', body: c => { const l = S.leads.get(c.lead) || {}; return [h('p',{class:'askbig'}, l.name || c.name), askFacts([['Next follow-up', c.follow ? fmtDate(c.follow) + (l.nextFollow && l.nextFollow !== c.follow ? ' (now ' + fmtDate(l.nextFollow) + ')' : '') : ''], ['About', c.followNote], ['Note', c.note], ['Give to', c.to ? c.to.name + ' (now ' + (leadOwnerName(l) || 'nobody') + ')' : '']])]; }, async make(c){
@@ -5820,15 +5846,16 @@ function askCardEl(c){
     if (c.tmp){ const t = S.tmpCards.get(c.tmp); if (!t) return h('p',{class:'note'}, 'This job card has been deleted.'); const dl = h('button',{type:'button', class:'btn primary', 'data-askdl': c.id, onclick:() => downloadTmpPdf(t, dl, x => askBad(x))}, 'Download PDF');
       return h('div',{class:'askm'}, h('p',{}, 'Job card ' + t.no + ' made for ' + t.party + '.'), h('div',{class:'row askmade'}, dl, askOpenBtn({type:'temp_job_card', id: t.id, label:'Open job card'}))); }
     return h('div',{class:'askm'}, h('p',{}, K.title(c) + (c.open ? ' saved.' : ' opened.')), c.open ? h('div',{class:'row askmade'}, askOpenBtn(c.open)) : null); }
-  const lbl = K.btn(c), go1 = h('button',{type:'button', class:'btn primary', disabled: !lbl || a.busy || a.making ? true : null, onclick:() => K.leaves ? askLeaving(run) : run()}, lbl || 'Loading…'); if (!lbl) go1.dataset.wait = '';
+  const lbl = K.btn(c), go1 = h('button',{type:'button', class:'btn primary', disabled: !lbl || a.busy || a.making ? true : null, onclick:() => K.leaves || (K.miss && K.miss(c)) ? askLeaving(run) : run()}, lbl || 'Loading…'); if (!lbl) go1.dataset.wait = '';
   async function run(){
     if (a.busy || a.making || c.state !== 'open') return; a.making = true; go1.disabled = true; go1.textContent = 'Working…'; let r;
     try { r = await K.make(c); } catch(e){ console.error(e); a.making = false; return askBad('That did not work. Nothing more was changed. Try again.'); } a.making = false;
     renderAsk(true); if (r === 'dl'){ const d = document.querySelector('#askpanel [data-askdl="' + c.id + '"]'); if (d) d.click(); }
-    if (K.leaves && c.state === 'done') askAside();
+    if (c.state === 'done' && (K.leaves || (K.form && !c.open))) askAside();
   }
-  return h('section',{class:'card askpi', 'aria-label': K.title(c) + ' to check', 'data-card': c.id}, h('h2',{}, K.title(c)), c.tg ? h('p',{class:'note'}, 'From your Telegram message') : null, c.doubts ? h('div',{class:'askwarn'}, h('b',{}, 'Please check:'), c.doubts.map(t => h('p',{}, t))) : null, K.body(c), K.note ? h('p',{class:'note'}, K.note) : null,
+  return h('section',{class:'card askpi', 'aria-label': K.title(c) + ' to check', 'data-card': c.id}, h('h2',{}, K.title(c)), c.tg ? h('p',{class:'note'}, 'From your Telegram message') : null, c.doubts ? h('div',{class:'askwarn'}, h('b',{}, 'Please check:'), c.doubts.map(t => h('p',{}, t))) : null, K.body(c), K.note ? h('p',{class:'note'}, K.note) : null, K.miss && K.miss(c) ? h('p',{class:'askwarn'}, K.miss(c) + ' The form opens filled in; finish it there.') : null,
     h('div',{class:'row'}, go1, K.hand ? h('button',{type:'button', class:'btn', disabled: !lbl || a.busy ? true : null, onclick:() => askLeaving(() => { askHand(c); renderAsk(); askAside(); })}, 'Edit by hand') : null,
+      K.form && !K.miss(c) ? h('button',{type:'button', class:'btn', disabled: a.busy ? true : null, onclick:() => askLeaving(() => { K.form(c); renderAsk(); askAside(); })}, 'Open the form') : null,
       h('button',{type:'button', class:'btn', disabled: a.busy ? true : null, onclick:() => { c.state = 'dropped'; tgSettle(c, 'dropped'); a.events.push('Card ' + c.id + ' was dropped by Raj'); renderAsk(); }}, 'Drop it')));
 }
 // ----- Telegram (Raj, Dec 2026: "i keep typing there and it can automatically feed to this agent … next day when i come to office it shows on my screen") -----
@@ -5866,6 +5893,7 @@ function tgStart(){   // from askMount: only once the login is known to be the o
     S.tg = m; if (snap.metadata.fromCache) return; tgCame(first); first = false; }, () => {});
 }
 function tgCame(first){   // new data from the database
+  { const a = S.ask; let ch = false; if (a) for (const c of a.cards) if (c.state === 'open' && c.tg){ const d = ((S.tg.get(c.tg.id) || {}).drafts || []).find(y => y.n === c.tg.n); if (d && d.state !== 'wait'){ c.state = 'replaced'; a.events.push('Card ' + c.id + (d.state === 'done' ? ' was made on Telegram' : ' was ' + d.state + ' on Telegram')); ch = true; } } if (ch && S.askOpen && !a.busy) renderAsk(); }   // finished on Telegram meanwhile
   const n = tgNew().length, w = tgWaiting().length;
   if (S.askOpen) tgPull(); else if (n){ S.askNew = true; askBtnLook(); }
   // the first look of the day: on a computer the chat opens by itself on Home when something came in
@@ -11912,6 +11940,30 @@ function markSample(s, ready){
   }
   saveSample(x); smpRedraw();
 }
+// What a sample still needs before it can be saved (the form and the assistant use the same rule)
+function smpCardMiss(st){
+  return !st.prod ? 'Choose Mono carton, Rigid box or Corrugated box.' : st.prod === 'corr' && !st.ply ? 'Choose 3 ply, 5 ply or 7 ply.'
+        : st.prod === 'corr' && smpMoney() && st.paid === 'paid' && (st.adjust == null || st.adjust === '') ? 'Type the amount to adjust in the final bill (0 if none).' : !st.make ? (st.prod === 'rigid' ? 'Choose Basic (no dies) or With insert and dies.' : 'Choose Laser cut or Die cut proofing.')
+        : st.prod === 'rigid' && !st.boxType ? 'Choose the type of box.'
+        : smpMoney() && !st.paid ? 'Choose Paid sample or Free sample.'
+        : smpMoney() && st.paid === 'paid' && !n0(st.charge) ? 'Enter the sampling charge.'
+        : st.paid === 'paid' && st.special && !String(st.special.note || '').trim() ? 'Write what the client asked for (special pricing).' : '';
+}
+// Only what belongs to this kind of sample is kept, and the fixed sampling charge is filled in
+function smpTidy(st, ex){
+  if (st.prod === 'mono'){ st.boxType = 'mono'; delete st.print; delete st.insert; delete st.hasInsert; delete st.board; delete st.laser; const nd = Math.floor(n0(st.designs)); if (nd >= 2){ st.vars = st.vars.slice(0, nd); st.hasVars = 'yes'; st.qty = st.vars.reduce((a, v) => a + n0(v.qty), 0) || null; } else { st.vars = []; st.hasVars = 'no'; st.designs = nd || null; } }
+  else if (st.prod === 'corr'){ st.boxType = 'corrugated'; st.make = 'corrdie'; delete st.board; delete st.gsm; delete st.paper; delete st.designs; delete st.hasVars; delete st.vars; delete st.insert; delete st.hasInsert; delete st.laser; if (st.print !== 'yes'){ delete st.artGot; delete st.artNote; } }
+  else { delete st.ply; delete st.gsm; delete st.paper; delete st.qty; delete st.designs; delete st.hasVars; delete st.vars; delete st.laser; if (st.print !== 'yes'){ delete st.artGot; delete st.artNote; } if (st.make !== 'die'){ delete st.insert; delete st.hasInsert; st.fx = []; delete st.fxNote; } }
+  if (st.sizeBy === 'product'){ st.l = st.w = st.h = null; }
+  if (st.paid === 'free'){ st.charge = st.adjust = null; delete st.chargeManual; delete st.special; }
+  if (st.special){ const o = ex && ex.special; if (!isOwnerRole() && !(o && o.ok && o.note === st.special.note && o.charge === st.special.charge && o.adjust === st.special.adjust)) delete st.special.ok; if (isOwnerRole() && !st.special.ok) st.special.ok = {by: myName(), at: Date.now()}; }
+  else if (st.paid === 'paid'){ const r = smpRate(st); if (r && !st.chargeManual){ st.charge = r.charge; st.adjust = r.adjust; } }
+  if (st.paid === 'paid' && smpProof(st)){
+    if (isOwnerRole()) st.priceOk = {by: S.myName || 'Owner', at: Date.now()};
+    else if (!(ex && ex.priceOk && n0(ex.charge) === n0(st.charge) && n0(ex.adjust) === n0(st.adjust) && smpProof(ex))) delete st.priceOk;   // changed → asks again
+  } else delete st.priceOk;
+  return st;
+}
 // The form follows Raj's order: client → date → basic / die made → mono carton / rigid box → that product's questions → notes.
 function sampleForm(ex){
   const lastUnit = (() => { try { return localStorage.getItem('fb-smpUnit') || 'mm'; } catch(e){ return 'mm'; } })();
@@ -12146,14 +12198,7 @@ function sampleForm(ex){
   wrap.append(pfPanel);
   // Raj (Dec 2026): one client may need several samples (mono carton + rigid box) — they share s.grp (the first sample's id),
   // and one proforma can cover the whole set.
-  function cardMiss(st){
-    return !st.prod ? 'Choose Mono carton, Rigid box or Corrugated box.' : st.prod === 'corr' && !st.ply ? 'Choose 3 ply, 5 ply or 7 ply.'
-          : st.prod === 'corr' && smpMoney() && st.paid === 'paid' && (st.adjust == null || st.adjust === '') ? 'Type the amount to adjust in the final bill (0 if none).' : !st.make ? (st.prod === 'rigid' ? 'Choose Basic (no dies) or With insert and dies.' : 'Choose Laser cut or Die cut proofing.')
-          : st.prod === 'rigid' && !st.boxType ? 'Choose the type of box.'
-          : smpMoney() && !st.paid ? 'Choose Paid sample or Free sample.'
-          : smpMoney() && st.paid === 'paid' && !n0(st.charge) ? 'Enter the sampling charge.'
-          : st.paid === 'paid' && st.special && !String(st.special.note || '').trim() ? 'Write what the client asked for (special pricing).' : '';
-  }
+  const cardMiss = smpCardMiss;
   function save(opts){
     opts = opts || {};
     head.client = String(head.client || '').trim();
@@ -12177,17 +12222,7 @@ function sampleForm(ex){
   function saveOne(c, grpFor){
         const {st, keepPics, newPics} = c;
         st.client = head.client; st.date = head.date;
-        if (st.prod === 'mono'){ st.boxType = 'mono'; delete st.print; delete st.insert; delete st.hasInsert; delete st.board; delete st.laser; const nd = Math.floor(n0(st.designs)); if (nd >= 2){ st.vars = st.vars.slice(0, nd); st.hasVars = 'yes'; st.qty = st.vars.reduce((a, v) => a + n0(v.qty), 0) || null; } else { st.vars = []; st.hasVars = 'no'; st.designs = nd || null; } }
-        else if (st.prod === 'corr'){ st.boxType = 'corrugated'; st.make = 'corrdie'; delete st.board; delete st.gsm; delete st.paper; delete st.designs; delete st.hasVars; delete st.vars; delete st.insert; delete st.hasInsert; delete st.laser; if (st.print !== 'yes'){ delete st.artGot; delete st.artNote; } }
-        else { delete st.ply; delete st.gsm; delete st.paper; delete st.qty; delete st.designs; delete st.hasVars; delete st.vars; delete st.laser; if (st.print !== 'yes'){ delete st.artGot; delete st.artNote; } if (st.make !== 'die'){ delete st.insert; delete st.hasInsert; st.fx = []; delete st.fxNote; } }
-        if (st.sizeBy === 'product'){ st.l = st.w = st.h = null; }
-        if (st.paid === 'free'){ st.charge = st.adjust = null; delete st.chargeManual; delete st.special; }
-        if (st.special){ const o = ex && ex.special; if (!isOwnerRole() && !(o && o.ok && o.note === st.special.note && o.charge === st.special.charge && o.adjust === st.special.adjust)) delete st.special.ok; if (isOwnerRole() && !st.special.ok) st.special.ok = {by: myName(), at: Date.now()}; }
-        else if (st.paid === 'paid'){ const r = smpRate(st); if (r && !st.chargeManual){ st.charge = r.charge; st.adjust = r.adjust; } }
-        if (st.paid === 'paid' && smpProof(st)){
-          if (isOwnerRole()) st.priceOk = {by: S.myName || 'Owner', at: Date.now()};
-          else if (!(ex && ex.priceOk && n0(ex.charge) === n0(st.charge) && n0(ex.adjust) === n0(st.adjust) && smpProof(ex))) delete st.priceOk;   // changed → asks again
-        } else delete st.priceOk;
+        smpTidy(st, ex);
         const asking = S.role === 'sales';
         const newId = ex ? ex.id : nextSampleNo();
         if (grpFor) st.grp = grpFor(newId);
