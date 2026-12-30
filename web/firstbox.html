@@ -1348,6 +1348,7 @@ body::after,body.desk::after,body.dash::after{content:"";position:fixed;inset:0;
 #view-crm{--dsh:0 0 0 1px rgba(140,62,18,.07),0 10px 26px rgba(130,60,20,.07);--track:#F4EFEB;--sline:#ECE6E1}
 .dhello,.sdhello,.sdhello h1,.sdhello p{color:var(--fg)!important}.dhello p,.sdhello p{color:var(--muted)!important}
 #view-crm .sdlab{color:var(--muted)}
+.gstknown{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;border:1px solid #BFE3CB;background:#F1FAF4;border-radius:14px;padding:12px 14px}.gstknown b{letter-spacing:.02em}
 .xask{display:grid;gap:6px;border:1.5px solid #E0A100;background:#FFF9E8;border-radius:14px;padding:12px 14px;margin-top:4px}.xask.done{border-color:var(--line);background:var(--sunk)}.xopts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:560px;margin-top:4px}.xopt{display:grid;gap:2px;text-align:left;background:#fff;color:inherit;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:56px;cursor:pointer;font:inherit}.xopt[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.xopt[aria-pressed=true] b{color:var(--accent)}
 @media (min-width:1100px){#view-crm .sdboard{grid-auto-columns:minmax(128px,1fr);grid-template-columns:repeat(8,minmax(128px,1fr));gap:6px}#view-crm .sdcolb{padding-left:6px;padding-right:6px}#view-crm .sdcolb>div:first-child{font-size:13.5px}#view-crm .sdcolb .sdtk{padding-left:10px;padding-right:8px}#view-crm .sdcolb .sdtk *{white-space:normal}}#view-crm .sdtk{overflow-wrap:anywhere}
 .sdhello .sdb.p{background:#EB6123;box-shadow:0 6px 14px rgba(235,97,35,.22)}.sdhello .sdb.p:hover{background:#D4531A}
@@ -11570,7 +11571,7 @@ function sampleForm(ex){
   function drawPf(){
     if (!pf.open){ pfPanel.replaceChildren(); return; }
     if (!pf.filled){ pf.filled = true; const l = leadOfName(head.client); const g = l ? leadGstin(l) : '';
-      pf.gstin = g || ''; pf.name = head.client; pf.phone = (l && l.phone) || ''; pf.state = (gstinInfo(pf.gstin) || {}).code || ''; }
+      pf.gstin = g || ''; pf.name = head.client; const kn = l && leadGstKnown(l); if (kn && kn.gstin){ pf.name = kn.name || pf.name; } else if (kn && kn.noGst){ pf.noGst = true; pf.why = kn.why; } pf.phone = (l && l.phone) || ''; pf.state = (gstinInfo(pf.gstin) || {}).code || ''; }
     // Raj (Dec 2026): only the client name and GST number here — typing a valid GST number fills the name (and quietly the address)
     // from GST records; everything else is shown on the proforma itself.
     const gnote = h('div',{class:'note'}), fl = (lab, el) => h('label',{class:'fld'}, h('span',{}, lab), el);
@@ -12750,7 +12751,8 @@ function quoteForm(){
   // Raj (Dec 2026): the client message is for the sales team; the owner sees it only on a quote he makes himself.
   const showClientMsg = (own && mode === 'new') || mode === 'send' || mode === 'quoted';
   const specRight = mode === 'price' || mode === 'view';   // the owner pricing (or anyone viewing) sees the box specification on the right
-  if (mode === 'pi'){ q.pi = q.pi || {gstin: leadGstin(S.leads.get(q.leadId)), noGst:false, reason:'', notes:''}; if (!q.pi.status && !q.pi.gstin && !q.pi.noGst) q.pi.gstin = leadGstin(S.leads.get(q.leadId)); }
+  const known = mode === 'pi' ? leadGstKnown(S.leads.get(q.leadId)) : null;
+  if (mode === 'pi'){ q.pi = q.pi || {gstin:'', noGst:false, reason:'', notes:''}; if (!q.pi.status && !q.pi.gstin && !q.pi.noGst && !q.pi._own && known) Object.assign(q.pi, known.gstin ? {gstin: known.gstin} : {noGst: true, reason: known.why}); }
   const piDone = mode === 'pi' && !!(q.pi && q.pi.status);   // already sent: show it, the owner makes the proforma
   let waBtn = null;
   const refresh = () => { if (waBtn) waBtn.textContent = byMail(S.leads.get(q.leadId)) ? 'Save & send by e-mail' : 'Save & open WhatsApp'; if (mode === 'pi'){ msgBox.value = piText(q, S.leads.get(q.leadId)); return; }
@@ -12893,13 +12895,23 @@ function quoteForm(){
   function draw(){
     if (mode === 'pi'){
       const pi = q.pi, g = gstinInfo(pi.gstin), gMsg = h('div',{class:'sub', style:'margin-top:6px'});
-      const showG = () => { const x = gstinInfo(pi.gstin); gMsg.textContent = !pi.gstin ? '' : x && x.ok ? '✓ ' + x.state + ' · PAN ' + x.pan : 'This GST number does not look right. Check it again.'; gMsg.style.color = x && x.ok ? 'var(--good)' : 'var(--bad)'; };
+      const isKnown = !!(known && known.gstin && pi.gstin === known.gstin && !pi._own && !pi.noGst);
+      const showG = () => { const x = gstinInfo(pi.gstin), ok = !!(x && x.ok), say = t => { gMsg.textContent = t; gMsg.style.color = !pi.gstin || ok ? 'var(--good)' : 'var(--bad)'; };
+        if (pi.nameFor && pi.nameFor !== pi.gstin){ delete pi.nameFor; delete pi.name; delete pi.address; delete pi.pin; }
+        const base = ok ? '✓ ' + x.state + ' · PAN ' + x.pan : ''; say(!pi.gstin ? '' : ok ? base + (pi.name ? ' · ' + pi.name : '') : 'This GST number does not look right. Check it again.');
+        if (!ok || piDone || isKnown || pi.nameFor === pi.gstin || pi._try === pi.gstin || !gstLookupReady()) return; const want = pi._try = pi.gstin; say(base + ' · checking the name…');
+        window.firstboxGst.lookup(want).then(t => { if (pi.gstin !== want) return; const c = clientFromTaxpayer(t || {}, want); Object.assign(pi, {nameFor: want, name: c.name, address: c.address, pin: c.pin}); say(base + (c.name ? ' · Registered as ' + c.name : '')); refresh(); }).catch(() => { if (pi.gstin === want) say(base); }); };
       body.replaceChildren(
         h('div',{class:'qbox'},
-          h('div',{class:'smpq wide'}, h('div',{class:'smpql'}, 'Client GST number', h('span',{class:'sub'}, !piDone && pi.gstin && okGst(pi.gstin) && pi.gstin === leadGstin(S.leads.get(q.leadId)) ? ' — already saved for this client, filled in' : ' (needed for the proforma)')),
+          isKnown || (piDone && pi.gstin) ? h('div',{class:'smpq wide'}, h('div',{class:'smpql'}, 'Client GST number'), h('div',{class:'gstknown'},
+              h('div',{}, h('b',{}, pi.gstin), h('div',{}, (piDone && pi.name) || (isKnown ? known.name : '') || q.name || ''), h('div',{class:'sub'}, (gstinInfo(pi.gstin) || {}).state + (isKnown ? '. ' + known.from + (piDone ? '' : '. No need to ask the client again.') : ''))),
+              piDone ? null : h('button',{type:'button', class:'linkbtn', onclick:() => { pi._own = true; pi.gstin = ''; refresh(); draw(); const x = body.querySelector('input'); if (x) x.focus(); }}, 'Use another GST number')))
+          : h('div',{class:'smpq wide'}, h('div',{class:'smpql'}, 'Client GST number', h('span',{class:'sub'}, ' (needed for the proforma)')),
+            known && known.gstin && pi._own && !piDone ? h('button',{type:'button', class:'linkbtn', style:'margin-bottom:6px', onclick:() => { delete pi._own; pi.noGst = false; pi.gstin = known.gstin; refresh(); draw(); }}, 'Go back to ' + known.gstin) : null,
+            known && known.noGst && pi.noGst && !piDone ? h('div',{class:'sub', style:'margin-bottom:6px'}, 'No GST number was given for ' + known.from + '. If the client has one now, untick the box below and type it.') : null,
             h('input',{value: pi.gstin || '', placeholder:'e.g. 07ABCDE1234F1Z5', maxlength:'15', autocapitalize:'characters', disabled: pi.noGst || piDone ? true : null, style:'text-transform:uppercase',
               oninput:e => { pi.gstin = e.target.value.trim().toUpperCase(); showG(); refresh(); }}), gMsg,
-            h('label',{class:'row', style:'gap:8px;margin-top:10px'}, h('input',{type:'checkbox', checked: pi.noGst ? true : null, disabled: piDone ? true : null, onchange:e => { pi.noGst = e.target.checked; refresh(); draw(); }}), 'GST number not available'),
+            h('label',{class:'row', style:'gap:8px;margin-top:10px'}, h('input',{type:'checkbox', checked: pi.noGst ? true : null, disabled: piDone ? true : null, onchange:e => { pi.noGst = e.target.checked; pi._own = true; refresh(); draw(); }}), 'GST number not available'),
             pi.noGst ? h('input',{value: pi.reason || '', placeholder:'Reason, e.g. client not registered for GST / will share later', disabled: piDone ? true : null, style:'margin-top:8px;width:100%', oninput:e => { pi.reason = e.target.value; refresh(); }}) : null)),
         h('div',{class:'quotesum'}, h('b',{}, q.name), q.contact ? ' · ' + q.contact : '', h('div',{class:'sub'}, 'Quote of ' + fmtDate(q.date) + (q.askedBy ? ' · ' + q.askedBy : ''))),
         ...q.items.map((it, k) => h('div',{class:'qbox'},
@@ -13022,7 +13034,7 @@ function quoteForm(){
     : salesReEdit ? 'This quotation already has a price. Change what the client asked for: box details, quantities or the note. Press “Save & ask for a new price”; it goes back to waiting for price and the change is noted in the client’s history.'
     : mode === 'edit' && qStatus(q) === 'asked' ? 'Correct anything in the request: box details, quantities or the note. Press “Save changes”; it stays waiting for price and the change is noted in the client’s history.'
     : mode === 'edit' ? 'Correct anything that was wrong: box details, quantities or prices. Press “Save changes”; the quote keeps its place and the change is noted in the client’s history.' + (qStatus(q) === 'sent' ? ' This quote was already sent: copy the updated message and send it again if the client needs it.' : '')
-    : mode === 'pi' ? (piDone ? (q.pi.status === 'made' ? 'Proforma invoice ' + (q.pi.billNo || '') + ' has been made.' : 'Requested by ' + (q.pi.by || '—') + ' on ' + fmtDate(ymd(new Date(q.pi.at || Date.now()))) + '.') : 'The client has agreed. Enter the client’s GST number (or tick “not available” and give the reason), add any notes, and press “Send for proforma invoice”.')
+    : mode === 'pi' ? (piDone ? (q.pi.status === 'made' ? 'Proforma invoice ' + (q.pi.billNo || '') + ' has been made.' : 'Requested by ' + (q.pi.by || '—') + ' on ' + fmtDate(ymd(new Date(q.pi.at || Date.now()))) + '.') : known && known.gstin ? 'The client has agreed. Their GST number is already with us. Check the quote, add any notes, and press “Send for proforma invoice”.' : 'The client has agreed. Enter the client’s GST number (or tick “not available” and give the reason), add any notes, and press “Send for proforma invoice”.')
     : reprice ? 'Change the price per piece and press “Save new price”. ' + (q.askedBy || 'The salesperson') + ' is told about the new price. You can do this until the quotation is marked as sent to the client.'
     : mode === 'price' ? 'Fill in the price per piece for each quantity' + (q.items.some(it => it.prints.length > 1) ? ' and printing option' : '') + ' and press “Send price”. The box details are on the right. If the quantity is below your minimum, press “MOQ needed”.'
     : mode === 'view' ? ''
@@ -13057,8 +13069,8 @@ function quoteForm(){
       if (!pi.noGst && !(g && g.ok)){ alert0(wrap, pi.gstin ? 'The GST number does not look right. Check it, or tick “GST number not available” and give the reason.' : 'Enter the client’s GST number, or tick “GST number not available” and give the reason.'); return; }
       if (pi.noGst && !String(pi.reason || '').trim()){ alert0(wrap, 'Give the reason the GST number is not available.'); return; }
       const r = updQuote(q.leadId, q.quoteId, (x, l) => { x.items = clone(q.items);
-        x.pi = {status:'requested', gstin: pi.noGst ? '' : pi.gstin, noGst: !!pi.noGst, reason: pi.noGst ? String(pi.reason).trim() : '', notes: String(pi.notes || '').trim(), at: Date.now(), by: myName()};
-        if (!pi.noGst && !l.gstin) l.gstin = pi.gstin;
+        x.pi = {status:'requested', gstin: pi.noGst ? '' : pi.gstin, noGst: !!pi.noGst, reason: pi.noGst ? String(pi.reason).trim() : '', ...(!pi.noGst && pi.nameFor === pi.gstin ? {name: pi.name || '', address: pi.address || '', pin: pi.pin || ''} : {}), notes: String(pi.notes || '').trim(), at: Date.now(), by: myName()};
+        if (!pi.noGst) l.gstin = pi.gstin;   // the number used last is the one offered next time
         logLead(l, 'quote', 'Sent for proforma invoice' + (pi.noGst ? ' (no GST number: ' + String(pi.reason).trim() + ')' : ' · GST ' + pi.gstin)); });
       if (r){ S.qdraft = null; S.piSent = true; S.crmTab = 'quote'; renderCrm(); }
     }}, 'Send for proforma invoice'));
@@ -13110,10 +13122,14 @@ function piText(q, l){
     pi.notes ? 'Notes: ' + pi.notes : null, pi.notes ? '' : null, 'From ' + (pi.by || myName())].filter(x => x != null).join('\n').replace(/\n{3,}/g, '\n\n');
 }
 // Owner/admin: a proforma made from the request — client (with GSTIN, state, PAN), one line per quantity × printing option at the quoted price.
-function proformaFromQuote(l, q){
-  const c = billCfg(), pi = q.pi || {}, cl = clientFor(l.name);
-  if (!pi.noGst && pi.gstin){ const g = gstinInfo(pi.gstin); cl.gstin = pi.gstin; if (g){ cl.state = cl.state || g.code; cl.pan = cl.pan || g.pan; } }
-  if (!cl.phone && l.phone) cl.phone = l.phone;
+let pfqBusy = false;
+async function proformaFromQuote(l, q){
+  if (pfqBusy) return; const cl = clientForQuote(l, q.pi || {});
+  // no address anywhere: take it from the GST records before the proforma is made
+  if (cl.gstin && !cl.address && gstLookupReady()){ pfqBusy = true;
+    try { const t = clientFromTaxpayer(await Promise.race([window.firstboxGst.lookup(cl.gstin), new Promise((_, no) => setTimeout(no, 8000))]) || {}, cl.gstin); if (t.address){ cl.address = t.address; cl.pin = cl.pin || t.pin; if (t.name) cl.name = t.name; } } catch(e){} pfqBusy = false; }
+  { const x = ((S.leads.get(l.id) || {}).quotes || []).find(z => z.id === q.id); if (x && x.pi && x.pi.status === 'made') return; }
+  const c = billCfg(), pi = q.pi || {};
   const items = [];
   for (const it of quoteItems(q)){
     const base = [it.product === 'mono' ? optName(MONO_STYLES, it.style) : '', it.product === 'corrugated' ? [optName(CORR_SHAPES, it.style), it.ply ? it.ply + ' ply' : '', it.outPrint === 'yes' ? 'printed outside' + (it.outPaper ? ' (' + optName(CORR_PAPERS, it.outPaper) + ')' : '') : it.outPrint === 'no' && it.outPaper ? 'plain ' + optName(CORR_PAPERS, it.outPaper) + ' outside' : '', it.inPrint === 'yes' ? 'printed inside' + (it.inPaper ? ' (' + optName(CORR_PAPERS, it.inPaper) + ')' : '') : it.inPrint === 'no' && it.inPaper ? 'plain ' + optName(CORR_PAPERS, it.inPaper) + ' inside' : ''].filter(Boolean).join(', ') : '', qRigidLike(it.product) && it.board ? it.board + ' mm board' : '', it.product === 'mono' && (it.paperType || it.gsm) ? [optName(MONO_PAPERS, it.paperType), it.gsm ? it.gsm + ' GSM' : ''].filter(Boolean).join(' ') : it.paper,
@@ -13753,8 +13769,28 @@ function leadGstin(l){
   if (okGst(l.gstin)) return String(l.gstin).toUpperCase();
   const k = coNorm(l.name).join('');
   const o = k && [...S.leads.values()].find(x => x !== l && okGst(x.gstin) && coNorm(x.name).join('') === k); if (o) return String(o.gstin).toUpperCase();
+  const s = leadSamplesOf(l).filter(x => okGst(smpGstin(x))).sort((a, b) => n0(b.createdAt) - n0(a.createdAt))[0]; if (s) return smpGstin(s);   // given for a sample
   const c = S.clients.size ? findClient(l.name, '') || realClients().find(x => okGst(x.gstin) && coNorm(x.name).join('') === k) : null;
   return c && okGst(c.gstin) ? String(c.gstin).toUpperCase() : '';
+}
+const smpGstin = x => String(((x.spf || {}).client || {}).gstin || (x.spfAsk || {}).gstin || '').toUpperCase();
+// What is already known about a client's GST (Raj, Dec 2026: "what if the client is already registered or ordered a sample?"), so the proforma request does not ask
+// again: {gstin, name, from} — or {noGst, why, from} when a sample or an earlier quotation said there is no GST number.
+function leadGstKnown(l){
+  if (!l) return null; const g = leadGstin(l), smps = leadSamplesOf(l).sort((a, b) => n0(b.createdAt) - n0(a.createdAt));
+  if (g){ const s = smps.find(x => smpGstin(x) === g), bk = realClients().find(c => String(c.gstin || '').toUpperCase() === g);
+    return {gstin: g, name: (bk && bk.name) || (s && s.spf && s.spf.client.name) || (s && s.spfAsk && s.spfAsk.name) || l.name || '', from: bk ? 'Registered client' + (s ? ', also on sample ' + s.id : '') : s ? 'Given for sample ' + s.id : 'Saved for this client'}; }
+  const s = smps.find(x => (x.spf && x.spf.noGst) || (x.spfAsk && x.spfAsk.noGst)); if (s) return {noGst: true, why: (s.spf && s.spf.noGstWhy) || (s.spfAsk && s.spfAsk.why) || '', from: 'sample ' + s.id};
+  const q = [...(l.quotes || [])].reverse().find(x => x.pi && x.pi.noGst); return q ? {noGst: true, why: q.pi.reason || '', from: 'the quote of ' + fmtDate(q.date)} : null;
+}
+// The client's details for a proforma made from a quotation: the client book by GST number first (the name in Sales may differ), then the
+// proforma of their sample, then what the GST records gave when the number was typed.
+function clientForQuote(l, pi){
+  const g = !pi.noGst && okGst(pi.gstin) ? String(pi.gstin).toUpperCase() : '', k = coNorm(l.name).join('');
+  const bk = g ? clientMatch(l.name, g) : findClient(l.name, '') || (k ? realClients().find(c => coNorm(c.name).join('') === k) : null);
+  const s = leadSamplesOf(l).filter(x => x.spf && x.spf.client && (!g || smpGstin(x) === g)).sort((a, b) => n0(b.createdAt) - n0(a.createdAt))[0], sc = s ? s.spf.client : {}, gi = gstinInfo(g || (bk && bk.gstin) || '') || {};
+  const src = [bk || {}, sc, {name: pi.name, address: pi.address, pin: pi.pin}], get = f => (src.find(x => String(x[f] || '').trim()) || {})[f] || '';
+  return {name: get('name') || l.name || '', address: get('address'), state: gi.code || get('state'), pin: get('pin'), gstin: g || (bk && bk.gstin) || '', pan: gi.pan || get('pan'), email: get('email') || l.email || '', phone: get('phone') || l.phone || ''};
 }
 // Raj (Dec 2026): the sales team can download the proforma made from their quote. They can't read the bills, so the owner's app
 // keeps a copy of the proforma (with its payments) on the quote — q.pi.pdf — and refreshes it whenever the proforma changes.
