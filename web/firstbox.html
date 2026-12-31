@@ -7589,38 +7589,38 @@ async function billPdfAt(b, opt, fit, many){
 
   // Header: title, number, date; logo on the right.
   const nt = isNote(b);
-  text(pf ? 'Proforma Invoice' : dc ? 'DELIVERY CHALLAN' : nt ? (b.type === 'credit' ? 'CREDIT NOTE' : 'DEBIT NOTE') : 'TAX INVOICE', M, H - 60, F, 24, BLUE);
-  if (rc){ const tx = M + tw(dc ? 'DELIVERY CHALLAN' : 'TAX INVOICE', F, 24) + 14, lab = 'RECEIVING COPY', lw = tw(lab, FB, 10) + 16;
-    page.drawRectangle({x: tx, y: H - 63, width: lw, height: 20, borderColor: BLUE, borderWidth: 1.2}); text(lab, tx + 8, H - 56, FB, 10, BLUE); }
+  text(pf ? 'Proforma Invoice' : dc ? 'DELIVERY CHALLAN' : nt ? (b.type === 'credit' ? 'CREDIT NOTE' : 'DEBIT NOTE') : 'TAX INVOICE', M, H - 40, F, 17, BLUE);   // title and logo small, so the items get the space (Raj, 31 Dec 2026)
+  if (rc){ const tx = M + tw(dc ? 'DELIVERY CHALLAN' : 'TAX INVOICE', F, 17) + 12, lab = 'RECEIVING COPY', lw = tw(lab, FB, 8.5) + 14;
+    page.drawRectangle({x: tx, y: H - 43, width: lw, height: 17, borderColor: BLUE, borderWidth: 1.2}); text(lab, tx + 7, H - 37.5, FB, 8.5, BLUE); }
   // Raj (Dec 2026): header values never run into the next column — a long value gets a smaller size (down to 6.5 pt)
   const hv = (t, x, y, maxW) => { t = String(t || ''); let z = 9; while (z > 6.5 && tw(t, FB, z) > maxW) z -= 0.25; text(t, x, y, FB, z); };
   const LW = 112, RW = W - M - 180 - (M + 270);
-  text(dc ? 'Challan No' : nt ? 'Note No' : 'Invoice No', M + 1, H - 90, F, 9, GREY); hv(b.no || '', M + 70, H - 90, LW);
-  text(dc ? 'Challan Date' : nt ? 'Note Date' : 'Invoice Date', M + 1, H - 108, F, 9, GREY); hv(billDate(b.date), M + 70, H - 108, LW);
+  text(dc ? 'Challan No' : nt ? 'Note No' : 'Invoice No', M + 1, H - 62, F, 9, GREY); hv(b.no || '', M + 70, H - 62, LW);
+  text(dc ? 'Challan Date' : nt ? 'Note Date' : 'Invoice Date', M + 1, H - 77, F, 9, GREY); hv(billDate(b.date), M + 70, H - 77, LW);
   if (nt){ const ag = b.against || {};
-    text('Against Invoice', M + 190, H - 108, F, 9, GREY); hv((ag.no || '') + (ag.date ? ' dated ' + billDate(ag.date) : ''), M + 270, H - 108, RW);
-    const why = noteWhy(b); if (why){ text('Reason', M + 1, H - 126, F, 9, GREY); text(why.length > 95 ? why.slice(0, 92) + '…' : why, M + 70, H - 126, FB, 9); } }
+    text('Against Invoice', M + 190, H - 77, F, 9, GREY); hv((ag.no || '') + (ag.date ? ' dated ' + billDate(ag.date) : ''), M + 270, H - 77, RW);
+    const why = noteWhy(b); if (why){ text('Reason', M + 1, H - 92, F, 9, GREY); text(why.length > 95 ? why.slice(0, 92) + '…' : why, M + 70, H - 92, FB, 9); } }
   const pos = GST_STATES[cl.state] ? GST_STATES[cl.state] + ' (' + cl.state + ')' : '';
   const ewb = !pf && b.transport && b.transport.on ? String(b.transport.eway || '').trim() : '';
-  if (pos) { text('Place of Supply', M + 190, H - 90, F, 9, GREY); hv(pos, M + 270, H - 90, RW); }
-  if (ewb) { text('E-Way Bill No', M + 190, H - 108, F, 9, GREY); hv(ewb, M + 270, H - 108, RW); }
+  if (pos) { text('Place of Supply', M + 190, H - 62, F, 9, GREY); hv(pos, M + 270, H - 62, RW); }
+  if (ewb) { text('E-Way Bill No', M + 190, H - 77, F, 9, GREY); hv(ewb, M + 270, H - 77, RW); }
   // Raj (Dec 2026): with an e-way bill, the vehicle no. goes in the header under the date; no Transport Details box.
   const veh = ewb ? String((b.transport || {}).vehicle || '').trim().toUpperCase() : nt && noteWhy(b) ? ' ' : '';
-  if (veh && !nt){ text('Vehicle No', M + 1, H - 126, F, 9, GREY); hv(veh, M + 70, H - 126, LW); }
+  if (veh && !nt){ text('Vehicle No', M + 1, H - 92, F, 9, GREY); hv(veh, M + 70, H - 92, LW); }
   try {
     const src = ($('#logo') || {}).src || '';
     if (src.startsWith('data:image/')){
       const bytes = Uint8Array.from(atob(src.split(',')[1]), ch => ch.charCodeAt(0));
       const img = /^data:image\/png/.test(src) ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
-      const hh = 44, ww = Math.min(170, img.width * hh / img.height), hh2 = ww * img.height / img.width;
-      page.drawImage(img, {x: W - M - ww, y: H - 34 - hh2, width: ww, height: hh2});
+      const hh = 31, ww = Math.min(120, img.width * hh / img.height), hh2 = ww * img.height / img.width;
+      page.drawImage(img, {x: W - M - ww, y: H - 24 - hh2, width: ww, height: hh2});
       // Raj: Firstbox is the trade name of Vintage Offset — shown under the logo on the proforma.
-      textC('Powered by Vintage Offset', W - M - ww / 2, H - 34 - hh2 - 13, F, 9, GREY);   // every bill PDF (Raj)
+      textC('Powered by Vintage Offset', W - M - ww / 2, H - 24 - hh2 - 11, F, 7.5, GREY);   // every bill PDF (Raj)
     }
   } catch(e){}
 
   // Billed by / Billed to
-  let y = H - 124 - (veh ? 16 : 0);
+  let y = H - 91 - (veh ? 15 : 0);
   // E-invoice (Raj, Dec 2026): IRN, Ack no. / date and the signed QR code from the IRP, above the party boxes.
   const ei = b.type === 'invoice' && einvOn(b) ? b.einv : null;
   if (ei){
