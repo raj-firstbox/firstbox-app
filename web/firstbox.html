@@ -1058,13 +1058,14 @@ body.has-side .side{display:flex}
 .rtsep{width:1px;height:18px;background:var(--line);margin:0 4px}
 .rtbox{border:1px solid var(--line);border-radius:0 0 8px 8px;padding:8px 10px;min-height:52px;max-height:150px;overflow:auto;background:#fff;font-size:14px;line-height:1.45;outline:none;white-space:pre-wrap;overflow-wrap:anywhere}
 .rtbox:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(235,97,35,.12)}
-.rtbox.empty:before{content:attr(data-ph);color:var(--muted);pointer-events:none}
+.rtbox.noText:before{content:attr(data-ph);color:var(--muted);pointer-events:none;float:left;height:0;max-width:100%}
+.rtbox{text-align:left;cursor:text;font-weight:400;color:var(--fg)}
 .rtbox ul,.rtbox ol{margin:0;padding-left:22px}
 .rtbox div{min-height:1.45em}
 .inv.viewonly .rtbar{display:none}
 .inv.viewonly .rtbox{border:0;padding:0;min-height:0;max-height:none;overflow:visible;background:none;box-shadow:none}
-.inv.viewonly .rtbox.empty:before{content:''}
-@media (max-width:640px){.rtbox{font-size:16px}}
+.inv.viewonly .rtbox.noText:before{content:none}
+@media (max-width:640px){.rtbox{font-size:16px}.rtbox.noText{min-height:88px}.inv.viewonly .rtbox.noText{min-height:0}}
 .dypage{background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 16px 12px;max-width:900px}
 .dypage.compact{max-width:none}
 .dypagehead{display:flex;align-items:center;gap:8px;padding:8px 0 10px;border-bottom:2px solid var(--accent);margin-bottom:4px;flex-wrap:wrap}
@@ -5159,7 +5160,7 @@ function descEditor(value, onChange, placeholder){
   const box = h('div',{class:'rtbox', contenteditable:'true', role:'textbox', 'aria-multiline':'true', 'aria-label':'Description', 'data-ph': placeholder || ''});
   box.innerHTML = richToHtml(value || '');
   let typed = false;
-  const emit = () => { const v = richFromDom(box); box.classList.toggle('empty', !box.textContent.trim() && !box.querySelector('li')); onChange(v); };
+  const emit = () => { const v = richFromDom(box); box.classList.toggle('noText', !box.textContent.trim() && !box.querySelector('li')); onChange(v); };
   const cmd = (c, label, title, k) => h('button',{type:'button', class:'rtbtn' + (k ? ' ' + k : ''), title, 'aria-label':title, tabIndex:-1,
     onmousedown:e => e.preventDefault(), onclick:() => { box.focus(); document.execCommand(c, false, null); typed = true; emit(); paint(); }}, label);
   const btns = [cmd('bold', 'B', 'Bold (⌘/Ctrl + B)', 'b'), cmd('italic', 'I', 'Italic (⌘/Ctrl + I)', 'i'), cmd('underline', 'U', 'Underline (⌘/Ctrl + U)', 'u'),
@@ -5179,9 +5180,9 @@ function descEditor(value, onChange, placeholder){
   box.addEventListener('paste', e => { e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData('text/plain'); document.execCommand('insertText', false, t); });
   ['keyup', 'mouseup', 'focus', 'blur'].forEach(ev => box.addEventListener(ev, paint));
   box.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && /^[biu]$/i.test(e.key)){ e.preventDefault(); document.execCommand({b:'bold', i:'italic', u:'underline'}[e.key.toLowerCase()]); typed = true; emit(); paint(); } });
-  box.classList.toggle('empty', !String(value || '').trim());
+  box.classList.toggle('noText', !String(value || '').trim());
   const wrap = h('div',{class:'rtwrap'}, h('div',{class:'rtbar', role:'toolbar', 'aria-label':'Text style'}, ...btns), box);
-  wrap.setValue = v => { box.innerHTML = richToHtml(v || ''); box.classList.toggle('empty', !String(v || '').trim()); };
+  wrap.setValue = v => { box.innerHTML = richToHtml(v || ''); box.classList.toggle('noText', !String(v || '').trim()); };
   return wrap;
 }
 function invLineSplit(b, it){
@@ -6840,7 +6841,8 @@ function renderBill(){
       if (it.size){ it.desc = 'Dimensions: ' + it.size + (it.desc ? '\n' + it.desc : ''); it.size = ''; }
       const showDesc = it.desc || it._showDesc || (it.po && it.po.pk);
       const extra = h('div',{class:'inv-extra'},
-        showDesc ? fld('Description', descEl = descEditor(it.desc || '', v => set('desc', v), 'e.g. Dimensions: 200 × 150 × 60 mm — one line each, prints under the item')) : null);
+        // a div, not a <label>: a click anywhere in a label also presses its first button, which here is B
+        showDesc ? h('div',{class:'fld'}, h('span',{class:'fl'}, 'Description'), descEl = descEditor(it.desc || '', v => set('desc', v), 'e.g. Dimensions: 200 × 150 × 60 mm — one line each, prints under the item')) : null);
       upd();
       return h('div',{class:'inv-row'},
         h('div',{class:'row', style:'justify-content:space-between'}, h('b',{}, (i + 1) + '.'), h('div',{class:'row', style:'gap:2px'},
