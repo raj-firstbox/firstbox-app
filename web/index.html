@@ -7519,7 +7519,7 @@ function pdfBreak(words, measure, w){
   }
   return out;
 }
-async function printPdfBytes(bytes, title){
+async function printPdfBytes(bytes, title, edge){
   const lib = await loadPdfJs();
   const pdf = await lib.getDocument({data: bytes}).promise, pics = [];
   for (let i = 1; i <= pdf.numPages; i++){
@@ -7533,7 +7533,7 @@ async function printPdfBytes(bytes, title){
   fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
   document.body.append(fr);
   const d = fr.contentDocument; d.open();
-  d.write('<!doctype html><html><head><meta charset="utf-8"><title></title><style>@page{size:' + (land ? 'landscape' : 'portrait') + ';margin:6mm}html,body{margin:0;padding:0}.pg{width:100%;height:calc(100vh - 1px);display:flex;align-items:center;justify-content:center;overflow:hidden;break-after:page}.pg:last-child{break-after:auto}img{display:block;max-width:100%;max-height:100%;width:auto;height:auto}</style></head><body></body></html>');
+  d.write('<!doctype html><html><head><meta charset="utf-8"><title></title><style>@page{size:' + (land ? 'landscape' : 'portrait') + ';margin:' + (edge || 6) + 'mm}html,body{margin:0;padding:0}.pg{width:100%;height:calc(100vh - 1px);display:flex;align-items:center;justify-content:center;overflow:hidden;break-after:page}.pg:last-child{break-after:auto}img{display:block;max-width:100%;max-height:100%;width:auto;height:auto}</style></head><body></body></html>');
   d.close(); d.title = title || 'Print';
   // Raj, Dec 2026: an A5 card came out cut off on the office A4 printer — now only the direction (landscape / portrait) is set,
   // the printer's own paper is used, and each page is shrunk or enlarged to fit inside a safe 6 mm margin, so nothing is ever cut.
@@ -7547,22 +7547,30 @@ async function printBill(b, btn){
   const say = t => { const a = $('#bill-alert'); if (a) a.replaceChildren(h('div',{class:'banner'}, t)); };
   try {
     const bytes = await buildBillPdf(b);
-    await printPdfBytes(bytes, (BILL_TYPE[b.type] || 'Bill') + ' ' + (b.no || ''));
+    await printPdfBytes(bytes, (BILL_TYPE[b.type] || 'Bill') + ' ' + (b.no || ''), 3);   // bills have their own margins: print them as large as the paper allows
   } catch(e){ console.error(e); say('Couldn’t open printing here. Use Download PDF and print the file instead.'); }
   finally { btn.disabled = false; btn.textContent = label; }
 }
 
 // ----- PDF, laid out like the Refrens invoices -----
 const TERMS_STYLE = 'cols';   // Raj chose Option A (Dec 2026); 'box' = grey panel, '' = plain list
+// Raj (31 Dec 2026: a printed invoice was shrunk until it was too small to read): a long bill is laid out on a WIDER sheet, so the table and the boxes
+// fill the page from side to side and the item text takes fewer lines; the letters get at most a little smaller (never under BILL_FIT's last step).
+// Longer than that: full size on two or more pages, each with the column headings.
+const BILL_FIT = [1, 0.97, 0.94, 0.91, 0.88];
 async function buildBillPdf(b, opt){
+  for (const k of BILL_FIT){ const out = await billPdfAt(b, opt, k, false); if (out) return out; }
+  return billPdfAt(b, opt, 0.97, true);
+}
+async function billPdfAt(b, opt, fit, many){
   const rc = !!(opt && opt.receiving);   // Raj: the receiving copy is the same invoice, marked RECEIVING COPY, with a sign/stamp line at the end
   const {PDFDocument, StandardFonts, rgb} = await loadPdfLib();
   const cfg = billCfg(), calc = billCalc(b), pf = b.type === 'proforma', dc = b.type === 'challan', inter = calc.inter, cl = b.client || {};
   const doc = await PDFDocument.create();
   doc.setTitle(BILL_TITLE[b.type] + ' ' + (b.no || '')); doc.setAuthor(cfg.name || 'Firstbox');
   const F = await doc.embedFont(StandardFonts.Helvetica), FB = await doc.embedFont(StandardFonts.HelveticaBold);
-  // Raj: every copy fits one A4 page — drawn on a tall page first, then cut to A4, or shrunk to fit if it is longer.
-  const W = 595.28, A4H = 841.89, H = 4000, M = 28, BW = W - 2 * M;
+  // Drawn on one tall page in the sheet's own measure (A4 ÷ fit), then put on A4.
+  const W = 595.28 / fit, A4H = 841.89 / fit, H = 8000, M = 18 / fit, BW = W - 2 * M;
   const BLUE = rgb(0.92, 0.38, 0.137), HEAD = rgb(0.92, 0.38, 0.137), SOFT = rgb(0.992, 0.922, 0.875), ROWA = rgb(1, 0.973, 0.953), INK = rgb(0.1, 0.1, 0.12), GREY = rgb(0.42, 0.42, 0.45), WHITE = rgb(1, 1, 1);
   let page = doc.addPage([W, H]);
   // Standard fonts have no ₹, so the sign is drawn as lines.
@@ -7688,20 +7696,21 @@ async function buildBillPdf(b, opt){
              : [['#',22,'l'],['Item',156,'l'],['Quantity',46,'c'],['Rate',42,'c'],['GST Rate',33,'c'],['Amount',66,'c'],['CGST',54,'c'],['SGST',54,'c'],['Total',66,'c']])
     : (inter ? [['#',22,'l'],['Item',150,'l'],['Quantity',46,'c'],['Unit',32,'c'],['Rate',42,'c'],['GST Rate',34,'c'],['Amount',72,'c'],['IGST',60,'c'],['Total',81,'c']]
              : [['#',20,'l'],['Item',116,'l'],['Quantity',46,'c'],['Unit',28,'c'],['Rate',38,'c'],['GST Rate',30,'c'],['Amount',68,'c'],['CGST',56,'c'],['SGST',56,'c'],['Total',81,'c']]);
+  cols[1][1] += BW - cols.reduce((a, c) => a + c[1], 0);   // the item column takes all the extra width
   const seps = (top, hgt, color, op) => { for (let i = 1; i < cols.length; i++) page.drawLine({start: {x: xs[i], y: top}, end: {x: xs[i], y: top - hgt}, thickness: 0.6, color, opacity: op}); };
   const xs = []; { let x = M; for (const c of cols){ xs.push(x); x += c[1]; } }
   const FS = 8.5;
   const headerRow = () => {
-    const hh = 38;
+    const hh = fit < 1 ? 31 : 38, hy = fit < 1 ? 13 : 16;
     rrect(M, y, BW, hh, HEAD, 6); page.drawRectangle({x: M, y: y - hh, width: BW, height: 8, color: HEAD});
-    cols.forEach(([lab, w, al], i) => { if (lab === '#') return; const ls = wrap(lab, FB, FS, w - 6); ls.forEach((l, j) => { const yy = y - 16 - j * 11; if (al === 'l') text(l, xs[i] + 4, yy, FB, FS, WHITE); else textC(l, xs[i] + w / 2, yy, FB, FS, WHITE); }); });
+    cols.forEach(([lab, w, al], i) => { if (lab === '#') return; const ls = wrap(lab, FB, FS, w - 6); ls.forEach((l, j) => { const yy = y - hy - j * 11; if (al === 'l') text(l, xs[i] + 4, yy, FB, FS, WHITE); else textC(l, xs[i] + w / 2, yy, FB, FS, WHITE); }); });
     seps(y, hh, WHITE, 0.35);
     y -= hh;
   };
   // One tall page, fitted to A4 at the end. newPage() only notes a place where the page may be cut if a second A4 sheet is needed.
   const breaks = [];
   const newPage = () => { breaks.push(y); };
-  newPage(); headerRow();
+  newPage(); const headTop = y; headerRow(); const headBot = y;
   const half = v => r2(v / 2);
   calc.rows.forEach((r, i) => {
     const it = r.it, itemW = cols[1][1] - 8;
@@ -7713,24 +7722,26 @@ async function buildBillPdf(b, opt){
     const extra = [];
     if (it.size) extra.push({k: 'Dimensions: ', t: it.size});
     for (const l of richWrap(it.desc || '', itemW, 8.5)) extra.push(l);
-    const rowH = 10 + nameLines.length * 12 + (extra.length ? 8 + extra.length * 12 : 0) + 8;
+    const tight = fit < 1, gapD = tight ? 3 : 8, stp = tight ? 11 : 12;   // a long bill: less empty space between the rows, not smaller letters
+    const rowH = (tight ? 7 : 10) + nameLines.length * stp + (extra.length ? gapD + extra.length * stp : 0) + (tight ? 5 : 8);
     newPage();
     page.drawRectangle({x: M, y: y - rowH, width: BW, height: rowH, color: i % 2 ? SOFT : ROWA});
-    const top = y - 16;
+    const top = y - (tight ? 13 : 16);
     text((i + 1) + '.', M + 6, top, F, 9);
-    nameLines.forEach((l, j) => text(l, xs[1] + 4, top - j * 12, F, 9));
-    if (hsnT){ const li = nameLines.length - 1, lx = hsnSame ? xs[1] + 4 + tw(nameLines[li] + ' ', F, 9) : xs[1] + 4; text(hsnT, lx, top - li * 12, F, 7.5, GREY); }
-    let ey = top - nameLines.length * 12 - 8;
+    nameLines.forEach((l, j) => text(l, xs[1] + 4, top - j * stp, F, 9));
+    if (hsnT){ const li = nameLines.length - 1, lx = hsnSame ? xs[1] + 4 + tw(nameLines[li] + ' ', F, 9) : xs[1] + 4; text(hsnT, lx, top - li * stp, F, 7.5, GREY); }
+    let ey = top - nameLines.length * stp - gapD; const huge = rowH > 380;
     for (const e of extra){ let cx = xs[1] + 4; if (e.k){ cx = text(e.k, cx, ey, FB, 8.5); text(e.t, cx, ey, F, 8.5); }
       else for (const sg of e.segs){ const fo = rfont(sg); text(sg.t, cx + sg.x, ey, fo, 8.5); if (sg.u) page.drawLine({start:{x: cx + sg.x, y: ey - 1.6}, end:{x: cx + sg.x + tw(sg.t, fo, 8.5), y: ey - 1.6}, thickness:0.5, color: rgb(0.2, 0.2, 0.2)}); }
-      ey -= 12; }
+      ey -= stp; if (huge) breaks.push(ey + 9); }
     const vals = {'Quantity': fmtN(it.qty, 3), 'Unit': it.unit || '', 'HSN/SAC': it.hsn || '', 'Rate': rateTxt(it.rate), 'GST Rate': n0(it.gst) + '%', 'Amount': money(r.amt),
       'IGST': money(r.tax), 'CGST': money(half(r.tax)), 'SGST': money(r.tax - half(r.tax)), 'Total': money(r.total)};
     cols.forEach(([lab, w], k) => { if (vals[lab] != null && k > 1) textC(vals[lab], xs[k] + w / 2, top, F, FS); });
     seps(y, rowH, HEAD, 0.2);
     y -= rowH;
   });
-  y -= 18;
+  const itemsEnd = y;
+  y -= fit < 1 ? 14 : 18;
 
   if (dc){
     const q = b.items.reduce((a, it) => a + n0(it.qty), 0);
@@ -7740,7 +7751,7 @@ async function buildBillPdf(b, opt){
   // Words on the left, sums on the right.
   // Payments received so far (Raj): shown under the total, taken off, and the balance payable.
   const paid = billPaid(b), pays = paid.ps.length > 3 ? [{sum: true}] : paid.ps;
-  newPage();
+  breaks.push(itemsEnd);   // cut above the totals, never through their first line
   const sumX = W - M - 200, sumR = W - M - 12;
   // Raj (Dec 2026): with bank details, the words go across the page and the bank box (left) and the totals box (right)
   // start at the same line and are the same height, so the bottom of the bill looks even.
@@ -7750,11 +7761,11 @@ async function buildBillPdf(b, opt){
   const words = bankOn ? wrap('Total (in words): ' + amountWords(calc.total), FB, 8, sumR - sumX) : wrap('Total (in words) : ' + amountWords(calc.total), FB, 9, sumX - M - 20);
   if (!bankOn) words.forEach((l, j) => text(l, M, y - j * 13, FB, 9));
   const wordsH = bankOn ? 12 + words.length * 11 : 0;
-  let boxTop = 0, boxH = 0;
+  let boxTop = 0, boxH = 0; const sst = fit < 1 ? 16.5 : 22;   // line step in the totals
   if (bankOn){
     const nSum = 1 + Object.keys(calc.taxes).length * (inter ? 1 : 2) + calc.adj.length + (calc.round ? 1 : 0);
     const paidH = (paid.got > 0 || paid.cn > 0) ? 16 + ((paid.cns || []).length + pays.length) * 28 - 6 + 30 : 0;
-    const totH = 22 + nSum * 22 - 6 + 32 + wordsH + paidH + 14, bh = 30 + bankRows.length * 15 + 14;
+    const totH = 22 + nSum * sst - 6 + 32 + wordsH + paidH + 14, bh = 30 + bankRows.length * 15 + 14;
     boxTop = y + 4; boxH = Math.max(totH, bh);
     const gap = 16, tx = sumX - 16;
     rrect(M, boxTop, tx - gap - M, boxH, SOFT);
@@ -7765,7 +7776,7 @@ async function buildBillPdf(b, opt){
     bankRows.forEach(([k, v], j) => { text(k, M + 18, bt - 35 - j * 15, FB, 9); text(v, M + 18 + bw * 0.42, bt - 35 - j * 15, F, 9); });
   }
   let sy = bankOn ? boxTop - 22 : y; const lineEnd = bankOn ? sumR : W - M;
-  const sumLine = (l, v) => { text(l, sumX, sy, F, 9.5); textR(v, sumR, sy, F, 9.5); sy -= 22; };
+  const sumLine = (l, v) => { text(l, sumX, sy, F, 9.5); textR(v, sumR, sy, F, 9.5); sy -= sst; };
   sumLine('Amount', money(calc.amount));
   Object.entries(calc.taxes).sort((a, c) => a[0] - c[0]).forEach(([rate, v]) => {
     if (inter) sumLine('IGST (' + rate + '%)', money(v));
@@ -7801,9 +7812,9 @@ async function buildBillPdf(b, opt){
   // Terms and payment terms
   const list = (title, body) => {
     const items = String(body || '').split('\n').map(s => s.trim()).filter(Boolean); if (!items.length) return;
-    newPage();
+    breaks.push(y + 12);
     text(title, M, y, F, 11, BLUE); y -= 17;
-    items.forEach((t, j) => { const ls = wrap(t, F, 9, BW - 20); newPage(); text((j + 1) + '.', M + 8, y, F, 9); ls.forEach((l, k) => text(l, M + 22, y - k * 11.5, F, 9)); y -= ls.length * 11.5 + 4; });   // Raj (Dec 2026): a little air between terms
+    items.forEach((t, j) => { const ls = wrap(t, F, 9, BW - 20); if (j) breaks.push(y + 10); text((j + 1) + '.', M + 8, y, F, 9); ls.forEach((l, k) => text(l, M + 22, y - k * 11.5, F, 9)); y -= ls.length * 11.5 + 4; });   // Raj (Dec 2026): a little air between terms
     y -= 10;
   };
   // Raj (Dec 2026): when the bill fits on one A4 page with room to spare, the closing part sits at the bottom of the page,
@@ -7896,38 +7907,44 @@ async function buildBillPdf(b, opt){
     y = sy - 22;
   }
   {
-    const eLine = '';   // Raj (Dec 2026): no "electronically generated" line any more
-    const used = H - y + 24 + (eLine ? 12 : 0) + footH, ex = eLine ? W / 2 - F.widthOfTextAtSize(eLine, 6) / 2 : 0;
+    const used = H - y + 24 + footH;
     if (used <= A4H){
       drawLegal(page, H - A4H + 12);
-      if (eLine) page.drawText(eLine, {x: ex, y: H - A4H + 22, size: 6, font: F, color: INK});
-      drawFoot(page, H - A4H + (eLine ? 36 : 26));
-      page.setMediaBox(0, H - A4H, W, A4H); page.setCropBox(0, H - A4H, W, A4H);
+      drawFoot(page, H - A4H + 26);
+      if (fit === 1){ page.setMediaBox(0, H - A4H, W, A4H); page.setCropBox(0, H - A4H, W, A4H); }
+      else { const em = await doc.embedPage(page, {left: 0, bottom: H - A4H, right: W, top: H}); doc.removePage(0); doc.addPage([595.28, 841.89]).drawPage(em, {x: 0, y: 0, xScale: fit, yScale: fit}); }
     } else {
-      // Raj (like Refrens): shrink everything onto one A4 sheet — but never below half size; then use a second sheet (or more),
-      // cutting only between items / sections.
-      if (eLine) page.drawText(eLine, {x: ex, y: y - 18, size: 6, font: F, color: INK});
-      const bottom = H - used + footH, avail = A4H - 12 - footH;
-      const cuts = [...new Set(breaks.filter(v => v < H - 140 && v > bottom + 20))].sort((a, c) => c - a);
-      const pack = cap => { const out = []; let top = H;
-        while (top - bottom > cap + 0.5){ const ok = cuts.filter(v => v < top - 40 && top - v <= cap); const cut = ok.length ? Math.min(...ok) : top - cap; out.push([top, cut]); top = cut; }
-        out.push([top, bottom]); return out; };
-      let k = avail / used, slices = [[H, bottom]];
-      if (k < 0.5){
-        for (let n = 2; n < 30; n++){
-          let kk = Math.min(1, n * avail / used), sl = pack(avail / kk);
-          while (sl.length > n && kk > 0.5){ kk = Math.max(0.5, kk * 0.97); sl = pack(avail / kk); }
-          if (sl.length <= n){ k = kk; slices = sl; break; }
-        }
+      if (!many) return null;   // does not fit at this size
+      // Two or more pages, cut only between items / sections. Later pages start with the bill's number and, among the items, the column headings.
+      const bottom = y - 4, TOP2 = 34, headH = headTop - headBot;
+      const cuts = [...new Set(breaks.filter(v => v < headBot - 1 && v > bottom + 2))].sort((a, c) => c - a);
+      const slices = []; let top = H;
+      while (slices.length < 60){
+        const first = !slices.length, inItems = !first && top > itemsEnd + 1;
+        const cap = A4H - (first ? 0 : TOP2 + (inItems ? headH : 0));
+        if (top - bottom <= cap - 12 - footH){ slices.push([top, bottom, inItems]); break; }
+        const ok = cuts.filter(v => v < top - 20 && top - v <= cap - 26);
+        const cut = ok.length ? Math.min(...ok) : top - (cap - 26);
+        slices.push([top, cut, inItems]); top = cut;
       }
-      const embs = [];
-      for (const [top, bot] of slices) embs.push([await doc.embedPage(page, {left: 0, bottom: bot, right: W, top}), top - bot]);
+      // The totals never stand alone on the last page: the last item goes with them when there is room.
+      const L = slices.length - 1, last = slices[L], prev = slices[L - 1];
+      if (prev && Math.abs(last[0] - itemsEnd) < 1){ const up = cuts.filter(v => v > itemsEnd + 1 && v < prev[0] - 1).pop();
+        if (up && up - bottom <= A4H - TOP2 - headH - 12 - footH){ prev[1] = up; last[0] = up; last[2] = true; } }
+      const embs = [], hd = await doc.embedPage(page, {left: 0, bottom: headBot, right: W, top: headTop});
+      for (const [t, bt] of slices) embs.push(await doc.embedPage(page, {left: 0, bottom: bt, right: W, top: t}));
       doc.removePage(0);
-      embs.forEach(([emb, hh], n) => {
-        const np = doc.addPage([W, A4H]);
-        np.drawPage(emb, {x: (W - W * k) / 2, y: A4H - 6 - hh * k, xScale: k, yScale: k});
-        if (n === embs.length - 1){ drawFoot(np, 28, Math.max(7, 9 * k)); drawLegal(np, 16, 6); }   // same size as the shrunk text, never tiny
-        if (embs.length > 1){ const t = 'Page ' + (n + 1) + ' of ' + embs.length; np.drawText(t, {x: W - M - F.widthOfTextAtSize(t, 7), y: 8, size: 7, font: F, color: GREY}); }
+      embs.forEach((emb, n) => {
+        const np = doc.addPage([595.28, 841.89]), [t, bt, inItems] = slices[n]; let yy = A4H;
+        const at = (e, yb) => np.drawPage(e, {x: 0, y: yb * fit, xScale: fit, yScale: fit});
+        const sm = (tx, x, yb, ft, sz, c) => np.drawText(pdfSafe(tx), {x: x * fit, y: yb * fit, size: sz * fit, font: ft, color: c});
+        if (n){ const tt = BILL_TITLE[b.type] + ' ' + (b.no || ''), nm = wrap(cl.name || '', F, 8.5, BW / 2)[0] || '';
+          sm(tt, M, yy - 24, FB, 9, INK); sm(nm, W - M - F.widthOfTextAtSize(pdfSafe(nm), 8.5), yy - 24, F, 8.5, GREY); yy -= TOP2; if (inItems){ yy -= headH; at(hd, yy); } }
+        at(emb, yy - (t - bt));
+        if (n === embs.length - 1){
+          if (footParts.length){ let cx = W / 2 - footParts.reduce((a, [tx, ft]) => a + ft.widthOfTextAtSize(tx, 9), 0) / 2; footParts.forEach(([tx, ft]) => { sm(tx, cx, 26, ft, 9, INK); cx += ft.widthOfTextAtSize(tx, 9); }); }
+          sm(legal, W / 2 - F.widthOfTextAtSize(legal, 6.5) / 2, 12, F, 6.5, GREY); }
+        const pn = 'Page ' + (n + 1) + ' of ' + embs.length; sm(pn, W - M - F.widthOfTextAtSize(pn, 7.5), 12, F, 7.5, GREY);
       });
     }
   }
