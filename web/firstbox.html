@@ -1235,17 +1235,6 @@ body.dash #view-home{max-width:none;padding:0}
   body.dash.has-side main.wrap{margin-left:max(104px,calc((100vw - 1300px + 88px)/2));margin-right:auto}
   body.dash:not(.side-open) .side .dsidelogo span{display:none}
 }
-@media (hover:hover) and (pointer:fine) and (min-width:1340px){
-  body.dash.has-side .side,body.dash.has-side.side-open .side{width:264px;box-shadow:var(--dsh);transition:none}
-  body.dash .sidenav{grid-template-columns:minmax(0,1fr)}body.dash .side .sidei{gap:10px}
-  body.dash.has-side main.wrap{margin-left:max(286px,calc((100vw - 1300px + 270px)/2))}
-  body.dash.has-side .side .dsidelogo span,body.dash.has-side .side .sidet,body.dash.has-side .side .schev{display:block}
-  body.dash.has-side .side .sidesubs,body.dash.has-side .side .sidefoot{display:grid}
-  body.dash.has-side .side .sidei{width:100%;justify-content:flex-start}
-  body.dash.has-side .side .sidei:not(.sub){padding:9px 12px}
-  body.dash.has-side .side .sidei .tabbadge{position:static;min-width:20px;height:20px;padding:0 6px;font-size:12px}
-  body.dash.has-side .side .sidei.grp[aria-expanded="true"] .grpb{display:none}
-}
 @media (max-width:1240px){.dtiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:1100px){.ds3,.ds4,.ds5,.ds8{grid-column:1/-1}.dchart{height:236px}.drb{display:flex;gap:28px;align-items:center}.dringw{margin:12px 0}.dleg{flex:1}}
 @media (max-width:640px){
@@ -1488,7 +1477,7 @@ nav.jump:not([aria-label="Calculators"]){width:fit-content;max-width:100%}
 /* sign in */
 #fbc-auth{background:radial-gradient(58% 52% at 100% 0,#FFE1CF 0,rgba(255,225,207,0) 72%),radial-gradient(46% 46% at 0 100%,#FFEBDF 0,rgba(255,235,223,0) 72%),#FFFCFA!important}
 }
-/* menu and columns: a rounded card on the left, open from 1241 px, a strip of icons from 641 px */
+/* menu and columns: a slim strip of icons on the left at every width; the mouse on it opens the full menu over the page (Raj, 31 Dec 2026: never fixed open) */
 @media screen and (hover:hover) and (pointer:fine) and (min-width:641px){
   body.has-side .menubtn,.dash .dtop .dmenu{display:none!important}
   body.has-side.on-home .side{display:flex!important}   /* the same menu on every login's Home */
@@ -1502,16 +1491,6 @@ nav.jump:not([aria-label="Calculators"]){width:fit-content;max-width:100%}
   body.has-side .bar .bellwrap{margin-left:auto;gap:10px}
   body:not(.side-open) .side .dsidelogo span{display:none}
   .hhero .hacts{top:0}
-}
-@media screen and (hover:hover) and (pointer:fine) and (min-width:1340px){
-  body.has-side .side,body.has-side.side-open .side,body.dash.has-side .side,body.dash.has-side.side-open .side{width:248px;box-shadow:var(--dsh);transition:none}
-  body.has-side .side .sidei{gap:10px;width:100%;justify-content:flex-start}
-  body.has-side:not(.on-home) main.wrap,body.has-side.on-home main.wrap,body.dash.has-side.on-home main.wrap,body.has-side.desk:not(.on-home) main.wrap,body.has-side .bar .wrap{margin-left:max(268px,calc((100vw - 1300px + 254px)/2))}
-  body.has-side .side .dsidelogo span,body.has-side .side .sidet,body.has-side .side .schev{display:block}
-  body.has-side .side .sidesubs,body.has-side .side .sidefoot{display:grid}
-  body.has-side .side .sidei:not(.sub){padding:9px 12px}body.has-side .side .sidei.sub{padding:7px 12px 7px 44px}body.has-side .side .sidei.sub.sub2{padding-left:58px}
-  body.has-side .side .sidei .tabbadge{position:static;min-width:20px;height:20px;padding:0 6px;font-size:12px}
-  body.has-side .side .sidei.grp[aria-expanded="true"] .grpb{display:none}
 }
 @media screen and (max-width:640px){
   .bar{background:#FFF6F0;box-shadow:0 1px 0 rgba(140,62,18,.08)}   /* no backdrop-filter here: it would pin the bottom bar to the top */
