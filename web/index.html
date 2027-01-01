@@ -1077,7 +1077,6 @@ body.has-side .side{display:flex}
 .rtbox{text-align:left;cursor:text;font-weight:400;color:var(--fg)}
 .cxbtn{position:absolute;z-index:2147483000;width:32px;height:32px;min-height:0;padding:0;margin:0;border:0;background:none;box-shadow:none;color:#A39C96;display:grid;place-items:center;cursor:pointer;border-radius:50%}
 .cxbtn[hidden]{display:none}.cxbtn:hover{color:#6B635D;background:none}
-input.hascx{padding-right:36px!important}input.hascx2{padding-right:60px!important}
 input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
 @media print{.cxbtn{display:none}}
 .rtbox ul,.rtbox ol{margin:0;padding-left:22px}
@@ -3280,7 +3279,9 @@ function dlOpen(inp){
 // the box that has the cursor, so no screen needs its own. Not in number, date or password boxes, locked boxes, very narrow ones or the diary (its lines have their own ×).
 const CX = {inp: null, btn: null, raf: 0};
 const cxFits = t => t && t.tagName === 'INPUT' && /^(text|search|email|tel|url)$/.test(t.type) && !t.readOnly && !t.disabled && !t.closest('.dypage,.dylines');
-function cxOff(){ cancelAnimationFrame(CX.raf); if (CX.inp) CX.inp.classList.remove('hascx', 'hascx2'); if (CX.btn) CX.btn.hidden = true; CX.inp = null; }
+// Room for the ✕, set on the box itself: some boxes (the top search) have their own padding that beats any class. The text stops 8 px before the ✕.
+const cxRoom = (t, px) => { const v = px ? px + 'px' : ''; if ((t._cxp || '') === v) return; t._cxp = v; if (v) t.style.setProperty('padding-right', v, 'important'); else t.style.removeProperty('padding-right'); };
+function cxOff(){ cancelAnimationFrame(CX.raf); if (CX.inp) cxRoom(CX.inp, 0); if (CX.btn) CX.btn.hidden = true; CX.inp = null; }
 function cxTick(){
   const t = CX.inp; if (!t) return;
   if (!t.isConnected || document.activeElement !== t || !cxFits(t)){ cxOff(); return; }
@@ -3288,7 +3289,7 @@ function cxTick(){
   // hidden while empty, and while the box itself is scrolled away under a bar
   let on = !!t.value && q.width >= (arrow ? 150 : 110) && !right;
   if (on){ const at = document.elementFromPoint(q.left + 8, q.top + q.height / 2); on = at === t || !!(at && at.closest && at.closest('label') && at.closest('label').contains(t)); }
-  t.classList.toggle('hascx', on && !arrow); t.classList.toggle('hascx2', on && arrow);
+  cxRoom(t, on ? (arrow ? 64 : 42) : 0);
   const b = CX.btn, host = t.closest('dialog') || document.body; if (b.parentNode !== host) host.append(b);
   b.hidden = !on;
   if (on){ const x = Math.round(q.right - 32 - (arrow ? 24 : 2)), y = Math.round(q.top + (q.height - 32) / 2);
