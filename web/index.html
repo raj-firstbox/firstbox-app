@@ -10869,15 +10869,15 @@ const purSub = k => ({view:'purch', set:() => { S.purTab = k; S.purQ = ''; S.spE
 const SIDE = [
   {key:'home', n:'Home', icon: SIDE_ICONS.home, view:'home'},
   {key:'diary', n:'My notes & to-dos', icon: () => ICONS.diary, view:'diary', when: () => acctOK(), badge:() => diaryNeeds()},
-  {key:'jobs', n:'Cost calculator', icon: () => ICONS.jobs, view:'jobs', on:() => ['jobs', 'job'].includes(S.view)},
-  {key:'cards', n:'Job cards', icon: () => ICONS.cards, view:'cards', on:() => ['cards', 'card'].includes(S.view)},
   // One button (Raj, Dec 2026): opens Overview (Today for the sales team); the other pages are the tabs on the page.
   {key:'crm', n:'Sales & marketing', icon: () => ICONS.crm, view:'crm', set: () => crmSub(null).set(), on:() => S.view === 'crm',
     badge:() => { const qs = allQuotes(); return isOwnerRole() ? qs.filter(x => qStatus(x.q) === 'asked').length + piRequests().length : qs.filter(x => ['priced', 'rejected'].includes(qStatus(x.q)) || pfReady(x.q)).length; }},
-  {key:'samples', n:'Samples', icon: () => ICONS.samples, view:'samples', hideFor:['sales']},
-  {key:'orders', n:'Orders', icon: () => ICONS.orders, view:'pos', on:() => ['pos', 'order'].includes(S.view)},
   // One button (Raj, Dec 2026): opens Billing home; its tiles and the tabs inside them lead to everything else.
   {key:'bills', n:'Billing', icon: () => ICONS.bills, view:'billhub', on:() => ['billhub', 'bills', 'bill', 'pay', 'purch', 'purchase', 'ledger', 'acct'].includes(S.view)},
+  {key:'orders', n:'Orders', icon: () => ICONS.orders, view:'pos', on:() => ['pos', 'order'].includes(S.view)},
+  {key:'cards', n:'Job cards', icon: () => ICONS.cards, view:'cards', on:() => ['cards', 'card'].includes(S.view)},
+  {key:'samples', n:'Samples', icon: () => ICONS.samples, view:'samples', hideFor:['sales']},
+  {key:'jobs', n:'Cost calculator', icon: () => ICONS.jobs, view:'jobs', on:() => ['jobs', 'job'].includes(S.view)},
   {key:'stock', n:'Stock', icon: () => ICONS.stock, view:'stock'},
   {key:'db', n:'Database', icon: () => ICONS.past, view:'past', staffOnly:true},
   {key:'set', n:'Settings', icon: SIDE_ICONS.set, when: () => isOwnerRole() || S.role === 'jobcards', subs:[
