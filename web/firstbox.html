@@ -13936,10 +13936,10 @@ const dMoney = v => { const a = Math.abs(v), m = v < 0 ? '−' : ''; return a >=
 const dShort = v => { const a = Math.abs(v), m = v < 0 ? '−' : '', t = (x, u) => m + '₹' + (Math.round(x * 10) / 10) + u; return !v ? '0' : a >= 1e7 ? t(a / 1e7, 'Cr') : a >= 1e5 ? t(a / 1e5, 'L') : a >= 1e3 ? t(a / 1e3, 'K') : m + '₹' + Math.round(a); };
 const dMon = ym => new Date(ym + '-01T00:00:00').toLocaleDateString('en-IN', {month:'short'});
 const dMonAdd = (ym, n) => { const d = new Date(ym + '-01T00:00:00'); d.setMonth(d.getMonth() + n); return ymd(d).slice(0, 7); };
-// Net sales before GST: tax invoices, less credit notes, plus debit notes (same as Profit & loss).
+// Sales with GST = the invoice totals, less credit notes, plus debit notes (Raj, 1 Jan 2027). `net` = the same before GST, as in Profit & loss.
 function dashSales(){
   return [...S.bills.values()].filter(b => (b.type === 'invoice' || isNote(b)) && !NEWDOC.has(b.id) && b.date && String((b.client || {}).name || '').trim())
-    .map(b => ({date: String(b.date), name: String(b.client.name).trim(), gstin: upc(b.client.gstin), amt: billCalc(b).amount * (b.type === 'credit' ? -1 : 1)}));
+    .map(b => { const c = billCalc(b), k = b.type === 'credit' ? -1 : 1; return {date: String(b.date), name: String(b.client.name).trim(), gstin: upc(b.client.gstin), amt: c.total * k, net: c.amount * k}; });
 }
 const dashFY = () => { const t = today(), y = +t.slice(0, 4), m = +t.slice(5, 7); return (m >= 4 ? y : y - 1) + '-04'; };
 // Which product an order is: its linked job cards; if none is linked, the words in its name. Each order counts once.
@@ -14015,7 +14015,7 @@ function dashSalesCard(){
   if (!S.loaded.bills){ card.append(h('h2',{}, 'Sales'), h('p',{class:'dn', style:'margin-top:8px'}, 'Loading your invoices…')); return card; }
   const t = today(), ym = t.slice(0, 7), rows = dashSales(), fy = dashFY();
   const months = []; for (let m = DASH.n === 'fy' ? fy : dMonAdd(ym, 1 - DASH.n); m <= ym; m = dMonAdd(m, 1)) months.push(m);
-  const sum = f => rows.reduce((a, r) => a + (f(r) ? r.amt : 0), 0), val = months.map(m => sum(r => r.date.startsWith(m))), total = val.reduce((a, v) => a + v, 0);
+  const sum = f => rows.reduce((a, r) => a + (f(r) ? r.amt : 0), 0), val = months.map(m => sum(r => r.date.startsWith(m))), total = val.reduce((a, v) => a + v, 0), net = rows.reduce((a, r) => a + (months.includes(r.date.slice(0, 7)) ? r.net : 0), 0);
   // this month so far against the same days of last month
   const pm = dMonAdd(ym, -1), cur = sum(r => r.date.startsWith(ym) && r.date <= t), prev = sum(r => r.date.startsWith(pm) && r.date.slice(8) <= t.slice(8)), pc = prev > 0 ? Math.round((cur / prev - 1) * 100) : null;
   const max = Math.max(...val, 1e5), raw = max / 3, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= raw), top = Math.ceil(max * 1.02 / step) * step;
@@ -14023,7 +14023,7 @@ function dashSalesCard(){
   const lines = []; for (let v = 0; v <= top + 1; v += step) lines.push(h('div',{class:'dgl', style:'bottom:calc(28px + (100% - 28px) * ' + v / top + ')'}, h('span',{}, dShort(v))));
   card.append(h('div',{class:'dhd'},
       h('div',{}, h('h2',{}, 'Sales'), dashCount(h('div',{class:'dbig'}), total, dMoney, gone),
-        h('p',{class:'dn'}, (DASH.n === 'fy' ? (months.length > 1 ? dMon(months[0]) + ' to ' + dMon(ym) : dMon(ym)) : 'Last ' + DASH.n + ' months') + ', before GST.' + (pc == null ? '' : ' ' + dMon(ym) + ' so far is ' + (pc === 0 ? 'the same as' : Math.abs(pc) + '% ' + (pc > 0 ? 'above' : 'below')) + ' the same days of ' + dMon(pm) + '.'))),
+        h('p',{class:'dn'}, (DASH.n === 'fy' ? (months.length > 1 ? dMon(months[0]) + ' to ' + dMon(ym) : dMon(ym)) : 'Last ' + DASH.n + ' months') + ', with GST (' + dMoney(net) + ' before GST).' + (pc == null ? '' : ' ' + dMon(ym) + ' so far is ' + (pc === 0 ? 'the same as' : Math.abs(pc) + '% ' + (pc > 0 ? 'above' : 'below')) + ' the same days of ' + dMon(pm) + '.'))),
       h('div',{class:'dseg', role:'group', 'aria-label':'Period'}, [[3, '3 months'], [6, '6 months'], ['fy', 'This year']].map(([k, n]) => h('button',{type:'button', 'aria-pressed': String(DASH.n === k), onclick:() => set(k)}, n)))),
     dashOn(h('div',{class:'dchart'}, lines, h('div',{class:'dbars'}, months.map((m, i) => h('div',{class:'dbar', tabindex:'0', 'aria-label': dMon(m) + ' ' + dMoney(val[i]), style:'--v:' + Math.max(0, val[i] / top * 100) + '%'}, h('s',{}, dShort(val[i])), h('i',{}), h('u',{}, dMon(m)))))), gone));
   return card;
@@ -14062,7 +14062,7 @@ function dashTiles(){
     ok ? dashCount(h('span',{class:'num'}), v, x => fmtN(Math.round(x)), dashAnim('t-' + k)) : h('span',{class:'num'}, '…'), h('strong',{}, name), h('span',{class:'dn'}, ok ? sub : 'loading'))));
 }
 function dashClientsCard(){
-  const card = h('section',{class:'dcard ds4'}, h('h2',{}, 'Top 5 clients this year')), fy = dashFY(), m = new Map();
+  const card = h('section',{class:'dcard ds4'}, h('h2',{}, 'Top 5 clients this year'), h('p',{class:'dn'}, 'With GST')), fy = dashFY(), m = new Map();
   if (!S.loaded.bills) return card;
   for (const r of dashSales()) if (r.date >= fy + '-01'){ const k = coNorm(r.name).join(''), e = m.get(k) || {name: r.name, amt: 0, gstin: r.gstin}; e.amt += r.amt; e.gstin = e.gstin || r.gstin; m.set(k, e); }
   const top = [...m.values()].filter(e => e.amt > 0).sort((a, b) => b.amt - a.amt).slice(0, 5);
