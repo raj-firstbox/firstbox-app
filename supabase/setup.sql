@@ -8,14 +8,14 @@ create table if not exists public.members (
   email      text,
   name       text,
   role       text not null default 'pending'
-             check (role in ('owner','admin','manager','inventory','jobcards','sales','pending','removed')),
+             check (role in ('owner','admin','manager','inventory','jobcards','sales','design','pending','removed')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 -- The Sales team role (added Nov 2026): widen the allowed roles on an existing table too.
 alter table public.members drop constraint if exists members_role_check;
-alter table public.members add constraint members_role_check check (role in ('owner','admin','manager','inventory','jobcards','sales','pending','removed'));
+alter table public.members add constraint members_role_check check (role in ('owner','admin','manager','inventory','jobcards','sales','design','pending','removed'));
 
 -- 2. All app data, stored as small JSON documents grouped by collection
 --    (jobs, rates, rateHistory, config, jobcards, stock, stockLog, shared).
@@ -131,6 +131,33 @@ drop policy if exists docs_inq_sales_read on public.docs;
 create policy docs_inq_sales_read on public.docs for select to authenticated
   using (public.my_role() = 'sales' and col = 'inbox' and data->>'to' = auth.uid()::text);
 
+-- Designs (= design-team.sql): owner / admins all (they pass every rule above); designers all designs; a salesperson the ones of their own clients;
+-- the accounts team only looks (job card page). Saving is insert-or-update, so both rules are needed.
+drop policy if exists docs_design_read   on public.docs;
+drop policy if exists docs_design_insert on public.docs;
+drop policy if exists docs_design_update on public.docs;
+drop policy if exists docs_design_delete on public.docs;
+create policy docs_design_read on public.docs for select to authenticated using (
+  (public.my_role() = 'design' and col in ('designs','samplePics'))
+  or (public.my_role() = 'jobcards' and col = 'designs')
+  or (public.my_role() = 'sales' and col = 'designs' and data->>'salesId' = auth.uid()::text)
+);
+create policy docs_design_insert on public.docs for insert to authenticated with check (
+  col = 'designs' and (public.my_role() = 'design' or (public.my_role() = 'sales' and data->>'salesId' = auth.uid()::text))
+);
+create policy docs_design_update on public.docs for update to authenticated
+  using (col = 'designs' and (public.my_role() = 'design' or (public.my_role() = 'sales' and data->>'salesId' = auth.uid()::text)))
+  with check (col = 'designs' and (public.my_role() = 'design' or (public.my_role() = 'sales' and data->>'salesId' = auth.uid()::text)));
+create policy docs_design_delete on public.docs for delete to authenticated using (
+  col = 'designs' and public.my_role() = 'sales' and data->>'salesId' = auth.uid()::text and data->>'status' = 'new'
+);
+
+-- The key Google gives for the connected Drive. No login can read it; only the Edge Function "design-drive".
+create table if not exists public.design_drive (id text primary key, data jsonb not null default '{}'::jsonb);
+alter table public.design_drive enable row level security;
+revoke all on public.design_drive from anon, authenticated;
+grant all on public.design_drive to service_role;
+
 grant select, insert, update, delete on public.docs to authenticated;
 grant select, update, delete on public.members to authenticated;
 grant execute on function public.my_role() to authenticated;
@@ -174,7 +201,7 @@ begin
   if not public.is_admin() then raise exception 'Only the owner or an admin can add team members'; end if;
   if v_user !~ '^[a-z0-9][a-z0-9._-]{2,29}$' then raise exception 'Username: 3 to 30 letters or numbers (dots, dashes allowed), no spaces'; end if;
   if length(coalesce(p_password, '')) < 8 then raise exception 'Password: at least 8 characters'; end if;
-  if p_role not in ('jobcards', 'sales', 'manager', 'inventory', 'admin') then raise exception 'Choose Accounts team, Sales team, Manager, Stock team or Admin'; end if;
+  if p_role not in ('jobcards', 'sales', 'manager', 'inventory', 'design', 'admin') then raise exception 'Choose Accounts team, Sales team, Design team, Manager, Stock team or Admin'; end if;
   if exists (select 1 from auth.users where lower(email) = v_email)
      or exists (select 1 from public.members where lower(username) = v_user) then
     raise exception 'The username "%" is already taken', v_user;

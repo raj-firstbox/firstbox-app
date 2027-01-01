@@ -22,11 +22,13 @@
   const mine = r => !r || !r.data || r.data.ownerId === uidNow();
   // Raj, Dec 2026 (= supabase/whatsapp-sales.sql): a salesperson reads the WhatsApp chat / messages of clients assigned to them.
   const waMine = r => { const id = r && r.data && r.data.leadId; if (!id) return false; const l = load().docs.find(x => x.col === 'leads' && x.id === id); return !!(l && l.data && l.data.ownerId === uidNow()); };
-  const canRead = (r) => isAdm() || (role() === 'sales' && r.col === 'inbox' && !!r.data && r.data.to === uidNow()) || (role() === 'sales' && (r.col === 'waChats' || r.col === 'waMsgs') && waMine(r)) || ((READ[role()] || []).includes(r.col) && !(role() === 'sales' && r.col === 'leads' && !mine(r)));
-  const canWrite = (col, id) => isAdm() || (WRITE[role()] || []).includes(col) || (role() === 'jobcards' && col === 'shared' && id === 'billing');   // = supabase/accounts-billing.sql
+  // Raj, Jan 2027 (= supabase/design-team.sql): designs
+  const dsOk = (r, look) => r.col === 'designs' && (role() === 'design' || (look && role() === 'jobcards') || (role() === 'sales' && !!r.data && r.data.salesId === uidNow()));
+  const canRead = (r) => isAdm() || dsOk(r, true) || (role() === 'design' && r.col === 'samplePics') || (role() === 'sales' && r.col === 'inbox' && !!r.data && r.data.to === uidNow()) || (role() === 'sales' && (r.col === 'waChats' || r.col === 'waMsgs') && waMine(r)) || ((READ[role()] || []).includes(r.col) && !(role() === 'sales' && r.col === 'leads' && !mine(r)));
+  const canWrite = (col, id) => isAdm() || (col === 'designs' && ['design','sales'].includes(role())) || (WRITE[role()] || []).includes(col) || (role() === 'jobcards' && col === 'shared' && id === 'billing');   // = supabase/accounts-billing.sql
   // Delete rules (= docs_delete in setup.sql): a refused delete removes nothing and gives no error, like Postgres row-level security.
   const DEL = {jobcards:['podPics','invoices','purchases'], sales:['samplePics','leads','leadIndex'], inventory:['stock','samplePics']};
-  const canDel = (col) => isAdm() || (DEL[role()] || []).includes(col);
+  const canDel = (col) => isAdm() || (col === 'designs' && role() === 'sales') || (DEL[role()] || []).includes(col);
   function q(table){
     const st = {table, filters:[], op:'select', range:null, single:false};
     const api = {
@@ -52,6 +54,7 @@
       }
       if (table === 'docs' && st.op === 'delete' && !canDel((st.filters.find(f => f[0] === 'col') || [])[1])) return {data:[], error:null};
       if (table === 'docs' && !canWrite(st.op === 'upsert' ? st.row.col : (st.filters.find(f => f[0] === 'col') || [])[1], st.op === 'upsert' ? st.row.id : (st.filters.find(f => f[0] === 'id') || [])[1])) return {data:null, error:{message:'new row violates row-level security policy'}};
+      if (table === 'docs' && st.op === 'upsert' && st.row.col === 'designs' && !isAdm()){ const old = rows.find(r => r.col === 'designs' && r.id === st.row.id); if (!dsOk(st.row) || (old && !dsOk(old))) return {data:null, error:{message:'new row violates row-level security policy'}}; }
       if (table === 'docs' && st.op === 'upsert' && ownedCol(st.row.col)){ const old = rows.find(r => r.col === st.row.col && r.id === st.row.id);
         if (!mine(st.row) || (old && !mine(old))) return {data:null, error:{message:'new row violates row-level security policy'}}; }
       if (table === 'docs' && st.op === 'delete' && ownedCol((st.filters.find(f => f[0] === 'col') || [])[1])){ const gone = rows.filter(match); if (gone.some(r => !mine(r))) return {data:[], error:null}; }
@@ -127,6 +130,11 @@
         if (name === 'delete_member'){ if (!isAdm()) return {error:{message:'no'}}; d.users = d.users.filter(x => x.id !== args.p_user); d.members = d.members.filter(x => x.user_id !== args.p_user); save(d); notify('members', {eventType:'DELETE', new:{}, old:{}}); return {data:null, error:null}; } const m = d.members.find(x => session && x.user_id === session.user.id); if (m && ['removed','pending'].includes(m.role)){ m.role = 'pending'; if (args.p_name) m.name = args.p_name; save(d); notify('members', {eventType:'UPDATE', new:m, old:{}}); } return {data:null, error:null}; },
       // WhatsApp bot (Dec 2026): manual reply goes through the Edge Function; photos come from Storage.
       functions: { async invoke(name, opt){ const b = (opt && opt.body) || {}; window.__waSent = (window.__waSent || []).concat([b]);
+        if (name === 'design-drive'){ const D = window.__drive || {ready:true, connected:true}, bad = m => ({data:null, error:{message:'409', context:{json: async () => ({error:m})}}});
+          if (b.action === 'status') return {data:{...D, ...(isAdm() && D.connected ? {email:'firstboxdesigns@gmail.com', used: D.used || 1.3e9, limit: D.limit || 15 * 1024 ** 3} : {})}, error:null};
+          if (b.action === 'start'){ if (window.__driveFail) return bad(window.__driveFail); window.__drvN = (window.__drvN || 0) + 1; window.__drvLast = b; return {data:{url:'https://upload.test/' + window.__drvN, file:'F' + Date.now() + window.__drvN}, error:null}; }
+          if (b.action === 'finish') return window.__driveLost ? bad('The file did not arrive completely. Please try again.') : {data:{file:{id:b.file, name:(window.__drvLast || {}).name, size:b.size, url:'https://drive.google.com/file/d/' + b.file + '/view'}}, error:null};
+          return {data:{ok:true, url:'https://accounts.google.com/x'}, error:null}; }
         if (name === 'po-reader'){ if (!['owner','admin','jobcards'].includes(role())) return {data:null, error:{message:'403', context:{json: async () => ({error:'Only the owner, an admin or the accounts team can add POs.'})}}};
           return {data:{ok:true, po: window.__poReply || {client:'Perfume House Pvt Ltd', gstin:'27AAPFU0939F1ZV', poNo:'PH/PO/2291', poDate:'2026-12-12', due:'2027-01-10', notes:'Deliver to Andheri warehouse', readable:true,
             parts:[{name:'Bombay Musk Box', rate:22.5, variants:[{name:'Oud', qty:5000},{name:'Rose', qty:3000}]},{name:'Thank you card', rate:2, variants:[{name:'', qty:8000}]}]}}, error:null}; }

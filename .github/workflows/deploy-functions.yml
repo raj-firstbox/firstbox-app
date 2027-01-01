@@ -35,6 +35,9 @@ jobs:
       - name: Deploy reply-writer (writes a reply for the sales team to check; checks the login inside)
         if: steps.tok.outputs.ok == 'yes'
         run: supabase functions deploy reply-writer --project-ref "$PROJECT_REF" --no-verify-jwt --yes
+      - name: Deploy design-drive (design files in the owner's Google Drive; checks the login inside)
+        if: steps.tok.outputs.ok == 'yes'
+        run: supabase functions deploy design-drive --project-ref "$PROJECT_REF" --no-verify-jwt --yes
       - name: Remove the owner's assistant (Raj, Dec 2026 — he does the work by hand, to avoid errors)
         if: steps.tok.outputs.ok == 'yes'
         run: supabase functions delete assistant --project-ref "$PROJECT_REF" --yes || supabase functions delete assistant --project-ref "$PROJECT_REF" || echo "already removed"

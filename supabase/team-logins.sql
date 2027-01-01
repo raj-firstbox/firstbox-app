@@ -24,7 +24,7 @@ begin
   if not public.is_admin() then raise exception 'Only the owner or an admin can add team members'; end if;
   if v_user !~ '^[a-z0-9][a-z0-9._-]{2,29}$' then raise exception 'Username: 3 to 30 letters or numbers (dots, dashes allowed), no spaces'; end if;
   if length(coalesce(p_password, '')) < 8 then raise exception 'Password: at least 8 characters'; end if;
-  if p_role not in ('jobcards', 'sales', 'manager', 'inventory', 'admin') then raise exception 'Choose Accounts team, Sales team, Manager, Stock team or Admin'; end if;
+  if p_role not in ('jobcards', 'sales', 'manager', 'inventory', 'design', 'admin') then raise exception 'Choose Accounts team, Sales team, Design team, Manager, Stock team or Admin'; end if;
   if exists (select 1 from auth.users where lower(email) = v_email)
      or exists (select 1 from public.members where lower(username) = v_user) then
     raise exception 'The username "%" is already taken', v_user;

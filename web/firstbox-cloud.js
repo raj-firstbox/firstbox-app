@@ -12,7 +12,7 @@
 
   const cfg = window.FIRSTBOX_CONFIG || {};
   const desktop = window.firstboxDesktop || null;
-  const STAFF = ['inventory', 'jobcards', 'sales', 'manager', 'admin'];
+  const STAFF = ['inventory', 'jobcards', 'sales', 'manager', 'design', 'admin'];
   const ADMIN = ['owner', 'admin'];   // admin = full control, the page treats them like the owner
   const VIRTUAL = ['team', 'requests'];
 
@@ -428,6 +428,35 @@
         throw new Error(msg);
       }
       return data || {};
+    }
+  });
+  // Design files in the owner's Google Drive (Raj, Jan 2027): the design-drive Edge Function gives a one-time address, the browser sends the file straight to Google.
+  const driveCall = async (body) => {
+    const { data, error } = await sb.functions.invoke('design-drive', { body });
+    if (error) {
+      let msg = 'Could not reach the file service. Check the internet and try again.';
+      try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* keep the message */ }
+      throw new Error(msg);
+    }
+    return data || {};
+  };
+  window.firstboxDrive = Object.freeze({
+    status: () => driveCall({ action: 'status' }),
+    connect: () => driveCall({ action: 'connect' }),
+    disconnect: () => driveCall({ action: 'disconnect' }),
+    remove: (design, file) => driveCall({ action: 'remove', design, file }),
+    async upload(info, file, onProgress) {
+      const st = await driveCall({ action: 'start', ...info, name: file.name, size: file.size, mime: file.type });
+      await new Promise((res, rej) => {
+        const x = new XMLHttpRequest(); x.open('PUT', st.url);
+        if (x.upload && onProgress) x.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+        // Whether it really arrived is asked from Google afterwards (finish), so an unreadable answer here is not a failure by itself.
+        x.onload = () => x.status < 400 ? res() : rej(new Error('Google Drive did not accept ' + file.name + '. Try again.'));
+        x.onerror = () => res(); x.onabort = () => rej(new Error('The upload was stopped.'));
+        x.send(file);
+      });
+      try { return (await driveCall({ action: 'finish', design: info.design, file: st.file, size: file.size })).file; }
+      catch (e) { throw new Error(/no longer|completely/.test(e.message) ? file.name + ' did not upload. Check the internet and try again.' : e.message); }
     }
   });
   window.firstboxWa = Object.freeze({

@@ -1539,6 +1539,23 @@ nav.jump:not([aria-label="Calculators"]){width:fit-content;max-width:100%}
   .fxin .kpi{animation:fxup .34s cubic-bezier(.2,.7,.2,1) backwards}.fxin .kpi:nth-child(2){animation-delay:.05s}.fxin .kpi:nth-child(3){animation-delay:.1s}.fxin .kpi:nth-child(4){animation-delay:.15s}.fxin .kpi:nth-child(n+5){animation-delay:.2s}
 }
 @keyframes fxup{from{opacity:0;transform:translateY(8px)}}@keyframes fxmix{from{flex-grow:0;min-width:0}}
+
+/* Design team (Raj, Jan 2027) */
+#view-designs .sub,.dsline .sub{max-width:none}
+#view-designs input.dswrong{border-color:#B3261E;box-shadow:0 0 0 3px rgba(179,38,30,.13)}
+#view-designs .head{align-items:flex-start}#view-designs .head .row{align-items:center}.dsh1{margin:0 0 16px}.dssub{margin-top:10px}.dscount{margin-left:6px;opacity:.6}.dsq{width:100%;margin-top:12px}
+.dslist{padding:0;overflow:hidden;margin:14px 0}.dsrow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.3fr) 205px;gap:16px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:14px 20px;font:inherit;color:inherit;cursor:pointer}.dsrow:last-child{border-bottom:0}.dsrow b{display:block;overflow-wrap:anywhere}
+@media (hover:hover){.dsrow:hover{background:#FFF9F5}}.dsub{display:block;color:var(--muted);font-size:14px;margin-top:3px;overflow-wrap:anywhere}.dsub.bad{color:var(--bad);font-weight:600}.dskind{display:inline-block;border:1px solid #E2D9D2;border-radius:7px;background:#fff;color:var(--fg);font-size:13px;font-weight:600;padding:1px 8px;margin-right:8px}
+.dspill{display:inline-flex;align-items:center;gap:7px;border-radius:99px;padding:5px 11px;font-size:13px;font-weight:600;background:#EEF1F5;color:#4B5A70}.dspill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}.ds-work{background:#FFF3D9;color:#855700}.ds-check{background:#FFE6D9;color:#B0400D}.ds-client{background:#E6EFFC;color:#24569B}.ds-change{background:#FDE5E3;color:#B3261E}.ds-ok{background:#E2F4EA;color:#1C7743}.ds-ready{background:#1C7743;color:#fff}
+.dstwo{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}.dsc{padding:18px 20px;margin-bottom:14px}.dsc h2{margin:0 0 6px}.dsc>.sub{margin:0}.dsnow{box-shadow:var(--dsh),inset 0 0 0 2px #EB6123}.dsacts{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}.dsay:empty{display:none}.dsay.bad{color:var(--bad);font-weight:600}
+.dsfile{display:flex;align-items:center;gap:11px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin:8px 0;background:#fff}.dsfile i{font-style:normal;font-size:11.5px;font-weight:700;background:var(--track);border-radius:7px;padding:7px 8px;min-width:46px;text-align:center;flex:none}.dsfile>div{flex:1;min-width:0;overflow-wrap:anywhere}.dsfile b{display:block;font-weight:600}.dsfile .btn{flex:none;text-decoration:none}
+.dsnote{border-radius:12px;padding:10px 13px;margin:10px 0;background:var(--sunk);white-space:pre-wrap;overflow-wrap:anywhere}.dsnote.r{background:#FDECEB}.dsnote.k{background:#E8F6EE}.dsver{border-left:3px solid var(--track);margin:10px 0 0 6px;padding:0 0 16px 16px;position:relative}.dsver::before{content:"";position:absolute;left:-8px;top:5px;width:13px;height:13px;border-radius:50%;background:#EB6123}.dsver.old::before{background:#CFC4BD}.dsver:last-child{padding-bottom:2px}
+.dsspec{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px;margin:4px 0 10px}.dsspec>div{padding:8px 0;border-bottom:1px solid var(--line);min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}.dssteps{list-style:none;margin:8px 0 0;padding:0}.dssteps li{position:relative;padding:6px 0 6px 27px;color:var(--muted)}.dssteps li::before{content:"";position:absolute;left:2px;top:11px;width:12px;height:12px;border-radius:50%;border:2px solid #D8CEC8}.dssteps .d{color:var(--fg)}.dssteps .d::before{background:#1C7743;border-color:#1C7743}.dssteps .c{color:var(--fg);font-weight:700}.dssteps .c::before{background:#EB6123;border-color:#EB6123}
+.dsdl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:16px 0 0;font-size:14.5px}.dsdl dt{color:var(--muted)}.dsdl dd{margin:0;overflow-wrap:anywhere}.dslog{margin-top:16px;font-size:14px}.dslog summary{cursor:pointer;font-weight:600;padding:6px 0}.dslog>div{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.dslog .sub{display:block}
+.dspick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}.dspick button{text-align:left;font:inherit;color:inherit;background:#fff;border:0;border-radius:18px;padding:16px;cursor:pointer;box-shadow:var(--dsh)}.dspick button[aria-pressed=true]{box-shadow:var(--dsh),inset 0 0 0 2px #EB6123;background:#FFF9F5}.dspick b{display:block;margin-bottom:3px}.dspick .sub{display:block}
+.dsform{display:grid;gap:14px;max-width:780px;padding:20px}.dsg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.dsatt{display:grid;gap:8px;margin:12px 0 0}.dsform .dsatt{margin:0}.dsatt .dsfile{margin:0}.dsatt .linkbtn{justify-self:start}.dslbl{font-weight:600;font-size:14.5px}.dslbl span{font-weight:400;color:var(--muted);margin-left:7px}.dsnow textarea,.dsatt input[type=url]{width:100%}.dsnow .fld{margin-top:12px}
+.dsdrv{padding:18px 20px}.dsdrv h2{margin:0}.dsdrv p{margin:6px 0 0}.dsdh{display:flex;justify-content:space-between;align-items:center;gap:12px}.prog.dsfull>i{background:#B3261E}.dsline{display:grid;gap:6px;margin:0 0 10px}.dsline>div{display:flex;flex-wrap:wrap;gap:6px 9px;align-items:center}.dsline .dsfile{flex:1 1 100%;margin:0}
+@media (max-width:760px){.dstwo,.dspick,.dsg2{grid-template-columns:minmax(0,1fr)}.dsrow{grid-template-columns:minmax(0,1fr);gap:7px;padding:14px 16px}.dsacts .btn{flex:1 1 45%;min-height:46px}.dsspec{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -1597,6 +1614,7 @@ nav.jump:not([aria-label="Calculators"]){width:fit-content;max-width:100%}
   <section id="view-acct" hidden></section>
   <section id="view-safety" hidden></section>
   <section id="view-diary" hidden></section>
+  <section id="view-designs" hidden></section>
   <section id="view-wa" hidden></section>
   <section id="view-purchase" hidden></section>
   <section id="view-bill" hidden></section>
@@ -1618,7 +1636,7 @@ nav.jump:not([aria-label="Calculators"]){width:fit-content;max-width:100%}
 <script src="vendor/supabase.js"></script>
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="config.js?v=df28e7afb3"></script>
-<script src="firstbox-cloud.js?v=dc27cf1cb1"></script>
+<script src="firstbox-cloud.js?v=5e828c7072"></script>
 <script>
 /* QRCode for JavaScript — Copyright (c) 2009 Kazuhiko Arase, MIT license (http://www.d-project.com/). "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
    Bundled from qrcode-terminal 0.12.0 vendor/QRCode for the Firstbox app (e-invoice QR codes). */
@@ -3060,7 +3078,8 @@ const partOf = l => l.fx ? 'fx' : l.calc === 'diecut' && (l.part === 'print' || 
 
 // ---------- state ----------
 const S = {db:null, rates:new Map(), jobs:new Map(), settings:{overheadPct:12, marginPct:25, wastagePct:5},
-  loaded:{rates:false, jobs:false, hist:false, cards:false, stock:false, shared:false, past:false, orders:false, bills:false, payments:false, purchases:false, supPays:false, gst2b:false, accounts:false, expenses:false, journals:false, diary:false, samples:false, leads:false, leadIndex:false, team:false, priceBook:false}, samples:new Map(), tmpCards:new Map(), tmpOpen:null, tmpQ:'', cardsTab:'tmp', leads:new Map(), leadIndex:new Map(), waChats:new Map(), waMsgs:new Map(), waOpen:null, waFilter:'all', priceBook:new Map(), crmTab:null, smpTab:null, smpQ:'', smpNew:false, smpEdit:null, smpOpen:null, bills:new Map(), clients:new Map(), billItems:new Map(), payments:new Map(), suppliers:new Map(), purchases:new Map(), accounts:new Map(), expenses:new Map(), diary:new Map(), dyTab:'page', dyQ:'', dyClient:'', dyEdit:null, dyDraft:null, jbDraft:null, jbStage:'', journals:new Map(), supPays:new Map(), gst2b:new Map(), pdraft:null, purId:null, purTab:'bills', purQ:'', paydraft:null, payId:null, billTab:'proforma', clientEdit:false, billing:null, bdraft:null, billQ:'', billFilter:'all', orders:new Map(), poRates:new Map(), orderId:null, ordQ:'', ordFilter:'open', ordNew:false, ordEdit:false, dispEdit:null, dispOpen:false, hist:new Map(), cards:new Map(), cardId:null, cdraft:null, newCardOpen:false, cardQ:'', past:new Map(), pq:null, pastNew:false, pastEdit:null, role:null, myId:null, myRequest:null, user:null, team:new Map(), requests:new Map(), shared:{}, cardTab:'master', printAll:false, stock:new Map(), slog:new Map(), stockCat:'all', stockQ:'', stockOpen:null, stockNew:false, issue:null,
+  designs:new Map(),
+  loaded:{designs:false, rates:false, jobs:false, hist:false, cards:false, stock:false, shared:false, past:false, orders:false, bills:false, payments:false, purchases:false, supPays:false, gst2b:false, accounts:false, expenses:false, journals:false, diary:false, samples:false, leads:false, leadIndex:false, team:false, priceBook:false}, samples:new Map(), tmpCards:new Map(), tmpOpen:null, tmpQ:'', cardsTab:'tmp', leads:new Map(), leadIndex:new Map(), waChats:new Map(), waMsgs:new Map(), waOpen:null, waFilter:'all', priceBook:new Map(), crmTab:null, smpTab:null, smpQ:'', smpNew:false, smpEdit:null, smpOpen:null, bills:new Map(), clients:new Map(), billItems:new Map(), payments:new Map(), suppliers:new Map(), purchases:new Map(), accounts:new Map(), expenses:new Map(), diary:new Map(), dyTab:'page', dyQ:'', dyClient:'', dyEdit:null, dyDraft:null, jbDraft:null, jbStage:'', journals:new Map(), supPays:new Map(), gst2b:new Map(), pdraft:null, purId:null, purTab:'bills', purQ:'', paydraft:null, payId:null, billTab:'proforma', clientEdit:false, billing:null, bdraft:null, billQ:'', billFilter:'all', orders:new Map(), poRates:new Map(), orderId:null, ordQ:'', ordFilter:'open', ordNew:false, ordEdit:false, dispEdit:null, dispOpen:false, hist:new Map(), cards:new Map(), cardId:null, cdraft:null, newCardOpen:false, cardQ:'', past:new Map(), pq:null, pastNew:false, pastEdit:null, role:null, myId:null, myRequest:null, user:null, team:new Map(), requests:new Map(), shared:{}, cardTab:'master', printAll:false, stock:new Map(), slog:new Map(), stockCat:'all', stockQ:'', stockOpen:null, stockNew:false, issue:null,
   hs:{cat:null, sel:null, slots:{}, mode:'rs', range:'all', focus:null}, slow:false, view:'jobs', jobId:null, draft:null,
   filters:{q:'', status:'all', month:'all'},
   diecutDefaults:{die:1500, first:1000, next:800},
@@ -3972,6 +3991,8 @@ function go(view, id, force){
   if (view === 'safety' && !acctOK()) view = homeView();
   if (view === 'diary' && !acctOK()) view = homeView();
   if (view !== S.view) S.dyEdit = null;
+  if (S.dsBusy && view !== 'designs'){ sdToast('Files are still uploading. Please wait until it is done.'); if (location.hash !== '#designs') history.replaceState(null, '', '#designs'); return; }
+  if (view !== 'designs' && S.view === 'designs'){ S.dsId = null; S.dsAct = null; S.dsB1 = S.dsB2 = null; }
   if (view === 'wa' && !waOK()) view = homeView();
   if (S.role && S.role !== 'owner' && ROLES[S.role] && !canView(view)){ view = homeView(); id = null; }
   const same = view === S.view && (id ?? null) === curId(), leavingId = curId(), leavingView = S.view;
@@ -4030,7 +4051,7 @@ function fromHash(){
   else if (hsh.startsWith('bill-')) go('bill', hsh.slice(5));
   else if (hsh.startsWith('pay-')) go('pay', hsh.slice(4));
   else if (hsh.startsWith('purchase-')) go('purchase', hsh.slice(9));
-  else go(['home','jobs','rates','history','cards','stock','team','past','orders','pos','samples','crm','bills','billing','clients','items','purch','billhub','ledger','acct','safety','wa','diary'].includes(hsh) ? hsh : homeView());
+  else go(['home','jobs','rates','history','cards','stock','team','past','orders','pos','samples','crm','bills','billing','clients','items','purch','billhub','ledger','acct','safety','wa','diary','designs'].includes(hsh) ? hsh : homeView());
 }
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { closeSettings(); if (b.dataset.go === 'crm') sideGo(SIDE.find(x => x.key === 'crm')); else go(b.dataset.go); }));
 // Settings menu (top-left gear): Rate list and Price history.
@@ -4051,7 +4072,7 @@ function render(){
   renderSide();
   const ready = S.role === 'owner' || !!ROLES[S.role];
   $('#view-access').hidden = ready;
-  if (!ready){ ['home','past','jobs','job','rates','history','cards','stock','card','team','orders','order','pos','samples','crm','bills','bill','billing','clients','items','pay','purch','purchase','billhub','ledger','acct','safety','wa','diary'].forEach(v => $('#view-' + v).hidden = true); renderAccess(); return; }
+  if (!ready){ ['home','past','jobs','job','rates','history','cards','stock','card','team','orders','order','pos','samples','crm','bills','bill','billing','clients','items','pay','purch','purchase','billhub','ledger','acct','safety','wa','diary','designs'].forEach(v => $('#view-' + v).hidden = true); renderAccess(); return; }
   $('#view-team').hidden = S.view !== 'team';
   $('#tab-team').setAttribute('aria-current', S.view === 'team' ? 'page' : 'false');
   $('#view-home').hidden = S.view !== 'home';
@@ -4086,6 +4107,7 @@ function render(){
   $('#view-acct').hidden = S.view !== 'acct';
   $('#view-safety').hidden = S.view !== 'safety';
   $('#view-diary').hidden = S.view !== 'diary';
+  $('#view-designs').hidden = S.view !== 'designs';
   $('#view-wa').hidden = S.view !== 'wa';
   $('#view-purchase').hidden = S.view !== 'purchase';
   $('#view-billing').hidden = S.view !== 'billing';
@@ -4129,6 +4151,7 @@ function render(){
   else if (S.view === 'acct') renderAcct();
   else if (S.view === 'safety') renderSafety();
   else if (S.view === 'diary') renderDiary();
+  else if (S.view === 'designs') renderDesigns();
   else if (S.view === 'wa') renderWa();
   else if (S.view === 'purchase') renderPurchase();
   else if (S.view === 'billing') renderBilling();
@@ -10241,7 +10264,7 @@ function acctSoon(){ if (S.view !== 'acct' || S.expEdit || S.jvEdit || S.accEdit
 const COL_NAMES = {inbox:'Enquiry', invoices:'Bill', payments:'Payment receipt', jobcards:'Job card', jobs:'Costing', leads:'Client / lead', orders:'Client PO', stock:'Stock item', stockLog:'Stock entry',
   purchases:'Purchase bill', supPayments:'Payment to supplier', suppliers:'Supplier', clients:'Client book', expenses:'Expense', journals:'Journal entry', accounts:'Account',
   samples:'Sample', rates:'Rate', rateHistory:'Price history', pastwork:'Database entry', priceBook:'Price book', billItems:'Saved item', shared:'Settings', config:'Settings',
-  gst2b:'GSTR-2B', poRates:'PO rate', tmpCards:'Temporary job card', samplePics:'Sample photo', leadIndex:'Client index'};
+  gst2b:'GSTR-2B', poRates:'PO rate', tmpCards:'Temporary job card', samplePics:'Sample photo', leadIndex:'Client index', designs:'Design job'};
 const BK_KEY = 'fb-last-backup';
 const lastBackup = () => { try { return n0(localStorage.getItem(BK_KEY)); } catch(e){ return 0; } };
 const docLabel = (col, id, d) => { d = d || {};
@@ -10834,6 +10857,7 @@ function diaryHome(){
 
 // ---------- Home: big tiles for the main sections ----------
 const ICONS = {
+  designs:'<path d="M14.5 5.5l4 4L8 20H4v-4z"/><path d="M12.5 7.5l4 4"/><path d="M14 20h6"/>',
   jobs:'<path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   cards:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/>',
   stock:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
@@ -10877,6 +10901,7 @@ const SIDE = [
   {key:'orders', n:'Orders', icon: () => ICONS.orders, view:'pos', on:() => ['pos', 'order'].includes(S.view)},
   {key:'cards', n:'Job cards', icon: () => ICONS.cards, view:'cards', on:() => ['cards', 'card'].includes(S.view)},
   {key:'samples', n:'Samples', icon: () => ICONS.samples, view:'samples', hideFor:['sales']},
+  {key:'designs', n:'Design team', icon: () => ICONS.designs, view:'designs', badge:() => dsNeedN()},
   {key:'jobs', n:'Cost calculator', icon: () => ICONS.jobs, view:'jobs', on:() => ['jobs', 'job'].includes(S.view)},
   {key:'stock', n:'Stock', icon: () => ICONS.stock, view:'stock'},
   {key:'db', n:'Database', icon: () => ICONS.past, view:'past', staffOnly:true},
@@ -10887,6 +10912,7 @@ S.sideOpen = S.sideOpen || {};
 function sideGo(it){
   document.body.classList.remove('side-open');
   if (it.set) it.set();
+  if (it.view === 'designs' && S.view === 'designs' && !S.dsBusy){ S.dsId = null; S.dsAct = null; S.dsF = null; renderDesigns(); return; }
   if (S.view === it.view && it.set){ render(); return; }
   go(it.view);
 }
@@ -11030,12 +11056,13 @@ function notesMarkDone(ids){
 }
 // Opening the page a notification is about clears it, even without tapping the notification.
 function notesVisit(key){ if (!key) return; notesVisited.set(key, Date.now()); if (!notesList.length) return; const ids = notesList.filter(n => n.key === key).map(n => n.id); if (ids.length) notesMarkDone(ids); }
-const notesFor = () => !!S.role && (S.role === 'owner' || ['sales', 'jobcards', 'inventory'].includes(S.role));
+const notesFor = () => !!S.role && (S.role === 'owner' || ['sales', 'jobcards', 'inventory', 'design'].includes(S.role));
 function notesAll(){
   const me = myName(), out = [], since = Date.now() - NOTE_DAYS * 864e5, own = isOwnerRole(), role = S.role;
   const done = notesDone();
   const add = (id, at, title, sub, open, old, key) => { at = n0(at); if (at > since && !done[id] && !(key && n0(notesVisited.get(key)) >= at)) out.push({id, at, title, sub: sub || '', open, old: !!old, key: key || ''}); };
   const toQuotes = () => { S.crmTab = 'quote'; S.qdraft = null; go('crm'); };
+  dsNotes(add);
   if (canInq()){ const q = inqNew(); if (q.length){ const x = q.reduce((a, b) => n0(inqLast(b).at) > n0(inqLast(a).at) ? b : a), at = Math.max(n0(x.at), n0(inqLast(x).at)); add('inq-' + x.id + '-' + inqLast(x).id, at, inqMsgs(x).length > 1 ? inqName(x) + ' wrote back' : 'New enquiry from ' + inqName(x), sdPl(q.length, 'enquiry', 'enquiries') + ' waiting for a reply', () => inqGo(x)); } }
   if ((own || role === 'sales') && S.loaded.leads){
     for (const {q, l} of allQuotes()){
@@ -11363,7 +11390,7 @@ function smpRespEditor(s){
   draw(); return box;
 }
 // Copy a sample into a new sample form (Raj, Dec 2026): same client and details, paid / free asked again, linked both ways on save.
-const RESAMPLE_SKIP = new Set(['id','status','by','createdAt','updatedAt','ask','approved','declined','readyBy','readyAt','readyTs','outcome','outHist','spf','spfAsk','spfChanged','payConf','holdPay','priceOk','paid','charge','adjust','chargeManual','special','picIds','picsDeleted','grp','talks','resampledBy','resampleOf','date','notes']);
+const RESAMPLE_SKIP = new Set(['designFiles','id','status','by','createdAt','updatedAt','ask','approved','declined','readyBy','readyAt','readyTs','outcome','outHist','spf','spfAsk','spfChanged','payConf','holdPay','priceOk','paid','charge','adjust','chargeManual','special','picIds','picsDeleted','grp','talks','resampledBy','resampleOf','date','notes']);
 function startResample(s){
   const p = {}; for (const [k, v] of Object.entries(clone(s))) if (!RESAMPLE_SKIP.has(k)) p[k] = v;
   const l = smpLeadOf(s);
@@ -12050,6 +12077,7 @@ function sampleRows(list, compact){
             money ? spfLine(s) : null,
             s.outcome ? h('div',{class:'smptext'}, h('b',{}, SMP_OUTCOMES.find(o => o[0] === s.outcome.k)?.[1] || ''), s.outcome.note ? ' — ' + s.outcome.note : '', h('div',{class:'sub'}, (s.outcome.by ? s.outcome.by + ' · ' : '') + fmtDate(s.outcome.date))) : null,
             (s.outHist || []).length ? h('div',{class:'sub'}, 'Earlier: ' + s.outHist.map(o => (SMP_OUT_SHORT[o.k] || '') + (o.note ? ' (' + o.note + ')' : '') + ' · ' + fmtDate(o.date)).join('; ')) : null,
+            dsLine(dsOfSample(s.id)), (s.designFiles || []).length ? h('div',{}, h('div',{class:'dslbl'}, 'File for the sample'), dsFiles(s.designFiles)) : null,
             smpFacts(s),
             s.details ? h('div',{class:'smptext'}, s.details) : null,
             s.notes ? h('div',{class:'smptext'}, s.notes) : null,
@@ -12096,6 +12124,7 @@ function smpStatusCell(s, compact, edit, own, money){
   const items = [...extra.map(x => [x.t, x.fn]),
     smpIsAsk(s) && !own ? null : ['⬇ A6 PDF (for the sample maker)', () => downloadSamplePdf(s, msg)],
     money && s.spf ? ['⬇ Proforma ' + s.spf.no + ' (PDF)', () => downloadBill(isOwnerRole() && S.bills.get(s.spf.id) || s.spf, msg)] : null,
+    own && !isRO() && !smpIsAsk(s) ? ['Send to design team', () => dsNew('sample', s.id)] : null,
     edit && (own || smpIsAsk(s)) ? ['Edit sample', () => { S.smpEdit = s.id; S.smpNew = false; S.smpOpen = s.id;
       if (S.role === 'sales'){ S.crmTab = 'sample'; if (S.view !== 'crm') go('crm'); else renderCrm(); } else if (S.view !== 'samples') go('samples'); else renderSamples(); window.scrollTo(0, 0); }] : null,
     s.status === 'ready' && !compact && !s.outcome && S.role !== 'sales' && !isRO() ? ['Not ready yet', () => markSample(s, false)] : null,
@@ -13987,6 +14016,7 @@ function dashNeeds(){
     if (s.status === 'asked') out.push({t:'Approve a sample: ' + (s.client || s.id), s:[s.id, smpWhat(s), smpNeedsOk(s) ? 'price ' + rs(n0(s.special && s.special.charge != null ? s.special.charge : s.charge)) : '', by ? 'asked by ' + by : ''].filter(Boolean).join(', '), b:'Approve', f:e => { e.currentTarget.disabled = true; approveSample(s); homeSoon(); }, x:['See details', see]});
     else out.push({t:'Make a sample proforma: ' + (s.client || s.id), s:[s.id, rs(n0(s.charge)), by ? 'asked by ' + by : ''].filter(Boolean).join(', '), b:'Make proforma', f:see});
   }
+  if (S.loaded.designs) for (const d of [...S.designs.values()].filter(x => x.status === 'check')) out.push({t:(d.kind === 'kld' ? 'Check a KLD: ' : 'Check a design: ') + d.client, s: d.product + ', from ' + ((dsLast(d) || {}).by || 'the designer'), b:'Check it', f:() => dsOpen(d.id)});
   if (acctOK() && S.loaded.diary){
     const o = diaryOpen(), n = o.over.length + o.today.length, late = jobsOpen().filter(jobLate).length;
     if (n) out.push({t: n + (n === 1 ? ' to-do' : ' to-dos') + ' due', s: o.over.length ? o.over.length + ' overdue' : 'for today', b:'Open to-dos', f:() => { S.dyTab = 'todo'; go('diary'); }});
@@ -14012,6 +14042,7 @@ function dashFind(q){
   for (const o of S.orders.values()) add('Order', o.poNo ? 'PO ' + o.poNo : 'Order', [o.client, o.item].filter(Boolean).join(', '), 'po order', ts(o.poDate), () => go('order', o.id));
   for (const c of S.cards.values()) add('Job card', c.id, [c.client, BOX[c.boxType]].filter(Boolean).join(', '), 'job card ' + (c.item || ''), c.createdAt, () => go('card', c.id));
   for (const t of S.tmpCards.values()) add('Job card', String(t.no || ''), [t.party, tmpJobs(t).map(j => j.name).filter(Boolean).join(', ')].filter(Boolean).join(', '), 'temporary job card', ts(t.date), () => { S.cardsTab = 'tmp'; S.tmpDraft = clone(t); S.tmpOpen = t.id; go('cards'); });
+  for (const d of S.designs.values()) add('Design', d.client, [DS_KIND[d.kind], d.product, d.cardId || d.sampleId].filter(Boolean).join(', '), 'design', d.createdAt, () => dsOpen(d.id));
   for (const s of S.samples.values()) add('Sample', s.id, [s.client, smpWhat(s)].filter(Boolean).join(', '), 'sample', s.createdAt, () => { S.smpTab = 'all'; S.smpQ = s.id; S.smpOpen = s.id; go('samples'); });
   return out.sort((a, b) => a.r - b.r || (b.kind === 'Client') - (a.kind === 'Client') || b.at - a.at).slice(0, 9);
 }
@@ -14149,6 +14180,7 @@ function renderHome(){
     tile('jobs', 'jobs', 'Cost calculator', 'Work out cost and quote for an order'),
     tile('orders', 'pos', 'Orders', 'Client POs, parts, delivery requests and dispatches'),
     tile('cards', 'cards', 'Job cards', 'Instructions for the team, master sheet, PDFs'),
+    tile('designs', 'designs', 'Design team', 'Designs for your clients, and KLD requests'),
     tile('samples', 'samples', 'Samples', 'Samples to be made for clients; the team marks them ready'),
     tile('crm', 'crm', 'Sales & marketing', 'Follow-ups, quotes, clients and samples'),
     // Raj (Dec 2026): WhatsApp leads as its own Home tile (taken out of the Sales & marketing tabs); red count = chats that need you
@@ -14195,6 +14227,11 @@ function renderHome(){
         h('h2',{class:'hsub', style:'margin:0'}, 'Sample requests for you (' + rq.length + ')'),
         h('button',{class:'linkbtn', onclick:() => { S.smpTab = 'ask'; go('samples'); }}, 'Samples →')),
       sampleRows(rq.slice(0, 8), true));
+  }
+  if (S.db && S.role === 'sales' && S.loaded.designs){
+    const ds = [...S.designs.values()].filter(d => d.status === 'check');
+    if (ds.length) root.append(h('div',{class:'row', style:'justify-content:space-between;align-items:baseline;margin-top:26px'}, h('h2',{class:'hsub', style:'margin:0'}, 'Designs to check and send (' + ds.length + ')'), h('button',{class:'linkbtn', onclick:() => go('designs')}, 'Design team →')),
+      h('div',{class:'card dslist'}, ds.slice(0, 8).map(d => h('button',{type:'button', class:'dsrow', onclick:() => dsOpen(d.id)}, h('span',{}, h('b',{}, d.client), h('span',{class:'dsub'}, dsKind(d), d.product)), h('span',{class:'sub'}, 'from ' + ((dsLast(d) || {}).by || '')), h('span',{}, dsPill(d))))));
   }
   // Sales team: quotes Raj has priced, ready to send to the client.
   if (S.db && S.role === 'sales' && S.loaded.leads){
@@ -14344,6 +14381,312 @@ function rowDelete(what, onConfirm){
   b.addEventListener('keydown', e => e.stopPropagation());
   return b;
 }
+// ---------- Design team (Raj, Jan 2027) ----------
+// designs/<id> {kind full|sample|kld, client, product, cardId | sampleId, salesId + sales (login id + name of the client's salesperson, '' = the owner himself),
+//  due, brief, spec [[label, value]] (copied from the job card / sample, designers cannot read those), picIds (samplePics), files, status, designer {id, name},
+//  versions [{at, by, files, note, sentAt, sentBy, ans:{k ok|change, note, at, by}}], final [files], log [{at, by, text}], by, byId, createdAt}
+// status: new → work → check → client → ok → ready (change = back with the designer). A sampling file goes check → ready; a KLD client → ready (client's design received).
+// A file = {t:'drive', id, name, size, url} (owner's Google Drive, Edge Function design-drive) or {t:'link', url, name}; own:true = working file, never sent to the client.
+const DS_KIND = {full:'Full job', sample:'Sampling file', kld:'KLD'};
+const DS_ST = {new:'New', work:'Being designed', check:'To check and send', client:'With the client', change:'Changes needed', ok:'Approved, final file due', ready:'Ready for print'};
+const DS_ST2 = {sample:{check:'To check', ready:'Ready for the sample'}, kld:{work:'KLD being made', check:'KLD to check and send', client:'KLD with the client', ready:'Client design received'}};
+const dsLab = d => (DS_ST2[d.kind] || {})[d.status] || DS_ST[d.status] || d.status;
+const isDes = () => S.role === 'design';
+const canDs = () => isOwnerRole() || isDes() || S.role === 'sales';
+const dsMine = d => !!d.designer && d.designer.id === S.myId;
+const dsLast = d => (d.versions || [])[(d.versions || []).length - 1] || null;
+const dsNeeds = d => isDes() ? d.status === 'new' || (dsMine(d) && ['work', 'change', 'ok'].includes(d.status)) : ['check', 'client'].includes(d.status);
+const dsNeedN = () => canDs() ? [...S.designs.values()].filter(d => isDes() ? dsNeeds(d) : d.status === 'check').length : 0;
+const dsLate = d => d.status !== 'ready' && d.due && d.due < today();
+const dsPill = d => h('span',{class:'dspill ds-' + d.status}, dsLab(d));
+const dsKind = d => h('span',{class:'dskind'}, DS_KIND[d.kind] || 'Design');
+const dsOfCard = id => [...S.designs.values()].filter(d => d.cardId === id).sort((a, b) => n0(b.createdAt) - n0(a.createdAt));
+const dsOfSample = id => [...S.designs.values()].filter(d => d.sampleId === id).sort((a, b) => n0(b.createdAt) - n0(a.createdAt));
+const dsOpen = id => { S.dsId = id; S.dsAct = null; S.dsF = null; notesVisit('ds:' + id); if (S.view === 'designs'){ renderDesigns(); window.scrollTo(0, 0); } else go('designs'); };
+const dsTell = t => sdToast(t);
+const dsAdd = (el, ...kids) => el.append(...kids.flat(3).filter(x => x != null && x !== false && x !== ''));
+// What the designer has to know, taken from the job card / the sample. Nothing here is typed twice, and nothing that is not on them is added.
+function dsSpecCard(c){
+  const out = [], add = (k, v) => { v = String(v == null ? '' : v).trim(); if (v) out.push([k, v]); };
+  if (isRepeat(c)) add('Repeat job', repeatLine(c));
+  add('Box', BOX[c.boxType]); add('Quantity', c.qty ? fmtN(c.qty) + ' pcs' : ''); add(trayLbl(c.boxType, 'Size (L × W × H)'), sizeText(c)); if (hasDiff(c)) add('Height difference', diffText(c));
+  if (RIGID.has(c.boxType)){ add('Board thickness', boardThickText(c)); add('Box making', MAKING[c.making]); add('Inside paper', IN_PRINT[c.inPrint]); }
+  else (c.boards || []).forEach(b => add('Board', [cardBoardText(b), b.thick ? b.thick + ' mm' : ''].filter(Boolean).join(', ')));
+  (c.sheets || []).forEach((s, i) => add(s.name || 'Printed item ' + (i + 1), [[s.paper, s.gsm ? s.gsm + ' GSM' : ''].filter(Boolean).join(' '), shSize(s) ? 'sheet ' + shSize(s) : '', s.ups, sheetColours(s), s.pantone ? 'Pantone ' + s.pantone : ''].filter(Boolean).join(', ')));
+  add('Coating and special effects', coatFxText(c)); add('Inserts', insertText(c));
+  add('Accessories', (c.acc || []).map(a => [a.name || a.kind || '', cardAccText(a)].filter(Boolean).join(' ')).filter(Boolean).join(', '));
+  add('Delivery due', fmtDate(c.due)); const t = TEAMS.find(x => x.k === 'design'); add('For the designer', t && c[t.note]); add('Notes', c.notes);
+  return out;
+}
+const dsSpecSample = s => [...smpFactList(s).filter(x => x[0] !== 'photo'), ...(String(s.details || '').trim() ? [['Details', String(s.details).trim()]] : []), ...(String(s.notes || '').trim() ? [['Notes', String(s.notes).trim()]] : [])];
+const dsSource = (kind, id) => { const x = kind === 'full' ? S.cards.get(id) : S.samples.get(id); if (!x) return null;
+  return {id, client: String(x.client || '').trim(), product: kind === 'full' ? String(x.description || '').trim() || BOX[x.boxType] || 'Job' : [x.item, BOX[x.boxType]].filter(Boolean)[0] || 'Sample', spec: kind === 'full' ? dsSpecCard(x) : dsSpecSample(x), due: x.due || '', picIds: kind === 'sample' ? x.picIds || [] : []}; };
+// The job card / sample was changed after the job was given: the owner (or the client's salesperson) is told, and can pass the new details on.
+function dsStale(d){ if (d.status === 'ready' || isDes()) return null; const s = d.cardId ? dsSource('full', d.cardId) : d.sampleId ? dsSource('sample', d.sampleId) : null; return s && JSON.stringify(s.spec) !== JSON.stringify(d.spec || []) ? s : null; }
+async function dsSave(d, text, extra){
+  const old = S.designs.get(d.id); d.updatedAt = Date.now(); if (text) d.log = [...(d.log || []), {at: Date.now(), by: myName(), byId: S.myId || '', text}].slice(-80); Object.assign(d, extra || {});
+  S.designs.set(d.id, d); const snap = clone(d), ok = await flush('designs/' + d.id, () => snap);
+  if (!ok){ if (old) S.designs.set(d.id, old); else S.designs.delete(d.id); dsTell('Could not save. Check the internet and try again.'); } notifySoon(); renderSide(); return ok;
+}
+// The newest copy of a design, so two people working at once do not undo each other.
+const dsNow = d => clone(S.designs.get(d.id) || d);
+function dsLead(d, text, msg, mail){ const l = (d.leadId && S.leads.get(d.leadId)) || leadOfName(d.client); if (!l || !canCrm()) return; const x = clone(l); sdLog(x, msg ? (mail ? 'email' : 'whatsapp') : 'note', text, {auto: true, ...(msg ? {msg} : {})}); saveLead(x); }
+// ---- files ----
+const dsSize = n => n > 1048576 * 1024 ? (n / 1048576 / 1024).toFixed(1) + ' GB' : n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+function dsUrl(v){ let t = String(v || '').trim(); if (!t) return ''; if (!/^[a-z][a-z0-9+.-]*:/i.test(t)) t = 'https://' + t; try { const u = new URL(t); return /^https?:$/.test(u.protocol) && /\.[a-z]{2,}$/i.test(u.hostname) && !/\s/.test(t) ? u.href : ''; } catch(e){ return ''; } }
+const dsHost = u => { let x = ''; try { x = new URL(u).hostname.replace(/^www\./, ''); } catch(e){} return /(^|\.)google\.com$/.test(x) ? 'Google Drive' : /wetransfer|^we\.tl$/.test(x) ? 'WeTransfer' : /icloud/.test(x) ? 'iCloud' : /dropbox/.test(x) ? 'Dropbox' : x; };
+const dsExt = n => { const m = /\.([a-z0-9]{1,5})$/i.exec(n || ''); return m ? m[1].toUpperCase() : 'FILE'; };
+const dsFile = f => h('div',{class:'dsfile'}, h('i',{}, f.t === 'link' ? 'LINK' : dsExt(f.name)), h('div',{}, h('b',{}, f.t === 'link' ? f.name || dsHost(f.url) + ' link' : f.name), h('span',{class:'sub'}, [f.own ? 'Working file, only for Firstbox' : '', f.t === 'link' ? (f.name ? dsHost(f.url) : f.by ? 'added by ' + f.by : '') : dsSize(n0(f.size))].filter(Boolean).join(', '))),
+  dsUrl(f.url) ? h('a',{class:'btn small', href: dsUrl(f.url), target:'_blank', rel:'noopener noreferrer', 'data-ro-ok':''}, 'Open') : null);
+const dsFiles = list => (list || []).map(dsFile);
+// Is the Drive connected? Asked once per visit, and again after the owner comes back from Google.
+function dsDrive(force){
+  if (!window.firstboxDrive || !canDs()) return; if (S.dsDrv && !force && Date.now() - S.dsDrv.at < 300000) return; if (S.dsDrvBusy) return; S.dsDrvBusy = true;
+  window.firstboxDrive.status().then(r => { S.dsDrv = {...r, at: Date.now()}; }, e => { S.dsDrv = {at: Date.now(), connected: false, problem: e.message}; }).finally(() => { S.dsDrvBusy = false; if (S.view === 'designs') dsDriveDraw(); });
+}
+const dsDriveDraw = () => document.querySelectorAll('#view-designs [data-drive]').forEach(el => el.replaceWith(el.dataset.drive === 'card' ? dsDriveCard() : dsUpBtn(el._box)));
+// One place to attach files: an upload button (needs the Drive) and links. `b` = {up:[File], links:[text]} and survives redraws.
+const dsBox = () => ({up: [], links: ['']});
+const dsBoxBad = b => b.links.some(t => t.trim() && !dsUrl(t));
+const dsBoxAny = b => b.up.length > 0 || b.links.some(t => dsUrl(t));
+function dsUpBtn(b){
+  const on = S.dsDrv && S.dsDrv.connected, w = h('div',{'data-drive':'up'}); w._box = b;
+  if (!on){ w.append(h('p',{class:'sub', style:'margin:0'}, !window.firstboxDrive ? 'Uploading works in the Firstbox app, not in this preview. Paste a link here.' : !S.dsDrv ? 'Checking Google Drive…' : isOwnerRole() ? 'Uploading starts once Google Drive is connected (foot of the Design team page). You can paste a link now.' : 'Uploading is not available right now. Paste a link instead.')); return w; }
+  const inp = h('input',{type:'file', multiple:true, hidden:true, onchange:() => { b.up.push(...inp.files); inp.value = ''; b.draw(); }});
+  w.append(inp, h('button',{type:'button', class:'btn', onclick:() => inp.click()}, b.up.length ? '+ Add another file' : 'Choose files')); return w;
+}
+function dsAttach(b, label, hint, linkHint){
+  const el = h('div',{class:'dsatt'});
+  b.draw = () => {
+    const rows = b.up.map((f, i) => h('div',{class:'dsfile'}, h('i',{}, dsExt(f.name)), h('div',{}, h('b',{}, f.name), h('span',{class:'sub'}, dsSize(f.size))), h('button',{type:'button', class:'btn small', 'aria-label':'Remove ' + f.name, onclick:() => { b.up.splice(i, 1); b.draw(); }}, 'Remove')));
+    const links = b.links.map((t, i) => { const wrong = (x, v) => { const no = !!v.trim() && !dsUrl(v); x.classList.toggle('dswrong', no); x.setAttribute('aria-invalid', String(no)); };
+      return h('div',{}, h('input',{type:'url', class: t.trim() && !dsUrl(t) ? 'dswrong' : '', inputmode:'url', autocomplete:'off', value: t, placeholder: linkHint || 'Or paste a Google Drive or WeTransfer link', 'aria-label': label + ': link', oninput:e => { b.links[i] = e.target.value; if (dsUrl(e.target.value) || !e.target.value.trim()) wrong(e.target, ''); more.hidden = !b.links.every(x => x.trim()); }, onchange:e => wrong(e.target, e.target.value)})); });
+    const more = h('button',{type:'button', class:'linkbtn', hidden: !b.links.every(x => x.trim()), onclick:() => { b.links.push(''); b.draw(); const a = el.querySelectorAll('input[type=url]'); a[a.length - 1].focus(); }}, '+ Add another link');
+    el.replaceChildren(h('div',{class:'dslbl'}, label, hint ? h('span',{}, hint) : null), ...rows, dsUpBtn(b), ...links, more);
+  };
+  b.draw(); return el;
+}
+// Sends the chosen files to the Drive one by one; returns the file records. Files already sent are remembered, so "try again" does not send them twice.
+async function dsUpload(d, b, own, say){
+  const out = []; b.sent = b.sent || new Map();
+  for (const f of b.up){
+    if (!b.sent.has(f)){ const r = await window.firstboxDrive.upload({design: d.id, client: d.client, title: [DS_KIND[d.kind], d.cardId || d.sampleId, d.product].filter(Boolean).join(' ')}, f, p => say('Uploading ' + f.name + ', ' + Math.round(p * 100) + '%')); b.sent.set(f, r); }
+    out.push({t:'drive', ...b.sent.get(f), at: Date.now(), by: myName(), ...(own ? {own: true} : {})});
+  }
+  for (const t of b.links){ const u = dsUrl(t); if (u) out.push({t:'link', url: u, at: Date.now(), by: myName(), ...(own ? {own: true} : {})}); }
+  return out;
+}
+window.addEventListener('beforeunload', e => { if (S.dsBusy){ e.preventDefault(); e.returnValue = ''; } });
+// A button row that shows the progress and keeps everything in place when something fails.
+function dsGo(label, run, cancel){
+  const say = h('p',{class:'sub dsay', role:'status'}), go1 = h('button',{type:'button', class:'btn primary'}, label), no = h('button',{type:'button', class:'btn', onclick: cancel}, 'Cancel');
+  const row = h('div',{}, h('div',{class:'dsacts'}, go1, no), say), bad = t => { say.textContent = t; say.classList.add('bad'); };
+  go1.onclick = async () => { if (S.dsBusy) return; say.classList.remove('bad'); say.textContent = ''; S.dsBusy = true; go1.disabled = no.disabled = true;
+    const box = row.closest('.card'), els = box ? [...box.querySelectorAll('input,textarea,select,button')].filter(x => !x.disabled) : []; els.forEach(x => x.disabled = true);
+    let r; try { r = await run(t => { say.textContent = t; }); } catch(e){ r = e && e.message || 'Something went wrong. Please try again.'; }
+    S.dsBusy = false; els.forEach(x => x.disabled = false); go1.disabled = no.disabled = false; if (typeof r === 'string') bad(r); };
+  return row;
+}
+// ---- the page ----
+function renderDesigns(){
+  const root = $('#view-designs'); if (S.dsBusy) return;
+  // Back from Google after "Connect Google Drive"
+  { const g = new URLSearchParams(location.search).get('drive'); if (g){ history.replaceState(null, '', location.pathname + '#designs'); S.dsDrv = null;
+    const m = {ok:'Google Drive is connected.', no:'Google Drive was not connected, because it was not allowed.', late:'That took too long. Press Connect Google Drive again.', fail:'Google Drive was not connected. Press Connect again, and leave the permission ticked.'}[g]; if (m) setTimeout(() => dsTell(m), 300); } }
+  dsDrive();
+  if (S.dsF){ root.replaceChildren(dsForm()); return; }
+  const d = S.dsId && S.designs.get(S.dsId);
+  root.replaceChildren(d ? dsPage(d) : dsList());
+}
+const dsSoon = () => { if (S.view !== 'designs' || S.dsF || S.dsAct || S.dsBusy || $('#view-designs').contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; renderDesigns(); };
+const dsNew = (kind, ref, carry) => { S.dsId = null; S.dsAct = null; S.dsF = {kind: kind || (isOwnerRole() ? '' : 'kld'), ref: ref || '', client:'', product:'', box:'', size:'', board:'', sid: null, due: addDays(today(), 2), note:'', pics: [], files: dsBox(), carry: carry || []}; if (S.view === 'designs'){ renderDesigns(); window.scrollTo(0, 0); } else go('designs'); };
+function dsList(){
+  const all = [...S.designs.values()], wrap = h('div'), G = [['all','All', () => true], ['need', 'Needs you', dsNeeds], ['des','With designers', d => ['new', 'work', 'change', 'ok'].includes(d.status)], ['client','With the client', d => d.status === 'client'], ['ready','Finished', d => d.status === 'ready']];
+  const f = G.find(x => x[0] === S.dsFil) || G[0], k = S.dsKind || '', q = String(S.dsQ || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const inK = all.filter(d => !k || d.kind === k), hit = d => { const t = [d.client, d.product, d.cardId, d.sampleId, d.designer && d.designer.name, DS_KIND[d.kind]].join(' ').toLowerCase(); return q.every(w => t.includes(w)); };
+  const rows = inK.filter(f[2]).filter(hit).sort((a, b) => (a.status === 'ready') - (b.status === 'ready') || dsNeeds(b) - dsNeeds(a) || (a.status === 'ready' ? n0(b.updatedAt) - n0(a.updatedAt) : String(a.due || '9').localeCompare(String(b.due || '9')) || n0(a.createdAt) - n0(b.createdAt)));
+  const max = S.dsMax || 50, seg = (list, cur, pick, cls) => h('nav',{class:'jump ' + (cls || ''), 'aria-label':'Show'}, list.map(([id, n, c]) => h('button',{type:'button', class:'jctab', 'aria-current': cur === id ? 'page' : 'false', onclick:() => { pick(id); S.dsMax = 50; renderDesigns(); }}, n, c == null ? null : h('span',{class:'dscount'}, String(c)))));
+  const list = h('div',{class:'card dslist'}, !S.loaded.designs ? h('div',{class:'empty'}, 'Loading…') : rows.length ? rows.slice(0, max).map(d => h('button',{type:'button', class:'dsrow', onclick:() => dsOpen(d.id)},
+      h('span',{}, h('b',{}, d.client || 'No client'), h('span',{class:'dsub'}, dsKind(d), d.product || '')),
+      h('span',{}, d.designer ? 'Designer: ' + (dsMine(d) ? 'you' : d.designer.name) : 'Nobody has taken it yet', h('span',{class:'dsub' + (dsLate(d) ? ' bad' : '')}, (d.due ? (dsLate(d) ? 'Late, needed by ' : 'Needed by ') + fmtDate(d.due) : 'No date') + ((d.versions || []).length ? ', version ' + d.versions.length : ''))),
+      h('span',{}, dsPill(d)))) : h('div',{class:'empty'}, all.length ? 'Nothing here.' : isDes() ? 'No design jobs yet. New ones show here as soon as they are given.' : S.role === 'sales' ? 'No designs for your clients yet.' : 'No design jobs yet. Press “+ New design job”, or “Send to design team” on a job card or a sample.'));
+  dsAdd(wrap, h('div',{class:'head'}, h('div',{}, h('h1',{}, isDes() ? 'Design jobs' : 'Design team'), h('div',{class:'note'}, isDes() ? 'Take a new job, or carry on with yours.' : S.role === 'sales' ? 'Designs for your clients. You can ask for a KLD here.' : 'Give work to the designers and follow each job until it is finished.')),
+      isDes() ? null : h('div',{class:'row'}, h('button',{type:'button', class:'btn primary', onclick:() => dsNew()}, S.role === 'sales' ? '+ Ask for a KLD' : '+ New design job'))),
+    seg([['', 'All work'], ['full', 'Full jobs'], ['sample', 'Sampling'], ['kld', 'KLD']], k, id => S.dsKind = id), seg(G.map(g => [g[0], g[1], inK.filter(g[2]).length]), f[0], id => S.dsFil = id, 'dssub'),
+    all.length > 8 || q.length ? h('input',{type:'search', class:'dsq', placeholder:'Client, product, job card or sample no.', 'aria-label':'Search designs', value: S.dsQ || '', oninput:e => { S.dsQ = e.target.value; clearTimeout(S.dsQt); S.dsQt = setTimeout(() => { const n = dsList(), l = n.querySelector('.dslist'), o = document.querySelector('#view-designs .dslist'); if (o && l) o.replaceWith(l); }, 120); }}) : null,
+    list, rows.length > max ? h('button',{type:'button', class:'btn', style:'margin-bottom:14px', onclick:() => { S.dsMax = max + 50; renderDesigns(); }}, 'Show 50 more') : null, isOwnerRole() ? dsDriveCard() : null);
+  return wrap;
+}
+function dsDriveCard(){
+  const D = S.dsDrv, c = h('div',{class:'card dsdrv', 'data-drive':'card'}), say = h('p',{class:'sub', role:'status', style:'margin:8px 0 0'});
+  if (!window.firstboxDrive){ dsAdd(c, h('h2',{}, 'Files'), h('p',{class:'sub'}, 'Uploading works in the Firstbox app, not in this preview.')); return c; }
+  if (!D){ dsAdd(c, h('h2',{}, 'Google Drive'), h('p',{class:'sub'}, 'Checking…')); return c; }
+  const con = h('button',{type:'button', class:'btn primary', onclick: async () => { con.disabled = true; say.textContent = 'Opening Google…';
+    try { const r = await window.firstboxDrive.connect(); if (window.firstboxDesktop){ window.open(r.url, '_blank', 'noopener'); say.textContent = 'Allow it in the browser window that opened, then come back here.'; con.disabled = false; S.dsDrvWait = true; } else location.href = r.url; } catch(e){ say.textContent = e.message; say.classList.add('bad'); con.disabled = false; } }}, D.again ? 'Connect again' : 'Connect Google Drive');
+  if (D.connected){
+    const pct = D.limit ? Math.min(100, D.used / D.limit * 100) : 0, full = pct >= 85;
+    dsAdd(c, h('div',{class:'dsdh'}, h('h2',{}, 'Google Drive is connected'), dotsMenu([['Check again', () => dsDrive(true)], ['Disconnect Google Drive', async () => { try { await window.firstboxDrive.disconnect(); } catch(e){ dsTell(e.message); } dsDrive(true); }, {danger: true, confirm:'Tap again to disconnect'}]], 'More for Google Drive')),
+      h('p',{class:'sub'}, 'Uploaded designs go to the folder “Firstbox designs” in ' + (D.email || 'your Drive') + '. Anyone who has a file’s link can view that file.'),
+      D.problem ? h('p',{class:'bad'}, D.problem) : D.limit ? [h('div',{class:'prog' + (full ? ' dsfull' : ''), style:'margin-top:12px'}, h('i',{style:'width:' + Math.max(1, pct) + '%'})), h('p',{class: full ? 'bad' : 'sub', style:'margin:7px 0 0'}, dsSize(D.used) + ' of ' + dsSize(D.limit) + ' used, including Gmail and Photos of this account.' + (full ? ' Free some space soon, or uploads will stop.' : ''))] : D.used ? h('p',{class:'sub'}, dsSize(D.used) + ' used.') : null);
+  } else dsAdd(c, h('h2',{}, D.again ? 'Google Drive has to be connected again' : 'Connect Google Drive for uploads'), h('p',{class:'sub'}, D.problem || (!D.ready ? 'The two Google keys are not saved in Supabase yet. Until then, designs can be shared as links.' : 'Google asks you to allow the app to keep its own files in your Drive. It cannot see anything else there. Until then, designs can be shared as links.')),
+    h('div',{class:'dsacts'}, D.ready ? con : null, h('button',{type:'button', class:'btn', onclick:() => { S.dsDrv = null; dsDriveDraw(); dsDrive(true); }}, 'Check again')), say);
+  return c;
+}
+window.addEventListener('focus', () => { if (S.dsDrvWait && S.view === 'designs') dsDrive(true); if (S.dsDrv && S.dsDrv.connected) S.dsDrvWait = false; });
+// ---- give a job ----
+function dsForm(){
+  const F = S.dsF, own = isOwnerRole(), wrap = h('div'), close = () => { S.dsF = null; renderDesigns(); window.scrollTo(0, 0); }, re = () => renderDesigns();
+  dsAdd(wrap, h('button',{type:'button', class:'btn small', style:'margin-bottom:10px', onclick: close}, '← ' + 'Design team'), h('h1',{class:'dsh1'}, own ? 'New design job' : 'Ask for a KLD'));
+  if (own) dsAdd(wrap, h('div',{class:'dspick'}, [['full','Full job for production','All details come from the job card.'], ['sample','File for sampling','All details come from the sample.'], ['kld','KLD for a box','Photos of the sample received. The KLD goes to the client.']].map(([k, t, s]) => h('button',{type:'button', 'aria-pressed': String(F.kind === k), onclick:() => { if (F.kind !== k){ F.kind = k; F.ref = ''; re(); } }}, h('b',{}, t), h('span',{class:'sub'}, s)))));
+  if (!F.kind) return wrap;
+  const card = h('div',{class:'card dsform'}), add = (...x) => card.append(...x.flat().filter(Boolean)), T = (k, o) => h('input',{value: F[k], autocomplete:'off', ...o, oninput:e => { F[k] = e.target.value; }});
+  let src = null;
+  if (F.kind !== 'kld'){
+    const full = F.kind === 'full', list = [...(full ? S.cards : S.samples).values()].filter(x => x.id === F.ref || full || !['asked', 'declined', 'ready'].includes(x.status)).sort((a, b) => n0(b.createdAt) - n0(a.createdAt));
+    const txt = x => [x.id, x.client, full ? x.description || BOX[x.boxType] : x.item || BOX[x.boxType]].filter(Boolean).join(', ');
+    const q = h('input',{list:'ds-src', autocomplete:'off', placeholder: full ? 'Job card no. or client name' : 'Sample no. or client name', value: F.ref && dsSource(F.kind, F.ref) ? txt((full ? S.cards : S.samples).get(F.ref)) : '', onchange:e => { const v = e.target.value.trim(), x = list.find(y => txt(y) === v) || list.find(y => y.id.toLowerCase() === v.toLowerCase()); if ((x ? x.id : '') !== F.ref){ F.ref = x ? x.id : ''; re(); } }});
+    add(fld(full ? 'Job card' : 'Sample', q), h('datalist',{id:'ds-src'}, list.map(x => h('option',{value: txt(x)}))));
+    src = F.ref && dsSource(F.kind, F.ref);
+    if (!src){ add(h('p',{class:'sub'}, full ? 'Pick the job card. Its details go to the designer by themselves.' : 'Pick the sample. Its details go to the designer by themselves.')); dsAdd(wrap, card); return wrap; }
+    const dup = (full ? dsOfCard : dsOfSample)(F.ref).filter(d => d.status !== 'ready');
+    if (dup.length) add(h('div',{class:'banner'}, 'The design team already has this one (' + dsLab(dup[0]).toLowerCase() + '). ', h('button',{type:'button', class:'linkbtn', onclick:() => dsOpen(dup[0].id)}, 'Open it')));
+    const miss = full ? missingFor(S.cards.get(F.ref)) : []; if (miss.length) add(h('div',{class:'banner'}, 'Not filled in on the job card: ' + miss.join(', ') + '. The designer will not see these.'));
+    add(dsSpec(src.spec), src.picIds.length ? picThumbs(src.picIds.map(id => ({id}))) : null);
+  } else {
+    const pick = h('div'), draw = () => { pick.replaceChildren(F.pics.length ? picThumbs(F.pics, it => { F.pics = F.pics.filter(x => x !== it); draw(); }) : '', F.pics.length < 5 ? h('button',{type:'button', class:'btn', onclick:() => inp.click()}, F.pics.length ? '+ Add another photo' : 'Add photos of the sample') : ''); };
+    const inp = h('input',{type:'file', accept:'image/*', multiple:true, hidden:true, onchange: async () => { const fs = [...inp.files].slice(0, 5 - F.pics.length); inp.value = ''; for (const x of fs) try { F.pics.push({data: await shrinkPhoto(x)}); } catch(e){ dsTell(x.name + ' is not a picture.'); } draw(); }}); draw();
+    add(h('div',{class:'dsg2'}, fld('Client name', h('input',{value: F.client, list:'known-clients', autocomplete:'off', placeholder:'Type or pick a client', oninput:e => { F.client = e.target.value; }, onchange:() => sp && sp()})), clientList(), fld('Product', T('product', {placeholder:'For example: box for baby shoes'})),
+      fld('Type of box', sel([['', 'Choose'], ...QBOX_TYPES.map(k => [k, BOX[k]]), ['other', 'Other']], F.box, {onchange:e => { F.box = e.target.value; }})), fld('Board or paper (if known)', T('board', {placeholder:'For example: 2 mm board, or SBS 300 GSM'}))),
+      fld('Size (leave empty if the designer should measure the sample)', T('size', {placeholder:'L × W × H in mm'})), h('div',{class:'dslbl'}, 'Photos of the sample received'), inp, pick);
+  }
+  // whose client: that salesperson follows the design too
+  let sp = null;
+  if (own){ const ppl = salesPeople().filter(p => p.id !== S.myId), box = h('div'); sp = () => { const l = leadOfName(src ? src.client : F.client), g = l && l.ownerId !== S.myId ? l.ownerId : ''; if (F.sid == null || F.sid === F.sidG) F.sid = ppl.some(p => p.id === g) ? g : ''; F.sidG = F.sid;
+      box.replaceChildren(fld('Who follows it with the client?', sel([['', 'Only me'], ...ppl.map(p => [p.id, p.name + ' and me'])], F.sid, {onchange:e => { F.sid = e.target.value; }}))); }; sp(); add(h('div',{class:'dsg2'}, fld('Needed by', h('input',{type:'date', value: F.due, min: today(), onchange:e => { F.due = e.target.value; }})), box)); }
+  else add(fld('Needed by', h('input',{type:'date', value: F.due, min: today(), onchange:e => { F.due = e.target.value; }})));
+  if (F.carry.length) add(h('div',{class:'dslbl'}, 'Already attached: the design the client sent'), F.carry.map(dsFile));
+  add(dsAttach(F.files, F.kind === 'kld' ? 'Other files' : 'Design files', F.kind === 'kld' ? 'optional' : 'artwork, logo, fonts'), fld('Note for the designer (optional)', h('textarea',{rows:'3', oninput:e => { F.note = e.target.value; }}, F.note)));
+  add(dsGo(own ? 'Give to design team' : 'Ask for the KLD', async say => {
+    const kld = F.kind === 'kld', client = (src ? src.client : F.client).trim();
+    if (!client) return kld ? 'Fill in the client name.' : 'This one has no client name. Add it there first.'; if (kld && !F.box) return 'Choose the type of box.'; if (kld && !F.pics.length) return 'Add at least one photo of the sample.';
+    if (dsBoxBad(F.files)) return 'The link in the red box is not complete. Copy it again from Google Drive or WeTransfer.'; if (!kld && !dsBoxAny(F.files) && !F.carry.length && !F.note.trim()) return 'Add the design file or a link. If there is none, write in the note what the designer should do.'; if (!F.due) return 'Choose the date you need it by.';
+    F.id = F.id || 'd' + uid(); const l = leadOfName(client), sid = own ? F.sid || '' : S.myId;
+    const d = {id: F.id, kind: F.kind, client, product: src ? src.product : F.product.trim() || BOX[F.box] || 'Box', ...(src ? {[F.kind === 'full' ? 'cardId' : 'sampleId']: F.ref} : {}), leadId: l ? l.id : '', salesId: sid, sales: sid ? (own ? (salesPeople().find(p => p.id === sid) || {}).name || '' : myName()) : '', due: F.due, brief: F.note.trim(),
+      spec: src ? src.spec : [['Type of box', F.box === 'other' ? 'Other, see the photos' : BOX[F.box]], ['Size', F.size.trim() || 'Not given: measure the sample received'], ...(F.board.trim() ? [['Board or paper', F.board.trim()]] : [])], picIds: src ? src.picIds : [], status:'new', versions: [], by: myName(), byId: S.myId || '', createdAt: Date.now()};
+    const files = await dsUpload(d, F.files, false, say); d.files = [...F.carry, ...files]; say('Saving…');
+    if (kld) for (const [i, p] of F.pics.entries()){ const id = 'D-' + d.id + '-' + i; if (!(await flush('samplePics/' + id, () => ({design: d.id, data: p.data, at: Date.now(), by: myName()})))) return 'The photos could not be saved. Check the internet and try again.'; picCache.delete('samplePics/' + id); d.picIds.push(id); }
+    if (!(await dsSave(d, kld ? 'KLD asked for' : 'Given to the design team'))) return 'Could not save. Check the internet and try again.';
+    S.dsF = null; S.dsBusy = false; dsOpen(d.id); dsTell(kld ? 'The designers can see it now.' : 'Given to the design team.');
+  }, close));
+  dsAdd(wrap, card); return wrap;
+}
+const dsSpec = rows => h('div',{class:'dsspec'}, (rows || []).map(([k, v]) => h('div',{}, h('span',{class:'sub'}, k), h('div',{}, v))));
+// ---- one job ----
+function dsPage(d){
+  const wrap = h('div'), own = isOwnerRole(), vs = d.versions || [], stale = dsStale(d), to = s => { S.dsAct = s; renderDesigns(); };
+  const steps = {full:[['new','Given to the team'],['work','Being designed'],['check','Checked by you or sales'],['client','With the client'],['ok','Client approved'],['ready','Ready for print']], sample:[['new','Given to the team'],['work','File being set'],['check','Checked by you or sales'],...(d.status === 'client' ? [['client','With the client']] : []),['ready','Ready for the sample']], kld:[['new','Given to the team'],['work','KLD being made'],['check','Checked by you or sales'],['client','KLD with the client'],['ready','Client design received']]}[d.kind] || [];
+  const at = steps.findIndex(x => x[0] === (d.status === 'change' ? 'work' : d.status)), st = t => isOwnerRole() ? t : t.replace('you or sales', S.role === 'sales' ? 'you' : 'the office');
+  const menu = dotsMenu([
+    !isDes() && d.status !== 'ready' ? ['Add more files or a note', () => to('add')] : null,
+    !isDes() && d.status !== 'ready' ? ['Change the date' + (own ? ' or salesperson' : ''), () => to('edit')] : null,
+    d.designer && ['work', 'change'].includes(d.status) && (own || dsMine(d)) ? ['Put back in the shared list', async () => { const x = dsNow(d); delete x.designer; x.status = 'new'; await dsSave(x, 'Put back in the shared list'); renderDesigns(); }, {confirm:'Tap again to put it back'}] : null,
+    !isDes() && ['ok', 'ready'].includes(d.status) ? [d.kind === 'sample' ? 'Undo: check the file again' : d.kind === 'kld' ? 'Undo: still with the client' : 'Undo: not approved yet', async () => { const x = dsNow(d), v = dsLast(x); if (v) delete v.ans; x.status = x.kind === 'sample' ? 'check' : 'client'; delete x.final; dsToSample(x, null); await dsSave(x, 'Approval taken back'); renderDesigns(); }, {confirm:'Tap again to undo'}] : null,
+    own || (S.role === 'sales' && d.status === 'new') ? ['Delete this job', async () => { const ok = await removeDoc('designs/' + d.id); if (ok === false) return dsTell('Could not delete it.'); S.designs.delete(d.id); for (const id of (d.picIds || []).filter(x => x.startsWith('D-'))) removeDoc('samplePics/' + id); S.dsId = null; renderDesigns(); dsTell('Deleted. Uploaded files stay in Google Drive.'); }, {danger: true, confirm:'Tap again to delete'}] : null].filter(Boolean), 'More for this design');
+  dsAdd(wrap, h('button',{type:'button', class:'btn small', style:'margin-bottom:10px', onclick:() => { S.dsId = null; S.dsAct = null; renderDesigns(); window.scrollTo(0, 0); }}, '← ' + (isDes() ? 'Design jobs' : 'Design team')),
+    h('div',{class:'head'}, h('div',{}, h('h1',{}, d.client), h('div',{class:'dsub'}, dsKind(d), d.product, d.cardId ? [', ', own && S.cards.has(d.cardId) ? h('button',{type:'button', class:'linkbtn', onclick:() => go('card', d.cardId)}, d.cardId) : d.cardId] : d.sampleId ? ', ' + d.sampleId : '')), h('div',{class:'row'}, dsPill(d), isDes() && !(d.designer && dsMine(d) && ['work', 'change'].includes(d.status)) ? null : menu)),
+    stale ? h('div',{class:'banner'}, 'The ' + (d.cardId ? 'job card' : 'sample') + ' was changed after this job was given. The designer still sees the old details. ', h('button',{type:'button', class:'linkbtn', onclick: async () => { const x = dsNow(d), old = new Map(x.spec || []), ch = stale.spec.filter(([k, v]) => old.get(k) !== v).map(r => r[0]); x.spec = stale.spec; if (await dsSave(x, 'Details changed: ' + (ch.join(', ') || 'some removed'), {specAt: Date.now(), specBy: myName()})){ renderDesigns(); dsTell('The designer has the new details.'); } }}, 'Send the new details')) : null,
+    isDes() && d.specAt ? h('div',{class:'banner'}, 'Details were changed on ' + fmtWhen(d.specAt) + '. Check them below.') : null,
+    h('div',{class:'dstwo'}, h('div',{}, dsNext(d, to),
+        (d.final || []).length ? h('div',{class:'card dsc'}, h('h2',{}, {full:'Final print file', sample:'File for the sample', kld:'Design sent by the client'}[d.kind]), dsFiles(d.final)) : null,
+        vs.length ? h('div',{class:'card dsc'}, h('h2',{}, 'Versions'), [...vs].reverse().map((v, i) => h('div',{class:'dsver' + (i ? ' old' : '')}, h('b',{}, 'Version ' + (vs.length - i)), h('span',{class:'sub'}, ', ' + fmtWhen(v.at) + ' by ' + v.by), v.note ? h('div',{class:'dsnote'}, v.note) : null, dsFiles(v.files), v.sentAt ? h('p',{class:'sub', style:'margin:8px 0 0'}, 'Sent to the client ' + fmtWhen(v.sentAt) + ' by ' + v.sentBy) : null,
+          v.ans ? h('div',{class:'dsnote ' + (v.ans.k === 'ok' ? 'k' : 'r')}, h('b',{}, v.ans.k === 'ok' ? (d.kind === 'full' ? 'Client approved' : 'Accepted') : 'Changes needed'), h('span',{class:'sub'}, ', ' + fmtWhen(v.ans.at) + ' by ' + v.ans.by), v.ans.note ? h('div',{}, v.ans.note) : null) : null))) : null,
+        h('div',{class:'card dsc'}, h('h2',{}, d.cardId ? 'Job details, from job card ' + d.cardId : d.sampleId ? 'Sample details, from ' + d.sampleId : 'Box to make the KLD for'), (d.picIds || []).length ? picThumbs(d.picIds.map(id => ({id}))) : null, dsSpec(d.spec), d.brief ? h('div',{class:'dsnote'}, h('b',{}, 'Note'), h('div',{}, d.brief)) : null, (d.files || []).length ? h('div',{class:'dslbl'}, 'Files to work on') : null, dsFiles(d.files))),
+      h('div',{class:'card dsc'}, h('h2',{}, 'Progress'), h('ol',{class:'dssteps'}, steps.map(([, t], i) => h('li',{class: i < at || d.status === 'ready' ? 'd' : i === at ? 'c' : ''}, st(t)))),
+        h('dl',{class:'dsdl'}, [['Needed by', d.due ? fmtDate(d.due) + (dsLate(d) ? ' (late)' : '') : 'No date'], ['Designer', d.designer ? d.designer.name : 'Not taken yet'], ['Given by', d.by], isDes() ? null : ['Followed by', d.sales || 'Owner']].filter(Boolean).flatMap(([k, v]) => [h('dt',{}, k), h('dd',{}, v)])),
+        h('details',{class:'dslog'}, h('summary',{}, 'Everything that happened'), (d.log || []).slice().reverse().map(x => h('div',{}, x.text, h('span',{class:'sub'}, fmtWhen(x.at) + ' by ' + x.by)))))));
+  return wrap;
+}
+// The sampling file goes onto the sample, so whoever makes it can open it there (x = null: taken back).
+function dsToSample(d, files){ const s = d.sampleId && S.samples.get(d.sampleId); if (!s) return; const y = clone(s); if (files) y.designFiles = files.map(f => ({...f})); else delete y.designFiles; saveSample(y); }
+// The card at the top: what the person looking has to do now.
+function dsNext(d, to){
+  const c = h('div',{class:'card dsc dsnow'}), v = dsLast(d), n = (d.versions || []).length, who = d.designer ? d.designer.name : '', A = S.dsAct, back = () => { S.dsAct = null; renderDesigns(); };
+  const head = (t, p) => dsAdd(c, h('h2',{}, t), p ? h('p',{class:'sub'}, p) : ''), B = (t, fn, k) => h('button',{type:'button', class:'btn' + (k ? ' ' + k : ''), onclick: fn}, t), acts = (...b) => dsAdd(c, h('div',{class:'dsacts'}, b));
+  const put = async (x, text, tell) => { if (await dsSave(x, text)){ S.dsAct = null; S.dsBusy = false; renderDesigns(); window.scrollTo(0, 0); if (tell) dsTell(tell); return true; } return 'Could not save. Check the internet and try again.'; };
+  const ta = ph => h('textarea',{rows:'3', placeholder: ph || ''});
+  if (A === 'back'){ const f = S.dsB1 = S.dsB1 || dsBox(), w = S.dsB2 = S.dsB2 || dsBox(), note = ta(); head('Send ' + (d.kind === 'kld' ? 'the KLD' : 'version ' + (n + 1)) + ' back', 'It is checked first, then it goes to the client.');
+    dsAdd(c, dsAttach(f, 'File for the client to see', 'PDF or picture'), dsAttach(w, 'Working file', 'CDR or AI, only for Firstbox, optional'), fld('Note (optional)', note), dsGo('Send for approval', async say => {
+      if (dsBoxBad(f) || dsBoxBad(w)) return 'The link in the red box is not complete. Copy it again from Google Drive or WeTransfer.'; if (!dsBoxAny(f)) return 'Add the file or link that the client should see.';
+      const files = [...await dsUpload(d, f, false, say), ...await dsUpload(d, w, true, say)]; say('Saving…'); const x = dsNow(d); x.versions = [...(x.versions || []), {at: Date.now(), by: myName(), files, note: note.value.trim()}]; x.status = 'check';
+      const r = await put(x, (d.kind === 'kld' ? 'KLD' : 'Version ' + x.versions.length) + ' sent back', 'Sent. They can see it now.'); if (r === true) S.dsB1 = S.dsB2 = null; else return r; }, () => { S.dsB1 = S.dsB2 = null; back(); })); return c; }
+  if (A === 'final' || A === 'got'){ const fin = A === 'final', f = S.dsB1 = S.dsB1 || dsBox(); head(fin ? 'Add the final print file' : 'Add the design the client sent', fin ? 'The file that goes for printing, with everything the client approved.' : 'It goes along when you give the full job. You can also leave it out.');
+    dsAdd(c, dsAttach(f, fin ? 'Final print file' : 'Client’s design', fin ? '' : 'optional'), dsGo(fin ? 'Save, ready for print' : 'Save', async say => { if (dsBoxBad(f)) return 'The link in the red box is not complete. Copy it again from Google Drive or WeTransfer.'; if (fin && !dsBoxAny(f)) return 'Add the file or a link.';
+      const files = await dsUpload(d, f, false, say); say('Saving…'); const x = dsNow(d); x.final = files; x.status = 'ready'; x.doneAt = Date.now(); if (!fin){ const w = dsLast(x); if (w) w.ans = {k:'ok', at: Date.now(), by: myName()}; }
+      const r = await put(x, fin ? 'Final print file added' : 'Client sent the design', fin ? 'Saved. It is ready for print.' : 'Saved.'); if (r === true){ S.dsB1 = null; if (!fin) dsLead(d, 'Client sent the final design on the KLD of ' + d.product); } else return r; }, () => { S.dsB1 = null; back(); })); return c; }
+  if (A === 'chg'){ const note = ta('For example: make the logo bigger, correct the phone number'); head('What should change?', 'The designer sees exactly this.'); dsAdd(c, note, dsGo('Send to ' + who, async () => { const t = note.value.trim(); if (!t) return 'Write what should change.'; const x = dsNow(d), w = dsLast(x); if (w) w.ans = {k:'change', note: t, at: Date.now(), by: myName()}; x.status = 'change'; const r = await put(x, 'Changes asked: ' + t.slice(0, 200), who + ' can see it now.'); if (r !== true) return r; }, back)); setTimeout(() => note.focus()); return c; }
+  if (A === 'add'){ const f = S.dsB1 = S.dsB1 || dsBox(), note = ta(); head('Add more files or a note', 'The designer is told.'); dsAdd(c, dsAttach(f, 'Files'), fld('Note', note), dsGo('Save', async say => { if (dsBoxBad(f)) return 'The link in the red box is not complete. Copy it again from Google Drive or WeTransfer.'; if (!dsBoxAny(f) && !note.value.trim()) return 'Add a file, a link or a note.';
+      const files = await dsUpload(d, f, false, say), x = dsNow(d); x.files = [...(x.files || []), ...files]; if (note.value.trim()) x.brief = [x.brief, note.value.trim()].filter(Boolean).join('\n'); x.moreAt = Date.now(); x.moreBy = myName(); const r = await put(x, files.length ? 'Files added' : 'Note added', 'Saved.'); if (r === true) S.dsB1 = null; else return r; }, () => { S.dsB1 = null; back(); })); return c; }
+  if (A === 'edit'){ const due = h('input',{type:'date', value: d.due || ''}), ppl = salesPeople().filter(p => p.id !== S.myId), who2 = isOwnerRole() ? sel([['', 'Only me'], ...ppl.map(p => [p.id, p.name + ' and me'])], d.salesId || '') : null; head('Change details'); dsAdd(c, fld('Needed by', due), who2 ? fld('Who follows it with the client?', who2) : '', dsGo('Save', async () => { if (!due.value) return 'Choose a date.'; const x = dsNow(d), ch = []; if (x.due !== due.value){ x.due = due.value; ch.push('needed by ' + fmtDate(due.value)); } if (who2 && (x.salesId || '') !== who2.value){ x.salesId = who2.value; x.sales = (ppl.find(p => p.id === who2.value) || {}).name || ''; ch.push('followed by ' + (x.sales || 'the owner')); } if (!ch.length) return back(); const r = await put(x, 'Changed: ' + ch.join(', '), 'Saved.'); if (r !== true) return r; }, back)); return c; }
+  const chg = B('Changes needed', () => to('chg'));
+  if (isDes()){
+    if (d.status === 'new'){ head('This job is free', 'Take it and your name goes on it, so nobody else starts it.'); acts(B('Start this job', async e => { e.target.disabled = true; const x = dsNow(d); if (x.designer && x.designer.id !== S.myId){ renderDesigns(); return dsTell(x.designer.name + ' has just taken it.'); } x.designer = {id: S.myId || '', name: myName()}; x.status = (x.versions || []).length && dsLast(x).ans && dsLast(x).ans.k === 'change' ? 'change' : 'work'; await put(x, 'Started', 'It is yours now.'); renderDesigns(); }, 'primary')); }
+    else if (!dsMine(d)) head((who || 'Another designer') + ' has this job', 'You can look, but not change it.');
+    else if (d.status === 'work' || d.status === 'change'){ head(d.status === 'change' ? 'Changes needed' : 'You are working on this', 'When it is done, send it back from here.'); if (d.status === 'change' && v && v.ans) dsAdd(c, h('div',{class:'dsnote r'}, v.ans.note)); acts(B(d.kind === 'kld' && !n ? 'Send the KLD back' : 'Send version ' + (n + 1) + ' back', () => to('back'), 'primary')); }
+    else if (d.status === 'ok'){ head('The client approved it', 'Add the final file for printing.'); acts(B('Add final print file', () => to('final'), 'primary')); }
+    else if (d.status === 'ready') head('Done', {full:'This design is ready for print.', sample:'The sample is made from your file.', kld:'The client has used your KLD. The full job comes to you separately.'}[d.kind]);
+    else head('Waiting for an answer', 'You are told when it is approved or needs changes.');
+    return c; }
+  const sent = B('Already sent to the client', async () => { await dsSent(d); });
+  if (d.status === 'new') head('Waiting for a designer', 'Any designer can take it.');
+  else if (d.status === 'work') head(who + ' is working on it', 'You are told when it comes back.');
+  else if (d.status === 'change'){ head(who + ' is making the changes', 'You are told when it comes back.'); if (v && v.ans) dsAdd(c, h('div',{class:'dsnote r'}, v.ans.note)); }
+  else if (d.status === 'check' && d.kind === 'sample'){ head('The sampling file is back from ' + who, 'Open it below and check it. If it is right, it goes onto ' + d.sampleId + ' for the sample maker.'); acts(B('File is right, make the sample', () => dsOk(d), 'primary'), B('Send to client first', () => dsSend(d)), chg); }
+  else if (d.status === 'check'){ head((d.kind === 'kld' ? 'The KLD' : 'Version ' + n) + ' is back from ' + who, 'Open it below and check it, then send it to the client.'); acts(B('Send to client', () => dsSend(d), 'primary'), sent, chg); }
+  else if (d.status === 'client' && d.kind === 'kld'){ head('The KLD is with the client', 'They set their design on it and send it back.'); acts(B('Client sent the design', () => to('got'), 'primary'), B('Send again', () => dsSend(d)), chg); }
+  else if (d.status === 'client'){ head('What did the client say?', 'Version ' + n + ' is with the client.'); acts(B(d.kind === 'sample' ? 'Approved, make the sample' : 'Client approved', () => dsOk(d), 'primary'), B('Send again', () => dsSend(d)), chg); }
+  else if (d.status === 'ok') head('Approved by the client', who + ' is adding the final print file.');
+  else if (d.status === 'ready' && d.kind === 'kld'){ head('The client has sent the design', isOwnerRole() ? 'Next, make the job card, then give the full job for production.' : 'The full job for production is given by the owner.'); if (isOwnerRole()) acts(B('Give the full job', () => { const cs = [...S.cards.values()].filter(x => sameCo(x.client, d.client) && !dsOfCard(x.id).length).sort((a, b) => n0(b.createdAt) - n0(a.createdAt)); dsNew('full', cs.length === 1 ? cs[0].id : '', d.final || []); }, 'primary')); }
+  else if (d.status === 'ready') head(d.kind === 'sample' ? 'Ready for the sample' : 'Ready for print', d.kind === 'sample' ? 'The sample maker can open the file on ' + d.sampleId + '.' : 'Approved, and the final file is below.');
+  return c;
+}
+async function dsOk(d){
+  const x = dsNow(d), v = dsLast(x); if (v) v.ans = {k:'ok', at: Date.now(), by: myName()};
+  if (x.kind === 'sample'){ x.status = 'ready'; x.final = (v ? v.files : []).map(f => ({...f})); x.doneAt = Date.now(); } else x.status = 'ok';
+  if (!(await dsSave(x, x.kind === 'sample' ? 'File accepted for the sample' : 'Client approved version ' + x.versions.length))) return;
+  if (x.kind === 'sample') dsToSample(x, x.final); else dsLead(x, 'Design approved: ' + x.product); renderDesigns(); window.scrollTo(0, 0); dsTell(x.kind === 'sample' ? 'The file is now on ' + x.sampleId + ' in Samples.' : x.designer.name + ' is asked for the final print file.');
+}
+async function dsSent(d, msg, mail){ const x = dsNow(d), v = dsLast(x); if (v){ v.sentAt = Date.now(); v.sentBy = myName(); } x.status = 'client'; if (!(await dsSave(x, (x.kind === 'kld' ? 'KLD' : 'Version ' + x.versions.length) + ' sent to the client'))) return; dsLead(x, (x.kind === 'kld' ? 'KLD' : 'Design, version ' + x.versions.length) + ' sent: ' + x.product, msg, mail); renderDesigns(); dsTell('Marked as sent to the client.'); }
+// The message with the links is only prepared; the person checks it and sends it.
+function dsSend(d){
+  const v = dsLast(d); if (!v) return; const l = (d.leadId && S.leads.get(d.leadId)) || leadOfName(d.client), links = v.files.filter(f => !f.own).map(f => (v.files.filter(y => !y.own).length > 1 && f.name ? f.name + ': ' : '') + f.url);
+  const text = 'Hello' + (l && String(l.contact || '').trim() ? ' ' + String(l.contact).trim() : '') + ',\n\n' + (d.kind === 'kld' ? 'Please find the KLD for your ' + d.product + '. Please set your final design on it and send it back to us.' : 'Please find the design for your ' + d.product + (d.versions.length > 1 ? ', with the changes you asked for' : '') + '.') + '\n\n' + links.join('\n') + (d.kind === 'kld' ? '' : '\n\nPlease check every detail, and tell us if it is approved or if you want any change.') + '\n\n' + SIGN;
+  if (l) return sdCompose(l, false, {text, done: t => dsSent(d, t, byMail(l))});
+  const c = clientContact(d.client), n = waNumber(c && c.phone), ta = h('textarea',{'aria-label':'Message'}, text), close = () => { dlg.close(); dlg.remove(); };
+  const dlg = h('dialog',{id:'sdmsg', 'aria-label':'Message to ' + d.client}, h('h2',{}, 'Message to ' + d.client), h('p',{class:'dn', style:'margin:4px 0 0'}, 'Check it and change anything you like. ' + (n ? 'It opens in WhatsApp, where you press send.' : 'Copy it, then send it to the client yourself.')), ta,
+    h('div',{class:'sdacts'}, h('button',{type:'button', class:'sdb', onclick: close}, 'Cancel'), h('button',{type:'button', class:'sdb' + (n ? '' : ' o'), onclick: async () => { const t = ta.value; await copyText(t); close(); dsSent(d, t); }}, 'Copy and mark sent'), n ? h('button',{type:'button', class:'sdb wa', onclick:() => { const t = ta.value; window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(t), '_blank', 'noopener'); close(); dsSent(d, t); }}, 'Open WhatsApp') : null));
+  dlg.addEventListener('cancel', e => { e.preventDefault(); close(); }); document.body.append(dlg); dlg.showModal();
+}
+// One line on the job card / sample: where its design stands.
+function dsLine(list){ return list.length ? h('div',{class:'dsline'}, list.slice(0, 2).map(d => h('div',{}, h('span',{class:'sub'}, 'Design: '), dsPill(d), d.designer ? h('span',{class:'sub'}, ' ' + d.designer.name) : null, canDs() ? h('button',{type:'button', class:'linkbtn', onclick:e => { e.stopPropagation(); dsOpen(d.id); }}, 'Open') : null, d.status === 'ready' && !canDs() ? dsFiles(d.final) : null))) : null; }
+function dsNotes(add){
+  if (!S.loaded.designs || !canDs()) return; const me = S.myId, own = isOwnerRole();
+  for (const d of S.designs.values()){
+    const what = [d.client, d.product].filter(Boolean).join(' · '), open = () => dsOpen(d.id), k = 'ds:' + d.id, v = dsLast(d), L = t => (d.log || []).filter(x => x.text.startsWith(t)).pop();
+    if (isDes()){
+      if (d.status === 'new') add('dsn-' + d.id, d.createdAt, 'New design job: ' + DS_KIND[d.kind], what, open, false, k);
+      if (!dsMine(d)) continue;
+      if (d.status === 'change' && v && v.ans) add('dsc-' + d.id + '-' + v.ans.at, v.ans.at, 'Changes needed: ' + d.client, v.ans.note, open, false, k);
+      if (d.status === 'ok' && v && v.ans) add('dso-' + d.id + '-' + v.ans.at, v.ans.at, 'Approved: add the final print file', what, open, false, k);
+      if (d.specAt && d.status !== 'ready') add('dss-' + d.id + '-' + d.specAt, d.specAt, 'Job details were changed', what, open, false, k);
+      if (d.moreAt && d.status !== 'ready') add('dsm-' + d.id + '-' + d.moreAt, d.moreAt, 'More files or a note for your design', what, open, false, k);
+      continue; }
+    if (d.status === 'check' && v) add('dsb-' + d.id + '-' + v.at, v.at, (d.kind === 'kld' ? 'KLD' : 'Design') + ' is back: check it', [what, 'from ' + v.by].join(' · '), open, false, k);
+    if (own && d.status === 'new' && d.byId !== me) add('dsk-' + d.id, d.createdAt, 'KLD asked for by ' + d.by, what, open, false, k);
+    if (d.status === 'ready' && d.kind === 'full' && d.doneAt) add('dsr-' + d.id, d.doneAt, 'Ready for print', what, open, false, k);
+    if (own && d.status === 'ready' && d.kind === 'kld' && d.doneAt && (L('Client sent') || {}).byId !== me) add('dsg-' + d.id, d.doneAt, 'Client sent the design on the KLD', what, open, false, k);
+  }
+}
+
 // ---------- Access: owner, inventory, job cards ----------
 // The owner sees everything. Team members get one role, set by the owner on Team & access.
 // Costings, rates, price history and settings are readable by the owner only (database rules);
@@ -14351,8 +14694,9 @@ function rowDelete(what, onConfirm){
 // Logins (Raj, Nov 2026). The owner and admins (role 'admin' in the database) have full control: the page treats an admin like the owner.
 const ROLES = {
   jobcards:{n:'Accounts team', d:'Job cards, orders (client POs & dispatches), billing (sale: proforma, tax invoices, challans, payment receipts; purchase: supplier bills, payments to suppliers, GSTR-2B check; ledger), Billing details, Clients, Suppliers and stock: view, add and edit', views:['home','cards','card','pos','order','billhub','bills','bill','pay','purch','purchase','ledger','stock','billing','clients']},
-  sales:{n:'Sales team', d:'Sales & marketing (clients & leads, quotations, WhatsApp chats of their own clients) and samples: view, add and edit. The Database (selling prices, no costs): view only', views:['home','crm','past','samples','wa']},
+  sales:{n:'Sales team', d:'Sales & marketing (clients & leads, quotations, WhatsApp chats of their own clients) and samples: view, add and edit. The Database (selling prices, no costs): view only', views:['home','crm','past','samples','wa','designs']},
   manager:{n:'Manager', d:'View only: job cards, samples, Sales & marketing, stock and the Database. No cost calculator, orders or billing', views:['home','cards','card','samples','crm','stock','past'], ro:true},
+  design:{n:'Design team', d:'Design jobs only: take a job, send files back for approval, add the final print file. No prices, client phone numbers, bills or orders', views:['designs']},
   inventory:{n:'Stock team', d:'Stock: add materials, record purchases when they arrive, correct counts, see what to buy; see samples and mark them ready', views:['home','stock','samples']}
 };
 // The roles the owner can give on Team & access (admin is not a page role: an admin signs in with full control).
@@ -16891,7 +17235,9 @@ function renderCard(){
           ...posOfCard(c.id).map(o => h('button',{class:'btn', title:'Open the client order this job card is for', onclick:() => go('order', o.id)}, o.poNo ? 'PO ' + o.poNo : 'Order ' + (o.client || ''))),
           canView('order') ? h('button',{class:'btn' + (posOfCard(c.id).length ? '' : ' primary'), title:'Make a client order (PO) from this job card, or add it to an existing one', onclick:() => { S.addOrder = S.addOrder === c.id ? null : c.id; renderCard(); }},
             S.addOrder === c.id ? 'Close' : posOfCard(c.id).length ? '+ Add to another order' : 'Add to order / PO') : null,
+          isOwnerRole() && !dsOfCard(c.id).length ? h('button',{class:'btn', title:'Give this job to the designers, with all its details', onclick: async () => { if (isDirty() && !(await saveAll())) return; dsNew('full', c.id); }}, 'Send to design team') : null,
           dotsMenu([
+            isOwnerRole() && dsOfCard(c.id).length ? ['Send to design team again', async () => { if (isDirty() && !(await saveAll())) return; dsNew('full', c.id); }] : null,
             [shownTab === 'master' ? 'Download master sheet (PDF)' : 'Download this sheet (PDF)', () => downloadPdf(c, [shownTab], h('button'))],
             ['Print', () => window.print()],
             ['Copy for WhatsApp', () => copyBtn.click()],
@@ -16901,6 +17247,7 @@ function renderCard(){
       isRepeat(c) || (c.repeats && c.repeats.length) ? h('div',{class:'note', style:'margin:-6px 0 10px'},
         isRepeat(c) ? ['Repeat of ', c.repeatOf && S.cards.has(c.repeatOf) ? h('button',{class:'linkbtn', onclick:() => go('card', c.repeatOf)}, c.repeatOf) : (c.repeatOf || 'an earlier job'), '. '] : '',
         c.repeats && c.repeats.length ? ['Repeated as ', ...c.repeats.flatMap((id, i) => [i ? ', ' : '', S.cards.has(id) ? h('button',{class:'linkbtn', onclick:() => go('card', id)}, id) : id]), '.'] : '') : null,
+      dsLine(dsOfCard(c.id)),
       S.repeatNew === c.id ? h('div',{class:'banner'}, 'New repeat job card made from ' + c.repeatOf + '. Check the quantity, sheets to print and delivery date, choose below what is reused and what is new, then press Save.') : null,
       kitCardBar(c) || '', copyBox, h('div',{id:'jc-alert'}), S.addOrder === c.id ? addToOrderPanel(c) : null,
       h('nav',{class:'jump', 'aria-label':'Job card sheets', style:'margin-bottom:14px'}, tabs.map(([k, n]) => h('button',{type:'button', class:'jctab', 'aria-current': k === tab ? 'page' : 'false', onclick:() => { S.cardTab = k; if (k === 'mat') S.issue = null; renderCard(); }}, n)))),
@@ -17805,6 +18152,14 @@ async function boot(){
         S[key] = m; if (!snap.metadata.fromCache) S.loaded[key] = true;
         if (done) done(); acctSoon(); ledSoon();
       }, () => { S.loaded[key] = true; acctSoon(); });
+    // Design team (Raj, Jan 2027): owner / admins and designers all, a salesperson their own clients', the accounts team only looks (supabase/design-team.sql)
+    if (canDs() || S.role === 'jobcards') db.collection('designs').onSnapshot(snap => {
+      const m = new Map();
+      for (const d of snap.docs){ const path = 'designs/' + d.id; m.set(d.id, busy(path) && S.designs.has(d.id) ? S.designs.get(d.id) : {...d.data(), id:d.id}); }
+      for (const [id, x] of S.designs) if (!m.has(id) && busy('designs/' + id)) m.set(id, x);
+      S.designs = m; if (!snap.metadata.fromCache) S.loaded.designs = true;
+      dsSoon(); homeSoon(); renderSide();
+    }, () => { S.loaded.designs = true; dsSoon(); });
     // PO rates: owner/admin and (Raj, Dec 2026) the accounts team can see them; only the owner/admin changes them
     if (S.role === 'owner' || S.role === 'jobcards') db.collection('poRates').onSnapshot(snap => {
       const m = new Map();
