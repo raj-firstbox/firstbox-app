@@ -133,20 +133,64 @@
     const set = listeners.get(col);
     if (set) for (const fn of [...set]) { try { fn(); } catch (e) { console.error(e); } }
   }
-  async function fetchCol(col) {
-    const out = new Map();
+  // Speed (Jan 2027): every collection is read once. `stamps` keeps when each document was last changed, so after a break in the
+  // connection only what really changed is read again (syncChanged), not the whole database.
+  const stamps = new Map();        // col -> Map(id -> ms)
+  const started = new Map();       // col -> when its first read began
+  const waiting = new Map();       // col -> live changes that arrived while it was still being read
+  const ms = t => (t ? new Date(t).getTime() : 0);
+  async function fetchCol(col, first) {
+    const out = new Map(), st = new Map();
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await sb.from('docs').select('id,data').eq('col', col).order('id').range(from, from + 999);
+      const { data, error } = await sb.from('docs').select('id,data,updated_at').eq('col', col).order('id').range(from, from + 999);
       if (error) throw err('unavailable', error.message);
-      for (const r of data) out.set(r.id, r.data);
+      for (const r of data) { out.set(r.id, r.data); st.set(r.id, ms(r.updated_at)); }
       if (data.length < 1000) break;
     }
-    docs.set(col, out);
-    emit(col);
+    docs.set(col, out); stamps.set(col, st);
+    for (const p of waiting.get(col) || []) applyChange(p);
+    waiting.delete(col);
+    if (!first) emit(col);   // on the first read each listener is told once, by subscribe()
   }
   function loadCol(col) {
-    if (!colLoaded.has(col)) colLoaded.set(col, fetchCol(col).catch(e => { colLoaded.delete(col); throw e; }));
+    if (!colLoaded.has(col)) { started.set(col, Date.now()); colLoaded.set(col, fetchCol(col, true).catch(e => { colLoaded.delete(col); throw e; })); }
     return colLoaded.get(col);
+  }
+  // Same content, whatever the order of the fields (the database keeps them in its own order).
+  const canon = o => Array.isArray(o) ? '[' + o.map(canon).join() + ']' : o && typeof o === 'object' ? '{' + Object.keys(o).sort().map(k => JSON.stringify(k) + ':' + canon(o[k])).join() + '}' : JSON.stringify(o === undefined ? null : o);
+  const same = (a, b) => a !== undefined && b !== undefined && canon(a) === canon(b);
+  // One live change from the database. Returns false when we already have exactly this (the echo of our own save).
+  function applyChange(p) {
+    const gone = p.eventType === 'DELETE', row = gone ? p.old : p.new, m = docs.get(row.col), st = stamps.get(row.col);
+    if (gone) { if (st) st.delete(row.id); return m.delete(row.id); }
+    if (st) st.set(row.id, ms(row.updated_at));
+    if (same(m.get(row.id), row.data)) return false;
+    m.set(row.id, row.data); return true;
+  }
+  // These are also written by the server functions, which do not always note the time of the change: read in full.
+  const FULL = ['inbox', 'designs', 'config'];
+  async function syncChanged(cols) {
+    const t0 = Date.now(), light = cols.filter(c => !FULL.includes(c)), seen = new Map(light.map(c => [c, new Map()]));
+    await Promise.all(cols.filter(c => FULL.includes(c)).map(c => fetchCol(c)));
+    if (!light.length) return;
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await sb.from('docs').select('col,id,updated_at').in('col', light).order('col').order('id').range(from, from + 999);
+      if (error) throw err('unavailable', error.message);
+      for (const r of data) seen.get(r.col).set(r.id, ms(r.updated_at));
+      if (data.length < 1000) break;
+    }
+    for (const col of light) {
+      const m = docs.get(col), st = stamps.get(col), now = seen.get(col); if (!m || !st) continue;
+      let hit = false;
+      for (const id of [...m.keys()]) if (!now.has(id) && (st.get(id) || 0) < t0 - 5000) { m.delete(id); st.delete(id); hit = true; }
+      const want = [...now].filter(([id, t]) => !m.has(id) || st.get(id) !== t).map(x => x[0]);
+      for (let i = 0; i < want.length; i += 80) {
+        const { data, error } = await sb.from('docs').select('id,data,updated_at').eq('col', col).in('id', want.slice(i, i + 80));
+        if (error) throw err('unavailable', error.message);
+        for (const r of data) { st.set(r.id, ms(r.updated_at)); if (!same(m.get(r.id), r.data)) { m.set(r.id, r.data); hit = true; } }
+      }
+      if (hit) emit(col);
+    }
   }
   let memSeq = 0, memTimer = null;
   async function fetchMembers() {
@@ -162,25 +206,28 @@
     if (!membersLoaded) membersLoaded = fetchMembers().catch(e => { membersLoaded = null; throw e; });
     return membersLoaded;
   }
-  async function refreshAll() {
+  // After a break in the connection (or, the first time, for what was read before the live connection stood): bring in what changed.
+  async function refreshAll(before) {
     try {
-      await Promise.all([...colLoaded.keys()].map(c => fetchCol(c)).concat(fetchMembers()));
+      const cols = [...colLoaded.keys()].filter(c => !before || (started.get(c) || 0) <= before);
+      await Promise.all(cols.map(c => colLoaded.get(c).catch(() => {})));
+      await Promise.all([syncChanged(cols.filter(c => docs.has(c))), before ? null : fetchMembers()]);
     } catch (e) { /* stay on what we have; the banner explains */ }
   }
+  let connected = false;
   let channel = null;
   function startRealtime() {
     if (channel) return;
     channel = sb.channel('firstbox-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'docs' }, p => {
         const row = p.eventType === 'DELETE' ? p.old : p.new;
-        if (!row || !row.col || !docs.has(row.col)) return;
-        const m = docs.get(row.col);
-        if (p.eventType === 'DELETE') m.delete(row.id); else m.set(row.id, row.data);
-        emit(row.col);
+        if (!row || !row.col) return;
+        if (!docs.has(row.col)) { if (colLoaded.has(row.col)) { if (!waiting.has(row.col)) waiting.set(row.col, []); waiting.get(row.col).push(p); } return; }
+        if (applyChange(p)) emit(row.col);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => { clearTimeout(memTimer); memTimer = setTimeout(() => fetchMembers().catch(() => {}), 150); })
       .subscribe(status => {
-        if (status === 'SUBSCRIBED') { netBanner(false); refreshAll(); }
+        if (status === 'SUBSCRIBED') { netBanner(false); refreshAll(connected ? 0 : Date.now()); connected = true; }
         else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') netBanner(true, 'Live updates paused. Reconnecting…');
       });
   }
@@ -198,12 +245,11 @@
   const snapDoc = (id, d) => ({ id, exists: d !== undefined, data: () => (d === undefined ? undefined : JSON.parse(JSON.stringify(d))), metadata: { fromCache: false } });
 
   function subscribe(col, fn, onErr) {
-    const key = VIRTUAL.includes(col) ? col : col;
-    if (!listeners.has(key)) listeners.set(key, new Set());
-    listeners.get(key).add(fn);
+    if (!listeners.has(col)) listeners.set(col, new Set());
+    listeners.get(col).add(fn);
     const p = VIRTUAL.includes(col) ? loadMembers() : loadCol(col);
     p.then(fn, e => onErr && onErr(e));
-    return () => listeners.get(key).delete(fn);
+    return () => listeners.get(col).delete(fn);
   }
   function splitPath(path) {
     const i = path.indexOf('/');
@@ -223,10 +269,10 @@
       if (error) throw err('invalid_argument', error.message);
       return fetchMembers();
     }
-    const clean = JSON.parse(JSON.stringify(data));
-    const { error } = await sb.from('docs').upsert({ col, id, data: clean, updated_at: new Date().toISOString() }, { onConflict: 'col,id' });
+    const clean = JSON.parse(JSON.stringify(data)), at = new Date().toISOString();
+    const { error } = await sb.from('docs').upsert({ col, id, data: clean, updated_at: at }, { onConflict: 'col,id' });
     if (error) throw err(/fetch|network/i.test(error.message) ? 'unavailable' : 'invalid_argument', error.message);
-    if (docs.has(col)) { docs.get(col).set(id, clean); emit(col); }
+    if (docs.has(col)) { const m = docs.get(col), had = same(m.get(id), clean); stamps.get(col).set(id, ms(at)); if (!had) { m.set(id, clean); emit(col); } }
   }
   async function deleteDoc(path) {
     const [col, id] = splitPath(path);
@@ -243,7 +289,7 @@
     if (error) throw err('invalid_argument', error.message);
     // The database's rules can quietly refuse a delete (no error, nothing removed): say so instead of pretending.
     if (existed && Array.isArray(data) && !data.length) throw err('permission_denied', 'Not allowed to delete this.');
-    if (docs.has(col)) { docs.get(col).delete(id); emit(col); }
+    if (docs.has(col) && docs.get(col).delete(id)) { stamps.get(col).delete(id); emit(col); }
   }
 
   const db = Object.freeze({
@@ -266,7 +312,15 @@
         },
         set: data => setDoc(path, data),
         delete: () => deleteDoc(path),
-        async get() { await (VIRTUAL.includes(col) ? loadMembers() : loadCol(col)); return snapDoc(id, colMap(col).get(id)); }
+        // One document: read only that one (a photo used to bring in every photo), unless its collection is already here.
+        async get() {
+          if (!VIRTUAL.includes(col) && !colLoaded.has(col)) {
+            const { data, error } = await sb.from('docs').select('data').eq('col', col).eq('id', id).maybeSingle();
+            if (error) throw err('unavailable', error.message);
+            return snapDoc(id, data ? data.data : undefined);
+          }
+          await (VIRTUAL.includes(col) ? loadMembers() : loadCol(col)); return snapDoc(id, colMap(col).get(id));
+        }
       };
     }
   });
@@ -386,8 +440,6 @@
       if (error) rpcErr(error);
     }
   });
-  // WhatsApp leads (Raj, Dec 2026): manual replies go out through the whatsapp-webhook Edge Function (it checks the login is the
-  // owner / an admin); client photos sit in the private Storage bucket "whatsapp-media" (supabase/whatsapp.sql).
   // Client PO from a PDF (Raj, Dec 2026): the po-reader Edge Function reads it with Claude; nothing is saved until "Create PO".
   window.firstboxPo = Object.freeze({
     async read(file) {
@@ -458,23 +510,6 @@
       });
       try { return (await driveCall({ action: 'finish', design: info.design, file: st.file, size: file.size })).file; }
       catch (e) { throw new Error(/no longer|completely/.test(e.message) ? file.name + ' did not upload. Check the internet and try again.' : e.message); }
-    }
-  });
-  window.firstboxWa = Object.freeze({
-    async send(phone, text) {
-      const { data, error } = await sb.functions.invoke('whatsapp-webhook', { body: { action: 'send', phone, text } });
-      if (error) {
-        let msg = error.message || 'Could not send';
-        try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* keep the message */ }
-        if (/Failed to send a request|not found|404/i.test(msg)) msg = 'The WhatsApp function is not set up yet (deploy whatsapp-webhook).';
-        throw new Error(msg);
-      }
-      return data;
-    },
-    async mediaUrl(path) {
-      const { data, error } = await sb.storage.from('whatsapp-media').createSignedUrl(path, 3600);
-      if (error) throw error;
-      return data.signedUrl;
     }
   });
   window.firstboxGst = Object.freeze({

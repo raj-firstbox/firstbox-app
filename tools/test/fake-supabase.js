@@ -32,8 +32,9 @@
   function q(table){
     const st = {table, filters:[], op:'select', range:null, single:false};
     const api = {
-      select(){ return api; }, order(){ return api; },
+      select(c){ st.cols = c; return api; }, order(){ return api; },
       eq(k, v){ st.filters.push([k, v]); return api; },
+      in(k, v){ st.filters.push([k, {in:v}]); return api; },
       range(a, b){ st.range = [a, b]; return api; },
       maybeSingle(){ st.single = true; return api; },
       upsert(row){ st.op = 'upsert'; st.row = row; return api; },
@@ -43,13 +44,14 @@
     };
     function run(){
       const d = load(); if (table === 'docs_history'){ d.docs_history = d.docs_history || []; } const rows = d[table] || [];
-      const match = r => st.filters.every(([k, v]) => r[k] === v);
+      const match = r => st.filters.every(([k, v]) => v && v.in ? v.in.includes(r[k]) : r[k] === v);
       if (st.op === 'select'){
         let out = rows.filter(match);
         if (table === 'docs') out = out.filter(canRead);
         if (table === 'members') out = out.filter(r => isAdm() || (session && r.user_id === session.user.id));
         if (table === 'docs_history'){ if (role() !== 'owner') out = []; out = out.slice().sort((a, b) => b.hid - a.hid); }
         if (st.range) out = out.slice(st.range[0], st.range[1] + 1);
+        if (st.cols && st.cols !== '*' && !/[(>]/.test(st.cols)){ const ks = st.cols.split(','); out = out.map(r => Object.fromEntries(ks.map(k => [k, r[k]]))); }
         return {data: st.single ? (out[0] || null) : out, error: null};
       }
       if (table === 'docs' && st.op === 'delete' && !canDel((st.filters.find(f => f[0] === 'col') || [])[1])) return {data:[], error:null};

@@ -4,3 +4,4 @@ web/vendor/supabase.js
 .DS_Store
 *.log
 supabase/import-*.sql
+tools/test/regress/seed.json

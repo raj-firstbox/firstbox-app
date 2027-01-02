@@ -1,0 +1,11 @@
+const {chromium}=require('playwright'),fs=require('fs'),path=require('path');
+const USERS={owner:['raj@firstbox.in','Owner-1234'],acc:['sunil','Acc-1234'],sales:['mahender','Sal-1234'],man:['ravi','Man-1234'],stock:['stock','Inv-1234'],design:['amit','Des-1234']};
+exports.USERS=USERS;exports.open=async(b,app,who,o={})=>{const WEB=app+'/web';const ctx=await b.newContext({viewport:{width:o.w||1400,height:950},timezoneId:'Asia/Kolkata',reducedMotion:o.motion?'no-preference':'reduce'});
+ const fk=fs.readFileSync(__dirname+'/fake.js','utf8'),seed=fs.readFileSync(__dirname+'/seed.json');
+ await ctx.route('**/*',r=>{const u=new URL(r.request().url());if(u.host!=='fb.test')return r.abort();let p=u.pathname==='/'?'/index.html':u.pathname;
+  if(p==='/seed.json')return r.fulfill({body:seed,contentType:'application/json'});if(p==='/vendor/supabase.js')return r.fulfill({body:fk,contentType:'application/javascript'});if(p==='/config.js')return r.fulfill({body:"window.FIRSTBOX_CONFIG={url:'https://x.supabase.co',key:'k'}",contentType:'application/javascript'});
+  const f=path.join(WEB,p);if(!fs.existsSync(f))return r.fulfill({status:404,body:''});let body=fs.readFileSync(f);if(p==='/index.html'&&o.patch)body=o.patch(body.toString());r.fulfill({body,contentType:p.endsWith('.html')?'text/html; charset=utf-8':p.endsWith('.js')?'application/javascript':'application/octet-stream'})});
+ if(!o.realClock)await ctx.addInitScript(()=>{const R=Date,T0=new R('2027-01-02T11:30:00+05:30').getTime(),t=()=>T0;class F extends R{constructor(...a){a.length?super(...a):super(t())}static now(){return t()}}window.Date=F;let s=1;Math.random=()=>{s=(s*16807)%2147483647;return s/2147483647}});
+ if(o.lat!=null)await ctx.addInitScript(l=>{window.__lat=l},o.lat);
+ const p=await ctx.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message.slice(0,200)));p.on('dialog',d=>d.dismiss().catch(()=>{}));
+ await p.goto('http://fb.test/');await p.waitForSelector('#fbc-auth input');const i=await p.$$('#fbc-auth input');await i[0].fill(USERS[who][0]);await i[1].fill(USERS[who][1]);await p.click('#fbc-auth .go');return{ctx,p}};

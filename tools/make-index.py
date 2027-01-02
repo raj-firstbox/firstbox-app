@@ -2,7 +2,7 @@
 
 The page itself stays one file, so it can still be published to Claude unchanged.
 index.html adds a proper document wrapper and, before the page's own script, the files that let it run
-outside Claude: the Supabase library, pdf-lib, the database settings and the cloud connector.
+outside Claude: the Supabase library, the database settings and the cloud connector.
 
 Usage: python3 tools/make-index.py
 """
@@ -17,7 +17,6 @@ head, body = src[:cut], src[cut:]
 ver = lambda f: hashlib.sha1(open(os.path.join(ROOT, 'web', f), 'rb').read()).hexdigest()[:10]
 loaders = '\n'.join([
     '<script src="vendor/supabase.js"></script>',
-    '<script src="vendor/pdf-lib.min.js"></script>',
     '<script src="config.js?v=' + ver('config.js') + '"></script>',
     '<script src="firstbox-cloud.js?v=' + ver('firstbox-cloud.js') + '"></script>',
 ])
