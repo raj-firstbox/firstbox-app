@@ -7558,7 +7558,7 @@ function pdfBreak(words, measure, w){
   }
   return out;
 }
-async function printPdfBytes(bytes, title, edge){
+async function printPdfBytes(bytes, title, edge, paper){   // paper: 'A5' when only that paper is ever in the printer
   const lib = await loadPdfJs();
   const pdf = await lib.getDocument({data: bytes}).promise, pics = [];
   for (let i = 1; i <= pdf.numPages; i++){
@@ -7572,7 +7572,7 @@ async function printPdfBytes(bytes, title, edge){
   fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
   document.body.append(fr);
   const d = fr.contentDocument; d.open();
-  d.write('<!doctype html><html><head><meta charset="utf-8"><title></title><style>@page{size:' + (land ? 'landscape' : 'portrait') + ';margin:' + (edge || 6) + 'mm}html,body{margin:0;padding:0}.pg{width:100%;height:calc(100vh - 1px);display:flex;align-items:center;justify-content:center;overflow:hidden;break-after:page}.pg:last-child{break-after:auto}img{display:block;max-width:100%;max-height:100%;width:auto;height:auto}</style></head><body></body></html>');
+  d.write('<!doctype html><html><head><meta charset="utf-8"><title></title><style>@page{size:' + (paper ? paper + ' ' : '') + (land ? 'landscape' : 'portrait') + ';margin:' + (edge || 6) + 'mm}html,body{margin:0;padding:0}.pg{width:100%;height:calc(100vh - 1px);display:flex;align-items:center;justify-content:center;overflow:hidden;break-after:page}.pg:last-child{break-after:auto}img{display:block;max-width:100%;max-height:100%;width:auto;height:auto}</style></head><body></body></html>');
   d.close(); d.title = title || 'Print';
   // Raj, Dec 2026: an A5 card came out cut off on the office A4 printer — now only the direction (landscape / portrait) is set,
   // the printer's own paper is used, and each page is shrunk or enlarged to fit inside a safe 6 mm margin, so nothing is ever cut.
@@ -16168,7 +16168,7 @@ function tmpEditor(root){
   const back = () => { if (isD() && !ro && !confirm('Leave without saving?')) return; S.tmpOpen = null; S.tmpDraft = null; renderCards(); };
   const dlB = h('button',{class:'btn', type:'button', onclick: async e => { const btn = e.currentTarget; if (isD() && !ro && !(await save())) return; await downloadTmpPdf(S.tmpCards.get(t.id) || t, btn, say); }}, '⬇ Download PDF');
   const prB = h('button',{class:'btn', type:'button', onclick: async e => { const b = e.currentTarget; if (isD() && !ro && !(await save())) return; const lbl = b.textContent; b.disabled = true; b.textContent = 'Preparing…';
-    try { await printPdfBytes(await buildTmpPdf(S.tmpCards.get(t.id) || t), 'Temporary job card ' + t.no); } catch(er){ console.error(er); say('Couldn’t prepare it for printing.', true); } finally { b.disabled = false; b.textContent = lbl; } }}, 'Print');
+    try { await printPdfBytes(await buildTmpPdf(S.tmpCards.get(t.id) || t), 'Temporary job card ' + t.no, 6, 'A5'); } catch(er){ console.error(er); say('Couldn’t prepare it for printing.', true); } finally { b.disabled = false; b.textContent = lbl; } }}, 'Print');
   const more = isOwnerRole() && !t._new ? dotsMenu([['Delete temporary job card ' + t.no, async () => { S.tmpCards.delete(t.id); await removeDoc('tmpCards/' + t.id); S.tmpOpen = null; S.tmpDraft = null; renderCards(); }, {danger:true, confirm:'Tap again to delete ' + t.no}]], 'More') : null;
   root.append(
     h('button',{class:'linkbtn', onclick: back}, '← All temporary job cards'),
