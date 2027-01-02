@@ -1557,6 +1557,31 @@ nav.jump:not([aria-label="Calculators"]){width:fit-content;max-width:100%}
 .dsform{display:grid;gap:14px;max-width:780px;padding:20px}.dsg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.dsatt{display:grid;gap:8px;margin:12px 0 0}.dsform .dsatt{margin:0}.dsatt .dsfile{margin:0}.dsatt .linkbtn{justify-self:start}.dslbl{font-weight:600;font-size:14.5px}.dslbl span{font-weight:400;color:var(--muted);margin-left:7px}.dsnow textarea,.dsatt input[type=url]{width:100%}.dsnow .fld{margin-top:12px}
 .dsdrv{padding:18px 20px}.dsdrv h2{margin:0}.dsdrv p{margin:6px 0 0}.dsdh{display:flex;justify-content:space-between;align-items:center;gap:12px}.prog.dsfull>i{background:#B3261E}.dsline{display:grid;gap:6px;margin:0 0 10px}.dsline>div{display:flex;flex-wrap:wrap;gap:6px 9px;align-items:center}.dsline .dsfile{flex:1 1 100%;margin:0}
 @media (max-width:760px){.dstwo,.dspick,.dsg2{grid-template-columns:minmax(0,1fr)}.dsrow{grid-template-columns:minmax(0,1fr);gap:7px;padding:14px 16px}.dsacts .btn{flex:1 1 45%;min-height:46px}.dsspec{grid-template-columns:minmax(0,1fr)}}
+/* Easy job card */
+.ez{display:grid;gap:12px;min-width:0}.ez .card.ezcard{margin:0;min-width:0;padding:16px}
+.ezh{font-size:16px;margin:0 0 12px}
+.ezgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.ezgrid .w2{grid-column:span 2}
+.ezf{display:block;min-width:0;max-width:100%}.ezl{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:5px}
+.ezf input,.ezf select,.ezf textarea{min-width:0}.ezgrid .ezf input,.ezf textarea,.ezf.grow input{width:100%}
+.ezrow{display:flex;gap:14px 22px;flex-wrap:wrap;align-items:flex-end}.ezrow + .ezrow,.ezgrid + .ezrow{margin-top:14px}.ezf.grow{flex:1 1 220px}
+.ezbtns{display:flex;gap:7px;flex-wrap:wrap}.ezbtns .btn{white-space:nowrap}
+.ezx{display:flex;gap:6px;align-items:center}.ezx input{width:84px}.ezx select{width:96px}
+.ezticks{display:flex;gap:8px 18px;flex-wrap:wrap;align-items:center;min-height:42px}
+.eztick{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;cursor:pointer}.eztick input{width:18px;height:18px;min-width:18px;margin:0;flex:none}
+.ezjob{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.ezjob .ezjobname{flex:1 1 200px;max-width:420px;min-width:0;font-weight:600}
+.eztbl{overflow-x:auto}.eztbl table{table-layout:fixed;width:100%;min-width:900px}.eztbl.more table{min-width:1390px}
+.eztbl th{font-size:12px;padding:6px 5px;vertical-align:bottom;white-space:normal;line-height:1.25}.eztbl td{padding:4px 5px;vertical-align:middle}
+.eztbl input,.eztbl select{width:100%;min-width:0;padding:8px 8px}.eztbl select{padding-right:24px}.eztbl .n input{text-align:right}
+.eztbl .ezi{color:var(--muted);text-align:right}.eztbl .ezamt{text-align:right;font-weight:600;white-space:nowrap}.eztbl .ezacts{white-space:nowrap;text-align:right}
+.ezbar{display:flex;gap:10px 20px;align-items:center;flex-wrap:wrap}.ezrep{display:flex;gap:8px;align-items:center;margin-left:auto;font-weight:600;font-size:13.5px}.ezrep input{width:140px}
+.ezsum{cursor:pointer;font-weight:600}
+.ezleft{margin:0;color:var(--muted);line-height:1.55}
+.eza5{border:1.5px solid #111;background:#fff;color:#111;font-size:13px;max-width:900px;margin:0 auto;min-width:640px}
+.eza5 .hd{display:flex;justify-content:space-between;padding:9px 11px;font-weight:700}.eza5 .st{display:grid;grid-template-columns:repeat(4,auto) 1fr;gap:18px;border-top:1px solid #111;padding:8px 11px;background:#F5F5F6}.eza5 .st span{display:block;font-size:11px;color:#444}
+.eza5 table{width:100%;border-collapse:collapse;min-width:0}.eza5 th{background:#111!important;color:#fff!important;text-align:left;padding:7px 9px;font-size:12px}.eza5 td{border:1px solid #111;border-width:1px 1px 0 0;padding:6px 9px}.eza5 td:last-child{border-right:0}.eza5 tr.j td{background:#EEE;font-weight:700}
+.eza5 .rw{border-top:1px solid #111;padding:9px 11px}.eza5 .sg{text-align:right;padding:60px 11px 9px}.eza5 .sg span{border-top:1px solid #111;padding:3px 0 0 100px;font-size:11px}
+.eza5box{overflow-x:auto;padding:4px}
+@media(max-width:640px){.ezgrid{grid-template-columns:1fr 1fr}.ezrep{margin-left:0;flex-wrap:wrap}.ez .card.ezcard{padding:13px}.ezx input{width:68px}}
 </style>
 </head>
 <body>
@@ -3080,7 +3105,7 @@ const partOf = l => l.fx ? 'fx' : l.calc === 'diecut' && (l.part === 'print' || 
 // ---------- state ----------
 const S = {db:null, rates:new Map(), jobs:new Map(), settings:{overheadPct:12, marginPct:25, wastagePct:5},
   designs:new Map(),
-  loaded:{designs:false, rates:false, jobs:false, hist:false, cards:false, stock:false, shared:false, past:false, orders:false, bills:false, payments:false, purchases:false, supPays:false, gst2b:false, accounts:false, expenses:false, journals:false, diary:false, samples:false, leads:false, leadIndex:false, team:false, priceBook:false}, samples:new Map(), tmpCards:new Map(), tmpOpen:null, tmpQ:'', cardsTab:'tmp', leads:new Map(), leadIndex:new Map(), waChats:new Map(), waMsgs:new Map(), waOpen:null, waFilter:'all', priceBook:new Map(), crmTab:null, smpTab:null, smpQ:'', smpNew:false, smpEdit:null, smpOpen:null, bills:new Map(), clients:new Map(), billItems:new Map(), payments:new Map(), suppliers:new Map(), purchases:new Map(), accounts:new Map(), expenses:new Map(), diary:new Map(), dyTab:'page', dyQ:'', dyClient:'', dyEdit:null, dyDraft:null, jbDraft:null, jbStage:'', journals:new Map(), supPays:new Map(), gst2b:new Map(), pdraft:null, purId:null, purTab:'bills', purQ:'', paydraft:null, payId:null, billTab:'proforma', clientEdit:false, billing:null, bdraft:null, billQ:'', billFilter:'all', orders:new Map(), poRates:new Map(), orderId:null, ordQ:'', ordFilter:'open', ordNew:false, ordEdit:false, dispEdit:null, dispOpen:false, hist:new Map(), cards:new Map(), cardId:null, cdraft:null, newCardOpen:false, cardQ:'', past:new Map(), pq:null, pastNew:false, pastEdit:null, role:null, myId:null, myRequest:null, user:null, team:new Map(), requests:new Map(), shared:{}, cardTab:'master', printAll:false, stock:new Map(), slog:new Map(), stockCat:'all', stockQ:'', stockOpen:null, stockNew:false, issue:null,
+  loaded:{designs:false, rates:false, jobs:false, hist:false, cards:false, stock:false, shared:false, past:false, orders:false, bills:false, payments:false, purchases:false, supPays:false, gst2b:false, accounts:false, expenses:false, journals:false, diary:false, samples:false, leads:false, leadIndex:false, team:false, priceBook:false}, samples:new Map(), tmpCards:new Map(), ezRates: new Map(), tmpOpen:null, tmpQ:'', cardsTab:'tmp', leads:new Map(), leadIndex:new Map(), waChats:new Map(), waMsgs:new Map(), waOpen:null, waFilter:'all', priceBook:new Map(), crmTab:null, smpTab:null, smpQ:'', smpNew:false, smpEdit:null, smpOpen:null, bills:new Map(), clients:new Map(), billItems:new Map(), payments:new Map(), suppliers:new Map(), purchases:new Map(), accounts:new Map(), expenses:new Map(), diary:new Map(), dyTab:'page', dyQ:'', dyClient:'', dyEdit:null, dyDraft:null, jbDraft:null, jbStage:'', journals:new Map(), supPays:new Map(), gst2b:new Map(), pdraft:null, purId:null, purTab:'bills', purQ:'', paydraft:null, payId:null, billTab:'proforma', clientEdit:false, billing:null, bdraft:null, billQ:'', billFilter:'all', orders:new Map(), poRates:new Map(), orderId:null, ordQ:'', ordFilter:'open', ordNew:false, ordEdit:false, dispEdit:null, dispOpen:false, hist:new Map(), cards:new Map(), cardId:null, cdraft:null, newCardOpen:false, cardQ:'', past:new Map(), pq:null, pastNew:false, pastEdit:null, role:null, myId:null, myRequest:null, user:null, team:new Map(), requests:new Map(), shared:{}, cardTab:'master', printAll:false, stock:new Map(), slog:new Map(), stockCat:'all', stockQ:'', stockOpen:null, stockNew:false, issue:null,
   hs:{cat:null, sel:null, slots:{}, mode:'rs', range:'all', focus:null}, slow:false, view:'jobs', jobId:null, draft:null,
   filters:{q:'', status:'all', month:'all'},
   diecutDefaults:{die:1500, first:1000, next:800},
@@ -3410,7 +3435,7 @@ function makeRestore(view, id){
   const one = key => { const had = S[key].has(id), v = cl(S[key].get(id)); return () => { if (had) S[key].set(id, v); else S[key].delete(id); }; };
   const all = key => { const snap = new Map([...S[key]].map(([k, v]) => [k, cl(v)])); return () => { S[key] = snap; }; };
   const obj = key => { const v = cl(S[key]); return () => { S[key] = v; }; };
-  const parts = {job:[one('jobs'), obj('settings'), all('hist')], card:[one('cards')], bill:[one('bills')], pay:[one('payments')], purchase:[one('purchases')],
+  const parts = {job:[one('jobs'), obj('settings'), all('hist')], card:[one('cards'), all('ezRates')], bill:[one('bills')], pay:[one('payments')], purchase:[one('purchases')],
     rates:[all('rates'), all('hist'), obj('settings')], billing:[obj('billing')]}[view] || [];
   return () => parts.forEach(f => f());
 }
@@ -14047,7 +14072,7 @@ function dashFind(q){
   for (const p of S.payments.values()) if (!NEWDOC.has(p.id)) add('Receipt', String(p.no || ''), [(p.client || {}).name, rs(n0(p.amount))].filter(Boolean).join(', '), 'receipt payment', ts(p.date), () => go('pay', p.id));
   for (const o of S.orders.values()) add('Order', o.poNo ? 'PO ' + o.poNo : 'Order', [o.client, o.item].filter(Boolean).join(', '), 'po order', ts(o.poDate), () => go('order', o.id));
   for (const c of S.cards.values()) add('Job card', c.id, [c.client, BOX[c.boxType]].filter(Boolean).join(', '), 'job card ' + (c.item || ''), c.createdAt, () => go('card', c.id));
-  for (const t of S.tmpCards.values()) add('Job card', String(t.no || ''), [t.party, tmpJobs(t).map(j => j.name).filter(Boolean).join(', ')].filter(Boolean).join(', '), 'temporary job card', ts(t.date), () => { S.cardsTab = 'tmp'; S.tmpDraft = clone(t); S.tmpOpen = t.id; go('cards'); });
+  for (const t of S.tmpCards.values()) add('Job card', String(t.no || ''), [t.party, tmpJobs(t).map(j => j.name).filter(Boolean).join(', ')].filter(Boolean).join(', '), 'old temporary job card', ts(t.date), () => { S.tmpDraft = clone(t); S.tmpOpen = t.id; go('cards'); });
   for (const d of S.designs.values()) add('Design', d.client, [DS_KIND[d.kind], d.product, d.cardId || d.sampleId].filter(Boolean).join(', '), 'design', d.createdAt, () => dsOpen(d.id));
   for (const s of S.samples.values()) add('Sample', s.id, [s.client, smpWhat(s)].filter(Boolean).join(', '), 'sample', s.createdAt, () => { S.smpTab = 'all'; S.smpQ = s.id; S.smpOpen = s.id; go('samples'); });
   return out.sort((a, b) => a.r - b.r || (b.kind === 'Client') - (a.kind === 'Client') || b.at - a.at).slice(0, 9);
@@ -14372,6 +14397,7 @@ async function deleteCard(c){
   if (S.cdraft && S.cdraft.id === c.id) clearTimeout(stockSyncT);
   releaseCardStock(S.cdraft && S.cdraft.id === c.id ? S.cdraft : c);
   S.cards.delete(c.id); await removeDoc('jobcards/' + c.id);
+  if (S.ezRates.has('rate-' + c.id)){ S.ezRates.delete('rate-' + c.id); await removeDoc('tmpCards/rate-' + c.id); }
 }
 // Small delete button for list rows: first tap asks, second tap deletes.
 function rowDelete(what, onConfirm){
@@ -14415,7 +14441,7 @@ const dsAdd = (el, ...kids) => el.append(...kids.flat(3).filter(x => x != null &
 function dsSpecCard(c){
   const out = [], add = (k, v) => { v = String(v == null ? '' : v).trim(); if (v) out.push([k, v]); };
   if (isRepeat(c)) add('Repeat job', repeatLine(c));
-  add('Box', BOX[c.boxType]); add('Quantity', c.qty ? fmtN(c.qty) + ' pcs' : ''); add(trayLbl(c.boxType, 'Size (L × W × H)'), sizeText(c)); if (hasDiff(c)) add('Height difference', diffText(c));
+  add('Box', cardProd(c)); add('Quantity', c.qty ? fmtN(c.qty) + ' pcs' : ''); add(trayLbl(c.boxType, 'Size (L × W × H)'), sizeText(c)); if (hasDiff(c)) add('Height difference', diffText(c));
   if (RIGID.has(c.boxType)){ add('Board thickness', boardThickText(c)); add('Box making', MAKING[c.making]); add('Inside paper', IN_PRINT[c.inPrint]); }
   else (c.boards || []).forEach(b => add('Board', [cardBoardText(b), b.thick ? b.thick + ' mm' : ''].filter(Boolean).join(', ')));
   (c.sheets || []).forEach((s, i) => add(s.name || 'Printed item ' + (i + 1), [[s.paper, s.gsm ? s.gsm + ' GSM' : ''].filter(Boolean).join(' '), shSize(s) ? 'sheet ' + shSize(s) : '', s.ups, sheetColours(s), s.pantone ? 'Pantone ' + s.pantone : ''].filter(Boolean).join(', ')));
@@ -15781,6 +15807,7 @@ function repeatCard(old){
     'notes', ...TEAMS.map(t => t.note)];
   const o = {}; keep.forEach(k => { if (old[k] !== undefined) o[k] = clone(old[k]); });
   const c = blankCard(old.series, {...o, repeat:'yes', repeatOf:old.id, reuse:{art:'same', tools:{}}});
+  { const e = clone(old.easy || cardToEasy(old)); if (e.keep) delete e.keep.rep; e.jobs.forEach(j => { j.id = uid(); j.rows.forEach(r => Object.assign(r, {id: uid(), recd:'', used:'', rpt: 'repeat'})); }); c.easy = e; ezSync(c); }
   S.cards.set(c.id, c); flush('jobcards/' + c.id, () => clone(c));
   const o2 = S.cards.get(old.id); if (o2){ o2.repeats = [...new Set([...(o2.repeats || []), c.id])]; flush('jobcards/' + o2.id, () => clone(o2)); }
   syncCardStock(c, 'Job card created (repeat of ' + old.id + ')');
@@ -15985,7 +16012,7 @@ const TMP_COAT_OPTS = {thermal: ['Gloss', 'Matte', 'Velvet', 'Anti-scratch', 'Me
   hybrid: ['Hybrid with spot UV', 'Gloss + matte hybrid'], varnish: ['Gloss varnish', 'Matte varnish']};
 // Kappa board for the whole card (Raj, Dec 2026): thickness + colour, one line per board
 const TMP_JTYPE = [['rigid', 'Rigid box'], ['carton', 'Carton'], ['print', 'Printing job']];   // Raj, Dec 2026: kappa board only for rigid boxes
-const tmpJType = t => (TMP_JTYPE.find(x => x[0] === t.jtype) || [])[1] || '';
+const tmpJType = t => ([...TMP_JTYPE, ['mdf', 'MDF box'], ['custom', 'Custom box']].find(x => x[0] === t.jtype) || [])[1] || '';
 const TMP_BOARD_COL = [['gg', 'Grey/Grey'], ['gw', 'Grey/White'], ['gb', 'Grey/Black']];
 const tmpBoardText = b => [String(b.thick || '').trim() ? String(b.thick).trim() + ' mm' : '', (TMP_BOARD_COL.find(c => c[0] === b.col) || [])[1] || '', String(b.note || '').trim()].filter(Boolean).join(' · ');
 const tmpBoards = t => (t.boards || []).filter(b => tmpBoardText(b));
@@ -16010,7 +16037,7 @@ function tmpBoardBox(t, ro, touch){
 const TMP_FX = [['foil', 'Foiling'], ['spotuv', 'Spot UV'], ['emboss', 'Embossing'], ['deboss', 'Debossing']];   // Raj, Dec 2026
 const TMP_INSERT = [['foam', 'Foam'], ['card', 'Card / paper tray'], ['plastic', 'Plastic tray'], ['none', 'None']];   // Raj, Dec 2026
 const TMP_EXTRAS = [['side', 'Side pasting'], ['window', 'Window pasting'], ['euro', 'Euro slot']];
-const tmpCoatText = f => { f = f || {}; if (!f.coat) return ''; if (f.coat === 'none') return 'No coating';
+const tmpCoatText = f => { f = f || {}; if (!f.coat) return ''; if (f.coat === 'none') return 'No coating'; if (f.coat === 'keep') return f.keepText || '';
   if (f.coat === 'lam') return [f.lamType ? (f.lamType === 'thermal' ? 'Thermal' : 'Normal') : '', 'lamination'].filter(Boolean).join(' ') + (f.opt ? ' – ' + f.opt : '');
   return f.opt || (f.coat === 'hybrid' ? 'Hybrid' : 'Varnish'); };
 const tmpFabParts = f => { f = f || {}; const out = [];
@@ -16029,6 +16056,7 @@ const tmpRowUsed = r => String(r.size || r.name || r.print || r.paper || '').tri
 const tmpSum = rows => rows.reduce((a, r) => ({recd: a.recd + n0(r.recd), used: a.used + n0(r.used), amt: a.amt + tmpAmt(r)}), {recd:0, used:0, amt:0});
 const tmpTotals = t => tmpSum(tmpJobs(t).flatMap(j => j.rows || []));
 const tmpJobLine = t => tmpJobs(t).filter(j => String(j.name || '').trim()).map((j, i) => (i + 1) + ') ' + j.name.trim()).join('  ');
+const tmpPapers = () => [...new Set(['Art paper', 'Art card', 'Maplitho', 'Maplitho gum sheet', 'SBS', 'Duplex', 'Kraft', 'Chromo'].concat([...S.tmpCards.values()].flatMap(c => tmpJobs(c).flatMap(j => (j.rows || []).map(r => String(r.paper || '').trim()))).filter(Boolean)))];
 const tmpNextNo = () => 1 + Math.max(0, ...[...S.tmpCards.values()].map(t => n0(t.num)));
 function renderTmpCards(root){
   if (S.tmpOpen){ tmpEditor(root); return; }
@@ -16047,7 +16075,7 @@ function renderTmpCards(root){
       h('table',{class:'jobs'},
         h('thead',{}, h('tr',{}, h('th',{}, 'No.'), h('th',{}, 'Date'), h('th',{}, 'Party'), h('th',{}, 'Jobs'), h('th',{class:'n'}, 'Total amount'))),
         h('tbody',{}, list.map(t => h('tr',{class:'clickrow', onclick:() => { S.tmpDraft = clone(t); S.tmpOpen = t.id; renderCards(); window.scrollTo(0, 0); }},
-          h('td',{}, h('span',{class:'jcno'}, t.no)), h('td',{}, fmtDate(t.date)), h('td',{class:'pcell'}, t.party || '—'), h('td',{class:'pcell'}, tmpJobLine(t) || '—'),
+          h('td',{}, h('span',{class:'jcno'}, t.no), t.cardId && S.cards.has(t.cardId) ? h('div',{class:'sub'}, '→ ' + t.cardId) : null), h('td',{}, fmtDate(t.date)), h('td',{class:'pcell'}, t.party || '—'), h('td',{class:'pcell'}, tmpJobLine(t) || '—'),
           h('td',{class:'n'}, rs(tmpTotals(t).amt)))))));
     if (typeof labelListRows === 'function') labelListRows(box);
   };
@@ -16175,18 +16203,23 @@ function tmpEditor(root){
   const prB = h('button',{class:'btn', type:'button', onclick: async e => { const b = e.currentTarget; if (isD() && !ro && !(await save())) return; const lbl = b.textContent; b.disabled = true; b.textContent = 'Preparing…';
     try { await printPdfBytes(await inBlack(() => buildTmpPdf(S.tmpCards.get(t.id) || t)), 'Temporary job card ' + t.no, 6, 'A5'); } catch(er){ console.error(er); say('Couldn’t prepare it for printing.', true); } finally { b.disabled = false; b.textContent = lbl; } }}, 'Print');
   const more = isOwnerRole() && !t._new ? dotsMenu([['Delete temporary job card ' + t.no, async () => { S.tmpCards.delete(t.id); await removeDoc('tmpCards/' + t.id); S.tmpOpen = null; S.tmpDraft = null; renderCards(); }, {danger:true, confirm:'Tap again to delete ' + t.no}]], 'More') : null;
+  const mk = h('div',{}), made = t.cardId && S.cards.has(t.cardId);
+  const mkB = ro ? null : made ? h('button',{class:'btn', type:'button', onclick: async () => { if (isD() && !(await save())) return; S.cardTab = 'edit'; go('card', t.cardId); }}, 'Open job card ' + t.cardId)
+    : h('button',{class:'btn', type:'button', title:'Makes a full job card with a sheet for each team from these details', onclick:() => { if (mk.firstChild){ mk.replaceChildren(); return; }
+      mk.replaceChildren(h('div',{class:'newjob', style:'margin-bottom:12px'}, h('h2',{}, 'Make a full job card from ' + t.no), h('div',{class:'note', style:'margin-bottom:8px'}, 'Everything here is copied. The old card stays saved. The new job card also takes its paper and board out of stock, if they are in the stock list.'),
+        seriesPicker(async series => { if (isD() && !(await save())) return; cardFromTmp(S.tmpCards.get(t.id) || t, series); }, 'Make job card'))); }}, 'Make full job card');
   root.append(
-    h('button',{class:'linkbtn', onclick: back}, '← All temporary job cards'),
-    h('div',{class:'head'}, h('div',{}, h('h1',{}, 'Temporary job card ' + (t.no || '')), h('div',{class:'note'}, 'Old format' + (t.by ? ' · made by ' + t.by : ''))),
-      h('div',{class:'row'}, ro ? null : saveB, dlB, prB, more)),
-    msg,
+    h('button',{class:'linkbtn', onclick: back}, '← All job cards'),
+    h('div',{class:'head'}, h('div',{}, h('h1',{}, 'Old job card ' + (t.no || '')), h('div',{class:'note'}, 'Made in the old temporary section' + (t.by ? ' · made by ' + t.by : ''))),
+      h('div',{class:'row'}, ro ? null : saveB, dlB, prB, mkB, more)),
+    msg, mk,
     h('section',{class:'card tmphead'}, h('div',{class:'grid'},
       fld('Job card no.', inp(t.no, v => t.no = v)),
       fld('Date', inp(t.date, v => t.date = v, {type:'date'})),
       fld('Party name', inp(t.party, v => t.party = v, {list:'known-clients', autocomplete:'off', placeholder:'Type or pick the client'}))),
       h('div',{class:'fld'}, h('span',{class:'fl'}, 'Job type'), jtBox), clientList()),
     jobsBox,
-    h('datalist',{id:'tmp-papers'}, ...[...new Set(['Art paper', 'Art card', 'Maplitho', 'Maplitho gum sheet', 'SBS', 'Duplex', 'Kraft', 'Chromo'].concat([...S.tmpCards.values()].flatMap(c => tmpJobs(c).flatMap(j => (j.rows || []).map(r => String(r.paper || '').trim()))).filter(Boolean)))].map(v => h('option',{value: v}))),
+    h('datalist',{id:'tmp-papers'}, ...tmpPapers().map(v => h('option',{value: v}))),
     ro ? null : h('button',{type:'button', class:'btn', style:'margin-top:12px', onclick:() => { t.jobs.push(tmpBlankJob()); touch(); drawJobs(true); drawGrand(); }}, '+ Add job ' + '(Job ' + (t.jobs.length + 1) + ')'),
     h('section',{class:'card', style:'margin-top:12px'}, grand),
     boardSec,
@@ -16196,19 +16229,235 @@ function tmpEditor(root){
   const addB = root.querySelector('button.btn[style*="margin-top:12px"]');
   if (addB){ const upd = () => addB.textContent = '+ Add job (Job ' + (t.jobs.length + 1) + ')'; new MutationObserver(upd).observe(jobsBox, {childList: true}); }
 }
+// ---------- Easy job card (Raj, Jan 2027; approved from a sample) ----------
+// A job card filled in like the temporary one (party, Job 1, Job 2 … with paper lines, kappa board, fabrication, notes) that still makes every team sheet.
+// jobcards/<id>.easy {jtype, style, unit, l, w, h, diff, jobs [{id, name, paste, rows [{id, len, wid, paper, gsm, sheets, print, ups, rpt, name, recd, used, qty}]}],
+//   boards [{id, thick, col, note, len, wid, sheets, ups}], fab (same as the temporary card)}; the normal job card fields are worked out from it (ezSync), so sheets, PDFs, stock,
+//   orders and the design team read it like any other card. Rates are NOT on the job card (other teams read it): tmpCards/rate-<card id> {kind 'rates', rates {rowId: ₹}}.
+// Empty answers print as a blank line to fill by hand (ezBlanks). Cards made from a costing, MDF and custom boxes keep the detailed form.
+const EZ_STYLE = {rigid: [['rigid','Top & bottom'], ['shoulder','Shoulder neck'], ['magnetic','Magnetic'], ['collapsible','Collapsible'], ['slider','Slider']], carton: [['mono','Mono carton'], ['corrugated','Corrugated box']]};
+const EZ_JTYPE = [...TMP_JTYPE, ['mdf', 'MDF box'], ['custom', 'Custom box']];
+const EZ_SIG = {   // answers as they were when an older card was read into the form: while unchanged, the older card's exact details are used (ezSync)
+  size: t => [t.l, t.w, t.h, t.diff, t.unit], desc: t => t.jobs.map(j => j.name), rep: t => t.jobs.flatMap(j => j.rows.filter(ezRowUsed).map(r => r.rpt)), coat: t => [t.fab.coat, t.fab.lamType, t.fab.opt],
+  fx: t => [t.fab.fx, t.fab.fxNote], boards: t => t.boards.map(b => ({...b, id:''})), ins: t => [t.fab.ins, t.fab.insNote], fab: t => ['euro','window','neck','side'].map(k => !!t.fab[k])};
+const ezSig = (t, k) => JSON.stringify(EZ_SIG[k](t));
+const ezRow = () => ({id: uid(), len:'', wid:'', paper:'', gsm:'', sheets:'', print:'', ups:'', rpt:'', name:'', recd:'', used:'', qty:''});
+const ezJob = () => ({id: uid(), name:'', paste:false, rows:[ezRow()]});
+const ezBoard = () => ({id: uid(), thick:'', col:'', note:'', len:'', wid:'', sheets:'', ups:''});
+const ezBlank = () => ({jtype:'', style:'', unit:'mm', l:'', w:'', h:'', diff:'', jobs:[ezJob()], boards:[ezBoard()], fab:{fx:[]}});
+const ezHas = v => String(v ?? '').trim() !== '';
+const ezRowUsed = r => !!r.keep || ['name','len','wid','paper','gsm','sheets','print'].some(k => ezHas(r[k]));
+// "4+0", "4+1", "4+0+1P" (1 Pantone) → colours on the front, on the back, Pantones
+function ezPrint(t){
+  const m = String(t || '').match(/(\d+)\s*(?:\+\s*(\d+)(?!\s*p))?(?:\s*\+?\s*(\d*)\s*p(?:antone|ms)?\b)?/i);
+  return m ? {colours: +m[1], backColours: m[2] ? +m[2] || null : null, pms: m[3] != null ? +(m[3] || 1) : null} : {colours: null, backColours: null, pms: null};
+}
+const ezWords = s => String(s || '').toLowerCase().split(/[^a-z]+/).filter(Boolean).sort().join(' ');
+function ezCoat(f){   // the name as in the rate list when there is one, so the lamination roll is found in stock
+  if (!f || !f.coat) return ''; if (f.coat === 'none') return 'None'; if (f.coat === 'keep') return f.keepText || '';
+  const t = tmpCoatText(f), n = coatNames('').find(x => ezWords(x) === ezWords(t)); return n || t.charAt(0).toUpperCase() + t.slice(1);
+}
+const cardProd = c => !c.easy ? BOX[c.boxType] : !c.easy.jtype ? '' : c.easy.style || c.easy.jtype === 'print' ? (c.easy.jtype === 'print' ? 'Printing job' : BOX[c.boxType]) : c.easy.jtype === 'rigid' ? 'Rigid box' : c.easy.jtype === 'carton' ? 'Carton' : BOX[c.boxType];
+function ezSync(c){
+  const t = c.easy, f = t.fab = t.fab || {}, R = t.jtype === 'rigid', box = t.jtype === 'print' ? 'printing' : R ? t.style || 'rigid' : t.jtype === 'carton' ? t.style || 'mono' : t.jtype || '';
+  const k = t.unit === 'in' ? MM_PER_IN : 1, mm = v => ezHas(v) && n0(v) ? r2(n0(v) * k) : null, seen = {};
+  const sheets = (t.jobs || []).flatMap((j, ji) => (j.rows || []).filter(ezRowUsed).map((r, i) => {
+    const jn = String(j.name || '').trim() || (t.jobs.length > 1 ? 'Job ' + (ji + 1) : ''), rn = String(r.name || '').trim();
+    let name = t.plain && rn ? rn : [jn, rn && rn.toLowerCase() !== jn.toLowerCase() ? rn : ''].filter(Boolean).join(' – ') || 'Sheet ' + (i + 1);
+    if (seen[name]) name += ' (' + (++seen[name]) + ')'; else seen[name] = 1;
+    const now = {name, paper: r.paper || '', gsm: ezHas(r.gsm) ? n0(r.gsm) : null, L: ezHas(r.len) ? n0(r.len) : null, W: ezHas(r.wid) ? n0(r.wid) : null, ups: /^\s*\d+(\.\d+)?\s*$/.test(r.ups) ? (n0(r.ups) ? n0(r.ups) + ' ups' : '') : String(r.ups || '').trim(), count: n0(r.sheets) || null, ...ezPrint(r.print), rpt: r.rpt || '', paste: (R && !!j.paste) || box === 'mdf'};
+    if (!r.keep) return now;
+    const out = {...clone(r.keep.s), rpt: now.rpt, paste: now.paste}, v = r.keep.v, is = k => String(r[k] ?? '') === String(v[k] ?? '');   // only what was changed in the form replaces the older card's sheet
+    [['name','name'], ['paper','paper'], ['gsm','gsm'], ['len','L'], ['wid','W'], ['sheets','count']].forEach(([a, b]) => { if (!is(a)) out[b] = now[b]; });
+    if (!is('ups')){ out.ups = now.ups; ['upsN','upsText','pastels','vars'].forEach(k => delete out[k]); } if (!is('print')) Object.assign(out, {colours: now.colours, backColours: now.backColours, pms: now.pms, pantone: '', backPms: null, backPantone: ''});
+    return out; }));
+  const rep = sheets.filter(s => s.rpt === 'repeat').map(s => s.name), nw = sheets.filter(s => s.rpt !== 'repeat').map(s => s.name), tools = {};
+  sheets.forEach(s => { if (s.rpt !== 'repeat'){ tools['plate:' + s.name] = {choice:'new'}; tools['die:' + s.name] = {choice:'new'}; } });
+  const mixed = rep.length > 0 && nw.length > 0, boards = R || ['corrugated','custom'].includes(box) ? (t.boards || []).filter(b => tmpBoardText(b) || b.ply || ezHas(b.len) || n0(b.sheets)) : [];
+  Object.assign(c, {boxType: box, description: (t.jobs || []).map(j => String(j.name || '').trim()).filter(Boolean).join(', '),
+    l: t.jtype === 'print' ? null : mm(t.l), w: t.jtype === 'print' ? null : mm(t.w), h: t.jtype === 'print' ? null : mm(t.h), diff: box === 'rigid' ? mm(t.diff) : null,
+    making: GROOVE_ONLY.has(box) ? 'grooving' : R ? c.making || '' : '', inPrint: R ? c.inPrint || '' : '', boardThick: boards.length ? String(boards[0].thick || '') : '', sheets,
+    coat: ezCoat(f), fx: (f.fx || []).map(x => ({kind: x, part: String(f.fxNote || '').trim(), sheet:'', blocks:'', colour:''})),
+    boards: boards.map(b => ({...(b.ply ? {ply: b.ply, flute: b.flute || '', linerGsm: b.linerGsm ?? null, fluteGsm: b.fluteGsm ?? null} : {}), type: b.ply ? cardBoardText(b).replace('  flute', '') : [(TMP_BOARD_COL.find(x => x[0] === b.col) || [])[1], String(b.note || '').trim()].filter(Boolean).join(', ') || 'Kappa board', thick: b.thick || '', L: n0(b.len) || null, W: n0(b.wid) || null, count: n0(b.sheets) || null, ups: n0(b.ups) || null})),
+    inserts: f.ins && f.ins !== 'none' ? [{type: f.ins === 'foam' ? 'foam' : (TMP_INSERT.find(x => x[0] === f.ins) || [])[1], material: String(f.insNote || '').trim()}] : [],
+    dies: f.die === 'no' ? 0 : c.dies ?? null, fab: {euro: !!f.euro, window: !!f.window, neck: !!f.neck, side: !!f.side}, notesFab: '',
+    repeat: rep.length ? 'yes' : nw.length && sheets.every(s => s.rpt) ? 'no' : '', mixed, repNames: rep, newNames: nw, reuse: {art: mixed ? 'changed' : 'same', artNote:'', tools}});
+  if (!Array.isArray(c.acc)) c.acc = [];
+  for (const [k, v] of Object.entries(t.keep || {})) if (v.sig === ezSig(t, k)) Object.assign(c, clone(v.out));
+  // answers this product's sheets have no place of their own for (e.g. an insert in a carton) go to the fabrication team as a note, so nothing typed is lost
+  const P = partsFor(c); c.notesFab = [String(f.note || '').trim(), !P.includes('insert') && insertText(c) ? 'Insert: ' + insertText(c) : '', ...(P.includes('fab') ? [] : [f.side && 'Side pasting', f.window && 'Window pasting', f.euro && 'Euro slot', f.neck && 'Manual neck pasting'])].filter(Boolean).join('. ');
+  return c;
+}
+// An older job card (detailed form, or made from a costing) read into the form. Nothing is lost: see EZ_SIG and row.keep.
+function cardToEasy(c){
+  const pick = (...k) => Object.fromEntries(k.map(x => [x, clone(c[x] ?? null)])), D = dieWork(c), rigid = RIGID.has(c.boxType), t = {...ezBlank(), plain: true};
+  t.jtype = rigid ? 'rigid' : ['mono','corrugated'].includes(c.boxType) ? 'carton' : c.boxType === 'printing' ? 'print' : c.boxType || ''; t.style = rigid || t.jtype === 'carton' ? c.boxType : '';
+  ['l','w','h','diff'].forEach(k => t[k] = c[k] == null ? '' : String(c[k]));
+  const rowOf = s => { const ch = ((c.reuse && c.reuse.tools) || {})['plate:' + s.name], r = {...ezRow(), len: s.L ?? '', wid: s.W ?? '', paper: s.paper || '', gsm: s.gsm ?? '', sheets: s.count ?? '', ups: String(s.ups || '').replace(/^\s*(\d+)\s*ups?\s*$/i, '$1'), name: s.name || '',
+      print: s.colours || n0(s.pms) || n0(s.backColours) ? n0(s.colours) + '+' + n0(s.backColours) + (n0(s.pms) ? '+' + n0(s.pms) + 'P' : '') : '', rpt: c.repeat === 'yes' ? (ch && ch.choice === 'new' ? 'new' : 'repeat') : c.repeat === 'no' ? 'new' : ''};
+    r.keep = {s: clone(s), v: {...r}}; return r; };
+  const jobs = D.pasted && D.pastels.length && D.others.length ? [[c.description || '', D.pastels, rigid], ['', D.others, false]] : [[c.description || '', c.sheets || [], rigid && !!D.pastels.length]];
+  t.jobs = jobs.map(([name, list, paste]) => ({...ezJob(), name, paste, rows: list.length ? list.map(rowOf) : [ezRow()]}));
+  if ((c.boards || []).length) t.boards = c.boards.map(b => ({...ezBoard(), thick: b.thick ?? '', note: b.ply ? '' : b.type || '', len: b.L ?? '', wid: b.W ?? '', sheets: b.count ?? '', ups: b.ups ?? '', ...(b.ply ? {ply: b.ply, flute: b.flute || '', linerGsm: b.linerGsm ?? null, fluteGsm: b.fluteGsm ?? null} : {})}));
+  const f = t.fab;
+  if (/^none$/i.test(c.coat || '')) f.coat = 'none';
+  else if (c.coat){ const w = ezWords(c.coat);
+    for (const [k, l] of TMP_LAM_TYPE) for (const o of TMP_COAT_OPTS[k]) if (ezWords(l + ' lamination ' + o) === w) Object.assign(f, {coat:'lam', lamType: k, opt: o});
+    for (const k of ['hybrid', 'varnish']) for (const o of TMP_COAT_OPTS[k]) if (ezWords(o) === w) Object.assign(f, {coat: k, opt: o});
+    if (!f.coat) Object.assign(f, {coat:'keep', keepText: c.coat}); }
+  f.fx = [...new Set((c.fx || []).map(x => x.kind).filter(Boolean))];
+  f.fxNote = (c.fx || []).filter(x => x.kind).map(x => { const d = [x.colour, x.part, x.sheet ? 'on ' + x.sheet : '', n0(x.blocks) ? n0(x.blocks) + (n0(x.blocks) === 1 ? ' block' : ' blocks') : ''].filter(Boolean).join(', '); return d ? (c.fx.length > 1 ? FX[x.kind] + ': ' : '') + d : ''; }).filter(Boolean).join('; ');
+  const ins = (c.inserts || []).filter(i => i.type); if (ins.length){ f.ins = ins[0].type === 'foam' ? 'foam' : /plastic/i.test(ins[0].type) ? 'plastic' : 'card'; f.insNote = insertText({...c, inserts: ins}).replace(/^Foam, /, ''); }
+  Object.assign(f, {euro: !!(c.fab || {}).euro, window: !!(c.fab || {}).window, neck: !!(c.fab || {}).neck, side: partsFor(c).includes('fab'), die: c.dies != null && c.dies !== '' ? (n0(c.dies) ? 'yes' : '') : '', note: c.notesFab || ''});
+  const K = (k, out) => { t.keep[k] = {sig: ezSig(t, k), out}; }; t.keep = {};
+  K('size', pick('l','w','h','diff')); K('desc', pick('description')); K('rep', {...pick('repeat','reuse'), mixed: false}); K('coat', pick('coat')); K('fx', pick('fx')); K('boards', pick('boards','boardThick')); K('ins', pick('inserts')); K('fab', {fab: {...(c.fab || {}), side: f.side}});
+  return t;
+}
+// The Colours column already says “+ 1 Pantone”; an empty Pantone column only takes room.
+const ezNoPantone = b => { const i = b.table ? b.table.heads.indexOf('Pantone') : -1; return i < 0 || b.table.rows.some(r => r[i]) ? b : {...b, table: {...b.table, heads: b.table.heads.filter((_, k) => k !== i), rows: b.table.rows.map(r => r.filter((_, k) => k !== i))}}; };
+// Words the sheets use for an answer not given → a line to write on.
+const ezBlanks = x => typeof x === 'string' ? x.replace(/Box making not set/g, 'Grooving / half cut: ________').replace(/number not set|dies not set/g, '____ dies').replace(/sheets not set/g, '____ sheets').replace(/ \(repeat job not marked\)/g, '').replace(/\((size )?not set\)|not set/gi, '________')
+  : Array.isArray(x) ? x.map(ezBlanks) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ezBlanks(v)])) : x;
+function ezMissing(c){
+  const t = c.easy, f = t.fab || {}, m = missingFor(c).filter(x => !/number of blocks|foil colour|^Packing|^Coating|^Number of dies|^Repeat job|^Insert type/.test(x));
+  if (!t.jtype) return ['Job type', ...m.filter(x => !/^(Box size|Kappa|Board)/.test(x))];
+  if (!t.style && EZ_STYLE[t.jtype]) m.unshift(t.jtype === 'rigid' ? 'Box style' : 'Which carton');
+  if (t.jtype === 'print') for (let i = m.length - 1; i >= 0; i--) if (/size L/.test(m[i])) m.splice(i, 1);
+  if (t.jtype === 'rigid' && !t.jobs.some(j => j.paste)) m.push('Which job is pasted on the board');
+  if (t.jtype === 'carton' || t.jtype === 'custom') for (let i = m.length - 1; i >= 0; i--) if (/^Kappa board/.test(m[i])) m.splice(i, 1);
+  if (t.style === 'corrugated' && !t.boards.some(b => b.ply)) m.push('Number of ply'); if (t.jtype === 'carton' && !c.pack) m.push('Packing'); if (t.jtype === 'mdf' && !c.mdfBoard) m.push('MDF board');
+  if (c.sheets.some(s => !s.rpt)) m.push('New or repeat');
+  if (!f.coat) m.push('Coating'); if (!partsFor(c).includes('die')){} else if (!f.die) m.push('Die cutting (yes or no)'); else if (f.die === 'yes' && !n0(c.dies)) m.push('Number of dies');
+  return m;
+}
+const ezFromTmp = t => ({...ezBlank(), jtype: t.jtype || '', fab: {fx:[], ...clone(t.fab || {})},
+  jobs: tmpJobs(t).map(j => ({...ezJob(), name: j.name || '', rows: (j.rows || []).filter(tmpRowUsed).map(r => { const x = tmpFixRow({...r}), o = ezRow(); Object.keys(o).forEach(k => { if (k !== 'id' && x[k] != null) o[k] = x[k]; }); o._rate = x.rate; return o; })})),
+  boards: tmpBoards(t).length ? tmpBoards(t).map(b => ({...ezBoard(), thick: b.thick || '', col: b.col || '', note: b.note || ''})) : [ezBoard()]});
+// The small A5 card from the same answers.
+const ezA5 = c => { const f = c.easy.fab || {}, x = [String(f.note || '').trim(), f.neck ? 'Manual neck pasting' : '', (c.acc || []).filter(a => a.name).length ? 'Accessories: ' + c.acc.filter(a => a.name).map(a => a.name + (a.perBox ? ' × ' + a.perBox : '')).join(', ') : '', c.mdfBoard && c.boxType === 'mdf' ? 'MDF board: ' + c.mdfBoard : ''].filter(Boolean).join('  ·  ');
+  return {no: c.id, date: c.date, party: c.client, jtype: c.easy.jtype, jobs: c.easy.jobs, boards: c.easy.boards, fab: {...f, note: x}, notes: c.notes, _title: 'Job card ' + c.id, _bn: c.boxType === 'corrugated' ? 'Corrugation' : 'Kappa board',
+    _bl: c.boards.map(b => [b.thick ? b.thick + ' mm' : '', b.type].filter(Boolean).join(' · ')).filter(Boolean)}; };
+function cardFromTmp(t, series, repeat){
+  const e = ezFromTmp(t), rates = {}; if (repeat) e.jobs.forEach(j => j.rows.forEach(r => { r.rpt = 'repeat'; r.recd = ''; r.used = ''; })); e.jobs.forEach(j => { if (!j.rows.length) j.rows.push(ezRow()); j.rows.forEach(r => { if (n0(r._rate)) rates[r.id] = r._rate; delete r._rate; }); });
+  if (!e.jobs.length) e.jobs.push(ezJob());
+  const c = ezSync(blankCard(series, {client: t.party || '', date: repeat ? today() : t.date || today(), notes: t.notes || '', easy: e, ...(repeat ? {repeatOf: t.no} : {fromTmp: t.id})}));
+  S.cards.set(c.id, c); flush('jobcards/' + c.id, () => clone(c));
+  if (Object.keys(rates).length){ const d = {id: 'rate-' + c.id, kind:'rates', rates}; S.ezRates.set(d.id, d); flush('tmpCards/' + d.id, () => clone(d)); }
+  const o = !repeat && S.tmpCards.get(t.id); if (o){ o.cardId = c.id; flush('tmpCards/' + o.id, () => clone(o)); }
+  syncCardStock(c, 'Job card created from ' + t.no);
+  S.tmpOpen = null; S.tmpDraft = null; S.cardTab = 'edit'; if (repeat) S.repeatNew = c.id; go('card', c.id);
+}
+function ezA5Html(c){
+  const t = ezA5(c), nf = v => n0(v) ? fmtN(n0(v), 2) : '', b = t._bl, fp = tmpFabParts(t.fab);
+  return h('div',{class:'eza5'}, h('div',{class:'hd'}, h('span',{}, 'JOB CARD'), h('span',{}, billCfg().name || 'Vintage Offset')),
+    h('div',{class:'st'}, [['Job card no.', t.no], ['Date', fmtDate(t.date)], ['Job type', tmpJType(t)], ['Party name', t.party], ['Jobs', t.jobs.map((j, i) => (i + 1) + ') ' + (j.name || 'Job ' + (i + 1))).join('  ')]].map(([k, v]) => h('div',{}, h('span',{}, k), h('b',{}, v || '-')))),
+    h('table',{class:'nocard'}, h('thead',{}, h('tr',{}, ['#', 'Sheet size', 'Paper', 'GSM', 'Sheets', 'Printing', 'New / Repeat', 'Job name'].map(x => h('th',{}, x)))),
+      h('tbody',{}, t.jobs.flatMap((j, i) => [h('tr',{class:'j'}, h('td',{colspan:'8'}, 'Job ' + (i + 1) + (j.name ? ' — ' + j.name : ''))), ...j.rows.filter(ezRowUsed).map((r, n) => h('tr',{}, [n + 1, ezHas(r.len) || ezHas(r.wid) ? (r.len || '?') + ' x ' + (r.wid || '?') : '', r.paper, r.gsm, nf(r.sheets), r.print, r.rpt === 'repeat' ? 'Repeat job' : r.rpt === 'new' ? 'New job' : '', String(r.name || '').toUpperCase()].map(x => h('td',{}, String(x ?? '')))))]))),
+    b.length ? h('div',{class:'rw'}, h('b',{}, t._bn + '  '), b.join('  |  ')) : null, fp.length ? h('div',{class:'rw'}, h('b',{}, 'Fabrication  '), fp.join('  ·  ')) : null,
+    t.notes ? h('div',{class:'rw'}, h('b',{}, 'Remarks  '), t.notes) : null, h('div',{class:'sg'}, h('span',{}, 'Checked by')));
+}
+function ezEditor(c, redraw){
+  const t = c.easy, f = t.fab = t.fab || {fx:[]}, R = t.jtype === 'rigid', PR = t.jtype === 'print', CR = t.style === 'corrugated', CT = t.jtype === 'carton', ro = isRO();
+  t.jobs = t.jobs && t.jobs.length ? t.jobs : [ezJob()]; t.boards = t.boards && t.boards.length ? t.boards : [ezBoard()];
+  const box = h('div',{class:'ez'}), left = h('p',{class:'ezleft'}), rid = 'rate-' + c.id;
+  const miss = () => { const m = ezMissing(c); left.replaceChildren(...(m.length ? [h('b',{}, 'Still empty (you can print anyway and fill it in by hand): '), m.join(' · ')] : ['Everything the sheets need is filled in.'])); };
+  const touch = () => { ezSync(c); touchCard(); miss(); };
+  const again = () => { const y = window.scrollY; draw(); window.scrollTo(0, y); };
+  const I = (o, k, a) => h('input',{value: o[k] ?? '', oninput: e => { o[k] = e.target.value; touch(); }, ...(a || {})});
+  const N = (o, k, a) => I(o, k, {type:'number', inputmode:'decimal', step:'any', ...(a || {})});
+  const F = (l, el, cls) => h(el.tagName === 'DIV' ? 'div' : 'label',{class:'ezf ' + (cls || '')}, h('span',{class:'ezl'}, l), el);
+  const B = (o, k, opts, after) => { const d = h('div',{class:'ezbtns', role:'group'}), g = () => d.replaceChildren(...opts.map(([v, l]) => h('button',{type:'button', class:'btn' + (o[k] === v ? ' primary' : ''), 'aria-pressed': String(o[k] === v), onclick:() => { o[k] = o[k] === v ? '' : v; touch(); after ? after() : g(); }}, l))); g(); return d; };
+  const L = (o, k, opts, after, lbl) => h('select',{'aria-label': lbl || null, onchange: e => { o[k] = e.target.value; touch(); if (after) after(); }}, h('option',{value:'', selected: !o[k]}, 'Choose…'), opts.map(([v, l]) => h('option',{value: v, selected: o[k] === v}, l)));
+  const K = (l, on, fn) => h('label',{class:'eztick'}, h('input',{type:'checkbox', checked: on, onchange: e => { fn(e.target.checked); touch(); }}), l);
+  const draw = () => {
+    const money = tmpOK(), more = S.ezMore ?? (S.ezMore = (() => { try { return localStorage.getItem('fb-ez-more') === '1'; } catch(e){ return false; } })());
+    const rateOf = id => ((S.ezRates.get(rid) || {}).rates || {})[id] ?? '';
+    const setRate = (id, v) => { const d = clone(S.ezRates.get(rid) || {id: rid, kind:'rates', rates:{}}); if (ezHas(v)) d.rates[id] = v; else delete d.rates[id]; S.ezRates.set(rid, d); pageSave('tmpCards/' + rid, () => clone(d)); };
+    const totAll = h('div',{class:'tmpgrand'}), sum = rows => rows.reduce((a, r) => a + r2(n0(r.qty) * n0(rateOf(r.id))), 0);
+    const drawTot = () => { const rows = t.jobs.flatMap(j => j.rows); totAll.replaceChildren(h('span',{}, 'Sheets recd. ', h('b',{}, fmtN(rows.reduce((a, r) => a + n0(r.recd), 0)))), h('span',{}, 'Sheets used ', h('b',{}, fmtN(rows.reduce((a, r) => a + n0(r.used), 0)))), ...(money ? [h('span',{class:'tmpgamt'}, 'Total amount ', h('b',{}, rs(sum(rows))))] : [])); };
+    const jobCards = t.jobs.map((j, ji) => {
+      const tb = h('tbody',{});
+      const rows = focus => { tb.replaceChildren(...j.rows.map((r, i) => {
+        const amt = h('td',{class:'ezamt'}), am = () => { amt.textContent = n0(r.qty) && n0(rateOf(r.id)) ? rs(r2(n0(r.qty) * n0(rateOf(r.id)))) : '—'; drawTot(); };
+        const c1 = (k, l) => h('td',{class:'n'}, N(r, k, {'aria-label': l + ', line ' + (i + 1), oninput: e => { r[k] = e.target.value; touch(); am(); }}));
+        const tr = h('tr',{}, h('td',{class:'ezi'}, String(i + 1)), more ? c1('recd', 'Full sheets received') : null, c1('len', 'Length'), c1('wid', 'Width'), h('td',{}, I(r, 'paper', {placeholder:'e.g. Art paper', list:'ez-papers', 'aria-label':'Paper'})), c1('gsm', 'GSM'), c1('sheets', 'Sheets'),
+          h('td',{}, I(r, 'print', {placeholder:'4+0', 'aria-label':'Printing'})), h('td',{class:'n'}, I(r, 'ups', {'aria-label': 'Ups, line ' + (i + 1), title: r.ups || ''})), h('td',{}, L(r, 'rpt', [['new', 'New'], ['repeat', 'Repeat']], again, 'New or repeat')), h('td',{}, I(r, 'name', {placeholder:'e.g. Pagoda top', class:'ezname', 'aria-label':'Name of sheet'})),
+          more ? [c1('used', 'Full sheets used'), c1('qty', 'Qty'), ...(money ? [h('td',{class:'n'}, h('input',{type:'number', inputmode:'decimal', step:'any', value: rateOf(r.id), 'aria-label':'Rate', oninput: e => { setRate(r.id, e.target.value); am(); }})), amt] : [])] : null,
+          h('td',{class:'ezacts'}, h('button',{type:'button', class:'iconbtn', title:'Duplicate this line', 'aria-label':'Duplicate line ' + (i + 1), onclick:() => { const n = {...r, id: uid(), name:''}; j.rows.splice(i + 1, 0, n); if (ezHas(rateOf(r.id))) setRate(n.id, rateOf(r.id)); touch(); rows(i + 1); }}, '⧉'),
+            h('button',{type:'button', class:'iconbtn', title:'Remove line', 'aria-label':'Remove line ' + (i + 1), onclick:() => { setRate(r.id, ''); j.rows.splice(i, 1); if (!j.rows.length) j.rows.push(ezRow()); touch(); rows(); }}, '×')));
+        am(); return tr; }));
+        drawTot(); if (focus != null){ const ns = tb.querySelectorAll('.ezname'); if (ns[focus]) ns[focus].focus(); } };
+      rows();
+      const W = [30, more && 84, 72, 72, 132, 68, 82, 96, t.jobs.some(j => j.rows.some(r => String(r.ups || '').length > 5)) ? 190 : 66, 108, null, ...(more ? [84, 78, ...(money ? [78, 104] : [])] : []), 74].filter(x => x !== false);
+      return h('section',{class:'card ezcard'},
+        h('div',{class:'ezjob'}, h('span',{class:'tmpjobno'}, 'Job ' + (ji + 1)), I(j, 'name', {placeholder:'e.g. Puzzle', class:'ezjobname', 'aria-label':'Job ' + (ji + 1) + ' name'}),
+          R ? K('Pasted on the board', !!j.paste, v => j.paste = v) : null,
+          t.jobs.length > 1 ? h('button',{type:'button', class:'linkbtn', style:'color:var(--muted)', onclick:() => { if (!confirm('Remove Job ' + (ji + 1) + (j.name ? ' (' + j.name + ')' : '') + ' and its lines?')) return; j.rows.forEach(r => { if (ezHas(rateOf(r.id))) setRate(r.id, ''); }); t.jobs.splice(ji, 1); touch(); again(); }}, 'Remove job') : null),
+        h('div',{class:'tablebox eztbl' + (more ? ' more' : '')}, h('table',{class:'nocard'}, h('colgroup',{}, W.map(w => h('col', w ? {style:'width:' + w + 'px'} : {}))),
+          h('thead',{}, h('tr',{}, h('th',{}, '#'), more ? h('th',{class:'n'}, 'Full sheets recd.') : null, h('th',{class:'n'}, 'Length'), h('th',{class:'n'}, 'Width'), h('th',{}, 'Paper'), h('th',{class:'n'}, 'GSM'), h('th',{class:'n'}, 'Sheets'), h('th',{}, 'Printing'), h('th',{class:'n'}, 'Ups'), h('th',{}, 'New / repeat'), h('th',{}, 'Name of sheet'),
+            more ? [h('th',{class:'n'}, 'Full sheets used'), h('th',{class:'n'}, 'Qty'), ...(money ? [h('th',{class:'n'}, 'Rate'), h('th',{class:'n'}, 'Total')] : [])] : null, h('th',{}, h('span',{class:'sr'}, 'Copy or remove')))), tb)),
+        h('button',{type:'button', class:'inv-link', style:'margin-top:8px', onclick:() => { j.rows.push(ezRow()); touch(); rows(j.rows.length - 1); }}, icon('plus'), ' Add paper line to Job ' + (ji + 1)));
+    });
+    const accCard = () => h('section',{class:'card ezcard'}, h('h2',{class:'ezh'}, 'Accessories'), c.acc.map((a, i) => h('div',{class:'ezrow'}, F('Name', I(a, 'name', {list:'ez-acc', placeholder:'e.g. Magnets'})), F('Per box', numIn(a.perBox, v => { a.perBox = v; touch(); }, {style:'width:100px'})), F('Details', I(a, 'details', {placeholder:'e.g. black satin, 10 mm'}), 'grow'),
+        h('button',{type:'button', class:'iconbtn', title:'Remove', 'aria-label':'Remove accessory ' + (i + 1), onclick:() => { c.acc.splice(i, 1); touch(); again(); }}, '×'))),
+      h('button',{type:'button', class:'inv-link', style: c.acc.length ? 'margin-top:8px' : '', onclick:() => { c.acc.push({name:'', perBox: null, details:''}); touch(); again(); }}, icon('plus'), ' Add accessory'), h('datalist',{id:'ez-acc'}, ['Magnets', 'Ribbon', 'Handle', 'Envelope', 'Thank you card', 'Mono carton'].map(v => h('option',{value: v}))));
+    const instr = () => h('details',{class:'card ezcard', open: ['notesDesign','notesPrint','notesDie','notesMake'].some(k => ezHas(c[k]))}, h('summary',{class:'ezsum'}, 'Special instructions for one team (optional)'),
+      h('div',{class:'ezgrid', style:'margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))'}, teamsFor(c).filter(x => x.k !== 'fab').map(x => F(x.n, h('textarea',{rows:'2', oninput: e => { c[x.note] = e.target.value; touch(); }}, c[x.note] || '')))));
+    const ck = f.coat === 'lam' ? f.lamType : f.coat, opts = TMP_COAT_OPTS[ck], rep = t.jobs.some(j => j.rows.some(r => r.rpt === 'repeat')), groove = GROOVE_ONLY.has(t.style);
+    box.replaceChildren(...[
+      h('section',{class:'card ezcard'},
+        h('div',{class:'ezgrid'}, F('Job card no.', h('input',{value: c.id, readonly: true})), F('Date', h('input',{type:'date', value: c.date || '', onchange: e => { c.date = e.target.value; touch(); }})),
+          F('Party name', h('input',{value: c.client || '', list:'known-clients', autocomplete:'off', placeholder:'Type or pick the client', oninput: e => { c.client = e.target.value; touch(); const el = $('#jc-title'); if (el) el.textContent = c.id + ' · ' + (c.client || 'No client'); }}), 'w2'), clientList(),
+          F('Quantity (pcs)', numIn(c.qty, v => { c.qty = v; touch(); })), F('Delivery due', h('input',{type:'date', value: c.due || '', onchange: e => { c.due = e.target.value; touch(); }}))),
+        h('div',{class:'ezrow'}, F('Job type', B(t, 'jtype', EZ_JTYPE, () => { t.style = ''; touch(); redraw(); })), EZ_STYLE[t.jtype] ? F(R ? 'Box style' : 'Which carton', B(t, 'style', EZ_STYLE[t.jtype], redraw)) : null)),
+      PR || !t.jtype ? null : h('section',{class:'card ezcard'}, h('h2',{class:'ezh'}, R ? 'Tray size and making' : 'Box size'),
+        h('div',{class:'ezrow'}, F(R ? 'Tray size L × W × H' : 'Box size L × W × H', h('div',{class:'ezx'}, N(t, 'l', {'aria-label':'Length'}), '×', N(t, 'w', {'aria-label':'Width'}), '×', N(t, 'h', {'aria-label':'Height'}),
+            h('select',{'aria-label':'Unit', onchange: e => { t.unit = e.target.value; touch(); }}, h('option',{value:'mm', selected: t.unit !== 'in'}, 'mm'), h('option',{value:'in', selected: t.unit === 'in'}, 'inch')))),
+          t.style === 'rigid' ? F('Height difference (' + (t.unit === 'in' ? 'inch' : 'mm') + ')', N(t, 'diff', {style:'width:130px'})) : null,
+          R && !groove ? F('Box making', B(c, 'making', [['grooving', 'Grooving'], ['halfcut', 'Half cut']])) : null,
+          R ? F('Inside paper printed?', B(c, 'inPrint', [['yes', 'Yes'], ['no', 'No']])) : null)),
+      ...jobCards,
+      h('div',{class:'ezbar'}, h('button',{type:'button', class:'btn', onclick:() => { t.jobs.push(ezJob()); touch(); again(); const ns = box.querySelectorAll('.ezjobname'); ns[ns.length - 1].focus(); }}, '+ Add job (Job ' + (t.jobs.length + 1) + ')'),
+        h('button',{type:'button', class:'linkbtn', onclick:() => { S.ezMore = !more; try { localStorage.setItem('fb-ez-more', S.ezMore ? '1' : '0'); } catch(e){} again(); }}, (more ? 'Hide' : 'Show') + (money ? ' sheets received, used and rates' : ' sheets received and used')),
+        rep ? h('label',{class:'ezrep'}, 'Repeat of job card no.', h('input',{value: c.repeatOf || '', list:'ez-cards', autocomplete:'off', placeholder:'e.g. CO-112', oninput: e => { c.repeatOf = e.target.value.trim(); touch(); }})) : null),
+      more ? h('section',{class:'card ezcard'}, totAll) : null,
+      t.jtype === 'mdf' ? h('section',{class:'card ezcard'}, h('h2',{class:'ezh'}, 'MDF board'), F('Thickness, vendor or other details', h('input',{value: c.mdfBoard || '', placeholder:'e.g. 5 mm, vendor name', oninput: e => { c.mdfBoard = e.target.value; touch(); }}), 'grow')) : null,
+      R || CR || t.jtype === 'custom' ? h('section',{class:'card ezcard'}, h('h2',{class:'ezh'}, CR ? 'Corrugation' : 'Kappa board'), t.boards.map((b, i) => h('div',{class:'ezrow'},
+          ...(CR ? [F('Ply', B(b, 'ply', [[3, '3 ply'], [5, '5 ply'], [7, '7 ply']])), F('Flute', I(b, 'flute', {placeholder:'e.g. B', style:'width:90px'}))] : [F('Thickness (mm)', I(b, 'thick', {list:'ez-thick', inputmode:'decimal', placeholder:'e.g. 2.4', style:'width:120px'})), F('Colour', B(b, 'col', TMP_BOARD_COL))]),
+          F('Sheet size (inch)', h('div',{class:'ezx'}, N(b, 'len', {'aria-label':'Board length'}), '×', N(b, 'wid', {'aria-label':'Board width'}))), F('Sheets', N(b, 'sheets', {style:'width:100px'})), F('Ups', N(b, 'ups', {style:'width:76px'})), CR ? null : F('Notes', I(b, 'note', {placeholder:'e.g. for lid'}), 'grow'),
+          t.boards.length > 1 ? h('button',{type:'button', class:'iconbtn', title:'Remove board', 'aria-label':'Remove board ' + (i + 1), onclick:() => { t.boards.splice(i, 1); touch(); again(); }}, '×') : null)),
+        h('button',{type:'button', class:'inv-link', style:'margin-top:8px', onclick:() => { t.boards.push(ezBoard()); touch(); again(); }}, icon('plus'), ' Add another board')) : null,
+      h('section',{class:'card ezcard'}, h('h2',{class:'ezh'}, 'Fabrication (for all jobs)'),
+        h('div',{class:'ezrow'}, F('Coating', L(f, 'coat', f.keepText ? [['keep', f.keepText], ...TMP_COAT] : TMP_COAT, () => { f.lamType = ''; f.opt = ''; touch(); again(); })), f.coat === 'lam' ? F('Lamination type', L(f, 'lamType', TMP_LAM_TYPE, () => { f.opt = ''; touch(); again(); })) : null,
+          opts ? F(f.coat === 'lam' ? 'Finish' : f.coat === 'hybrid' ? 'Which hybrid' : 'Which varnish', L(f, 'opt', opts.map(x => [x, x]))) : null, F('Die cutting', B(f, 'die', [['yes', 'Yes'], ['no', 'No']], again)),
+          f.die === 'yes' ? F('No. of dies', numIn(c.dies || null, v => { c.dies = v; touch(); }, {style:'width:100px'})) : null),
+        h('div',{class:'ezrow'}, F('Special effects', h('div',{class:'ezticks'}, TMP_FX.map(([k, l]) => K(l, (f.fx || []).includes(k), on => f.fx = (f.fx || []).filter(x => x !== k).concat(on ? [k] : []))))), F('Details', I(f, 'fxNote', {placeholder:'e.g. gold foil on logo'}), 'grow')),
+        h('div',{class:'ezrow'}, F('Inserts', B(f, 'ins', TMP_INSERT, again)), f.ins && f.ins !== 'none' ? F('Details', I(f, 'insNote', {placeholder:'e.g. 5 mm white EVA foam, 2 cavities'}), 'grow') : null),
+        h('div',{class:'ezrow'}, F('Also', h('div',{class:'ezticks'}, [...TMP_EXTRAS, ...(CT || f.neck ? [['neck', 'Manual neck pasting']] : [])].map(([k, l]) => K(l, !!f[k], v => f[k] = v)))), F('Anything else', I(f, 'note', {placeholder:'Write here'}), 'grow')),
+        CT ? h('div',{class:'ezrow'}, F('Packing', B(c, 'pack', [['sheet', 'In sheets'], ['carton', 'In cartons']]))) : null),
+      PR || CT || !t.jtype ? null : accCard(),
+      instr(),
+      h('section',{class:'card ezcard'}, F('Notes', h('textarea',{rows:'2', placeholder:'Shown on every sheet', oninput: e => { c.notes = e.target.value; touch(); }}, c.notes || ''))),
+      h('section',{class:'card ezcard'}, left),
+      h('datalist',{id:'ez-papers'}, tmpPapers().map(v => h('option',{value: v}))), h('datalist',{id:'ez-thick'}, THICK.map(v => h('option',{value: v}))),
+      h('datalist',{id:'ez-cards'}, [...S.cards.values()].filter(x => x.id !== c.id).map(x => h('option',{value: x.id}, [x.client, x.description].filter(Boolean).join(' · '))))].filter(Boolean));
+    miss();
+  };
+  draw(); return box;
+}
 async function buildTmpPdf(t){
   // A5 (landscape, half an A4 sheet) when it fits; longer cards go on A4, then more A4 pages (Raj, Dec 2026)
   // always A5 landscape (Raj, Dec 2026); a long card carries on to more A5 pages
   // The card is laid out wide, then turned to the right onto an upright A5 page (Raj, 2 Jan 2027: the printer takes the paper upright, a wide page did not print properly).
   const {PDFDocument, degrees} = await loadPdfLib(), W = 595.28, H = 419.53, wide = await buildTmpPdfAt(t, W, H, true);
-  const doc = await PDFDocument.create(), src = await PDFDocument.load(wide); doc.setTitle('Temporary job card ' + t.no);
+  const doc = await PDFDocument.create(), src = await PDFDocument.load(wide); doc.setTitle(t._title || 'Temporary job card ' + t.no);
   for (const p of await doc.embedPages(src.getPages())) doc.addPage([H, W]).drawPage(p, {x: 0, y: W, rotate: degrees(-90)});
   return await doc.save();
 }
 async function buildTmpPdfAt(t, W, H, more){
   // Firstbox branded; each paper line written the old software's way (18X19/3300 SH/4+0/RPT- PAGODA TOP); no rates (Raj, Dec 2026)
   const cfg = billCfg(), {PDFDocument, StandardFonts, rgb} = await loadPdfLib();
-  const doc = await PDFDocument.create(); doc.setTitle('Temporary job card ' + t.no);
+  const doc = await PDFDocument.create(); doc.setTitle(t._title || 'Temporary job card ' + t.no);
   const F = await doc.embedFont(StandardFonts.Helvetica), FB = await doc.embedFont(StandardFonts.HelveticaBold);
   const M = 32, BW = W - 2 * M;
   const OR = rgb(0.92, 0.38, 0.137), INK = rgb(0.1, 0.1, 0.12), GREY = rgb(0.42, 0.42, 0.45), WHITE = rgb(1, 1, 1), LINE = rgb(0.86, 0.86, 0.88), SOFT = rgb(0.965, 0.965, 0.97), PEACH = rgb(0.992, 0.922, 0.875);
@@ -16261,10 +16510,10 @@ async function buildTmpPdfAt(t, W, H, more){
   });
   HL(y + 2, 1);
   y -= 12;
-  { const bl = t.jtype === 'rigid' ? tmpBoards(t).map(tmpBoardText) : [];   // Kappa board line (above Fabrication)
+  { const bl = t._bl || (t.jtype === 'rigid' ? tmpBoards(t).map(tmpBoardText) : []);   // Kappa board line (above Fabrication)
     if (bl.length){ const fl = wrapT(bl.join('   |   '), F, 9, BW - 90);
       if (y - 8 - fl.length * 12 < 34){ if (!more) throw 'grow'; newPage(); }
-      T('Kappa board', M + 8, y, FB, 9); fl.forEach((l, q) => T(l, M + 82, y - q * 12, F, 9)); y -= 8 + fl.length * 12 + 6; } }
+      T(t._bn || 'Kappa board', M + 8, y, FB, 9); fl.forEach((l, q) => T(l, M + 82, y - q * 12, F, 9)); y -= 8 + fl.length * 12 + 6; } }
   { const fp = tmpFabParts(t.fab);   // one Fabrication line for the whole card
     if (fp.length){ const fl = wrapT(fp.join('  ·  '), F, 9, BW - 90);
       if (y - 8 - fl.length * 12 < 34){ if (!more) throw 'grow'; newPage(); }
@@ -16286,16 +16535,18 @@ async function downloadTmpPdf(t, btn, say){
     const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
     if (!dl){ say('Downloading isn’t available in this view.', true); return; }
     let bytes; try { bytes = await inBlack(() => buildTmpPdf(t)); } catch(er){ console.error(er); say('Couldn’t make the PDF. Try again.', true); return; }
-    try { await dl.save({filename: ('Temporary job card ' + t.no + ' ' + (t.party || '')).trim().replace(/[\\/:*?"<>|]+/g, ' ') + '.pdf', data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = 'Downloaded'; setTimeout(() => btn.textContent = label, 2000); }
+    try { await dl.save({filename: ((t._title || 'Temporary job card ' + t.no) + ' ' + (t.party || '')).trim().replace(/[\\/:*?"<>|]+/g, ' ') + '.pdf', data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = 'Downloaded'; setTimeout(() => btn.textContent = label, 2000); }
     catch(er){ if (er && er.code === 'declined') return; say('The download didn’t work here. Try again.', true); }
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
 }
 function renderCards(){
   const root = $('#view-cards'); root.replaceChildren();
-  if (tmpOK()) root.append(h('div',{class:'jump', style:'margin-bottom:12px'},
-    ...[['tmp','Temporary job cards'], ['cards','Job cards']].map(([k, t]) => h('button',{type:'button', class:'jctab', 'aria-current': S.cardsTab === k ? 'page' : 'false', onclick:() => { if (S.cardsTab === k) return; if (TMPG.dirty() && !confirm('Leave without saving?')) return; S.cardsTab = k; S.tmpOpen = null; S.tmpDraft = null; renderCards(); }}, t))));
-  if (tmpOK() && S.cardsTab === 'tmp'){ renderTmpCards(root); return; }
-  const all = [...S.cards.values()].sort((a, b) => String(b.series).localeCompare(String(a.series)) || n0(b.num) - n0(a.num));
+  if (tmpOK() && S.tmpOpen){ tmpEditor(root); return; }
+  // One list (Raj, 2 Jan 2027: one job card instead of two sections). Cards from the old temporary section stay here, marked “Old card”, until a full job card is made from them.
+  const all = [...S.cards.values(), ...(tmpOK() ? [...S.tmpCards.values()].filter(t => !(t.cardId && S.cards.has(t.cardId))).map(t => ({_tmp: t, id: String(t.no || ''), client: t.party || '', date: t.date, createdAt: t.createdAt, num: t.num, qty: null, description: tmpJobs(t).map(x => String(x.name || '').trim()).filter(Boolean).join(', ')})) : [])]
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || n0(b.createdAt) - n0(a.createdAt) || n0(b.num) - n0(a.num));
+  const openTmp = t => { S.tmpDraft = clone(t); S.tmpOpen = t.id; renderCards(); window.scrollTo(0, 0); };
+  const prodOf = c => c._tmp ? tmpJType(c._tmp) : cardProd(c);
   let client, desc, box, qty;
   root.append(h('div',{class:'head'},
     h('div',{}, h('h1',{},'Job cards'), h('div',{class:'note'}, isOwnerRole() ? 'For internal use. Make one from an approved costing (“Create job card” on the costing), or start a blank one here.' : 'Press “+ New job card” to start one. Each job card takes its materials out of stock automatically.')),
@@ -16305,31 +16556,33 @@ function renderCards(){
     // Repeat an earlier job: find it by job card no. or client name, then press Repeat.
     const rq = h('input',{type:'search', placeholder:'Type job card no. or client name, e.g. CO-105 or Oud House', value:S.repQ || '', style:'flex:1 1 280px', 'aria-label':'Find the earlier job'});
     const res = h('div',{class:'tablebox'});
+    const repTmp = t => { const w = h('div',{class:'row', style:'justify-content:flex-end;gap:6px'}), b = h('button',{class:'btn small primary', onclick:() => w.replaceChildren(h('span',{class:'note'}, 'Order type:'),
+      ...Object.entries(SERIES).map(([k, n]) => h('button',{class:'btn small', onclick:() => { S.newCardOpen = false; cardFromTmp(t, k, true); }}, n)))}, 'Repeat'); w.append(b); return w; };
     const drawRes = () => {
       const q = (S.repQ || '').trim(), list = all.filter(c => !q || cardMatches(c, q));
       res.replaceChildren(!list.length ? h('div',{class:'empty'}, 'No job card matches “' + q + '”.') : h('table',{class:'jobs'},
         h('thead',{}, h('tr',{}, h('th',{},'Job card'), h('th',{},'Client'), h('th',{},'Item'), h('th',{class:'n'},'Qty'), h('th',{},'Date'), h('th',{class:'act'}, h('span',{class:'sr'},'Repeat')))),
         h('tbody',{}, list.slice(0, 15).map(c => h('tr',{},
-          h('td',{}, h('span',{class:'jcno'}, c.id)), h('td',{}, c.client || '(no client)'), h('td',{}, h('div',{}, BOX[c.boxType] || '—'), h('div',{class:'sub'}, c.description || '')),
+          h('td',{}, h('span',{class:'jcno'}, c.id)), h('td',{}, c.client || '(no client)'), h('td',{}, h('div',{}, prodOf(c) || '—'), h('div',{class:'sub'}, c.description || '')),
           h('td',{class:'n'}, c.qty ? fmtN(c.qty) : '—'), h('td',{}, fmtDate(c.date)),
-          h('td',{class:'act'}, h('button',{class:'btn small primary', onclick:() => { S.newCardOpen = false; repeatCard(c); }}, 'Repeat')))))),
+          h('td',{class:'act'}, c._tmp ? repTmp(c._tmp) : h('button',{class:'btn small primary', onclick:() => { S.newCardOpen = false; repeatCard(c); }}, 'Repeat')))))),
         ...(list.length > 15 ? [h('div',{class:'note', style:'padding:8px 12px'}, 'Showing 15 of ' + list.length + '. Type more of the job card no. or client name to narrow it down.')] : []));
     };
     rq.addEventListener('input', e => { S.repQ = e.target.value; drawRes(); });
     root.append(h('div',{class:'newjob'}, h('h2',{},'New job card'), newCardModes(),
-      h('div',{class:'note'}, 'Find the earlier job, then press Repeat. Everything is copied; you then choose what is reused and what is new.'),
+      h('div',{class:'note'}, 'Find the earlier job, then press Repeat. Everything is copied and every sheet is marked Repeat; change the ones that are new.'),
       h('div',{class:'row', style:'margin:8px 0'}, rq), res));
     drawRes(); setTimeout(() => rq.focus());
   } else if (S.newCardOpen){
-    client = h('input',{placeholder:'Type or pick a client', list:'known-clients', autocomplete:'off'}); desc = h('input',{placeholder:'e.g. Magnetic box for perfume'});
-    box = sel(boxOptions(), 'rigid'); qty = h('input',{type:'number', inputmode:'numeric', placeholder:'e.g. 1000'});
+    client = h('input',{placeholder:'Type or pick a client', list:'known-clients', autocomplete:'off', value: S.newCardClient || '', oninput: e => S.newCardClient = e.target.value});
     root.append(h('div',{class:'newjob'}, h('h2',{},'New job card'), newCardModes(),
-      h('div',{class:'grid'}, fld('Client', client), fld('Item', desc), fld('Box / job type', box), fld('Quantity (pcs)', qty)), clientList(),
+      h('div',{class:'note', style:'margin-bottom:8px'}, 'Fill in one form. The sheets for each team and the small A5 card are made from it.'),
+      h('div',{class:'grid'}, fld('Party name', client)), clientList(),
       seriesPicker(series => {
         if (!client.value.trim()){ client.focus(); client.placeholder = 'Enter the client name'; return; }
-        S.newCardOpen = false;
-        const c = blankCard(series, {client: client.value.trim(), description: desc.value.trim(), boxType: box.value, qty: num(qty.value)});
-        S.cards.set(c.id, c); flush('jobcards/' + c.id, () => clone(c)); syncCardStock(c, 'Job card created'); S.cardTab = 'edit'; go('card', c.id);
+        S.newCardOpen = false; S.newCardClient = '';
+        const c = ezSync(blankCard(series, {client: client.value.trim(), easy: ezBlank()}));
+        S.cards.set(c.id, c); flush('jobcards/' + c.id, () => clone(c)); S.cardTab = 'edit'; go('card', c.id);
       }, 'Create job card')));
   }
   function newCardModes(){
@@ -16350,14 +16603,14 @@ function renderCards(){
       h('span',{class:'note'}, 'Showing ' + rows.length + ' of ' + found.length + '. '), h('button',{class:'btn small', onclick:() => { S.cardLimit = lim + 50; draw(); }}, 'Show 50 more'))));
     tbox.append(h('table',{class:'jobs'},
       h('thead',{}, h('tr',{}, h('th',{},'Job card'), h('th',{},'Client'), h('th',{},'Item'), h('th',{class:'n'},'Qty'), h('th',{},'Date'), h('th',{},'Due'), h('th',{},'Costing'), h('th',{class:'act'}, h('span',{class:'sr'},'Delete')))),
-      h('tbody',{}, rows.map(c => h('tr',{tabindex:'0', onclick:() => go('card', c.id), onkeydown:e => { if (e.key === 'Enter') go('card', c.id); }},
-        h('td',{}, h('span',{class:'jcno'}, c.id), h('div',{class:'sub'}, SERIES[c.series] || '')),
+      h('tbody',{}, rows.map(c => h('tr',{tabindex:'0', onclick:() => c._tmp ? openTmp(c._tmp) : go('card', c.id), onkeydown:e => { if (e.key === 'Enter') c._tmp ? openTmp(c._tmp) : go('card', c.id); }},
+        h('td',{}, h('span',{class:'jcno'}, c.id), h('div',{class:'sub'}, c._tmp ? 'Old card' : SERIES[c.series] || '')),
         h('td',{}, h('div',{class:'jobno'}, c.client || '(no client)')),
-        h('td',{}, h('div',{}, BOX[c.boxType] || '—'), h('div',{class:'sub'}, c.description || '')),
+        h('td',{}, h('div',{}, prodOf(c) || '—'), h('div',{class:'sub'}, c.description || '')),
         h('td',{class:'n'}, c.qty ? fmtN(c.qty) : '—'),
         h('td',{}, fmtDate(c.date)), h('td',{}, fmtDate(c.due) || '—'),
-        h('td',{}, c.costingId ? (!isOwnerRole() ? 'From costing' : S.jobs.has(c.costingId) ? 'Linked' : 'Deleted') : 'Separate'),
-        h('td',{class:'act'}, isOwnerRole() ? rowDelete('job card ' + c.id, async () => { await deleteCard(c); renderCards(); }) : ''))))));
+        h('td',{}, c._tmp ? '—' : c.costingId ? (!isOwnerRole() ? 'From costing' : S.jobs.has(c.costingId) ? 'Linked' : 'Deleted') : 'Separate'),
+        h('td',{class:'act'}, isOwnerRole() && !c._tmp ? rowDelete('job card ' + c.id, async () => { await deleteCard(c); renderCards(); }) : ''))))));
   };
   search.addEventListener('input', e => { S.cardQ = e.target.value; S.cardLimit = 50; draw(); });
   draw();
@@ -16405,12 +16658,14 @@ const toolChoice = (c, key) => !isRepeat(c) ? null : ((c.reuse && c.reuse.tools 
 // What a team sees for one tool, e.g. "Old die from CO-105" / "Correction: +2 mm on W" / "New die".
 function toolText(c, key, noun){
   const t = toolChoice(c, key); if (!t) return '';
+  if (c.mixed && !/^(plate|die):/.test(key)) return '________';   // part new, part repeat: written by hand
   const from = c.repeatOf ? ' from ' + c.repeatOf : '';
   return t.choice === 'new' ? 'New ' + noun + (t.note ? ': ' + t.note : '') : t.choice === 'fix' ? 'Correction: ' + (t.note || 'see designer') : 'Old ' + noun + from;
 }
 const artSame = c => !c.reuse || c.reuse.art !== 'changed';
 function repeatLine(c){
   if (!isRepeat(c)) return '';
+  if (c.mixed) return 'Repeat' + (c.repeatOf ? ' of ' + c.repeatOf : '') + ': ' + c.repNames.join(', ') + '. New: ' + c.newNames.join(', ');
   const T = toolsOf(c), by = ch => T.filter(t => toolChoice(c, t.key).choice === ch);
   const GN = {Plates:'plates', Dies:'dies', Blocks:'blocks', 'Spot UV positive':'spot UV positive', Extras:'extras'};
   const reuse = [...new Set(by('reuse').map(t => GN[t.group] || t.group))], fix = by('fix').map(t => t.label + (toolChoice(c, t.key).note ? ' (' + toolChoice(c, t.key).note + ')' : '')), nw = by('new').map(t => t.label);
@@ -16420,22 +16675,22 @@ function repeatLine(c){
 // What the die team cuts: rigid and MDF paste pastels on board; mono cartons and corrugated are cut as boxes.
 function dieWork(c){
   const pasted = RIGID.has(c.boxType) || c.boxType === 'mdf';
-  const isP = sh => c.boxType === 'mdf' || (PASTELS[c.boxType] || []).some(n => (sh.ups || '').includes(n));
+  const isP = sh => c.easy ? !!sh.paste : c.boxType === 'mdf' || (PASTELS[c.boxType] || []).some(n => (sh.ups || '').includes(n));
   return {pasted, pastels: pasted ? c.sheets.filter(isP) : [], others: pasted ? c.sheets.filter(sh => !isP(sh)) : [], boards: partsFor(c).includes('board') ? c.boards : []};
 }
 // Mono cartons / corrugated (Raj): pasting and packing from the job card's Fabrication and Packaging sections.
-const fabText = c => partsFor(c).includes('fab') ? ['Side pasting', (c.fab || {}).euro ? 'Euro slot' : '', (c.fab || {}).window ? 'Window pasting' : '', (c.fab || {}).neck ? 'Manual neck pasting' : ''].filter(Boolean).join(', ') : '';
+const fabText = c => partsFor(c).includes('fab') ? [c.easy && !(c.fab || {}).side ? '' : 'Side pasting', (c.fab || {}).euro ? 'Euro slot' : '', (c.fab || {}).window ? 'Window pasting' : '', (c.fab || {}).neck ? 'Manual neck pasting' : ''].filter(Boolean).join(', ') : '';
 const packText = c => !partsFor(c).includes('pack') ? '' : c.pack === 'carton' ? 'In cartons' + (n0(c.qty) ? ' (' + fmtN(Math.ceil(n0(c.qty) / 1000)) + ' cartons of 1000)' : '') : c.pack === 'sheet' ? 'In sheets' : '';
 const fxSorted = c => [...c.fx].filter(f => f.kind).sort((a, b) => FX_ORDER.indexOf(a.kind) - FX_ORDER.indexOf(b.kind));
 const thickList = c => [...new Set(c.boards.map(b => b.thick).filter(Boolean))].map(t => t + ' mm').join(', ');
 
-const repeatTitle = c => c.repeat === 'yes' ? 'Repeat job: match the colours with the earlier job' + (c.repeatOf ? ' ' + c.repeatOf : '') : c.repeat === 'no' ? 'New job: get the colours approved before full production' : 'Colour approval before full production';
+const repeatTitle = c => c.mixed ? 'Repeat sheets: match the earlier job. New sheets: get the colours approved' : c.repeat === 'yes' ? 'Repeat job: match the colours with the earlier job' + (c.repeatOf ? ' ' + c.repeatOf : '') : c.repeat === 'no' ? 'New job: get the colours approved before full production' : 'Colour approval before full production';
 // "2 colour + 1 Pantone" on job cards.
 const sheetColours = s => (s.colours || n0(s.pms) ? (n0(s.colours) + ' colour' + (n0(s.pms) ? ' + ' + n0(s.pms) + ' Pantone' : '')) : '')
   + (n0(s.backColours) || n0(s.backPms) ? ' · Back: ' + n0(s.backColours) + ' colour' + (n0(s.backPms) ? ' + ' + n0(s.backPms) + ' Pantone' : '') + (s.backPantone ? ' (' + s.backPantone + ')' : '') : '');
 // What the job card person settles with the floor manager before anything starts (Raj's list, in his order).
 const IN_PRINT = {yes:'Yes – printed inside', no:'No – plain inside paper'};
-const hasDiff = c => c.boxType === 'rigid';   // top & bottom boxes only
+const hasDiff = c => c.boxType === 'rigid' && !(c.easy && !c.easy.style);   // top & bottom boxes only
 const boardThickText = c => c.boardThick ? c.boardThick + ' mm' : thickList(c);
 const diffText = c => c.diff == null || c.diff === '' ? '' : fmtN(n0(c.diff), 1) + ' mm' + (n0(c.h) ? ' (lid height ' + fmtN(n0(c.h) - n0(c.diff), 1) + ' mm)' : '');
 function coatFxText(c){
@@ -16446,7 +16701,7 @@ function coatFxText(c){
 }
 const insertText = c => c.inserts.filter(i => i.type).map(i => [INSERTS[i.type] || i.type, i.material, i.thick ? i.thick + ' mm' : '', i.colour, i.cover ? i.cover + ' covering' + (i.coverColour ? ' (' + i.coverColour + ')' : '') : ''].filter(Boolean).join(', ')).join(' · ');
 function discussPoints(c){
-  const P = partsFor(c), rigid = RIGID.has(c.boxType), out = [[trayLbl(c.boxType, 'Size (L × W × H)'), sizeText(c)]];
+  const P = partsFor(c), rigid = RIGID.has(c.boxType), out = c.easy && c.boxType === 'printing' ? [] : [[trayLbl(c.boxType, 'Size (L × W × H)'), sizeText(c)]];
   if (hasDiff(c)) out.push(['Height difference (top & bottom)', diffText(c)]);
   if (rigid) out.push(['Board thickness', boardThickText(c)], ['Box style: half cut or grooving', MAKING[c.making] || ''], ['Inside paper printed?', IN_PRINT[c.inPrint] || '']);
   if (P.includes('finish')) out.push(['Coating & special effects', coatFxText(c)]);
@@ -16456,7 +16711,7 @@ function discussPoints(c){
 // Blocks: {h:title} {kv:[[label,value]]} {table:{heads,rows}} {checks:[...]} {text} {warn} {sign:true | [labels]} {discuss:[[label,value]]}
 function jobBlock(c, extra){
   return {job:true, kv:[['Order type', SERIES[c.series] || ''], ['Item', c.description],
-    [trayLbl(c.boxType, 'Box size L × W × H'), sizeText(c)], ['Delivery due', fmtDate(c.due)], ...(extra || [])]};
+    ...(c.easy && c.boxType === 'printing' ? [] : [[trayLbl(c.boxType, 'Box size L × W × H'), sizeText(c)]]), ['Delivery due', fmtDate(c.due)], ...(extra || [])]};
 }
 function teamBlocks(c, k){
   const B = [], qty = n0(c.qty), P = partsFor(c);
@@ -16477,7 +16732,7 @@ function teamBlocks(c, k){
       rows:c.sheets.map(s => [s.name, [s.paper, s.gsm ? s.gsm + ' GSM' : ''].filter(Boolean).join(' · '), shSize(s), s.ups, sheetColours(s), s.pantone, ...rc('plate:' + s.name, 'plates')])}});
     else B.push({small:'No printed sheets on this job card yet.'});
     B.push({step:[3, RIGID.has(c.boxType) ? 'Make the dies for pastels and board' : 'Make the dies']});
-    const isPastel = sh => RIGID.has(c.boxType) && (PASTELS[c.boxType] || []).some(n => (sh.ups || '').includes(n));
+    const isPastel = sh => c.easy ? !!sh.paste : RIGID.has(c.boxType) && (PASTELS[c.boxType] || []).some(n => (sh.ups || '').includes(n));
     const dieRows = [...c.sheets.map(sh => [isPastel(sh) ? 'Pastel die' : 'Die', sh.name, sh.ups || shSize(sh), ...rc('die:' + sh.name, 'die')]),
       ...(P.includes('board') ? c.boards.map(b => ['Board die', [b.type, b.thick ? b.thick + ' mm' : ''].filter(Boolean).join(' '), [shSize(b), b.ups ? b.ups + ' ups' : ''].filter(Boolean).join(', '), ...rc('bdie:' + b.type + '|' + b.thick, 'die')]) : [])];
     if (P.includes('die') || dieRows.length){
@@ -16507,8 +16762,8 @@ function teamBlocks(c, k){
     B.push({step:[1, repeatTitle(c)]});
     if (c.repeat === 'yes') B.push({text:'Keep the approved printed sheet of ' + (c.repeatOf || 'the earlier job') + ' next to the machine. Compare the first sheets with it before running the full quantity.'});
     else if (c.repeat === 'no') B.push({text:'Print the first sheets and get the colours approved before running the full quantity.'});
-    else B.push({warn:'Repeat job not marked on the job card. Ask the job card person before printing.'});
-    B.push({table:{heads:['Sheet','Colours checked against','Approved by','Date & time'], rows:(c.sheets.length ? c.sheets : [{name:''}]).map(sh => [sh.name, c.repeat === 'yes' ? 'Earlier job' + (c.repeatOf ? ' ' + c.repeatOf : '') : 'Approved proof', '', '']), minRow:22}});
+    else if (!c.easy) B.push({warn:'Repeat job not marked on the job card. Ask the job card person before printing.'});
+    B.push({table:{heads:['Sheet','Colours checked against','Approved by','Date & time'], rows:(c.sheets.length ? c.sheets : [{name:''}]).map(sh => [sh.name, (c.mixed ? sh.rpt === 'repeat' : c.repeat === 'yes') ? 'Earlier job' + (c.repeatOf ? ' ' + c.repeatOf : '') : 'Approved proof', '', '']), minRow:22}});
     B.push({step:[2, 'Print the sheets']});
     if (!c.sheets.length) B.push({warn:'No printed sheets on this job card.'});
     else {
@@ -16532,7 +16787,9 @@ function teamBlocks(c, k){
     const R = isRepeat(c), fk = f => (f.kind === 'spotuv' ? 'uv:' : 'block:') + f.kind + ':' + (f.part || '') + ':' + (f.sheet || '');
     if (steps.length && R) steps[0].push('');
     fx.forEach(f => steps.push([FX[f.kind], f.part, f.sheet || 'Not set', f.blocks === 0 ? '0 (no new block)' : f.blocks ?? '', f.colour, sheetCount(c, f.sheet) ? fmtN(sheetCount(c, f.sheet)) : '', ...(R ? [toolText(c, fk(f), f.kind === 'spotuv' ? 'positive' : 'block')] : [])]));
-    if (!steps.length) B.push({warn:'No coating or special effects on this job. Pass the printed sheets straight to the die team.'});
+    if (c.easy && !c.coat) B.push({kv:[['Coating', 'Not set']]});   // not answered on the easy form: a line to write on
+    if (!steps.length && c.easy && !c.coat) B.push({small:'No special effects on this job.'});
+    else if (!steps.length) B.push({warn:'No coating or special effects on this job. Pass the printed sheets straight to the die team.'});
     else B.push({h:'Work in this order'}, {table:{heads:['Step','Process','Part / type','On sheet','Blocks','Foil colour / UV type','Sheets', ...(R ? ['Block / positive'] : [])], rows:steps.map((s, i) => [String(i + 1), ...s])}});
     if (/^none$/i.test(c.coat || '')) B.push({text:'No coating on this job.'});
     if (fabText(c) || P.includes('pack')) B.push({h:'After die cutting: pasting and packing'}, {kv:[['Pasting', fabText(c)], ...(P.includes('pack') ? [['Packing', packText(c) || 'Not set']] : [])]});
@@ -16638,7 +16895,7 @@ function materialRows(c){
   });
 }
 function masterBlocks(c){
-  const miss = missingFor(c);
+  const miss = c.easy ? [] : missingFor(c);
   const B = miss.length ? [{warn:'Fill these in before giving the job to the team: ' + miss.join(' · ') + '.'}] : [];
   // One A4 page (Raj): the floor-manager points, order details, each team's work in one line with Done by / Date to sign,
   // and materials. Each team's full details and checklist stay on that team's own sheet.
@@ -16677,7 +16934,7 @@ function teamSummary(c, k){
     return L.join('\n') + (note ? '\nNote: ' + note : '');
   }
   if (k === 'print'){
-    const L = ['1. ' + (c.repeat === 'yes' ? 'Repeat job: match colours with ' + (c.repeatOf || 'the earlier job') : c.repeat === 'no' ? 'New job: colours approved before full production' : 'Colour approval before full production (repeat job not marked)')];
+    const L = ['1. ' + (c.mixed ? 'Repeat sheets: match colours with ' + (c.repeatOf || 'the earlier job') + '. New sheets: colours approved first' : c.repeat === 'yes' ? 'Repeat job: match colours with ' + (c.repeatOf || 'the earlier job') : c.repeat === 'no' ? 'New job: colours approved before full production' : 'Colour approval before full production (repeat job not marked)')];
     if (!c.sheets.length) L.push('2. No printed sheets');
     c.sheets.forEach((sh, i) => L.push((i ? '   ' : '2. ') + (sh.name || 'Sheet') + ': ' + join([sh.count ? fmtN(sh.count) + ' sheets' + (n0(sh.extra) > 0 ? ' (incl. ' + fmtN(n0(sh.extra)) + ' extra' + (sh.extraFor ? ' for ' + sh.extraFor : '') + ')' : '') : 'sheets not set', sheetColours(sh), sh.pantone, [sh.paper, sh.gsm ? sh.gsm + ' GSM' : ''].filter(Boolean).join(' '), shSize(sh)])));
     L.push('3. Total ' + (totalSheets(c) ? fmtN(totalSheets(c)) + ' sheets' : 'sheets not set') + (qty ? ' for ' + fmtN(qty) + ' pcs' : '') + ', counted and passed to fabrication');
@@ -16685,7 +16942,8 @@ function teamSummary(c, k){
   }
   if (k === 'fab'){
     const steps = [c.coat && !/^none$/i.test(c.coat) ? c.coat + (lamSizeText(c) ? ' (' + lamSizeText(c) + ')' : '') : '', ...fx.map(f => FX[f.kind] + (f.colour ? ' (' + f.colour + ')' : '') + (f.part ? ' – ' + f.part : ''))].filter(Boolean);
-    out.push(steps.length ? steps.join(' → ') + (totalSheets(c) ? ' · ' + fmtN(totalSheets(c)) + ' sheets' : '') : 'No coating or special effects');
+    out.push(steps.length ? steps.join(' → ') + (totalSheets(c) ? ' · ' + fmtN(totalSheets(c)) + ' sheets' : '') : c.easy && !c.coat ? '' : 'No coating or special effects');
+    if (c.easy && !c.coat) out.unshift('Coating: not set');
     if (fabText(c)) out.push('pasting: ' + fabText(c)); if (packText(c)) out.push('packing ' + packText(c).toLowerCase());
   }
   if (k === 'die'){
@@ -16707,9 +16965,9 @@ function teamSummary(c, k){
   const note = c[(TEAMS.find(t => t.k === k) || {}).note];
   return join(out) + (note ? '. Note: ' + note : '');
 }
-function blocksFor(c, tab){ return tab === 'master' ? masterBlocks(c) : teamBlocks(c, tab); }
+function blocksFor(c, tab){ const b = tab === 'master' ? masterBlocks(c) : teamBlocks(c, tab); return c.easy ? ezBlanks(b.map(ezNoPantone)) : b; }
 // Top of every job card sheet, in Raj's order: job card no., date, client, product, quantity.
-const sheetMeta = c => [['Job card no.', c.id], ['Date', fmtDate(c.date)], ['Client', c.client], ['Product', BOX[c.boxType]], ['Qty', c.qty ? fmtN(c.qty) : '', 'q']];
+const sheetMeta = c => [['Job card no.', c.id], ['Date', fmtDate(c.date)], ['Client', c.client], ['Product', cardProd(c) || ''], ['Qty', c.qty ? fmtN(c.qty) : '', 'q']];
 const tabTitle = (c, tab) => tab === 'master' ? 'Master sheet' : (TEAMS.find(t => t.k === tab) || {}).n;
 function blocksHtml(c, tab){
   const v = x => x == null || x === '' ? '—' : String(x);
@@ -17217,14 +17475,18 @@ function renderCard(){
   const c = S.cdraft;
   if (!c){ root.append(h('div',{class:'empty'}, S.loaded.cards ? 'This job card no longer exists.' : 'Loading job card…'), h('div',{class:'row', style:'justify-content:center'}, h('button',{class:'btn', onclick:() => go('cards')},'Back to job cards'))); return; }
   ['sheets','fx','boards','inserts','acc'].forEach(k => { if (!Array.isArray(c[k])) c[k] = []; });
-  const tabs = [['edit','Edit details'], ['master','Master sheet'], ...teamsFor(c).map(t => [t.k, t.n]), ['mat','Materials & stock']];
+  if (!c.easy) c.easy = cardToEasy(c);   // older cards and cards from a costing open in the same form
+  ezSync(c);
+  const tabs = [['edit','Edit details'], ['master','Master sheet'], ...teamsFor(c).map(t => [t.k, t.n]), ...(c.easy ? [['a5','Small A5 card']] : []), ['mat','Materials & stock']];
   if (!tabs.some(([k]) => k === S.cardTab)) S.cardTab = 'master';
   const tab = S.cardTab;
   const set = (k, v) => { c[k] = v; touchCard(); };
   const txt = (label, k, o) => fld(label, h('input',{value: c[k] ?? '', placeholder:(o && o.ph) || '', oninput:e => { set(k, e.target.value); if (k === 'client') $('#jc-title').textContent = c.id + ' · ' + (e.target.value || 'No client'); }}), o && o.cls);
   const nm = (label, k) => fld(label, numIn(c[k], v => set(k, v)));
   const costing = c.costingId && S.jobs.get(c.costingId);
-  const shownTab = tab === 'edit' || tab === 'mat' ? 'master' : tab;
+  const a5 = tab === 'a5', shownTab = tab === 'edit' || tab === 'mat' || a5 ? 'master' : tab;
+  const a5Print = async () => { try { if (isDirty() && !(await saveAll())) return; await printPdfBytes(await inBlack(() => buildTmpPdf(ezA5(c))), 'Job card ' + c.id, 6, 'A5'); } catch(e){ console.error(e); alertBox('Couldn’t prepare it for printing. Try again.'); } };
+  const a5Down = async btn => { if (isDirty() && !(await saveAll())) return; await downloadTmpPdf(ezA5(c), btn, alertBox); };
   const copyBox = h('div',{});
   const copyBtn = h('button',{class:'btn', onclick:async () => {
     const text = blocksText(c, shownTab);
@@ -17241,7 +17503,7 @@ function renderCard(){
   const pullBtn = costing ? h('button',{class:'btn', title:'Copy the latest details from the costing again. Contact, due date and notes stay as they are.'},'Update from costing') : null;
   if (pullBtn) pullBtn.addEventListener('click', () => {
     if (!pullBtn.classList.contains('armed')){ pullBtn.classList.add('armed'); pullBtn.textContent = 'Tap again: replaces details'; setTimeout(() => { pullBtn.classList.remove('armed'); pullBtn.textContent = 'Update from costing'; }, 4000); return; }
-    Object.assign(c, specFromCosting(costing)); touchCard(); renderCard();
+    Object.assign(c, specFromCosting(costing)); c.easy = cardToEasy(c); touchCard(); renderCard();
   });
 
   const rowsFor = (key, cols, blank, addLabel) => {
@@ -17262,28 +17524,6 @@ function renderCard(){
   let secN = 0; const secNo = () => String(++secN);   // sections numbered 1, 2, 3 … in the order shown for this product
   const redraw = () => { const y = window.scrollY; renderCard(); window.scrollTo(0, y); };
 
-  const editor = () => h('div',{style:'display:grid;gap:16px'},
-    sec('', 'Job',
-      h('div',{class:'details'},
-        fld('Job card no.', h('input',{value:c.id, readonly:true})),
-        fld('Date', h('input',{type:'date', value:c.date || '', onchange:e => set('date', e.target.value)})),
-        fld('Delivery due', h('input',{type:'date', value:c.due || '', onchange:e => set('due', e.target.value)})),
-        fld('Client', h('input',{value: c.client ?? '', list:'known-clients', autocomplete:'off', placeholder:'Type or pick a client', oninput:e => { set('client', e.target.value); $('#jc-title').textContent = c.id + ' · ' + (e.target.value || 'No client'); }}), 'wide'), clientList(),
-        fld('Box / job type', sel(boxOptions(c.boxType), c.boxType || 'rigid', {onchange:e => { set('boxType', e.target.value); renderCard(); }})),
-        txt('Item / description', 'description', {cls:'wide'}), nm('Quantity (pcs)', 'qty'),
-        nm(trayLbl(c.boxType, 'Length L (mm)'), 'l'), nm(trayLbl(c.boxType, 'Width W (mm)'), 'w'), nm(trayLbl(c.boxType, 'Height H (mm)'), 'h'),
-        hasDiff(c) ? fld('Height difference (mm)', numIn(c.diff, v => { set('diff', v); const n = $('#jc-lid'); if (n) n.textContent = diffText(c) ? 'Lid height ' + fmtN(n0(c.h) - n0(c.diff), 1) + ' mm' : ''; }), '') : null,
-        RIGID.has(c.boxType) ? fld('Board thickness', sel([['','—'], ...[...THICK, ...(c.boardThick && !THICK.includes(String(c.boardThick)) ? [String(c.boardThick)] : [])].map(t => [t, t + ' mm'])], c.boardThick ? String(c.boardThick) : '', {onchange:e => set('boardThick', e.target.value)})) : null,
-        RIGID.has(c.boxType) ? fld('Inside paper printed?', sel([['','—'], ['yes','Yes, printed inside'], ['no','No, plain']], c.inPrint || '', {onchange:e => set('inPrint', e.target.value)})) : null),
-      hasDiff(c) ? h('div',{class:'note', id:'jc-lid'}, n0(c.h) && diffText(c) ? 'Lid height ' + fmtN(n0(c.h) - n0(c.diff), 1) + ' mm' : '') : null,
-      RIGID.has(c.boxType) ? h('div',{class:'note'}, 'Size, height difference, board thickness, box making, inside paper, coating & special effects and inserts are what you settle with the floor manager first. They print at the top of the master sheet.') : null),
-    isRepeat(c) ? reuseEditor(c, sec) : null,
-    ...cardCalcSections(c, secNo, redraw),
-    sec('', 'Special instructions for each team',
-      h('div',{class:'note'},'These print on that team’s sheet and on the master sheet.'),
-      teamsFor(c).map(t => fld(t.n, h('textarea',{rows:'2', placeholder:'Anything special for the ' + t.n.toLowerCase(), oninput:e => set(t.note, e.target.value)}, c[t.note] || ''))),
-      fld('Notes for everyone', h('textarea',{rows:'2', placeholder:'Shown on every sheet', oninput:e => set('notes', e.target.value)}, c.notes || ''))));
-
   root.append(
     h('div',{class:'noprint'},
       h('div',{class:'head'},
@@ -17300,21 +17540,23 @@ function renderCard(){
           isOwnerRole() && !dsOfCard(c.id).length ? h('button',{class:'btn', title:'Give this job to the designers, with all its details', onclick: async () => { if (isDirty() && !(await saveAll())) return; dsNew('full', c.id); }}, 'Send to design team') : null,
           dotsMenu([
             isOwnerRole() && dsOfCard(c.id).length ? ['Send to design team again', async () => { if (isDirty() && !(await saveAll())) return; dsNew('full', c.id); }] : null,
-            [shownTab === 'master' ? 'Download master sheet (PDF)' : 'Download this sheet (PDF)', () => downloadPdf(c, [shownTab], h('button'))],
-            ['Print this sheet', () => printCard([shownTab])], ['Print all sheets', () => printCard(['master', ...teamsFor(c).map(t => t.k)])],
+            c.easy ? ['Print small A5 card', a5Print] : null,
+            a5 ? ['Download small A5 card (PDF)', () => a5Down(h('button'))] : [shownTab === 'master' ? 'Download master sheet (PDF)' : 'Download this sheet (PDF)', () => downloadPdf(c, [shownTab], h('button'))],
+            a5 ? null : ['Print this sheet', () => printCard([shownTab])], ['Print all sheets', () => printCard(['master', ...teamsFor(c).map(t => t.k)])],
             ['Copy for WhatsApp', () => copyBtn.click()],
             ['Repeat this job', () => repeatCard(c)],
-            isOwnerRole() && pullBtn ? ['Update from costing', () => { Object.assign(c, specFromCosting(costing)); touchCard(); renderCard(); }, {confirm:'Tap again: replaces details'}] : null,
+            isOwnerRole() && pullBtn ? ['Update from costing', () => { Object.assign(c, specFromCosting(costing)); c.easy = cardToEasy(c); touchCard(); renderCard(); }, {confirm:'Tap again: replaces details'}] : null,
             isOwnerRole() ? ['Delete job card', async () => { await deleteCard(c); go('cards'); }, {danger:true, confirm:'Tap again to delete'}] : null], 'More for this job card'))),
       isRepeat(c) || (c.repeats && c.repeats.length) ? h('div',{class:'note', style:'margin:-6px 0 10px'},
         isRepeat(c) ? ['Repeat of ', c.repeatOf && S.cards.has(c.repeatOf) ? h('button',{class:'linkbtn', onclick:() => go('card', c.repeatOf)}, c.repeatOf) : (c.repeatOf || 'an earlier job'), '. '] : '',
         c.repeats && c.repeats.length ? ['Repeated as ', ...c.repeats.flatMap((id, i) => [i ? ', ' : '', S.cards.has(id) ? h('button',{class:'linkbtn', onclick:() => go('card', id)}, id) : id]), '.'] : '') : null,
       dsLine(dsOfCard(c.id)),
-      S.repeatNew === c.id ? h('div',{class:'banner'}, 'New repeat job card made from ' + c.repeatOf + '. Check the quantity, sheets to print and delivery date, choose below what is reused and what is new, then press Save.') : null,
+      S.repeatNew === c.id ? h('div',{class:'banner'}, 'New repeat job card made from ' + c.repeatOf + '. Check the quantity, sheets to print and delivery date, change any sheet that is new from Repeat to New, then press Save.') : null,
       kitCardBar(c) || '', copyBox, h('div',{id:'jc-alert'}), S.addOrder === c.id ? addToOrderPanel(c) : null,
       h('nav',{class:'jump', 'aria-label':'Job card sheets', style:'margin-bottom:14px'}, tabs.map(([k, n]) => h('button',{type:'button', class:'jctab', 'aria-current': k === tab ? 'page' : 'false', onclick:() => { S.cardTab = k; if (k === 'mat') S.issue = null; renderCard(); }}, n)))),
     tab === 'mat' ? h('div',{class:'noprint'}, cardStockPanel(c)) : '',
-    tab === 'edit' ? h('div',{class:'noprint'}, missingFor(c).length ? h('div',{class:'banner'}, 'Still missing: ' + missingFor(c).join(' · ') + '.') : '', editor()) : '',
+    tab === 'edit' ? h('div',{class:'noprint'}, ezEditor(c, redraw)) : '',
+    a5 ? h('div',{}, h('div',{class:'row noprint', style:'margin-bottom:12px'}, h('button',{class:'btn primary', onclick: a5Print}, 'Print'), h('button',{class:'btn', onclick: e => a5Down(e.currentTarget)}, '⬇ Download PDF'), h('span',{class:'note'}, 'The same small card as before, made from the same details.')), h('div',{class:'eza5box'}, ezA5Html(c))) :
     S.printAll
       ? h('div',{class:'printonly'}, ['master', ...teamsFor(c).map(t => t.k)].map(k => blocksHtml(c, k)))
       : h('div',{class: tab === 'edit' || tab === 'mat' ? 'printonly' : ''}, blocksHtml(c, shownTab)));
@@ -18058,9 +18300,12 @@ async function boot(){
     if (S.role !== 'sales'){ liveSub('stock', 'stock'); liveSub('stockLog', 'slog'); }   // the sales team has no stock
     // Temporary job cards (Raj, Dec 2026): the team's old format, kept while they move to the new job cards
     if (tmpOK()) db.collection('tmpCards').onSnapshot(snap => {
-      const m = new Map(); for (const d of snap.docs){ const path = 'tmpCards/' + d.id; m.set(d.id, busy(path) && S.tmpCards.has(d.id) ? S.tmpCards.get(d.id) : {...d.data(), id:d.id}); }
-      S.tmpCards = m; S.loaded.tmpCards = true; homeSoon();
-      if (S.view === 'cards' && S.cardsTab === 'tmp' && !$('#view-cards').contains(document.activeElement)) renderCards();
+      const m = new Map(), er = new Map(); for (const d of snap.docs){ const path = 'tmpCards/' + d.id;
+        if (d.data().kind === 'rates'){ er.set(d.id, busy(path) && S.ezRates.has(d.id) ? S.ezRates.get(d.id) : {...d.data(), id: d.id}); continue; }   // rates of the easy job cards
+        m.set(d.id, busy(path) && S.tmpCards.has(d.id) ? S.tmpCards.get(d.id) : {...d.data(), id:d.id}); }
+      for (const [k, v] of S.ezRates) if (busy('tmpCards/' + k)) er.set(k, v);
+      S.ezRates = er; S.tmpCards = m; S.loaded.tmpCards = true; homeSoon();
+      if (S.view === 'cards' && !$('#view-cards').contains(document.activeElement)) renderCards();
     }, () => { S.loaded.tmpCards = true; });
     // Clients & leads (owner + sales team)
     if (S.role === 'owner' || canView('crm')) db.collection('leads').onSnapshot(snap => {
