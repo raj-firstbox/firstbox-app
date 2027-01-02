@@ -15666,7 +15666,7 @@ function specFromCosting(j){
 }
 function blankCard(series, o){
   const num = nextCardNum(series); let id = series + '-' + num;
-  return {id, series, num, date: today(), due:'', contact:'', phone:'', notes:'', costingId:null,
+  return {id, series, num, date: today(), due:'', notes:'', costingId:null,
     client:'', description:'', boxType:'rigid', qty:null, l:null, w:null, h:null, making:'', diff:null, boardThick:'', inPrint:'',
     sheets:[], coat:'', fx:[], boards:[], inserts:[], acc:[], dies:null, createdAt: Date.now(), updatedAt: Date.now(), by: S.myName || '', ...(o || {})};
 }
@@ -15758,7 +15758,7 @@ function addCardAsPart(o, c, name, qty){
 // "Repeat this job": a new job card copied from an earlier one, marked as its repeat; every tool starts as "Reuse old".
 function repeatCard(old){
   saveAll();
-  const keep = ['client','contact','phone','description','boxType','qty','l','w','h','making','diff','boardThick','inPrint','sheets','coat','fx','boards','inserts','acc','dies',
+  const keep = ['client','description','boxType','qty','l','w','h','making','diff','boardThick','inPrint','sheets','coat','fx','boards','inserts','acc','dies',
     'notes', ...TEAMS.map(t => t.note)];
   const o = {}; keep.forEach(k => { if (old[k] !== undefined) o[k] = clone(old[k]); });
   const c = blankCard(old.series, {...o, repeat:'yes', repeatOf:old.id, reuse:{art:'same', tools:{}}});
@@ -17249,9 +17249,7 @@ function renderCard(){
         fld('Job card no.', h('input',{value:c.id, readonly:true})),
         fld('Date', h('input',{type:'date', value:c.date || '', onchange:e => set('date', e.target.value)})),
         fld('Delivery due', h('input',{type:'date', value:c.due || '', onchange:e => set('due', e.target.value)})),
-        fld('Client', h('input',{value: c.client ?? '', list:'known-clients', autocomplete:'off', placeholder:'Type or pick a client', oninput:e => { set('client', e.target.value); $('#jc-title').textContent = c.id + ' · ' + (e.target.value || 'No client'); },
-          onchange:e => { const x = clientContact(e.target.value); if (x && (!c.contact && x.contact || !c.phone && x.phone)){ if (!c.contact) c.contact = x.contact; if (!c.phone) c.phone = x.phone; touchCard(); renderCard(); } }}), 'wide'), clientList(),
-        txt('Contact person', 'contact'), txt('Phone / WhatsApp', 'phone'),
+        fld('Client', h('input',{value: c.client ?? '', list:'known-clients', autocomplete:'off', placeholder:'Type or pick a client', oninput:e => { set('client', e.target.value); $('#jc-title').textContent = c.id + ' · ' + (e.target.value || 'No client'); }}), 'wide'), clientList(),
         fld('Box / job type', sel(boxOptions(c.boxType), c.boxType || 'rigid', {onchange:e => { set('boxType', e.target.value); renderCard(); }})),
         txt('Item / description', 'description', {cls:'wide'}), nm('Quantity (pcs)', 'qty'),
         nm(trayLbl(c.boxType, 'Length L (mm)'), 'l'), nm(trayLbl(c.boxType, 'Width W (mm)'), 'w'), nm(trayLbl(c.boxType, 'Height H (mm)'), 'h'),
