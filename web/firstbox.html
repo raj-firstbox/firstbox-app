@@ -14418,33 +14418,38 @@ const dsSize = n => n > 1048576 * 1024 ? (n / 1048576 / 1024).toFixed(1) + ' GB'
 function dsUrl(v){ let t = String(v || '').trim(); if (!t) return ''; if (!/^[a-z][a-z0-9+.-]*:/i.test(t)) t = 'https://' + t; try { const u = new URL(t); return /^https?:$/.test(u.protocol) && /\.[a-z]{2,}$/i.test(u.hostname) && !/\s/.test(t) ? u.href : ''; } catch(e){ return ''; } }
 const dsHost = u => { let x = ''; try { x = new URL(u).hostname.replace(/^www\./, ''); } catch(e){} return /(^|\.)google\.com$/.test(x) ? 'Google Drive' : /wetransfer|^we\.tl$/.test(x) ? 'WeTransfer' : /icloud/.test(x) ? 'iCloud' : /dropbox/.test(x) ? 'Dropbox' : x; };
 const dsExt = n => { const m = /\.([a-z0-9]{1,5})$/i.exec(n || ''); return m ? m[1].toUpperCase() : 'FILE'; };
-const dsFile = f => f.gone ? h('div',{class:'dsfile dsgone'}, h('i',{}, dsExt(f.name)), h('div',{}, h('b',{}, f.name), h('span',{class:'sub'}, 'Deleted after the final file was added'))) : h('div',{class:'dsfile'}, h('i',{}, f.t === 'link' ? 'LINK' : dsExt(f.name)), h('div',{}, h('b',{}, f.t === 'link' ? f.name || dsHost(f.url) + ' link' : f.name), h('span',{class:'sub'}, [f.own ? 'Working file, only for Firstbox' : '', f.t === 'link' ? (f.name ? dsHost(f.url) : f.by ? 'added by ' + f.by : '') : dsSize(n0(f.size))].filter(Boolean).join(', '))),
+const dsFile = f => f.gone ? h('div',{class:'dsfile dsgone'}, h('i',{}, dsExt(f.name)), h('div',{}, h('b',{}, f.name), h('span',{class:'sub'}, 'Deleted after the final file was added'))) : h('div',{class:'dsfile'}, h('i',{}, f.t === 'link' ? 'LINK' : dsExt(f.name)), h('div',{}, h('b',{}, f.t === 'link' ? f.name || dsHost(f.url) + ' link' : f.name), h('span',{class:'sub'}, [f.own ? 'Never sent to the client' : '', f.t === 'link' ? (f.name ? dsHost(f.url) : f.by ? 'added by ' + f.by : '') : dsSize(n0(f.size))].filter(Boolean).join(', '))),
   dsUrl(f.url) ? h('a',{class:'btn small', href: dsUrl(f.url), target:'_blank', rel:'noopener noreferrer', 'data-ro-ok':''}, 'Open') : null);
 const dsFiles = list => (list || []).map(dsFile);
+// Raj (2 Jan 2027): the client only ever gets a JPG or a PDF. A CDR or AI is the final print file, so it stays with Firstbox. A box with `client` takes nothing else.
+const dsSafe = n => /\.(pdf|jpe?g)$/i.test(n || '');
+const dsCli = f => !f.own && !f.gone && (f.t === 'link' || dsSafe(f.name));
+const dsLinkBad = t => { const u = dsUrl(t); if (!u) return false; const m = /\.([a-z0-9]{2,4})$/i.exec(new URL(u).pathname); return !!m && !dsSafe(m[0]); };
 // Is the Drive connected? Asked once per visit, and again after the owner comes back from Google.
 function dsDrive(force){
   if (!window.firstboxDrive || !canDs()) return; if (S.dsDrv && !force && Date.now() - S.dsDrv.at < 300000) return; if (S.dsDrvBusy) return; S.dsDrvBusy = true;
   window.firstboxDrive.status().then(r => { S.dsDrv = {...r, at: Date.now()}; }, e => { S.dsDrv = {at: Date.now(), connected: false, problem: e.message}; }).finally(() => { S.dsDrvBusy = false; if (S.view === 'designs') dsDriveDraw(); });
 }
-const dsDriveDraw = () => document.querySelectorAll('#view-designs [data-drive]').forEach(el => el.replaceWith(el.dataset.drive === 'card' ? dsDriveCard() : dsUpBtn(el._box)));
+const dsDriveDraw = () => document.querySelectorAll('#view-designs [data-drive]').forEach(el => { if (el.dataset.drive === 'card') el.replaceWith(dsDriveCard()); else if (el._box.client) el._box.draw(); else el.replaceWith(dsUpBtn(el._box)); });
 // One place to attach files: an upload button (needs the Drive) and links. `b` = {up:[File], links:[text]} and survives redraws.
-const dsBox = () => ({up: [], links: ['']});
+const dsBox = client => ({up: [], links: [''], client: !!client});
 const dsBoxBad = b => b.links.some(t => t.trim() && !dsUrl(t));
 const dsBoxAny = b => b.up.length > 0 || b.links.some(t => dsUrl(t));
 function dsUpBtn(b){
   const on = S.dsDrv && S.dsDrv.connected, w = h('div',{'data-drive':'up'}); w._box = b;
   if (!on){ w.append(h('p',{class:'sub', style:'margin:0'}, !window.firstboxDrive ? 'Uploading works in the Firstbox app, not in this preview. Paste a link here.' : !S.dsDrv ? 'Checking Google Drive…' : isOwnerRole() ? 'Uploading starts once Google Drive is connected (foot of the Design team page). You can paste a link now.' : 'Uploading is not available right now. Paste a link instead.')); return w; }
-  const inp = h('input',{type:'file', multiple:true, hidden:true, onchange:() => { b.up.push(...inp.files); inp.value = ''; b.draw(); }});
+  const inp = h('input',{type:'file', multiple:true, hidden:true, ...(b.client ? {accept:'.pdf,.jpg,.jpeg'} : {}), onchange:() => { const fs = [...inp.files], no = b.client ? fs.filter(f => !dsSafe(f.name)) : []; b.up.push(...fs.filter(f => !no.includes(f))); b.bad = no.map(f => f.name).join(', '); inp.value = ''; b.draw(); }});
   w.append(inp, h('button',{type:'button', class:'btn', onclick:() => inp.click()}, b.up.length ? '+ Add another file' : 'Choose files')); return w;
 }
 function dsAttach(b, label, hint, linkHint){
   const el = h('div',{class:'dsatt'});
   b.draw = () => {
+    const upOnly = b.client && S.dsDrv && S.dsDrv.connected; if (upOnly) b.links = [''];   // nobody can see what is behind a link, so the client's file is uploaded
     const rows = b.up.map((f, i) => h('div',{class:'dsfile'}, h('i',{}, dsExt(f.name)), h('div',{}, h('b',{}, f.name), h('span',{class:'sub'}, dsSize(f.size))), h('button',{type:'button', class:'btn small', 'aria-label':'Remove ' + f.name, onclick:() => { b.up.splice(i, 1); b.draw(); }}, 'Remove')));
     const links = b.links.map((t, i) => { const wrong = (x, v) => { const no = !!v.trim() && !dsUrl(v); x.classList.toggle('dswrong', no); x.setAttribute('aria-invalid', String(no)); };
       return h('div',{}, h('input',{type:'url', class: t.trim() && !dsUrl(t) ? 'dswrong' : '', inputmode:'url', autocomplete:'off', value: t, placeholder: linkHint || 'Or paste a Google Drive or WeTransfer link', 'aria-label': label + ': link', oninput:e => { b.links[i] = e.target.value; if (dsUrl(e.target.value) || !e.target.value.trim()) wrong(e.target, ''); more.hidden = !b.links.every(x => x.trim()); }, onchange:e => wrong(e.target, e.target.value)})); });
     const more = h('button',{type:'button', class:'linkbtn', hidden: !b.links.every(x => x.trim()), onclick:() => { b.links.push(''); b.draw(); const a = el.querySelectorAll('input[type=url]'); a[a.length - 1].focus(); }}, '+ Add another link');
-    el.replaceChildren(h('div',{class:'dslbl'}, label, hint ? h('span',{}, hint) : null), ...rows, dsUpBtn(b), ...links, more);
+    el.replaceChildren(h('div',{class:'dslbl'}, label, hint ? h('span',{}, hint) : null), ...rows, ...(b.bad ? [h('div',{class:'dsnote r', role:'alert'}, b.bad + ' not added. The client only gets a JPG or PDF. Put CDR and AI files in the box below.')] : []), dsUpBtn(b), ...(upOnly ? [] : [...links, more]));
   };
   b.draw(); return el;
 }
@@ -14609,9 +14614,9 @@ function dsNext(d, to){
   const head = (t, p) => dsAdd(c, h('h2',{}, t), p ? h('p',{class:'sub'}, p) : ''), B = (t, fn, k) => h('button',{type:'button', class:'btn' + (k ? ' ' + k : ''), onclick: fn}, t), acts = (...b) => dsAdd(c, h('div',{class:'dsacts'}, b));
   const put = async (x, text, tell) => { if (await dsSave(x, text)){ S.dsAct = null; S.dsBusy = false; renderDesigns(); window.scrollTo(0, 0); if (tell) dsTell(tell); return true; } return 'Could not save. Check the internet and try again.'; };
   const ta = ph => h('textarea',{rows:'3', placeholder: ph || ''});
-  if (A === 'back'){ const f = S.dsB1 = S.dsB1 || dsBox(), w = S.dsB2 = S.dsB2 || dsBox(), note = ta(); head('Send ' + (d.kind === 'kld' ? 'the KLD' : 'version ' + (n + 1)) + ' back', 'It is checked first, then it goes to the client.');
-    dsAdd(c, dsAttach(f, 'File for the client to see', 'PDF or picture'), dsAttach(w, 'Working file', 'CDR or AI, only for Firstbox, optional'), fld('Note (optional)', note), dsGo('Send for approval', async say => {
-      if (dsBoxBad(f) || dsBoxBad(w)) return 'The link in the red box is not complete. Copy it again from Google Drive or WeTransfer.'; if (!dsBoxAny(f)) return 'Add the file or link that the client should see.';
+  if (A === 'back'){ const f = S.dsB1 = S.dsB1 || dsBox(true), w = S.dsB2 = S.dsB2 || dsBox(), note = ta(), smp = d.kind === 'sample'; head('Send ' + (d.kind === 'kld' ? 'the KLD' : 'version ' + (n + 1)) + ' back', smp ? 'It is checked first, then it goes to the sample maker.' : 'It is checked first, then it goes to the client.');
+    dsAdd(c, dsAttach(f, 'File for the client to see', 'JPG or PDF only, not the print-quality file' + (smp ? ', optional' : ''), 'Or paste a link to a JPG or PDF'), dsAttach(w, smp ? 'File for making the sample' : 'Working file', 'CDR or AI, never sent to the client' + (smp ? '' : ', optional')), fld('Note (optional)', note), dsGo('Send for approval', async say => {
+      if (dsBoxBad(f) || dsBoxBad(w)) return 'The link in the red box is not complete. Copy it again from Google Drive or WeTransfer.'; if (f.links.some(dsLinkBad)) return 'The link for the client must open a JPG or PDF.'; if (!dsBoxAny(f) && !(smp && dsBoxAny(w))) return smp ? 'Add the file for making the sample.' : 'Add the JPG or PDF that the client should see.';
       const files = [...await dsUpload(d, f, false, say), ...await dsUpload(d, w, true, say)]; say('Saving…'); const x = dsNow(d); x.versions = [...(x.versions || []), {at: Date.now(), by: myName(), files, note: note.value.trim()}]; x.status = 'check';
       const r = await put(x, (d.kind === 'kld' ? 'KLD' : 'Version ' + x.versions.length) + ' sent back', 'Sent. They can see it now.'); if (r === true) S.dsB1 = S.dsB2 = null; else return r; }, () => { S.dsB1 = S.dsB2 = null; back(); })); return c; }
   if (A === 'final' || A === 'got'){ const fin = A === 'final', f = S.dsB1 = S.dsB1 || dsBox(); head(fin ? 'Add the final print file' : 'Add the design the client sent', fin ? 'Upload everything you will need for a repeat order: the print PDF and the CDR or AI file. Older versions, reference files and the KLD are deleted after this.' : 'It goes along when you give the full job. You can also leave it out.');
@@ -14635,7 +14640,7 @@ function dsNext(d, to){
   if (d.status === 'new') head('Waiting for a designer', 'Any designer can take it.');
   else if (d.status === 'work') head(who + ' is working on it', 'You are told when it comes back.');
   else if (d.status === 'change'){ head(who + ' is making the changes', 'You are told when it comes back.'); if (v && v.ans) dsAdd(c, h('div',{class:'dsnote r'}, v.ans.note)); }
-  else if (d.status === 'check' && d.kind === 'sample'){ head('The sampling file is back from ' + who, 'Open it below and check it. If it is right, it goes onto ' + d.sampleId + ' for the sample maker.'); acts(B('File is right, make the sample', () => dsOk(d), 'primary'), B('Send to client first', () => dsSend(d)), chg); }
+  else if (d.status === 'check' && d.kind === 'sample'){ head('The sampling file is back from ' + who, 'Open it below and check it. If it is right, it goes onto ' + d.sampleId + ' for the sample maker.'); acts(B('File is right, make the sample', () => dsOk(d), 'primary'), v && v.files.some(dsCli) ? B('Send to client first', () => dsSend(d)) : null, chg); }
   else if (d.status === 'check'){ head((d.kind === 'kld' ? 'The KLD' : 'Version ' + n) + ' is back from ' + who, 'Open it below and check it, then send it to the client.'); acts(B('Send to client', () => dsSend(d), 'primary'), sent, chg); }
   else if (d.status === 'client' && d.kind === 'kld'){ head('The KLD is with the client', 'They set their design on it and send it back.'); acts(B('Client sent the design', () => to('got'), 'primary'), B('Send again', () => dsSend(d)), chg); }
   else if (d.status === 'client'){ head('What did the client say?', 'Version ' + n + ' is with the client.'); acts(B(d.kind === 'sample' ? 'Approved, make the sample' : 'Client approved', () => dsOk(d), 'primary'), B('Send again', () => dsSend(d)), chg); }
@@ -14653,7 +14658,8 @@ async function dsOk(d){
 async function dsSent(d, msg, mail){ const x = dsNow(d), v = dsLast(x); if (v){ v.sentAt = Date.now(); v.sentBy = myName(); } x.status = 'client'; if (!(await dsSave(x, (x.kind === 'kld' ? 'KLD' : 'Version ' + x.versions.length) + ' sent to the client'))) return; dsLead(x, (x.kind === 'kld' ? 'KLD' : 'Design, version ' + x.versions.length) + ' sent: ' + x.product, msg, mail); renderDesigns(); dsTell('Marked as sent to the client.'); }
 // The message with the links is only prepared; the person checks it and sends it.
 function dsSend(d){
-  const v = dsLast(d); if (!v) return; const l = (d.leadId && S.leads.get(d.leadId)) || leadOfName(d.client), links = v.files.filter(f => !f.own).map(f => (v.files.filter(y => !y.own).length > 1 && f.name ? f.name + ': ' : '') + f.url);
+  const v = dsLast(d); if (!v) return; const l = (d.leadId && S.leads.get(d.leadId)) || leadOfName(d.client), cf = v.files.filter(dsCli), links = cf.map(f => (cf.length > 1 && f.name ? f.name + ': ' : '') + f.url);
+  if (!cf.length) return dsTell('There is no JPG or PDF to send. Press Changes needed and ask the designer for one.');
   const text = 'Hello' + (l && String(l.contact || '').trim() ? ' ' + String(l.contact).trim() : '') + ',\n\n' + (d.kind === 'kld' ? 'Please find the KLD for your ' + d.product + '. Please set your final design on it and send it back to us.' : 'Please find the design for your ' + d.product + (d.versions.length > 1 ? ', with the changes you asked for' : '') + '.') + '\n\n' + links.join('\n') + (d.kind === 'kld' ? '' : '\n\nPlease check every detail, and tell us if it is approved or if you want any change.') + '\n\n' + SIGN;
   if (l) return sdCompose(l, false, {text, done: t => dsSent(d, t, byMail(l))});
   const c = clientContact(d.client), n = waNumber(c && c.phone), ta = h('textarea',{'aria-label':'Message'}, text), close = () => { dlg.close(); dlg.remove(); };
