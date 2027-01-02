@@ -1557,6 +1557,8 @@ nav.jump:not([aria-label="Calculators"]){width:fit-content;max-width:100%}
 .dsform{display:grid;gap:14px;max-width:780px;padding:20px}.dsg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.dsatt{display:grid;gap:8px;margin:12px 0 0}.dsform .dsatt{margin:0}.dsatt .dsfile{margin:0}.dsatt .linkbtn{justify-self:start}.dslbl{font-weight:600;font-size:14.5px}.dslbl span{font-weight:400;color:var(--muted);margin-left:7px}.dsnow textarea,.dsatt input[type=url]{width:100%}.dsnow .fld{margin-top:12px}
 .dsdrv{padding:18px 20px}.dsdrv h2{margin:0}.dsdrv p{margin:6px 0 0}.dsdh{display:flex;justify-content:space-between;align-items:center;gap:12px}.prog.dsfull>i{background:#B3261E}.dsline{display:grid;gap:6px;margin:0 0 10px}.dsline>div{display:flex;flex-wrap:wrap;gap:6px 9px;align-items:center}.dsline .dsfile{flex:1 1 100%;margin:0}
 @media (max-width:760px){.dstwo,.dspick,.dsg2{grid-template-columns:minmax(0,1fr)}.dsrow{grid-template-columns:minmax(0,1fr);gap:7px;padding:14px 16px}.dsacts .btn{flex:1 1 45%;min-height:46px}.dsspec{grid-template-columns:minmax(0,1fr)}}
+/* Costing: sheets typed by hand */
+.sheetsby{grid-column:1/-1}.sheetsby .btn{min-height:38px}.sheetsby .fl{display:block;margin-bottom:5px}.handcheck{margin:10px 0;padding:11px 14px;border-radius:12px;background:#F5F5F6;font-size:14px;line-height:1.6}.handcheck[hidden]{display:none}.handcheck .pos{color:#1B7A3D;font-weight:600}.handcheck .neg{color:#B3261E;font-weight:600}.handcheck span{white-space:pre}@media(max-width:640px){.handcheck span{white-space:normal}}
 /* Easy job card */
 .ez{display:grid;gap:12px;min-width:0}.ez .card.ezcard{margin:0;min-width:0;padding:16px}
 .ezh{font-size:16px;margin:0 0 12px}
@@ -3607,10 +3609,17 @@ const WASTE_SLAB = {upTo1:1000, p1:10, upTo2:2500, p2:7.5, p3:5};
 const wasteSlab = () => ({...WASTE_SLAB, ...(S.settings.wasteSlab || {})});
 const slabPct = base => { const w = wasteSlab(); return base <= n0(w.upTo1) ? n0(w.p1) : base <= n0(w.upTo2) ? n0(w.p2) : n0(w.p3); };
 const autoWaste = src => !!src && src.calc === 'sheet' && !src.wasteManual && partOf(src) === 'print';
-const baseSheets = (src, qty) => { if (hasVars(src)) return varBase(src); const ups = effUps(src); return ups > 0 && qty > 0 ? Math.ceil(qty / ups) : 0; };
+// Raj (Jan 2027): on big orders he works the sheets out with the designer and types the final number himself (costing switch
+// "Number of sheets", j.sheetsBy 'typed' → l.byHand on printed and board sheets). l.sheetsTyped replaces qty ÷ ups everywhere;
+// the app still adds the wastage.
+const typedSheets = src => Math.max(0, Math.round(n0(src && src.sheetsTyped)));
+const canType = l => l.calc === 'sheet' && ['print','board'].includes(partOf(l));
+const syncByHand = j => { const on = j.sheetsBy === 'typed'; for (const l of j.lines || []) if (canType(l)){ if (on) l.byHand = true; else delete l.byHand; } };
+const baseSheets = (src, qty) => { if (src.byHand) return typedSheets(src); if (hasVars(src)) return varBase(src); const ups = effUps(src); return ups > 0 && qty > 0 ? Math.ceil(qty / ups) : 0; };
 const wasteOf = (src, qty) => autoWaste(src) ? slabPct(baseSheets(src, qty)) : n0(src.wastage);
 function sheetsOf(src, qty){
   const extra = Math.max(0, Math.round(n0(src.extraSheets)));
+  if (src.byHand){ const t = typedSheets(src); return t ? Math.ceil(Math.round(t * (100 + wasteOf(src, qty)) * 1000) / 100000) + extra : 0; }
   if (hasVars(src)){ const b = varBase(src); return (b ? Math.ceil(b * (1 + wasteOf(src, qty) / 100)) : 0) + extra; }
   const ups = effUps(src); if (ups <= 0 || qty <= 0) return extra;
   return Math.ceil(qty / ups * (1 + wasteOf(src, qty)/100)) + extra;
@@ -3639,9 +3648,10 @@ function calcLine(l, j, byId){
     const eu = effUps(l), base = hasVars(l) ? varBase(l) : eu > 0 ? Math.ceil(qty / eu) : 0;
     const upsTxt = hasVars(l) ? l.vars.length + ' variants on one sheet, the largest decides' : hasPastels(l) ? pastelText(l) + ' per sheet → qty ÷ ' + fmtN(eu) : 'qty ÷ ' + fmtN(eu) + ' ups';
     let d = sh ? fmtN(base) + ' sheets (' + upsTxt + ') + ' + fmtN(wasteOf(l, qty),1) + '% wastage' + (autoWaste(l) ? ' (by sheet count)' : '') + extraTxt(l) + ' = ' + fmtN(sh) + ' sheets × ₹' + perSheet.toFixed(2) + ' per sheet' : 'Enter quantity and ups to get sheet count';
+    if (l.byHand) d = sh ? fmtN(typedSheets(l)) + ' sheets (typed) + ' + fmtN(wasteOf(l, qty), 1) + '% wastage' + (autoWaste(l) ? ' (by sheet count)' : '') + extraTxt(l) + ' = ' + fmtN(sh) + ' sheets × ₹' + perSheet.toFixed(2) + ' per sheet' : 'Type the number of sheets';
     if (gsmFor(l)) d += '  ·  GSM = ' + l.thick + ' mm × ' + fmtN(millFactor(l)) + ' = ' + fmtN(gsmFor(l));
     if (sh && l.unit !== 'sheet') d += '  ·  price per sheet = ' + fmtN(n0(l.L),2) + ' × ' + fmtN(n0(l.W),2) + ' × ' + fmtN(n0(l.gsm)) + ' GSM × ₹' + fmtN(n0(l.rate),2) + ' ÷ 15,50,000';
-    const qd = sh ? (hasVars(l) ? l.vars.length + ' variants  ·  ' : hasPastels(l) ? pastelText(l) + ' per sheet  ·  ' : '') + fmtN(sh) + ' sheets' + (n0(l.extraSheets) > 0 ? ' (incl. ' + fmtN(Math.round(n0(l.extraSheets))) + ' extra' + (l.extraFor ? ' for ' + l.extraFor : '') + ')' : '') + (l.unit !== 'sheet' ? '  ·  ' + fmtN(sh * kg, 1) + ' kg' : '') + (gsmFor(l) ? '  ·  ' + l.thick + ' mm = ' + fmtN(gsmFor(l)) + ' GSM' : '') : d;
+    const qd = sh && l.byHand ? fmtN(typedSheets(l)) + ' sheets + ' + fmtN(sh - typedSheets(l) - Math.max(0, Math.round(n0(l.extraSheets)))) + ' wastage (' + fmtN(wasteOf(l, qty), 1) + '%)' + extraTxt(l) + ' = ' + fmtN(sh) + ' sheets' + (l.unit !== 'sheet' ? '  ·  ' + fmtN(sh * kg, 1) + ' kg' : '') : sh ? (hasVars(l) ? l.vars.length + ' variants  ·  ' : hasPastels(l) ? pastelText(l) + ' per sheet  ·  ' : '') + fmtN(sh) + ' sheets' + (n0(l.extraSheets) > 0 ? ' (incl. ' + fmtN(Math.round(n0(l.extraSheets))) + ' extra' + (l.extraFor ? ' for ' + l.extraFor : '') + ')' : '') + (l.unit !== 'sheet' ? '  ·  ' + fmtN(sh * kg, 1) + ' kg' : '') + (gsmFor(l) ? '  ·  ' + l.thick + ' mm = ' + fmtN(gsmFor(l)) + ' GSM' : '') : d;
     return {amount:amt, sheets:sh, detail:d, qd};
   }
   if (l.calc === 'area' || l.calc === 'impression'){
@@ -14971,8 +14981,28 @@ const paperNames = () => S.role === 'owner' ? [...new Set(ratesSorted().filter(r
 function kpi(label, value, sub, cls){
   return h('div',{class:'kpi'}, h('div',{class:'fl'},label), h('div',{class:'v ' + (cls||'')}, value), h('div',{class:'s'}, sub));
 }
+// Number of sheets: worked out by the app, or typed by hand. Used on the new costing form and on the costing page.
+function sheetsBySwitch(get, set){
+  const w = h('div',{class:'wide sheetsby', role:'group', 'aria-label':'Number of sheets'});
+  const draw = () => { const on = get() === 'typed'; w.replaceChildren(h('span',{class:'fl'}, 'Number of sheets'),
+    h('div',{class:'row', style:'gap:7px'}, [['', 'The app works it out'], ['typed', 'I type the sheets']].map(([v, l]) => h('button',{type:'button', class:'btn' + ((v === 'typed') === on ? ' primary' : ''), 'aria-pressed': (v === 'typed') === on ? 'true' : 'false', onclick:() => { set(v); draw(); }}, l))),
+    h('div',{class:'note', style:'margin-top:5px'}, on ? 'For big orders: type the sheet size, ups and final number of sheets. The app adds the wastage.' : 'Quantity ÷ ups, plus wastage.')); };
+  draw(); return w;
+}
+// Typed sheets: how many pieces they give, item by item (pastel by pastel on a rigid box), against what the order needs.
+function handPieces(j){
+  const m = new Map(), add = (name, pcs, need) => { const k = name.trim().toLowerCase(), x = m.get(k) || {name, pcs:0, need}; x.pcs += pcs; m.set(k, x); }, qty = n0(j.qty);
+  for (const l of j.lines || []) if (l.byHand && partOf(l) === 'print'){
+    const t = typedSheets(l); if (!t) continue;
+    if (hasVars(l)) l.vars.forEach((v, i) => add(v.name || 'Variant ' + (i + 1), t * n0(v.ups), n0(v.qty)));
+    else if (hasPastels(l)) l.pastels.forEach(p => add(p.name, t * n0(p.ups), qty));
+    else add(itemName(l) || 'Pieces', t * n0(l.ups), qty);
+  }
+  for (const l of j.lines || []) if (l.byHand && partOf(l) === 'board' && typedSheets(l)) add(l.name || 'Board', typedSheets(l) * n0(l.ups), qty);
+  return [...m.values()];
+}
 function newJobForm(){
-  const st = {box:'rigid'};
+  const st = {box:'rigid', by:''};
   const client = h('input',{id:'nj-client', placeholder:'Type or pick a client', list:'known-clients', autocomplete:'off'});
   const desc = h('input',{id:'nj-desc', placeholder:'e.g. Magnetic box for perfume'});
   const qty = h('input',{id:'nj-qty', type:'number', inputmode:'numeric', placeholder:'e.g. 1000'});
@@ -14990,10 +15020,11 @@ function newJobForm(){
     if (!S.db) return;
     if (!client.value.trim()){ client.focus(); client.placeholder = 'Enter the client name'; return; }
     const id = uid();
-    const job = {id, boxType: st.box, client: client.value.trim(), description: desc.value.trim(), size:'',
+    const job = {id, ...(st.by ? {sheetsBy: st.by} : {}), boxType: st.box, client: client.value.trim(), description: desc.value.trim(), size:'',
       qty: num(qty.value), date: today(), status:'Estimate', overheadPct: ohFor(st.box), marginPct: S.settings.marginPct,
       quotePrice:null, soldPrice:null, soldQty:null, notes:'', lines: linesFromTemplate(st.box), createdAt: Date.now(), updatedAt: Date.now(),
       ...(BOX_STYLES[st.box] ? {boxStyle: st.style || null, boxStyleNote: st.style === 'custom' ? (st.styleNote || '') : ''} : {})};
+    syncByHand(job);
     S.jobs.set(id, job); S.newOpen = false;
     flush('jobs/' + id, () => clone(job));
     go('job', id);
@@ -15001,7 +15032,7 @@ function newJobForm(){
   return h('div',{class:'newjob'},
     h('h2',{},'New costing'),
     h('div',{class:'grid'}, fld('Client', client), fld('Item', desc), fld('Box / job type', box), fld('Quantity (pcs)', qty)), clientList(),
-    styleWrap,
+    styleWrap, sheetsBySwitch(() => st.by, v => { st.by = v; }),
     h('div',{class:'note'},'The cost sheet starts with the usual cost lines for this box type, filled from your rate list. Delete any lines that don’t apply, such as material the client supplies.'),
     h('div',{class:'row'}, h('button',{class:'btn primary', onclick:create},'Create cost sheet')));
 }
@@ -15108,7 +15139,7 @@ function varsEditor(l){
         h('button',{type:'button', class:'btn small', onclick:() => { const u = n0(l.ups) || 1; l.vars = [{id:uid(), name:'', qty:null, ups: Math.max(1, Math.floor(u / 2))}, {id:uid(), name:'', qty:null, ups: Math.max(1, Math.ceil(u / 2))}]; touch(); renderLines(); }}, '+ Add variants')));
       return;
     }
-    const base = varBase(l), sh = sheetsOf(l, 0), tu = totalUps(l);
+    const base = baseSheets(l, 0), sh = sheetsOf(l, 0), tu = totalUps(l);
     const rows = l.vars.map((v, i) => {
       const need = n0(v.ups) > 0 && n0(v.qty) > 0 ? Math.ceil(n0(v.qty) / n0(v.ups)) : 0, made = base * n0(v.ups), extra = made - n0(v.qty);
       return h('tr',{},
@@ -15126,7 +15157,7 @@ function varsEditor(l){
         h('tbody',{}, rows))),
       h('div',{class:'row', style:'justify-content:space-between;gap:10px'},
         h('button',{type:'button', class:'btn small', onclick:() => { l.vars.push({id:uid(), name:'', qty:null, ups:1}); touch(); draw(); }}, '+ Add variant'),
-        h('span',{class:'note'}, base ? 'Sheets: ' + fmtN(base) + ' (★ variant decides) + ' + fmtN(wasteOf(l, 0), 1) + '% wastage = ' + fmtN(sh) + '  ·  total ' + fmtN(varQty(l)) + ' pcs' : 'Enter each variant’s quantity and ups.')),
+        h('span',{class:'note'}, base ? 'Sheets: ' + fmtN(base) + (l.byHand ? ' (typed) + ' : ' (★ variant decides) + ') + fmtN(wasteOf(l, 0), 1) + '% wastage = ' + fmtN(sh) + '  ·  total ' + fmtN(varQty(l)) + ' pcs' : 'Enter each variant’s quantity and ups.')),
       h('div',{class:'note'}, 'Tip: give more ups to the variant with the biggest quantity, so fewer sheets are wasted.'));
   };
   draw();
@@ -15189,6 +15220,7 @@ function needsRate(l){
     if (l.dieNew === 'repeat') return l.first == null;
     if (l.dies == null || (l.dieNew === 'new' && l.setup == null)) return true;
   }
+  if (l.byHand && !typedSheets(l)) return true;
   if (['sheet','area','impression','perup','piece'].includes(l.calc)) return l.rate == null;
   if (l.calc === 'printing' && l.pms === 'yes' && pmsN(l) && inkHere(l, S.draft) && l.pmsInkTotal == null) return true;
   if (l.calc === 'printing' && 'plateNew' in l && !l.plateNew) return true;
@@ -15294,6 +15326,7 @@ function renderJob(){
       fld('Size in', sel([['mm','mm'],['in','inches']], j.dimUnit || 'mm', {id:'j-unit', onchange:e => { setJ('dimUnit', e.target.value); renderJob(); }})),
       dimField(trayLbl(j.boxType, 'Length L'), 'l', 'j-l'), dimField(trayLbl(j.boxType, 'Width W'), 'w', 'j-w'), dimField(trayLbl(j.boxType, 'Height H'), 'h', 'j-h'),
       h('div',{class:'note wide', id:'dim-other', style:'align-self:end'}),
+      sheetsBySwitch(() => j.sheetsBy, v => { if (v === 'typed') j.sheetsBy = 'typed'; else delete j.sheetsBy; syncByHand(j); touch(); renderLines(); }),
       h('div',{class:'wide', id:'made-before', style:'align-self:end'}),
       RIGID.has(j.boxType) && !GROOVE_ONLY.has(j.boxType) ? fld('Box making', sel([['','—'],['grooving','Grooving'],['halfcut','Half cut']], j.making || '', {id:'j-making', onchange:e => setJ('making', e.target.value || null)})) : null,
       BOX_STYLES[j.boxType] ? fld(styleLabel(j.boxType), sel([['','Choose…'], ...Object.entries(BOX_STYLES[j.boxType])], BOX_STYLES[j.boxType][jStyle(j)] ? jStyle(j) : '', {id:'j-style', onchange:e => { setJ('boxStyle', e.target.value || null); renderJob(); }})) : null,
@@ -15334,7 +15367,7 @@ function partSection(p){
         h('div',{style:'min-width:0'}, h('div',{class:'ctype'},'Calculator ' + partNum(p)), h('h2',{}, partTitle(p)), h('div',{class:'note'}, partNote(p)), foldBtn)),
       h('div',{class:'amt'}, h('span',{class:'fl'},'Subtotal'), h('b',{'data-t':'part-' + p}), h('div',{class:'note', 'data-t':'pc-' + p}))),
     h('div',{class:'lines', id:'lines-' + p}),
-    p === 'print' ? h('div',{class:'note warnline', id:'pastel-check'}) : '',
+    p === 'print' ? h('div',{class:'note warnline', id:'pastel-check'}) : '', p === 'print' ? h('div',{class:'handcheck', id:'hand-check', hidden:true}) : '',
     (() => { const adds = P.adds.filter(([c, label, extra]) => (!(extra && extra.boxes) || extra.boxes.includes(j.boxType)) && !(extra && extra.once && j.lines.some(x => x.making)));
       return adds.length ? h('div',{class:'adds'}, h('span',{class:'note', style:'align-self:center'},'Add:'),
         adds.map(([c, label, extra]) => h('button',{class:'btn small', onclick:() => { addLine(c, p, label, extra); if (extra && extra.once) renderJob(); }}, '+ ' + (p === 'board' && j.boxType === 'corrugated' ? 'Corrugated board sheet' : label)))) : ''; })());
@@ -15392,6 +15425,7 @@ function renderLines(){
   }
 }
 function renderLinesInner(){
+  if (S.draft) syncByHand(S.draft);
   const j = S.draft, boxes = Object.fromEntries(partsFor(j).map(k => [k, $('#lines-' + k)])); if (!boxes.print) return;
   for (const p of partsFor(j)){
     boxes[p].replaceChildren();
@@ -15408,7 +15442,12 @@ function renderLinesInner(){
     const inner = h('div',{class:'lines'});
     const addRow = h('div',{class:'adds'}, h('span',{class:'note', style:'align-self:center'},'Add to this sheet:'),
       [['printing','Printing']]
-        .map(([c, lab]) => h('button',{class:'btn small', onclick:() => addLine(c, 'print', lab, null, sh.id)}, '+ ' + lab)));
+        .map(([c, lab]) => h('button',{class:'btn small', onclick:() => addLine(c, 'print', lab, null, sh.id)}, '+ ' + lab)),
+      sh.byHand ? h('button',{class:'btn small', title:'Adds a second sheet with the same paper, GSM and printing. Then type its size, ups and number of sheets.', onclick:() => {
+        const n = {...clone(sh), id: uid(), L:null, W:null, ups:null, sheetsTyped:null, extraSheets:null, actual:null}; if (hasPastels(n)) n.pastels.forEach(x => x.ups = null); if (hasVars(n)) n.vars.forEach(x => { x.id = uid(); x.ups = null; });
+        const ks = j.lines.filter(x => x.link === sh.id && x.calc === 'printing').map(x => ({...clone(x), id: uid(), link: n.id, actual:null, ...(x.pmsInkTotal != null ? {pmsInkTotal:0} : {})}));
+        j.lines.splice(j.lines.indexOf(sh) + 1, 0, n, ...ks); touch(); renderLines();
+        const el = document.querySelector('[data-line="' + n.id + '"] .handsheets'), b = el && el.closest('[data-line]'); if (b){ b.scrollIntoView({block:'center'}); const f = b.querySelector('input[type=number]'); if (f) f.focus({preventScroll:true}); } }}, '+ Same item on another sheet size') : null);
     boxes.print.append(h('div',{class:'sheetgrp'},
       h('div',{class:'sghead'}, h('span',{class:'sgnum'}, 'Printed item ' + (i + 1) + (itemName(sh) ? ' · ' + itemName(sh) : '')), h('span',{class:'sgamt'}, 'Sheet total ', h('b',{'data-g':sh.id}))),
       inner, addRow));
@@ -15457,6 +15496,7 @@ function renderLinesInner(){
         l.thick = e.target.value || null; if (gsmFor(l)) l.gsm = gsmFor(l); touch(); renderLines(); }})));
       f.push(fld('Sheet size L (in)', numIn(l.L, v => upd('L', v))), fld('Sheet size W (in)', numIn(l.W, v => upd('W', v))), (millLine || l.thick || l.corr) ? fld(l.corr ? 'Board GSM' : 'GSM', numIn(l.gsm, v => upd('gsm', v))) : gsmField(l, upd),
         ...(hasPastels(l) || hasVars(l) ? [wasteF()] : ownCount()),
+        ...(l.byHand ? [fld('Number of sheets', numIn(l.sheetsTyped, v => upd('sheetsTyped', v), {inputmode:'numeric', placeholder:'type', class:'bigin handsheets', title:'The final number of sheets, without wastage. The app adds the wastage.'}))] : []),
         ...(partOf(l) === 'print' && (backPrintOk(l) || backLineOf(S.draft, l)) ? [fld('Back printing?', sel([['no','No'], ['yes','Yes']], backLineOf(S.draft, l) ? 'yes' : 'no', {onchange:e => setBackPrint(l, e.target.value === 'yes')}))] : []),
         ...(partOf(l) === 'print' ? [fld('Extra sheets', numIn(l.extraSheets, v => upd('extraSheets', v), {inputmode:'numeric', placeholder:'e.g. 250', title:'Extra sheets of the same size, added to the count (e.g. for inner or foam pasting)'})),
           fld('Extra sheets for', h('input',{value:l.extraFor || '', placeholder:'e.g. foam pasting', style:'width:150px', oninput:e => upd('extraFor', e.target.value)}))] : []),
@@ -15585,7 +15625,7 @@ function renderLinesInner(){
       l.calc === 'sheet' && partOf(l) !== 'board' && RIGID.has(j.boxType) ? pastelEditor(l, upd) : null,
       l.calc === 'sheet' && partOf(l) === 'print' && !RIGID.has(j.boxType) ? varsEditor(l) : null,
       l.calc === 'sheet' && partOf(l) === 'board' && j.boxType === 'corrugated' ? corrEditor(l) : null,
-      needsRate(l) ? h('div',{class:'note warnline', 'data-warn':l.id}, (lr && lr.askRate) || (l.corr && !lr) ? (l.corr ? 'Type the corrugated board rate per kg above.' : 'This paper has no fixed rate. Type this job’s rate per kg above.') : isPrintSheet && !l.rateId ? 'Choose the paper for this sheet in “Paper”.' : l.calc === 'printing' && 'plateNew' in l && !l.plateNew ? 'Choose New plates or Repeat plates.' : l.calc === 'printing' && l.pms === 'yes' && l.pmsInkTotal == null && inkHere(l, S.draft) ? 'Type the Pantone ink cost for the job (must be filled).' : l.fx && !l.fxKind ? 'Choose the special effect.' : l.fx && l.fxKind !== 'spotuv' && l.passes == null ? 'Enter the number of blocks.' : l.calc === 'diecut' && partOf(l) === 'die' && 'dieNew' in l && !l.dieNew ? 'Choose New die or Repeat die.' : l.calc === 'diecut' && partOf(l) === 'die' && l.dieNew !== 'repeat' && l.dies == null ? 'Enter the number of dies.' : l.calc === 'diecut' && partOf(l) === 'die' && l.dieNew === 'new' && l.setup == null ? 'Type the rate per die.' : isCoat && !l.coat ? 'Choose the coating: Lamination, Varnish or Hybrid.' : isIns && !l.insType ? 'Choose the insert type: Foam, Paper cavity or Kappa board tray.' : l.making ? 'Type the making charge per box for this job.' : l.jobRate ? 'Type the cost per piece for this job.' : isIns && l.insType === 'foam' && !l.foamMat ? 'Choose the foam material.' : isIns ? 'No rate saved yet for this insert. Add it in Rate list → Inserts, or press “Show rates” to type it.' : isCoat && !l.rateId ? 'Now choose the type.' : 'No rate set for this line. Choose one in “Rate from list”, or press “Show rates” at the top to type it.') : null,
+      needsRate(l) ? h('div',{class:'note warnline', 'data-warn':l.id}, l.byHand && !typedSheets(l) && l.rate != null ? 'Type the number of sheets above.' : (lr && lr.askRate) || (l.corr && !lr) ? (l.corr ? 'Type the corrugated board rate per kg above.' : 'This paper has no fixed rate. Type this job’s rate per kg above.') : isPrintSheet && !l.rateId ? 'Choose the paper for this sheet in “Paper”.' : l.calc === 'printing' && 'plateNew' in l && !l.plateNew ? 'Choose New plates or Repeat plates.' : l.calc === 'printing' && l.pms === 'yes' && l.pmsInkTotal == null && inkHere(l, S.draft) ? 'Type the Pantone ink cost for the job (must be filled).' : l.fx && !l.fxKind ? 'Choose the special effect.' : l.fx && l.fxKind !== 'spotuv' && l.passes == null ? 'Enter the number of blocks.' : l.calc === 'diecut' && partOf(l) === 'die' && 'dieNew' in l && !l.dieNew ? 'Choose New die or Repeat die.' : l.calc === 'diecut' && partOf(l) === 'die' && l.dieNew !== 'repeat' && l.dies == null ? 'Enter the number of dies.' : l.calc === 'diecut' && partOf(l) === 'die' && l.dieNew === 'new' && l.setup == null ? 'Type the rate per die.' : isCoat && !l.coat ? 'Choose the coating: Lamination, Varnish or Hybrid.' : isIns && !l.insType ? 'Choose the insert type: Foam, Paper cavity or Kappa board tray.' : l.making ? 'Type the making charge per box for this job.' : l.jobRate ? 'Type the cost per piece for this job.' : isIns && l.insType === 'foam' && !l.foamMat ? 'Choose the foam material.' : isIns ? 'No rate saved yet for this insert. Add it in Rate list → Inserts, or press “Show rates” to type it.' : isCoat && !l.rateId ? 'Now choose the type.' : 'No rate set for this line. Choose one in “Rate from list”, or press “Show rates” at the top to type it.') : null,
       h('div',{class:'line-foot'},
         h('div',{class:'detail', 'data-detail':l.id}),
         h('div',{class:'row', style:'gap:16px;align-items:flex-end'},
@@ -15631,7 +15671,8 @@ function recalc(){
   }
   set('overhead2', rs(c.overhead));
   set('overhead', rs(c.overhead)); set('ohl', 'Overheads (' + fmtN(ohOf(j), 2) + '%)'); set('total', rs(c.total));
-  set('perPc', rs2(c.perPc)); set('suggested', rs2(c.suggested));
+  const rp = v => j.sheetsBy === 'typed' && isFinite(v) ? '₹' + n0(v).toLocaleString('en-IN', {minimumFractionDigits:3, maximumFractionDigits:3}) : rs2(v);   // big orders: paise matter
+  set('perPc', rp(c.perPc)); set('suggested', rp(c.suggested));
   document.querySelectorAll('[data-g]').forEach(el => {
     const id = el.dataset.g; let t = (c.res.get(id) || {}).amount || 0;
     for (const x of j.lines) if (x.link === id && x.calc !== 'sheet' && partOf(x) === 'print') t += (c.res.get(x.id) || {}).amount || 0;
@@ -15646,8 +15687,14 @@ function recalc(){
     const missing = need.filter(n => !counts[n]), twice = Object.keys(counts).filter(n => counts[n] > 1);
     const msgs = [];
     if (anyPlaced && missing.length) msgs.push('Not on any sheet yet: ' + missing.join(', ') + '.');
-    if (twice.length) msgs.push('On more than one sheet: ' + twice.join(', ') + '.');
+    if (twice.length && j.sheetsBy !== 'typed') msgs.push('On more than one sheet: ' + twice.join(', ') + '.');
     pc.textContent = msgs.join('  ');
+  }
+  const hc = $('#hand-check');
+  if (hc){
+    const P = j.sheetsBy === 'typed' ? handPieces(j) : [];
+    hc.hidden = !P.length;
+    hc.replaceChildren(h('b',{}, 'Pieces from your sheets'), ...P.map(x => h('div',{}, x.name + ': ', h('b',{}, fmtN(x.pcs)), x.need ? h('span',{class: x.pcs < x.need ? 'neg' : 'pos'}, x.pcs < x.need ? '  ' + fmtN(x.need - x.pcs) + ' short of the order' : '  covers the order' + (x.pcs > x.need ? ', ' + fmtN(x.pcs - x.need) + ' extra' : '')) : '')));
   }
   const mw = $('#moq-warn'), moq = MOQ(j.boxType);
   if (mw) mw.textContent = moq && n0(j.qty) && n0(j.qty) < moq ? 'Quantity is below the minimum order of ' + fmtN(moq) + ' pcs for ' + (BOX[j.boxType] || 'this product') + '.' : '';
