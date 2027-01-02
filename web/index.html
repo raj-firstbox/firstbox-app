@@ -16213,6 +16213,9 @@ async function buildTmpPdfAt(t, W, H, more){
   const M = 32, BW = W - 2 * M;
   const OR = rgb(0.92, 0.38, 0.137), INK = rgb(0.1, 0.1, 0.12), GREY = rgb(0.42, 0.42, 0.45), WHITE = rgb(1, 1, 1), LINE = rgb(0.86, 0.86, 0.88), SOFT = rgb(0.965, 0.965, 0.97), PEACH = rgb(0.992, 0.922, 0.875);
   let page, y;
+  // Border like the old software (Raj, Jan 2027): one box round the card, lines between all columns and rows, signature at the foot of the box
+  const TOP = H - 10, FOOT = 24, HL = (yy, t2) => page.drawLine({start: {x: M, y: yy}, end: {x: W - M, y: yy}, thickness: t2 || 0.7, color: INK});
+  const V = (x, y1, y2, c) => page.drawLine({start: {x, y: y1}, end: {x, y: y2}, thickness: 0.7, color: c || INK});
   const T = (s, x, yy, f, z, c) => page.drawText(pdfSafe(String(s == null ? '' : s)), {x, y: yy, size: z, font: f, color: c || INK});
   const TR = (s, xr, yy, f, z, c) => { s = pdfSafe(String(s == null ? '' : s)); page.drawText(s, {x: xr - f.widthOfTextAtSize(s, z), y: yy, size: z, font: f, color: c || INK}); };
   const wrapT = (s, f, z, w) => { const out = []; let cur = ''; for (const wd of pdfBreak(pdfSafe(String(s || '')).split(/\s+/).filter(Boolean), x => f.widthOfTextAtSize(x, z), w)){ const nx = cur ? cur + ' ' + wd : wd; if (f.widthOfTextAtSize(nx, z) <= w || !cur) cur = nx; else { out.push(cur); cur = wd; } } if (cur) out.push(cur); return out.length ? out : ['']; };
@@ -16221,29 +16224,29 @@ async function buildTmpPdfAt(t, W, H, more){
   const cols = [['#', 20, 'r'], ['Sheet size', 66, 'l'], ['Paper', 96, 'l'], ['GSM', 34, 'r'], ['Sheets', 52, 'r'], ['Printing', 52, 'l'], ['New / Repeat', 70, 'l'], ['Job name', 0, 'l']];
   cols[7][1] = BW - cols.reduce((a, c) => a + c[1], 0); const xs = []; { let x = M; for (const c of cols){ xs.push(x); x += c[1]; } }
   const head = () => { page.drawRectangle({x: M, y: y - 20, width: BW, height: 22, color: OR});
-    cols.forEach(([l, w, al], i) => al === 'r' ? TR(l, xs[i] + w - 6, y - 13, FB, 8.5, WHITE) : T(l, xs[i] + 8, y - 13, FB, 8.5, WHITE)); y -= 24; };
+    cols.forEach(([l, w, al], i) => al === 'r' ? TR(l, xs[i] + w - 6, y - 13, FB, 8.5, WHITE) : T(l, xs[i] + 8, y - 13, FB, 8.5, WHITE));
+    xs.slice(1).forEach(x => V(x, y + 2, y - 20, WHITE)); y -= 22; };
   const jobs = tmpJobs(t).map(j => ({...j, rows: (j.rows || []).filter(tmpRowUsed)})).filter(j => String(j.name || '').trim() || j.rows.length);
   const newPage = () => {
     if (page && !more) throw 'grow';
     page = doc.addPage([W, H]);
-    page.drawRectangle({x: 0, y: H - 4, width: W, height: 4, color: OR});
     // compact header (Raj, Dec 2026: smaller heading and details strip to save space)
-    T('JOB CARD', M, H - 24, FB, 12, OR); TR(cfg.name || 'Vintage Offset', W - M, H - 20, FB, 8.5); TR('FIRSTBOX', W - M, H - 29, F, 6.5, GREY);
-    y = H - 34;
+    T('JOB CARD', M + 8, H - 27, FB, 12, OR); TR(cfg.name || 'Vintage Offset', W - M - 8, H - 22, FB, 8.5); TR('FIRSTBOX', W - M - 8, H - 31, F, 6.5, GREY);
+    y = H - 37;
     const jl = wrapT(jobs.map((j, i) => (i + 1) + ') ' + (j.name || 'Job ' + (i + 1))).join('  '), FB, 8.5, BW - 368).slice(0, 3);
     const bh = 30 + Math.max(0, jl.length - 1) * 10;
-    page.drawRectangle({x: M, y: y - bh, width: BW, height: bh, color: SOFT});
+    page.drawRectangle({x: M, y: y - bh, width: BW, height: bh, color: SOFT}); HL(y);
     const cell = (lbl, val, x, w, yy) => { T(lbl, x + 8, yy - 10, F, 6.5, GREY); wrapT(val || '-', FB, 8.5, w - 14).slice(0, 2).forEach((l, k) => T(l, x + 8, yy - 21 - k * 10, FB, 8.5)); };
     cell('Job card no.', t.no, M, 80, y); cell('Date', fmtDate(t.date), M + 80, 84, y); cell('Job type', tmpJType(t), M + 164, 84, y); cell('Party name', t.party, M + 248, 110, y);
     T('Jobs', M + 358, y - 10, F, 6.5, GREY); jl.forEach((l, k) => T(l, M + 358, y - 21 - k * 10, FB, 8.5));
-    y -= bh + 8; head();
+    y -= bh + 2; head();
   };
   newPage();
   jobs.forEach((j, ji) => {
     if (y < 76) newPage();
-    page.drawRectangle({x: M, y: y - 15, width: BW, height: 17, color: PEACH});
+    page.drawRectangle({x: M, y: y - 15, width: BW, height: 17, color: PEACH}); HL(y + 2); HL(y - 15);
     T('Job ' + (ji + 1) + (j.name ? ' — ' + j.name : ''), M + 8, y - 10, FB, 9.5);
-    y -= 18;
+    y -= 17;
     j.rows.forEach((r, i) => {
       const v = x => String(x == null ? '' : x).trim();
       const vals = [String(i + 1), (v(r.len) || v(r.wid)) ? (v(r.len) || '?') + ' x ' + (v(r.wid) || '?') : '', v(r.paper), nf(r.gsm), nf(r.sheets), v(r.print),
@@ -16253,28 +16256,28 @@ async function buildTmpPdfAt(t, W, H, more){
       if (y - rh < 40) newPage();
       const yy = y - 12;
       wr.forEach((ls, k) => ls.forEach((ln, q) => cols[k][2] === 'r' ? TR(ln, xs[k] + cols[k][1] - 6, yy - q * 12, F, 9, k ? INK : GREY) : T(ln, xs[k] + 8, yy - q * 12, F, 9)));
-      y -= rh; page.drawLine({start: {x: M, y: y + 2}, end: {x: W - M, y: y + 2}, thickness: 0.4, color: LINE});
+      y -= rh; HL(y + 2); xs.slice(1).forEach(x => V(x, y + rh + 2, y + 2));
     });
-    y -= 4;
   });
-  page.drawLine({start: {x: M, y}, end: {x: W - M, y}, thickness: 1, color: INK});
-  y -= 14;
+  HL(y + 2, 1);
+  y -= 12;
   { const bl = t.jtype === 'rigid' ? tmpBoards(t).map(tmpBoardText) : [];   // Kappa board line (above Fabrication)
-    if (bl.length){ const fl = wrapT(bl.join('   |   '), F, 9, BW - 80);
+    if (bl.length){ const fl = wrapT(bl.join('   |   '), F, 9, BW - 90);
       if (y - 8 - fl.length * 12 < 34){ if (!more) throw 'grow'; newPage(); }
-      T('Kappa board', M, y, FB, 9); fl.forEach((l, q) => T(l, M + 74, y - q * 12, F, 9)); y -= 8 + fl.length * 12 + 6; } }
+      T('Kappa board', M + 8, y, FB, 9); fl.forEach((l, q) => T(l, M + 82, y - q * 12, F, 9)); y -= 8 + fl.length * 12 + 6; } }
   { const fp = tmpFabParts(t.fab);   // one Fabrication line for the whole card
-    if (fp.length){ const fl = wrapT(fp.join('  ·  '), F, 9, BW - 80);
+    if (fp.length){ const fl = wrapT(fp.join('  ·  '), F, 9, BW - 90);
       if (y - 8 - fl.length * 12 < 34){ if (!more) throw 'grow'; newPage(); }
-      T('Fabrication', M, y, FB, 9); fl.forEach((l, q) => T(l, M + 74, y - q * 12, F, 9)); y -= 8 + fl.length * 12 + 6; } }
-  if (String(t.notes || '').trim()){ const nl = wrapT(t.notes, F, 9, BW);
+      T('Fabrication', M + 8, y, FB, 9); fl.forEach((l, q) => T(l, M + 82, y - q * 12, F, 9)); y -= 8 + fl.length * 12 + 6; } }
+  if (String(t.notes || '').trim()){ const nl = wrapT(t.notes, F, 9, BW - 16);
     if (y - 13 - nl.length * 11 < 40){ if (!more) throw 'grow'; newPage(); }
-    T('Remarks', M, y, FB, 9); nl.forEach((l, k) => T(l, M, y - 13 - k * 11, F, 9)); y -= 18 + nl.length * 11; }
+    HL(y + 11); y -= 2; T('Remarks', M + 8, y, FB, 9); nl.forEach((l, k) => T(l, M + 8, y - 13 - k * 11, F, 9)); y -= 18 + nl.length * 11; }
   // small "Checked by" line right under the table (Raj: no Made-by line, little space)
-  if (y < 34){ if (!more) throw 'grow'; newPage(); }
-  page.drawLine({start: {x: W - M - 130, y: y - 12}, end: {x: W - M, y: y - 12}, thickness: 0.5, color: GREY}); TR('Checked by', W - M, y - 21, F, 7, GREY);
+  if (y < 48){ if (!more) throw 'grow'; newPage(); }
+  page.drawLine({start: {x: W - M - 138, y: FOOT + 15}, end: {x: W - M - 8, y: FOOT + 15}, thickness: 0.5, color: GREY}); TR('Checked by', W - M - 8, FOOT + 6, F, 7, GREY);
   const pages = doc.getPages();
-  if (pages.length > 1) pages.forEach((pg, i) => { page = pg; TR('Page ' + (i + 1) + ' of ' + pages.length, W - M, 14, F, 7, GREY); });
+  pages.forEach(pg => { page = pg; HL(TOP, 1); HL(FOOT, 1); V(M, TOP, FOOT); V(W - M, TOP, FOOT); });
+  if (pages.length > 1) pages.forEach((pg, i) => { page = pg; TR('Page ' + (i + 1) + ' of ' + pages.length, W - M, 13, F, 7, GREY); });
   return await doc.save();
 }
 async function downloadTmpPdf(t, btn, say){
