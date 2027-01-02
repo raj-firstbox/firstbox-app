@@ -4759,7 +4759,7 @@ function pendingPanel(){
   box.append(h('div',{class:'row', style:'gap:8px;margin:10px 0'},
     h('button',{class:'btn primary', onclick:e => downloadPending(c, rates && S.pendRates, e.currentTarget, say)}, '⬇ Download PDF'),
     h('button',{class:'btn', onclick:e => sharePdf(() => buildPendingPdf(c, rates && S.pendRates), pendFileName(c), pendMessage(c, P), phone, e.currentTarget, say)}, 'Share on WhatsApp'),
-    h('button',{class:'btn', onclick: async e => { const b = e.currentTarget, t = b.textContent; b.disabled = true; b.textContent = 'Preparing…'; try { await printPdfBytes(await buildPendingPdf(c, rates && S.pendRates), 'Pending deliveries ' + c); } catch(er){ console.error(er); say('Couldn’t prepare it for printing. Try Download PDF instead.'); } finally { b.disabled = false; b.textContent = t; } }}, 'Print'),
+    h('button',{class:'btn', onclick: async e => { const b = e.currentTarget, t = b.textContent; b.disabled = true; b.textContent = 'Preparing…'; try { await printPdfBytes(await inBlack(() => buildPendingPdf(c, rates && S.pendRates)), 'Pending deliveries ' + c); } catch(er){ console.error(er); say('Couldn’t prepare it for printing. Try Download PDF instead.'); } finally { b.disabled = false; b.textContent = t; } }}, 'Print'),
     null));
   const tbl = (heads, rows, foot) => h('div',{class:'tablebox'}, h('table',{class:'jobs pendtbl'},
     h('thead',{}, h('tr',{}, heads.map(([t, n]) => h('th',{class: n ? 'n' : ''}, t)))), h('tbody',{}, rows, foot || null)));
@@ -4985,7 +4985,7 @@ function renderOrder(){
         ? h('button',{class:'btn', title:'Open the proforma invoice made from this PO', onclick:() => go('bill', o.proformaId)}, 'Proforma ' + (S.bills.get(o.proformaId).no || ''))
         : h('button',{class:'btn', title:'Make a proforma invoice (PI) from this PO — one line per item at the PO rate', onclick:() => proformaFromPO(o)}, 'Make proforma (PI)')) : null,
       h('button',{class:'btn', onclick:e => downloadPoPdf(o, e.currentTarget, poSay)}, '⬇ Download PDF'),
-      h('button',{class:'btn', onclick: async e => { const b = e.currentTarget, t = b.textContent; b.disabled = true; b.textContent = 'Preparing…'; try { await printPdfBytes(await buildPoPdf(o), 'PO ' + (o.poNo || '') + ' ' + (o.client || '')); } catch(er){ console.error(er); poSay('Couldn’t prepare it for printing. Try Download PDF instead.'); } finally { b.disabled = false; b.textContent = t; } }}, 'Print'),
+      h('button',{class:'btn', onclick: async e => { const b = e.currentTarget, t = b.textContent; b.disabled = true; b.textContent = 'Preparing…'; try { await printPdfBytes(await inBlack(() => buildPoPdf(o)), 'PO ' + (o.poNo || '') + ' ' + (o.client || '')); } catch(er){ console.error(er); poSay('Couldn’t prepare it for printing. Try Download PDF instead.'); } finally { b.disabled = false; b.textContent = t; } }}, 'Print'),
       own ? rowDelete('this PO', async () => { await deleteOrder(o.id); go('pos'); }) : null)));
   root.append(poAlert);
   if (S.ordEdit) root.append(poForm(o));
@@ -6397,6 +6397,7 @@ function renderBill(){
         b.type === 'invoice' ? ['Make credit note', () => noteFromInvoice(b, 'credit')] : null,
         b.type === 'invoice' ? ['Make debit note', () => noteFromInvoice(b, 'debit')] : null,
         b.type === 'invoice' || dc ? ['Get receiving copy', () => pdfVia(true)] : null,
+        ['Download black PDF (for printing)', async () => { await downloadBill(b, dlStat, false, null, true); setTimeout(() => { if (dlStat.textContent !== 'Making PDF…') dlStat.textContent = ''; }, 4000); }],
         ['Print', async () => { await printBill(b, dlStat); setTimeout(() => { dlStat.textContent = ''; }, 4000); }],
         !dc && !cn ? ['+ Record payment', () => newPaymentFor(b)] : null,
         canDelBill() ? ['Delete ' + kindWord, async () => { if (await deleteBill(b)){ S.billTab = nt ? 'notes' : b.type; go('bills'); } }, {danger:true, confirm:'Tap again to delete this ' + kindWord}] : null], 'More actions'))));
@@ -7153,15 +7154,15 @@ function renderBilling(){
   root.append(saveFoot());   // Save button at the bottom too
 }
 
-async function downloadBill(b, btn, receiving, tell){
+async function downloadBill(b, btn, receiving, tell, black){
   const label = btn.textContent; btn.disabled = true; btn.textContent = 'Making PDF…';
   const say = tell || (t => { const a = $('#bill-alert'); if (a) a.replaceChildren(h('div',{class:'banner'}, t)); });
   try {
     const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
     if (!dl){ say('Downloading isn’t available in this view.'); return; }
     let bytes;
-    try { bytes = await buildBillPdf(b, receiving ? {receiving: true} : undefined); } catch(e){ console.error(e); say('Couldn’t make the PDF. Check your internet connection and try again.'); return; }
-    const name = ((b.type === 'proforma' ? 'Proforma ' : b.type === 'challan' ? 'Delivery challan ' : isNote(b) ? BILL_TYPE[b.type] + ' ' : 'Tax invoice ') + (b.no || '') + ' ' + ((b.client || {}).name || '') + (receiving ? ' - Receiving copy' : '')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
+    try { bytes = receiving || black ? await inBlack(() => buildBillPdf(b, receiving ? {receiving: true} : undefined)) : await buildBillPdf(b); } catch(e){ console.error(e); say('Couldn’t make the PDF. Check your internet connection and try again.'); return; }
+    const name = ((b.type === 'proforma' ? 'Proforma ' : b.type === 'challan' ? 'Delivery challan ' : isNote(b) ? BILL_TYPE[b.type] + ' ' : 'Tax invoice ') + (b.no || '') + ' ' + ((b.client || {}).name || '') + (receiving ? ' - Receiving copy' : black ? ' - for printing' : '')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
     try { const res = await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; setTimeout(() => btn.textContent = label, 2000); return; }
     catch(e){ if (e && e.code === 'declined') return; say('The download didn’t work here. Try again.'); }
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
@@ -7371,7 +7372,7 @@ function reportsPanel(box){
   const say = t => msg.replaceChildren(h('div',{class:'banner'}, t));
   const dlBtn = h('button',{class:'btn primary', onclick:e => downloadGstReport(S.repMonth, e.currentTarget, say)}, '⬇ Download GST sales report (GSTR-1) PDF');
   const prBtn = h('button',{class:'btn', onclick:async e => { const b = e.currentTarget, l = b.textContent; b.disabled = true; b.textContent = 'Getting it ready…';
-    try { await printPdfBytes(await buildGstReportPdf(S.repMonth), 'GST sales report (GSTR-1) ' + monthName(S.repMonth)); } catch(er){ console.error(er); say('Couldn’t open printing here. Use Download instead.'); } finally { b.disabled = false; b.textContent = l; } }}, 'Print');
+    try { await printPdfBytes(await inBlack(() => buildGstReportPdf(S.repMonth)), 'GST sales report (GSTR-1) ' + monthName(S.repMonth)); } catch(er){ console.error(er); say('Couldn’t open printing here. Use Download instead.'); } finally { b.disabled = false; b.textContent = l; } }}, 'Print');
   box.append(h('div',{class:'card'},
     h('h2',{}, 'GST sales report (GSTR-1)'),
     h('div',{class:'note', style:'margin-bottom:12px'}, 'Every tax invoice of the month, line by line by HSN/SAC and GST rate: taxable value at each rate, quantity, CGST + SGST (clients in ' + (GST_STATES[billCfg().state] || 'your state') + ') or IGST (other states) and totals, then a summary by HSN.'),
@@ -7562,7 +7563,7 @@ async function printPdfBytes(bytes, title, edge, paper){   // paper: 'A5' when o
   const lib = await loadPdfJs();
   const pdf = await lib.getDocument({data: bytes}).promise, pics = [];
   for (let i = 1; i <= pdf.numPages; i++){
-    const pg = await pdf.getPage(i), vp = pg.getViewport({scale: 2.5}), c = document.createElement('canvas');
+    const pg = await pdf.getPage(i), vp = pg.getViewport({scale: pdf.numPages > 12 ? 3 : 4.17}), c = document.createElement('canvas');
     c.width = Math.round(vp.width); c.height = Math.round(vp.height);
     const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
     await pg.render({canvasContext: ctx, viewport: vp}).promise; pics.push(c.toDataURL('image/png'));
@@ -7585,7 +7586,7 @@ async function printBill(b, btn){
   const label = btn.textContent; btn.disabled = true; btn.textContent = 'Getting it ready…';
   const say = t => { const a = $('#bill-alert'); if (a) a.replaceChildren(h('div',{class:'banner'}, t)); };
   try {
-    const bytes = await buildBillPdf(b);
+    const bytes = await inBlack(() => buildBillPdf(b));
     await printPdfBytes(bytes, (BILL_TYPE[b.type] || 'Bill') + ' ' + (b.no || ''), 3);   // bills have their own margins: print them as large as the paper allows
   } catch(e){ console.error(e); say('Couldn’t open printing here. Use Download PDF and print the file instead.'); }
   finally { btn.disabled = false; btn.textContent = label; }
@@ -8459,6 +8460,7 @@ function renderPay(){
     h('div',{}, h('button',{class:'linkbtn', onclick:() => { S.billTab = 'payments'; go('bills'); }}, '← All payment receipts'), h('div',{class:'note', style:'margin-top:6px'}, 'Press Save to keep your changes.')),
     h('div',{class:'row'}, saveBtn(),
       h('button',{class:'btn', onclick:e => downloadReceipt(p, e.currentTarget)}, 'Download receipt PDF'),
+      h('button',{class:'btn', onclick: async e => { const bt = e.currentTarget; bt.disabled = true; bt.textContent = 'Preparing…'; try { await printPdfBytes(await inBlack(() => buildReceiptPdf(p)), 'Payment receipt ' + (p.no || '')); } catch(er){ console.error(er); const a = $('#bill-alert'); if (a) a.replaceChildren(h('div',{class:'banner'}, 'Couldn’t open printing here. Use Download receipt PDF instead.')); } finally { bt.disabled = false; bt.textContent = 'Print'; } }}, 'Print'),
       h('button',{class:'btn', onclick:e => sharePdf(() => buildReceiptPdf(p), pdfName('Payment receipt ' + (p.no || '') + ' ' + ((p.client || {}).name || '')), payMessage(p), (p.client || {}).phone, e.currentTarget, t => { const a = $('#bill-alert'); if (a) a.replaceChildren(h('div',{class:'banner'}, t)); })}, 'Share on WhatsApp'),
       ...payFixButtons(p))));
   root.append(h('div',{id:'bill-alert'}), payActBox);
@@ -9686,7 +9688,7 @@ function ledgerOne(box, e, all){
     onPick: k => { S.ledKey = k; renderLedger(); }});
   const dl = h('button',{class:'btn primary', onclick:ev => downloadLedger(e, from, to, ev.currentTarget, say, S.ledView === 'month' ? 'month' : 'lines')}, '⬇ Download PDF');
   const pr = h('button',{class:'btn', onclick:async ev => { const bt = ev.currentTarget, l = bt.textContent; bt.disabled = true; bt.textContent = 'Opening…';
-    try { await printPdfBytes(await buildLedgerPdf(e, from, to, S.ledView === 'month' ? 'month' : 'lines'), 'Ledger ' + e.name); } catch(er){ console.error(er); say('Couldn’t open printing here. Use Download instead.'); } finally { bt.disabled = false; bt.textContent = l; } }}, 'Print');
+    try { await printPdfBytes(await inBlack(() => buildLedgerPdf(e, from, to, S.ledView === 'month' ? 'month' : 'lines')), 'Ledger ' + e.name); } catch(er){ console.error(er); say('Couldn’t open printing here. Use Download instead.'); } finally { bt.disabled = false; bt.textContent = l; } }}, 'Print');
   box.append(h('div',{class:'card', style:'display:grid;gap:12px;margin-bottom:14px'},
     h('div',{class:'row', style:'justify-content:space-between;align-items:flex-start;gap:16px'},
       h('div',{}, h('h2',{style:'margin:0'}, e.name), h('div',{class:'note'}, [e.gstin ? 'GSTIN ' + e.gstin : 'No GSTIN', e.book && e.book.phone].filter(Boolean).join(' · '))),
@@ -10157,7 +10159,7 @@ function plTab(box){
       [['total', 'For the period'], ['month', 'Month by month']].map(([k, n]) => h('button',{type:'button', class:'jctab', 'aria-current': view === k ? 'page' : 'false', onclick:() => { S.plView = k; renderAcct(); }}, n))),
     h('div',{class:'row', style:'gap:8px'},
       h('button',{class:'btn primary', onclick:ev => downloadPl(from, to, ev.currentTarget, say)}, '⬇ Download PDF'),
-      h('button',{class:'btn', onclick:async ev => { const bt = ev.currentTarget; bt.disabled = true; try { await printPdfBytes(await buildPlPdf(from, to), 'Profit and loss'); } catch(er){ console.error(er); say('Couldn’t open printing here. Use Download instead.'); } finally { bt.disabled = false; } }}, 'Print'))), msg);
+      h('button',{class:'btn', onclick:async ev => { const bt = ev.currentTarget; bt.disabled = true; try { await printPdfBytes(await inBlack(() => buildPlPdf(from, to)), 'Profit and loss'); } catch(er){ console.error(er); say('Couldn’t open printing here. Use Download instead.'); } finally { bt.disabled = false; } }}, 'Print'))), msg);
   if (view === 'total'){
     const tr = (l, v, o) => h('tr',{class: o && o.cls || null}, h('td',{style:'padding-left:' + (o && o.ind ? 28 : 12) + 'px;white-space:normal'}, o && o.b ? h('b',{}, l) : l, o && o.note ? h('div',{class:'sub'}, o.note) : null), h('td',{class:'n'}, v == null ? '' : o && o.b ? h('b',{}, rs2(v)) : rs2(v)));
     const rows = [
@@ -12027,7 +12029,7 @@ async function downloadSamplePdf(s, btn){
   try {
     const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
     if (!dl){ fail('Can’t download here'); return; }
-    let bytes; try { bytes = await buildSamplePdf(s); } catch(e){ console.error(e); fail('Couldn’t make PDF'); return; }
+    let bytes; try { bytes = await inBlack(() => buildSamplePdf(s)); } catch(e){ console.error(e); fail('Couldn’t make PDF'); return; }
     const name = ('Sample ' + s.id + ' ' + (s.client || '')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
     try { const res = await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; setTimeout(() => btn.textContent = label, 2000); return; }
     catch(e){ if (e && e.code === 'declined') return; fail('Download didn’t work'); }
@@ -15885,7 +15887,7 @@ async function downloadKitPdf(cards, btn){
     const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
     if (!dl){ alertBox('Downloading isn’t available in this view.'); return; }
     const {PDFDocument} = await loadPdfLib(), out = await PDFDocument.create();
-    const add = async (c, tab) => { const src = await PDFDocument.load(await buildPdf(c, [tab])); (await out.copyPages(src, src.getPageIndices())).forEach(pg => out.addPage(pg)); };
+    const add = async (c, tab) => { const src = await PDFDocument.load(await inBlack(() => buildPdf(c, [tab]))); (await out.copyPages(src, src.getPageIndices())).forEach(pg => out.addPage(pg)); };
     for (const c of cards) await add(c, 'master');
     for (const t of TEAMS) for (const c of cards) if (teamsFor(c).some(x => x.k === t.k)) await add(c, t.k);
     out.setTitle('Job card ' + cards[0].kitNo + ' – ' + (cards[0].client || '')); out.setAuthor('Firstbox');
@@ -16168,7 +16170,7 @@ function tmpEditor(root){
   const back = () => { if (isD() && !ro && !confirm('Leave without saving?')) return; S.tmpOpen = null; S.tmpDraft = null; renderCards(); };
   const dlB = h('button',{class:'btn', type:'button', onclick: async e => { const btn = e.currentTarget; if (isD() && !ro && !(await save())) return; await downloadTmpPdf(S.tmpCards.get(t.id) || t, btn, say); }}, '⬇ Download PDF');
   const prB = h('button',{class:'btn', type:'button', onclick: async e => { const b = e.currentTarget; if (isD() && !ro && !(await save())) return; const lbl = b.textContent; b.disabled = true; b.textContent = 'Preparing…';
-    try { await printPdfBytes(await buildTmpPdf(S.tmpCards.get(t.id) || t), 'Temporary job card ' + t.no, 6, 'A5'); } catch(er){ console.error(er); say('Couldn’t prepare it for printing.', true); } finally { b.disabled = false; b.textContent = lbl; } }}, 'Print');
+    try { await printPdfBytes(await inBlack(() => buildTmpPdf(S.tmpCards.get(t.id) || t)), 'Temporary job card ' + t.no, 6, 'A5'); } catch(er){ console.error(er); say('Couldn’t prepare it for printing.', true); } finally { b.disabled = false; b.textContent = lbl; } }}, 'Print');
   const more = isOwnerRole() && !t._new ? dotsMenu([['Delete temporary job card ' + t.no, async () => { S.tmpCards.delete(t.id); await removeDoc('tmpCards/' + t.id); S.tmpOpen = null; S.tmpDraft = null; renderCards(); }, {danger:true, confirm:'Tap again to delete ' + t.no}]], 'More') : null;
   root.append(
     h('button',{class:'linkbtn', onclick: back}, '← All temporary job cards'),
@@ -16277,7 +16279,7 @@ async function downloadTmpPdf(t, btn, say){
   try {
     const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
     if (!dl){ say('Downloading isn’t available in this view.', true); return; }
-    let bytes; try { bytes = await buildTmpPdf(t); } catch(er){ console.error(er); say('Couldn’t make the PDF. Try again.', true); return; }
+    let bytes; try { bytes = await inBlack(() => buildTmpPdf(t)); } catch(er){ console.error(er); say('Couldn’t make the PDF. Try again.', true); return; }
     try { await dl.save({filename: ('Temporary job card ' + t.no + ' ' + (t.party || '')).trim().replace(/[\\/:*?"<>|]+/g, ' ') + '.pdf', data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = 'Downloaded'; setTimeout(() => btn.textContent = label, 2000); }
     catch(er){ if (er && er.code === 'declined') return; say('The download didn’t work here. Try again.', true); }
   } finally { btn.disabled = false; if (btn.textContent === 'Making PDF…') btn.textContent = label; }
@@ -16744,8 +16746,39 @@ function blocksText(c, tab){
 const LOGO = () => (document.getElementById('logo') || {}).src || '';
 const embedLogo = doc => { const src = LOGO(), by = Uint8Array.from(atob(src.split(',')[1]), ch => ch.charCodeAt(0)); return /^data:image\/png/.test(src) ? doc.embedPng(by) : doc.embedJpg(by); };
 // ---------- PDF download of job card sheets (drawn with pdf-lib, A4) ----------
+// Raj (2 Jan 2027: the office has only black-and-white printers; orange and grey came out faded): inBlack(() => buildXPdf(…)) draws the same paper in pure black.
+// Used by every Print button and by papers that are only for the floor.
+let PDF_BLACK = 0;
+async function inBlack(make){ PDF_BLACK++; try { return await make(); } finally { PDF_BLACK--; } }
+function loadPdfLib(){ const bw = PDF_BLACK > 0; return loadPdfLib0().then(l => bw ? blackLib(l) : l); }
+function blackLib(lib){
+  const K = lib.grayscale(0), lum = c => c.type === 'Grayscale' ? c.gray : c.type === 'RGB' ? 0.3 * c.red + 0.59 * c.green + 0.11 * c.blue : 0;
+  // Only the colours change, never the layout (Raj): orange and dark = solid black, white stays white, tints = the same very light grey; faint lines = black but finer.
+  const WHITE = L => L > 0.995, line = (o, c, w) => { if (!o[c]) return; const L = lum(o[c]); if (WHITE(L)) return; if (L > 0.7 || o.opacity != null){ o[w] = (o[w] || 1) * 0.55; if (c === 'color') delete o.opacity; } o[c] = K; };
+  const shape = o => { o = {...o}; line(o, 'borderColor', 'borderWidth'); if (o.color){ const L = lum(o.color); if (!WHITE(L)) o.color = L > 0.85 && Math.min(o.height ?? 99, o.width ?? 99) > 3 ? lib.grayscale(L) : K; } return o; };
+  const ink = page => {
+    for (const k of ['drawRectangle', 'drawCircle']){ const f = page[k].bind(page); page[k] = o => f(shape(o)); }
+    const text = page.drawText.bind(page), ln = page.drawLine.bind(page), path = page.drawSvgPath.bind(page);
+    page.drawText = (t, o) => text(t, {...o, color: o && o.color && WHITE(lum(o.color)) ? o.color : K});
+    page.drawLine = o => { o = {color: K, ...o}; line(o, 'color', 'thickness'); ln(o); };
+    page.drawSvgPath = (d, o) => path(d, shape(o));
+    return page; };
+  const wrap = doc => { const add = doc.addPage.bind(doc), png = doc.embedPng.bind(doc);
+    doc.addPage = (...a) => ink(add(...a));
+    doc.embedPng = async by => { try { by = await blackPng(by); } catch(e){ console.error(e); } return png(by); };
+    return doc; };
+  return {...lib, PDFDocument: {create: async () => wrap(await lib.PDFDocument.create()), load: (...a) => lib.PDFDocument.load(...a)}};
+}
+async function blackPng(by){
+  const im = new Image(), u = URL.createObjectURL(new Blob([by], {type:'image/png'}));
+  try { im.src = u; await im.decode(); } finally { URL.revokeObjectURL(u); }
+  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
+  for (let i = 0; i < a.length; i += 4){ const L = (0.3 * a[i] + 0.59 * a[i + 1] + 0.11 * a[i + 2]) / 255; a[i + 3] = Math.round(a[i + 3] * Math.min(1, (1 - L) * 2.4)); a[i] = a[i + 1] = a[i + 2] = 0; }
+  x.putImageData(d, 0, 0); return Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]), ch => ch.charCodeAt(0));
+}
 let pdfLibP = null;
-function loadPdfLib(){
+function loadPdfLib0(){
   if (window.PDFLib) return Promise.resolve(window.PDFLib);
   if (pdfLibP) return pdfLibP;
   const tryUrl = url => new Promise((res, rej) => { const s = document.createElement('script'); s.src = url; s.onload = () => window.PDFLib ? res(window.PDFLib) : rej(new Error('no lib')); s.onerror = () => { s.remove(); rej(new Error('load failed')); }; document.head.append(s); });
@@ -16943,7 +16976,7 @@ async function downloadPdf(c, tabs, btn){
     const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
     if (!dl){ alertBox('Downloading isn’t available in this view. Open the page in Claude, or use Print and choose “Save as PDF”.'); return; }
     let bytes;
-    try { bytes = await buildPdf(c, tabs); }
+    try { bytes = await inBlack(() => buildPdf(c, tabs)); }
     catch(e){ alertBox('Couldn’t make the PDF. Check your internet connection and try again.'); return; }
     const name = (c.id + ' ' + (c.client || '') + ' - ' + (tabs.length > 1 ? 'All sheets' : tabTitle(c, tabs[0]))).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
     try { const res = await dl.save({filename: name, data: new Blob([bytes], {type:'application/pdf'})}); btn.textContent = res && res.path ? 'Saved' : 'Downloaded'; setTimeout(() => btn.textContent = label, 2000); return; }
@@ -17192,6 +17225,7 @@ function renderCard(){
     try { await navigator.clipboard.writeText(text); copyBtn.textContent = 'Copied'; setTimeout(() => copyBtn.textContent = 'Copy for WhatsApp', 2000); }
     catch(e){ const ta = h('textarea',{readonly:true, rows:'10', 'aria-label':'Job card text'}, text); copyBox.replaceChildren(h('div',{class:'card', style:'margin-bottom:12px'}, h('div',{class:'note'},'Select all and copy:'), ta)); ta.focus(); ta.select(); }
   }}, 'Copy for WhatsApp');
+  const printCard = async tabs => { try { if (!(await saveAll())) return; await printPdfBytes(await inBlack(() => buildPdf(c, tabs)), 'Job card ' + c.id); } catch(e){ console.error(e); alertBox('Couldn’t open printing here. Download the PDF and print that.'); } };
   const printAll = () => { S.printAll = true; renderCard(); setTimeout(() => { window.print(); S.printAll = false; renderCard(); }, 50); };
   const delBtn = h('button',{class:'btn danger'},'Delete');
   delBtn.addEventListener('click', async () => {
@@ -17263,7 +17297,7 @@ function renderCard(){
           dotsMenu([
             isOwnerRole() && dsOfCard(c.id).length ? ['Send to design team again', async () => { if (isDirty() && !(await saveAll())) return; dsNew('full', c.id); }] : null,
             [shownTab === 'master' ? 'Download master sheet (PDF)' : 'Download this sheet (PDF)', () => downloadPdf(c, [shownTab], h('button'))],
-            ['Print', () => window.print()],
+            ['Print this sheet', () => printCard([shownTab])], ['Print all sheets', () => printCard(['master', ...teamsFor(c).map(t => t.k)])],
             ['Copy for WhatsApp', () => copyBtn.click()],
             ['Repeat this job', () => repeatCard(c)],
             isOwnerRole() && pullBtn ? ['Update from costing', () => { Object.assign(c, specFromCosting(costing)); touchCard(); renderCard(); }, {confirm:'Tap again: replaces details'}] : null,
