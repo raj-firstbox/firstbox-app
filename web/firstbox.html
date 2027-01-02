@@ -16175,7 +16175,11 @@ function tmpEditor(root){
 async function buildTmpPdf(t){
   // A5 (landscape, half an A4 sheet) when it fits; longer cards go on A4, then more A4 pages (Raj, Dec 2026)
   // always A5 landscape (Raj, Dec 2026); a long card carries on to more A5 pages
-  return await buildTmpPdfAt(t, 595.28, 419.53, true);
+  // The card is laid out wide, then turned to the right onto an upright A5 page (Raj, 2 Jan 2027: the printer takes the paper upright, a wide page did not print properly).
+  const {PDFDocument, degrees} = await loadPdfLib(), W = 595.28, H = 419.53, wide = await buildTmpPdfAt(t, W, H, true);
+  const doc = await PDFDocument.create(), src = await PDFDocument.load(wide); doc.setTitle('Temporary job card ' + t.no);
+  for (const p of await doc.embedPages(src.getPages())) doc.addPage([H, W]).drawPage(p, {x: 0, y: W, rotate: degrees(-90)});
+  return await doc.save();
 }
 async function buildTmpPdfAt(t, W, H, more){
   // Firstbox branded; each paper line written the old software's way (18X19/3300 SH/4+0/RPT- PAGODA TOP); no rates (Raj, Dec 2026)
