@@ -7540,7 +7540,7 @@ function pdfBreak(words, measure, w){
   }
   return out;
 }
-async function printPdfBytes(bytes, title, edge, paper){   // paper: 'A5' when only that paper is ever in the printer
+async function printPdfBytes(bytes, title, edge, paper){   // paper 'A5': only A5 is ever in that printer, see below
   const lib = await loadPdfJs();
   const pdf = await lib.getDocument({data: bytes}).promise, pics = [];
   for (let i = 1; i <= pdf.numPages; i++){
@@ -7554,10 +7554,13 @@ async function printPdfBytes(bytes, title, edge, paper){   // paper: 'A5' when o
   fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
   document.body.append(fr);
   const d = fr.contentDocument; d.open();
-  d.write('<!doctype html><html><head><meta charset="utf-8"><title></title><style>@page{size:' + (paper ? paper + ' ' : '') + (land ? 'landscape' : 'portrait') + ';margin:' + (edge || 6) + 'mm}html,body{margin:0;padding:0}.pg{width:100%;height:calc(100vh - 1px);display:flex;align-items:center;justify-content:center;overflow:hidden;break-after:page}.pg:last-child{break-after:auto}img{display:block;max-width:100%;max-height:100%;width:auto;height:auto}</style></head><body></body></html>');
+  d.write('<!doctype html><html><head><meta charset="utf-8"><title></title><style>@page{size:' + (land ? 'landscape' : 'portrait') + ';margin:' + (paper ? 0 : edge || 6) + 'mm}html,body{margin:0;padding:0}.pg{width:100%;height:calc(100vh - 1px);display:flex;align-items:center;justify-content:center;overflow:hidden;break-after:page}.pg:last-child{break-after:auto}img{display:block;max-width:100%;max-height:100%;width:auto;height:auto}' + (paper === 'A5' ? '.pg{width:148mm;max-width:100%;height:208mm;margin:0 auto;padding-top:8mm;box-sizing:border-box;align-items:flex-start}img{width:136mm;height:193mm;max-width:none;max-height:none}' : '') + '</style></head><body></body></html>');
   d.close(); d.title = title || 'Print';
   // Raj, Dec 2026: an A5 card came out cut off on the office A4 printer — now only the direction (landscape / portrait) is set,
   // the printer's own paper is used, and each page is shrunk or enlarged to fit inside a safe 6 mm margin, so nothing is ever cut.
+  // Raj, 2 Jan 2027 (photo): with the printer set to A4 and A5 in the tray, an "A5 page" was centred on the A4 page, 43.5 mm too low, and cut off.
+  // So an A5 paper never names its size: it is drawn in mm at the top centre of whatever page the printer is set to. On A5 that fills the sheet,
+  // on A4 it is where the A5 sheet runs through (the printer feeds it from the top, in the middle).
   pics.forEach(src => { const pg = d.createElement('div'), im = d.createElement('img'); pg.className = 'pg'; im.src = src; pg.append(im); d.body.append(pg); });
   await Promise.all([...d.images].map(im => im.complete ? null : new Promise(r => { im.onload = im.onerror = r; })));
   fr.contentWindow.focus(); fr.contentWindow.print();
