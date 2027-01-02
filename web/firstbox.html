@@ -1555,7 +1555,7 @@ nav.jump:not([aria-label="Calculators"]){width:fit-content;max-width:100%}
 .ezticks{display:flex;gap:8px 18px;flex-wrap:wrap;align-items:center;min-height:42px}
 .eztick{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;cursor:pointer}.eztick input{width:18px;height:18px;min-width:18px;margin:0;flex:none}
 .ezjob{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.ezjob .ezjobname{flex:1 1 200px;max-width:420px;min-width:0;font-weight:600}
-.eztbl{overflow-x:auto}.eztbl table{table-layout:fixed;width:100%;min-width:900px}.eztbl.more table{min-width:1390px}
+.eztbl{overflow-x:auto}.eztbl table{table-layout:fixed;width:100%;min-width:900px}.eztbl.more table{min-width:1150px}.eztbl.more th{font-size:11.5px;padding:6px 3px}.eztbl.more td{padding:4px 3px}.eztbl.more th:not(.n){padding-left:9px}.ez .eztbl.more td input{padding-left:7px;padding-right:7px}.ez .eztbl.more td select{padding-left:8px;padding-right:22px}
 .eztbl th{font-size:12px;padding:6px 5px;vertical-align:bottom;white-space:normal;line-height:1.25}.eztbl td{padding:4px 5px;vertical-align:middle}
 .eztbl input,.eztbl select{width:100%;min-width:0;padding:8px 8px}.eztbl select{padding-right:24px}.eztbl .n input{text-align:right}
 .eztbl .ezi{color:var(--muted);text-align:right}.eztbl .ezamt{text-align:right;font-weight:600;white-space:nowrap}.eztbl .ezacts{white-space:nowrap;text-align:right}
@@ -1567,6 +1567,17 @@ nav.jump:not([aria-label="Calculators"]){width:fit-content;max-width:100%}
 .eza5 table{width:100%;border-collapse:collapse;min-width:0}.eza5 th{background:#111!important;color:#fff!important;text-align:left;padding:7px 9px;font-size:12px}.eza5 td{border:1px solid #111;border-width:1px 1px 0 0;padding:6px 9px}.eza5 td:last-child{border-right:0}.eza5 tr.j td{background:#EEE;font-weight:700}
 .eza5 .rw{border-top:1px solid #111;padding:9px 11px}.eza5 .sg{text-align:right;padding:60px 11px 9px}.eza5 .sg span{border-top:1px solid #111;padding:3px 0 0 100px;font-size:11px}
 .eza5box{overflow-x:auto;padding:4px}
+/* Scroll bars never lie over the content (Raj, 2 Jan 2027: on a Mac the slider covered the boxes). With a mouse every box that scrolls
+   gets its own strip for the bar; the page itself keeps the computer's own bar. */
+@media (hover:hover) and (pointer:fine){
+  body *::-webkit-scrollbar{width:11px;height:11px}
+  body *::-webkit-scrollbar-track{background:transparent}
+  body *::-webkit-scrollbar-thumb{background:#C9C6C3;border:3px solid transparent;background-clip:padding-box;border-radius:8px}
+  body *::-webkit-scrollbar-thumb:hover{background:#9A9591;background-clip:padding-box;border:2px solid transparent}
+  body *::-webkit-scrollbar-corner{background:transparent}
+  body:not(.side-open) .side::-webkit-scrollbar{width:0;height:0}
+}
+@supports not selector(::-webkit-scrollbar){.tablebox,.qgridbox,.eza5box{padding-bottom:14px}}
 @media(max-width:640px){.ezgrid{grid-template-columns:1fr 1fr}.ezrep{margin-left:0;flex-wrap:wrap}.ez .card.ezcard{padding:13px}.ezx input{width:68px}}
 </style>
 
@@ -7579,7 +7590,7 @@ async function printPdfBytes(bytes, title, edge, paper){   // paper 'A5': only A
   fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
   document.body.append(fr);
   const d = fr.contentDocument; d.open();
-  d.write('<!doctype html><html><head><meta charset="utf-8"><title></title><style>@page{size:' + (land ? 'landscape' : 'portrait') + ';margin:' + (paper ? 0 : edge || 6) + 'mm}html,body{margin:0;padding:0}.pg{width:100%;height:calc(100vh - 1px);display:flex;align-items:center;justify-content:center;overflow:hidden;break-after:page}.pg:last-child{break-after:auto}img{display:block;max-width:100%;max-height:100%;width:auto;height:auto}' + (paper === 'A5' ? '.pg{width:148mm;max-width:100%;height:208mm;margin:0 auto;padding-top:8mm;box-sizing:border-box;align-items:flex-start}img{width:136mm;height:193mm;max-width:none;max-height:none}' : '') + '</style></head><body></body></html>');
+  d.write('<!doctype html><html><head><meta charset="utf-8"><title></title><style>@page{size:' + (land ? 'landscape' : 'portrait') + ';margin:' + (paper ? 0 : edge || 6) + 'mm}html,body{margin:0;padding:0}.pg{width:100%;height:calc(100vh - 1px);display:flex;align-items:center;justify-content:center;overflow:hidden;break-after:page}.pg:last-child{break-after:auto}img{display:block;max-width:100%;max-height:100%;width:auto;height:auto}' + (paper === 'A5' ? '.pg{width:148mm;max-width:100%;height:209mm;margin:0 auto;align-items:flex-start}img{width:148mm;height:210mm;max-width:none;max-height:none}' : '') + '</style></head><body></body></html>');
   d.close(); d.title = title || 'Print';
   // Raj, Dec 2026: an A5 card came out cut off on the office A4 printer — now only the direction (landscape / portrait) is set,
   // the printer's own paper is used, and each page is shrunk or enlarged to fit inside a safe 6 mm margin, so nothing is ever cut.
@@ -16217,6 +16228,7 @@ function tmpEditor(root){
 //   orders and the design team read it like any other card. Rates are NOT on the job card (other teams read it): tmpCards/rate-<card id> {kind 'rates', rates {rowId: ₹}}.
 // Empty answers print as a blank line to fill by hand (ezBlanks). Cards made from a costing, MDF and custom boxes keep the detailed form.
 const EZ_STYLE = {rigid: [['rigid','Top & bottom'], ['shoulder','Shoulder neck'], ['magnetic','Magnetic'], ['collapsible','Collapsible'], ['slider','Slider']], carton: [['mono','Mono carton'], ['corrugated','Corrugated box']]};
+// MDF and custom are not offered for now (Raj, 2 Jan 2027); only a card that already is one shows its own button
 const EZ_JTYPE = [...TMP_JTYPE, ['mdf', 'MDF box'], ['custom', 'Custom box']];
 const EZ_SIG = {   // answers as they were when an older card was read into the form: while unchanged, the older card's exact details are used (ezSync)
   size: t => [t.l, t.w, t.h, t.diff, t.unit], desc: t => t.jobs.map(j => j.name), rep: t => t.jobs.flatMap(j => j.rows.filter(ezRowUsed).map(r => r.rpt)), coat: t => [t.fab.coat, t.fab.lamType, t.fab.opt],
@@ -16369,7 +16381,7 @@ function ezEditor(c, redraw){
         am(); return tr; }));
         drawTot(); if (focus != null){ const ns = tb.querySelectorAll('.ezname'); if (ns[focus]) ns[focus].focus(); } };
       rows();
-      const W = [30, more && 84, 72, 72, 132, 68, 82, 96, t.jobs.some(j => j.rows.some(r => String(r.ups || '').length > 5)) ? 190 : 66, 108, null, ...(more ? [84, 78, ...(money ? [78, 104] : [])] : []), 74].filter(x => x !== false);
+      const W = more ? [24, 66, 60, 60, 118, 54, 72, 66, t.jobs.some(j => j.rows.some(r => String(r.ups || '').length > 5)) ? 150 : 48, 90, null, 66, 72, ...(money ? [78, 88] : []), 64] : [30, 72, 72, 132, 68, 82, 96, t.jobs.some(j => j.rows.some(r => String(r.ups || '').length > 5)) ? 190 : 66, 108, null, 74];
       return h('section',{class:'card ezcard'},
         h('div',{class:'ezjob'}, h('span',{class:'tmpjobno'}, 'Job ' + (ji + 1)), I(j, 'name', {placeholder:'e.g. Puzzle', class:'ezjobname', 'aria-label':'Job ' + (ji + 1) + ' name'}),
           R ? K('Pasted on the board', !!j.paste, v => j.paste = v) : null,
@@ -16390,7 +16402,7 @@ function ezEditor(c, redraw){
         h('div',{class:'ezgrid'}, F('Job card no.', h('input',{value: c.id, readonly: true})), F('Date', h('input',{type:'date', value: c.date || '', onchange: e => { c.date = e.target.value; touch(); }})),
           F('Party name', h('input',{value: c.client || '', list:'known-clients', autocomplete:'off', placeholder:'Type or pick the client', oninput: e => { c.client = e.target.value; touch(); const el = $('#jc-title'); if (el) el.textContent = c.id + ' · ' + (c.client || 'No client'); }}), 'w2'), clientList(),
           F('Quantity (pcs)', numIn(c.qty, v => { c.qty = v; touch(); })), F('Delivery due', h('input',{type:'date', value: c.due || '', onchange: e => { c.due = e.target.value; touch(); }}))),
-        h('div',{class:'ezrow'}, F('Job type', B(t, 'jtype', EZ_JTYPE, () => { t.style = ''; touch(); redraw(); })), EZ_STYLE[t.jtype] ? F(R ? 'Box style' : 'Which carton', B(t, 'style', EZ_STYLE[t.jtype], redraw)) : null)),
+        h('div',{class:'ezrow'}, F('Job type', B(t, 'jtype', EZ_JTYPE.filter(([k]) => !['mdf', 'custom'].includes(k) || t.jtype === k), () => { t.style = ''; touch(); redraw(); })), EZ_STYLE[t.jtype] ? F(R ? 'Box style' : 'Which carton', B(t, 'style', EZ_STYLE[t.jtype], redraw)) : null)),
       PR || !t.jtype ? null : h('section',{class:'card ezcard'}, h('h2',{class:'ezh'}, R ? 'Tray size and making' : 'Box size'),
         h('div',{class:'ezrow'}, F(R ? 'Tray size L × W × H' : 'Box size L × W × H', h('div',{class:'ezx'}, N(t, 'l', {'aria-label':'Length'}), '×', N(t, 'w', {'aria-label':'Width'}), '×', N(t, 'h', {'aria-label':'Height'}),
             h('select',{'aria-label':'Unit', onchange: e => { t.unit = e.target.value; touch(); }}, h('option',{value:'mm', selected: t.unit !== 'in'}, 'mm'), h('option',{value:'in', selected: t.unit === 'in'}, 'inch')))),
@@ -16440,11 +16452,11 @@ async function buildTmpPdfAt(t, W, H, more){
   const cfg = billCfg(), {PDFDocument, StandardFonts, rgb} = await loadPdfLib();
   const doc = await PDFDocument.create(); doc.setTitle(t._title || 'Temporary job card ' + t.no);
   const F = await doc.embedFont(StandardFonts.Helvetica), FB = await doc.embedFont(StandardFonts.HelveticaBold);
-  const M = 32, BW = W - 2 * M;
+  const M = 14.2, BW = W - 2 * M;
   const OR = rgb(0.92, 0.38, 0.137), INK = rgb(0.1, 0.1, 0.12), GREY = rgb(0.42, 0.42, 0.45), WHITE = rgb(1, 1, 1), LINE = rgb(0.86, 0.86, 0.88), SOFT = rgb(0.965, 0.965, 0.97), PEACH = rgb(0.992, 0.922, 0.875);
   let page, y;
-  // Border like the old software (Raj, Jan 2027): one box round the card, lines between all columns and rows, signature at the foot of the box
-  const TOP = H - 10, FOOT = 24, HL = (yy, t2) => page.drawLine({start: {x: M, y: yy}, end: {x: W - M, y: yy}, thickness: t2 || 0.7, color: INK});
+  // Border like the old software (Raj, Jan 2027): one box round the card, lines between all columns and rows, signature at the foot of the box; 5 mm from every edge of the paper (Raj, 2 Jan 2027)
+  const TOP = H - 14.2, FOOT = 14.2, HL = (yy, t2) => page.drawLine({start: {x: M, y: yy}, end: {x: W - M, y: yy}, thickness: t2 || 0.7, color: INK});
   const V = (x, y1, y2, c) => page.drawLine({start: {x, y: y1}, end: {x, y: y2}, thickness: 0.7, color: c || INK});
   const T = (s, x, yy, f, z, c) => page.drawText(pdfSafe(String(s == null ? '' : s)), {x, y: yy, size: z, font: f, color: c || INK});
   const TR = (s, xr, yy, f, z, c) => { s = pdfSafe(String(s == null ? '' : s)); page.drawText(s, {x: xr - f.widthOfTextAtSize(s, z), y: yy, size: z, font: f, color: c || INK}); };
@@ -16461,8 +16473,8 @@ async function buildTmpPdfAt(t, W, H, more){
     if (page && !more) throw 'grow';
     page = doc.addPage([W, H]);
     // compact header (Raj, Dec 2026: smaller heading and details strip to save space)
-    T('JOB CARD', M + 8, H - 27, FB, 12, OR); TR(cfg.name || 'Vintage Offset', W - M - 8, H - 22, FB, 8.5); TR('FIRSTBOX', W - M - 8, H - 31, F, 6.5, GREY);
-    y = H - 37;
+    T('JOB CARD', M + 8, H - 31, FB, 12, OR); TR(cfg.name || 'Vintage Offset', W - M - 8, H - 26, FB, 8.5); TR('FIRSTBOX', W - M - 8, H - 35, F, 6.5, GREY);
+    y = H - 41;
     const jl = wrapT(jobs.map((j, i) => (i + 1) + ') ' + (j.name || 'Job ' + (i + 1))).join('  '), FB, 8.5, BW - 368).slice(0, 3);
     const bh = 30 + Math.max(0, jl.length - 1) * 10;
     page.drawRectangle({x: M, y: y - bh, width: BW, height: bh, color: SOFT}); HL(y);
@@ -16473,7 +16485,7 @@ async function buildTmpPdfAt(t, W, H, more){
   };
   newPage();
   jobs.forEach((j, ji) => {
-    if (y < 76) newPage();
+    if (y < 66) newPage();
     page.drawRectangle({x: M, y: y - 15, width: BW, height: 17, color: PEACH}); HL(y + 2); HL(y - 15);
     T('Job ' + (ji + 1) + (j.name ? ' — ' + j.name : ''), M + 8, y - 10, FB, 9.5);
     y -= 17;
@@ -16483,7 +16495,7 @@ async function buildTmpPdfAt(t, W, H, more){
         r.rpt === 'repeat' ? 'Repeat job' : r.rpt === 'new' ? 'New job' : '', v(r.name || r.size).toUpperCase()];
       const wr = vals.map((t2, k) => cols[k][2] === 'l' ? wrapT(t2, F, 9, cols[k][1] - 12) : [t2]);
       const rh = 8 + Math.max(...wr.map(x => x.length)) * 12;
-      if (y - rh < 40) newPage();
+      if (y - rh < 30) newPage();
       const yy = y - 12;
       wr.forEach((ls, k) => ls.forEach((ln, q) => cols[k][2] === 'r' ? TR(ln, xs[k] + cols[k][1] - 6, yy - q * 12, F, 9, k ? INK : GREY) : T(ln, xs[k] + 8, yy - q * 12, F, 9)));
       y -= rh; HL(y + 2); xs.slice(1).forEach(x => V(x, y + rh + 2, y + 2));
@@ -16493,21 +16505,21 @@ async function buildTmpPdfAt(t, W, H, more){
   y -= 12;
   { const bl = t._bl || (t.jtype === 'rigid' ? tmpBoards(t).map(tmpBoardText) : []);   // Kappa board line (above Fabrication)
     if (bl.length){ const fl = wrapT(bl.join('   |   '), F, 9, BW - 90);
-      if (y - 8 - fl.length * 12 < 34){ if (!more) throw 'grow'; newPage(); }
+      if (y - 8 - fl.length * 12 < 24){ if (!more) throw 'grow'; newPage(); }
       T(t._bn || 'Kappa board', M + 8, y, FB, 9); fl.forEach((l, q) => T(l, M + 82, y - q * 12, F, 9)); y -= 8 + fl.length * 12 + 6; } }
   { const fp = tmpFabParts(t.fab);   // one Fabrication line for the whole card
     if (fp.length){ const fl = wrapT(fp.join('  ·  '), F, 9, BW - 90);
-      if (y - 8 - fl.length * 12 < 34){ if (!more) throw 'grow'; newPage(); }
+      if (y - 8 - fl.length * 12 < 24){ if (!more) throw 'grow'; newPage(); }
       T('Fabrication', M + 8, y, FB, 9); fl.forEach((l, q) => T(l, M + 82, y - q * 12, F, 9)); y -= 8 + fl.length * 12 + 6; } }
   if (String(t.notes || '').trim()){ const nl = wrapT(t.notes, F, 9, BW - 16);
-    if (y - 13 - nl.length * 11 < 40){ if (!more) throw 'grow'; newPage(); }
+    if (y - 13 - nl.length * 11 < 30){ if (!more) throw 'grow'; newPage(); }
     HL(y + 11); y -= 2; T('Remarks', M + 8, y, FB, 9); nl.forEach((l, k) => T(l, M + 8, y - 13 - k * 11, F, 9)); y -= 18 + nl.length * 11; }
   // small "Checked by" line right under the table (Raj: no Made-by line, little space)
-  if (y < 48){ if (!more) throw 'grow'; newPage(); }
+  if (y < 38){ if (!more) throw 'grow'; newPage(); }
   page.drawLine({start: {x: W - M - 138, y: FOOT + 15}, end: {x: W - M - 8, y: FOOT + 15}, thickness: 0.5, color: GREY}); TR('Checked by', W - M - 8, FOOT + 6, F, 7, GREY);
   const pages = doc.getPages();
   pages.forEach(pg => { page = pg; HL(TOP, 1); HL(FOOT, 1); V(M, TOP, FOOT); V(W - M, TOP, FOOT); });
-  if (pages.length > 1) pages.forEach((pg, i) => { page = pg; TR('Page ' + (i + 1) + ' of ' + pages.length, W - M, 13, F, 7, GREY); });
+  if (pages.length > 1) pages.forEach((pg, i) => { page = pg; T('Page ' + (i + 1) + ' of ' + pages.length, M + 8, FOOT + 6, F, 7, GREY); });
   return await doc.save();
 }
 async function downloadTmpPdf(t, btn, say){
