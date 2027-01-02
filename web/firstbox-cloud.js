@@ -445,6 +445,7 @@
     connect: () => driveCall({ action: 'connect' }),
     disconnect: () => driveCall({ action: 'disconnect' }),
     remove: (design, file) => driveCall({ action: 'remove', design, file }),
+    clean: (design) => driveCall({ action: 'clean', design }),
     async upload(info, file, onProgress) {
       const st = await driveCall({ action: 'start', ...info, name: file.name, size: file.size, mime: file.type });
       await new Promise((res, rej) => {

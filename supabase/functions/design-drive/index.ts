@@ -7,6 +7,7 @@
 //     start  {design, client, title, name, size, mime}  → {url, file}: the browser sends the file straight to Google with this one-time address
 //     finish {design, file, size}          → {file:{id, name, size, url}}: checks it arrived and gives it a view link
 //     remove {design, file}                moves one file of that design to the Drive bin
+//     clean  {design}                      finished job: every file except the final one goes to the Drive bin (Raj, Jan 2027), with the KLD job it came from
 //
 // Permission asked from Google: drive.file only — the app sees nothing in the Drive except what it put there itself.
 // Files open with "anyone with the link can view", so designers, salespeople and the client need no Google login.
@@ -67,6 +68,47 @@ async function folder(tok: string, key: string, value: string, name: string, par
   if (f) return f.id;
   return (await (await g(tok, API + '/files?fields=id', { method: 'POST', body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder', appProperties: { [key]: value.replace(/[\\']/g, '') }, ...(parent ? { parents: [parent] } : {}) }) })).json()).id;
 }
+// ---- clean-up of a finished job ----
+type F = { t?: string; id?: string; url?: string; gone?: boolean };
+type D = { kind?: string; status?: string; kldId?: string; files?: F[]; final?: F[]; versions?: { files?: F[] }[]; picIds?: string[]; log?: unknown[]; cleanedAt?: number };
+const readDoc = async (id: string): Promise<D | null> => { const { data, error } = await sb.from('docs').select('data').eq('col', 'designs').eq('id', id).maybeSingle(); if (error) throw error; return (data?.data || null) as D | null; };
+async function binFiles(tok: string, design: string, keep: Set<string>) {
+  const ids: string[] = []; let page = '';
+  do {
+    const j = await (await g(tok, API + '/files?pageSize=200&fields=nextPageToken,files(id)&q=' + encodeURIComponent(`trashed=false and appProperties has { key='fbxFile' and value='${design}' }`) + (page ? '&pageToken=' + encodeURIComponent(page) : ''))).json();
+    ids.push(...(j.files || []).map((f: { id: string }) => f.id)); page = j.nextPageToken || '';
+  } while (page);
+  const go = ids.filter(i => !keep.has(i));
+  for (let i = 0; i < go.length; i += 5) await Promise.all(go.slice(i, i + 5).map(x => g(tok, API + '/files/' + x + '?fields=id', { method: 'PATCH', body: JSON.stringify({ trashed: true }) })));
+  return go.length;
+}
+// Marks the records, from the newest copy of the job, so the history still says what there was.
+async function markGone(id: string, keep: Set<string>, text: string, photos: boolean) {
+  const d = await readDoc(id); if (!d) return;
+  const m = (l?: F[]) => (l || []).map(f => f.t === 'drive' && !keep.has(String(f.id)) ? { ...f, url: '', gone: true } : f);
+  if (photos && d.picIds?.length) { const mine = d.picIds.filter(p => p.startsWith('D-' + id + '-')); if (mine.length) { const { error } = await sb.from('docs').delete().eq('col', 'samplePics').in('id', mine); if (error) throw error; d.picIds = d.picIds.filter(p => !mine.includes(p)); } }
+  const at = Date.now(), n: D = { ...d, files: m(d.files), final: m(d.final), versions: (d.versions || []).map(v => ({ ...v, files: m(v.files) })), cleanedAt: at, log: [...(d.log || []), { at, by: 'the app', text }].slice(-80) };
+  const { error } = await sb.from('docs').update({ data: n }).eq('col', 'designs').eq('id', id); if (error) throw error;
+}
+async function cleanUp(tok: string, id: string, d: D, own: boolean) {
+  if (d.status !== 'ready') throw new Bad('This job is not finished yet, so nothing was deleted.', 409);
+  if (d.kind !== 'full' && !own) throw new Bad('Only the owner can do this.', 403);
+  const fin = (d.final || []).filter(f => !f.gone), keep = new Set(fin.filter(f => f.id).map(f => String(f.id)));
+  for (const f of fin) { const m = /\/d\/([\w-]{10,})|[?&]id=([\w-]{10,})/.exec(f.url || ''); if (m) keep.add(m[1] || m[2]); }   // a pasted link can point to an uploaded file
+  // Never delete the rest unless the final file itself is really in the Drive. (A KLD has no final file of ours.)
+  if (d.kind !== 'kld') {
+    let safe = false;
+    for (const f of fin.filter(x => x.t === 'drive' && x.id)) { const r = await (await g(tok, API + '/files/' + okId(f.id) + '?fields=size,trashed')).json(); if (r.trashed || !(Number(r.size) > 0)) throw new Bad('The final file is not in Google Drive any more, so nothing was deleted.', 409); safe = true; }
+    if (!safe) throw new Bad('The final file is only a link, so the older files were kept. Upload the final file to Google Drive first.', 409);
+  }
+  let n = await binFiles(tok, id, keep), kld = false;
+  if (d.kind === 'full' && d.kldId) {
+    const k = await readDoc(okId(d.kldId)), { data: all } = await sb.from('docs').select('id,data').eq('col', 'designs').eq('data->>kldId', d.kldId);
+    if (k && k.kind === 'kld' && k.status === 'ready' && !(all || []).some(x => x.id !== id && x.data?.status !== 'ready')) { n += await binFiles(tok, d.kldId, keep); await markGone(d.kldId, keep, 'KLD files and photos deleted, the full job is finished', true); kld = true; }
+  }
+  await markGone(id, keep, 'Older files deleted, the final file is kept', d.kind === 'kld');
+  return { ok: true, n, kld };
+}
 const back = (q: string) => new Response(null, { status: 302, headers: { Location: APP + '?drive=' + q + '#designs' } });
 
 async function callback(u: URL) {
@@ -119,6 +161,7 @@ Deno.serve(async (req: Request) => {
     if (!own && (d ? role === 'sales' && d.data?.salesId !== u.user.id : role !== 'sales')) throw new Bad('This design is with someone else.', 403);
     const s = await load(), tok = await token(s);
 
+    if (b.action === 'clean') { if (!d?.data) throw new Bad('That job no longer exists.', 404); return json(await cleanUp(tok, design, d.data as D, own)); }
     if (b.action === 'start') {
       const size = Number(b.size), name = clean(b.name, 180) || 'File'; if (!(size > 0)) throw new Bad('This file is empty.'); if (size > MAX) throw new Bad('This file is over 2 GB. Share it as a link instead.');
       const client = clean(d?.data?.client || b.client, 80) || 'No client', title = clean(b.title, 90) || 'Design', ck = [...client.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')].slice(0, 30).join('') || 'none';
